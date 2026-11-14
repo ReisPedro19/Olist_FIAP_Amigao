@@ -1,0 +1,335 @@
+# Implementation Plan
+
+Backlog da spec de identidade visual e front-end do Painel, alinhado ao roteiro de sprints de `.kiro/steering/time-agil.md`. Este arquivo cobre o Tema_Olist, os componentes, o tom de voz, a responsividade, o movimento, o desempenho, a acessibilidade visual, a trilha do pipeline, a interface dos sinais, o ciclo de vida dos Cards no Painel e as Properties F1 a F8.
+
+As telas funcionais, a API_Painel, os pipelines dos agentes, o Esquema_Card 1.1 e o Serviço de Ações (R-15) são implementados em `../olist-ai-agents-marketplace/tasks.md`, referenciado aqui como `principal N.M`. As tarefas da spec principal que usam componentes deste arquivo citam `fe N.M`.
+
+Legenda:
+
+- `- [ ] N.M`: subtarefa obrigatória. `- [ ]*`: teste extra, opcional.
+- `Dono`, `Revisão` e `Depende de` seguem a mesma convenção da spec principal. O `qa-testes` revisa todas as tarefas de código.
+- `GATE`: decisão do usuário.
+- `_Requirements_` cita os IDs desta spec. Quando o critério é da spec principal, aparece como `principal Req N.M` no texto da tarefa.
+- Os testes de propriedade usam no mínimo 100 iterações e trazem o comentário `Feature: olist-frontend-identidade-visual, Property FN: <texto>`.
+
+## Sprint 1: Tema_Olist, componentes base e protótipo
+
+- [ ] 1. Sprint 1: Tema_Olist
+  - [ ] 1.1 Auditoria de contraste e definição das Cores_Status
+    - Calcular a razão de contraste de cada combinação de cor usada e ajustar os tokens que não passam. Registrar a tabela de contraste no catálogo.
+    - Arquivos: `Prototipo/theme/contraste.md`
+    - Dono: designer-ux-a11y
+    - Revisão: dev-frontend
+    - Depende de: principal 1.5
+    - _Requirements: 2.6, 2.8, 2.9_
+  - [ ] 1.2 Arquivo único `theme/tokens.css`
+    - Definir cores, tipografia, espaçamento, raios, sombras e durações, com `prefers-reduced-motion` e a nota de que os tokens dependem de confirmação da Olist (F-D7). Substituir os tokens antigos de `Prototipo/styles.css`.
+    - Arquivos: `Prototipo/theme/tokens.css`, `Prototipo/styles.css`
+    - Dono: designer-ux-a11y
+    - Revisão: dev-frontend
+    - Depende de: 1.1
+    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 21.2, 21.3_
+  - [ ] 1.3 Regras de uso de cor por contexto
+    - Documentar e aplicar no CSS base o uso de marinho, marca, destaque, promocional e Cores_Status, sempre com um segundo elemento além da cor.
+    - Arquivos: `Prototipo/theme/base.css`, `Prototipo/theme/uso-de-cor.md`
+    - Dono: designer-ux-a11y
+    - Revisão: dev-frontend
+    - Depende de: 1.2
+    - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.7_
+  - [ ] 1.4 Tipografia: fontes WOFF2, escalas e altura de linha
+    - Usar Plus Jakarta Sans com no máximo 2 pesos e Soleil só com licença, `font-display: swap`, títulos fluidos, algarismos tabulares e zoom de 200%.
+    - Arquivos: `Prototipo/theme/tipografia.css`, `Prototipo/fonts/`
+    - Dono: designer-ux-a11y
+    - Revisão: dev-frontend
+    - Depende de: 1.2
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.9, 3.10, 19.5_
+  - [ ] 1.5 Glossário de interface e guia de microcopy
+    - Cobrir o tom de voz, os rótulos de ação, os termos sem jargão com dica e os modelos de mensagem de erro.
+    - Arquivos: `Prototipo/docs/glossario.md`, `Prototipo/i18n/pt-BR.js`
+    - Dono: designer-ux-a11y
+    - Revisão: product-owner
+    - Depende de: —
+    - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7_
+  - [ ] 1.6 Biblioteca de ícones e identidade dos agentes
+    - Propor uma biblioteca de ícones de traço com licença livre (decisão em aberto), definir o ícone e a cor de acento de cada agente e as regras de ícone decorativo e rotulado.
+    - Arquivos: `Prototipo/icons/`, `Prototipo/theme/agentes.css`
+    - Dono: designer-ux-a11y
+    - Revisão: dev-frontend
+    - Depende de: 1.2, principal 1.2
+    - _Requirements: 15.3, 15.4, 15.5, 22.1, 22.3, 22.5_
+
+- [ ] 2. Sprint 1: Componentes base
+  - [ ] 2.1 Estrutura da página
+    - Montar a barra lateral (marinho, recolhida de 768 a 1023 px, overlay abaixo de 768 px), o cabeçalho fixo, a Barra_Aviso, o link "pular para o conteúdo", as regiões semânticas, o título da aba e o foco no título ao trocar de tela.
+    - Arquivos: `Prototipo/components/layout.js`, `Prototipo/components/layout.css`, `Prototipo/a11y.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 1.3, 1.6
+    - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 20.1, 20.2, 20.3, 20.4_
+  - [ ] 2.2 Rodapé institucional e marca
+    - Incluir os links de privacidade, as versões do Painel e do contrato, a Data_Referencia, o aviso de protótipo e o nome da Plataforma em texto enquanto o uso do logotipo não estiver autorizado.
+    - Arquivos: `Prototipo/components/rodape.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y, seguranca-lgpd
+    - Depende de: 2.1
+    - _Requirements: 16.1, 16.2, 16.3, 16.4, 15.1, 15.2, 15.7_
+  - [ ] 2.3 Grade responsiva e pontos de quebra
+    - Arquivos: `Prototipo/theme/layout.css`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 2.1
+    - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7_
+  - [ ] 2.4 Card, Destaque_Agente e esqueleto de carregamento
+    - Seguir a ordem interna do Card, colocar os metadados do principal Req 38 no rodapé e incluir os botões "útil" e "não útil", o acento e o nome do agente e o Card clicável e focável.
+    - Arquivos: `Prototipo/components/card.js`, `Prototipo/components/card.css`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 1.6, 2.5, 2.12
+    - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 22.4_
+  - [ ] 2.5 Selos e chips
+    - Cobrir confiança, severidade, Selo_IA, "Modo simulado", "texto padrão, sem IA", "fallback: <perfil>" e o chip de filtro com `aria-pressed`.
+    - Arquivos: `Prototipo/components/selo.js`, `Prototipo/components/chip.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 1.3
+    - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6_
+  - [ ] 2.6 Formulários
+    - Usar rótulo visível, campos de 44 px, unidades, seleção com busca, erro com `aria-describedby`, resumo de erros, vírgula decimal e contador com região dinâmica.
+    - Arquivos: `Prototipo/components/formulario.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 1.3, 2.11
+    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9_
+  - [ ] 2.7 Listas, tabelas e caixa de entrada
+    - Usar linhas de 56 px, lista e detalhe a partir de 1024 px, tabela semântica com cabeçalho fixo, linhas como Cards abaixo de 768 px e paginação acima de 20 itens.
+    - Arquivos: `Prototipo/components/lista.js`, `Prototipo/components/tabela.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 2.3
+    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7_
+  - [ ] 2.8 Modais de confirmação e notificações
+    - Prender o foco no modal, fechar com Esc, usar confirmação nas ações críticas e exibir notificação de pelo menos 5 s, com "desfazer" e pausa ao receber ponteiro ou foco.
+    - Arquivos: `Prototipo/components/modal.js`, `Prototipo/components/notificacao.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 2.10, 2.12
+    - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7_
+  - [ ] 2.9 Componente `acoes` e estado do Card
+    - Renderizar só `acoes_permitidas`, mostrar o estado em texto e apenas feedback no estado terminal, gerar e reutilizar `id_acao` e tratar 409 `CONFLITO_VERSAO` e 422 `VALIDACAO_TEXTO`. No `state.js`, substituir o Card só quando a versão recebida for maior.
+    - Arquivos: `Prototipo/components/acoes.js`, `Prototipo/state.js`
+    - Dono: dev-frontend
+    - Revisão: arquiteto-python, designer-ux-a11y
+    - Depende de: 2.4, 2.8, principal 2.1
+    - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7_
+  - [ ] 2.10 Movimento e animação
+    - Usar durações de 150 a 300 ms, sem laços automáticos nem paralaxe, com `prefers-reduced-motion` e nada que pisque mais de 3 vezes por segundo.
+    - Arquivos: `Prototipo/theme/movimento.css`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 1.2
+    - _Requirements: 18.1, 18.2, 18.3, 18.4_
+  - [ ] 2.11 Funções de formatação pt-BR
+    - Formatar moeda, percentual e data e interpretar números com vírgula decimal, como funções puras.
+    - Arquivos: `Prototipo/lib/formatacao.js`
+    - Dono: dev-frontend
+    - Revisão: qa-testes
+    - Depende de: —
+    - _Requirements: 3.8_
+  - [ ] 2.12 Botao_Pilula
+    - Implementar as variantes primário, secundário, terciário e destrutivo, todos os estados, o carregando com largura mantida, alvos de 44×44 px, foco de 2 px e indicação de link externo.
+    - Arquivos: `Prototipo/components/botao.js`, `Prototipo/components/botao.css`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 1.3
+    - _Requirements: 7.1, 7.2, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9_
+  - [ ] 2.13 Testes de propriedade das funções de formatação com fast-check
+    - Cobrir o round-trip de moeda e número com vírgula e os formatos "R$ 1.234,56", "12,5%" e "dd/mm/aaaa".
+    - Arquivos: `tests/frontend/formatacao.property.test.js`
+    - Dono: qa-testes
+    - Revisão: dev-frontend
+    - Depende de: 2.11
+    - _Requirements: 3.8, 10.8_
+  - [ ] 2.14 Teste de propriedade do componente `acoes`: Property F8
+    - Arquivos: `tests/frontend/acoes.property.test.js`
+    - Dono: qa-testes
+    - Revisão: dev-frontend
+    - Depende de: 2.9
+    - _Requirements: 25.1_
+
+- [ ] 3. Sprint 1: Catálogo, tela Início e aplicação no protótipo
+  - [ ] 3.1 Página de catálogo de componentes com todos os estados
+    - Arquivos: `Prototipo/catalogo.html`, `Prototipo/catalogo.js`
+    - Dono: designer-ux-a11y
+    - Revisão: dev-frontend
+    - Depende de: 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.12
+    - _Requirements: 21.4_
+  - [ ] 3.2 Tela Início
+    - Montar a saudação, até 4 Blocos_Indicador, as Secoes_Agente com prévia, até 3 Destaques_Agente por severidade, o estado vazio "Nada pendente por aqui" e o fundo alternado. Usar dados simulados até a principal 21.3.
+    - Arquivos: `Prototipo/views/inicio.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y, product-owner
+    - Depende de: 2.3, 2.4, principal 6.3
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 15.6_
+  - [ ] 3.3 Aplicar o Tema_Olist e os componentes em todas as telas do protótipo
+    - Garantir no máximo uma ação primária por contexto e os nomes de subagentes só na trilha, no log e no console.
+    - Arquivos: `Prototipo/index.html`, `Prototipo/views/*.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 3.1, principal 6.4
+    - _Requirements: 21.1, 7.3, 22.2_
+
+## Sprints 2 a 6: Componentes de transparência e interações entre agentes
+
+- [ ] 4. Sprints 2 a 6: Chat, trilha, sinais e testes de ciclo de vida
+  - [ ] 4.1 Aparência do Chat_Agente e texto substituído (Sprint 3)
+    - Usar bolhas do seller e do agente, indicador de digitação, anúncio só ao final, chips de sugestão, o mesmo componente de Card e o campo fixo na base. Quando `chat.fim` trouxer `substituido`, trocar pelo texto final e anunciar a troca.
+    - Arquivos: `Prototipo/components/chat.css`, `Prototipo/components/chat.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 2.4, 2.5
+    - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 23.5_
+  - [ ] 4.2 Trilha_Pipeline recolhível (Sprint 3)
+    - Mostrar "ver como foi calculado", a lista ordenada com subagente, tipo, status e motivo, e "texto padrão, sem IA" na etapa degradada.
+    - Arquivos: `Prototipo/components/trilha.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 2.4, principal 10.2
+    - _Requirements: 23.1, 23.2, 23.3, 23.4_
+  - [ ] 4.3 Nota de sinal e interações entre agentes na interface (Sprint 4)
+    - Mostrar a nota com o agente de origem, o motivo de exclusão vindo do Reviews, a identificação só por `cliente_pseudo`, `log_de_jornada` só no Log/Auditoria, a quantidade do grupo de controle e a aba "Análise humana" para o Administrador.
+    - Arquivos: `Prototipo/components/sinais.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y, seguranca-lgpd
+    - Depende de: 2.4, principal 9.2
+    - _Requirements: 24.1, 24.2, 24.4, 24.5, 24.6, 24.7_
+  - [ ] 4.4 Selo de cadastro guiado no Amigão (Sprint 5)
+    - Mostrar o selo "a partir de oportunidade do Olist Plus · Mercado" e os campos reaproveitados.
+    - Arquivos: `Prototipo/components/selo.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 2.5
+    - _Requirements: 24.3_
+  - [ ] 4.5 Testes de propriedade do back-end: Properties F1, F2, F3, F4 e F5 (Sprint 6)
+    - Cobrir trilha completa, ciclo de vida, idempotência, concorrência de versão e revalidação do texto editado sobre o Serviço de Ações e o Montador de Card.
+    - Arquivos: `tests/propriedades/test_ciclo_de_vida.py`
+    - Dono: qa-testes
+    - Revisão: dev-backend
+    - Depende de: principal 10.5, principal 16.3, principal 20.2
+    - _Requirements: 23.1, 23.2, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6_
+  - [ ] 4.6 Teste de propriedade dos sinais sem PII: Property F6 (Sprint 4)
+    - Arquivos: `tests/propriedades/test_sinais_sem_pii.py`
+    - Dono: qa-testes
+    - Revisão: seguranca-lgpd
+    - Depende de: principal 9.2, principal 15.3
+    - _Requirements: 24.4_
+  - [ ] 4.7 Teste de propriedade do streaming validado: Property F7 (Sprint 3)
+    - Arquivos: `tests/propriedades/test_streaming_validado.py`
+    - Dono: qa-testes
+    - Revisão: engenheiro-ia
+    - Depende de: principal 14.3
+    - _Requirements: 23.5_
+  - [ ] 4.8 Teste de integração do cenário integrado com Data_Referencia fixa (Sprint 6)
+    - Arquivos: `tests/integracao/test_cenario_integrado.py`
+    - Dono: qa-testes
+    - Revisão: dev-backend, dev-frontend
+    - Depende de: principal 20.4, 4.3
+    - _Requirements: 24.1, 24.2, 24.3_
+
+## Sprint 7: Acessibilidade, desempenho e consistência
+
+- [ ] 5. Sprint 7: Acessibilidade, desempenho e consistência
+  - [ ] 5.1 Verificação automática com axe em todas as telas e no catálogo
+    - Arquivos: `tests/frontend/a11y.test.js`
+    - Dono: qa-testes
+    - Revisão: designer-ux-a11y
+    - Depende de: 3.3
+    - _Requirements: 20.7_
+  - [ ] 5.2 Roteiro manual de acessibilidade
+    - Cobrir NVDA, teclado, zoom de 200%, espaçamento de texto e contraste em uso. A execução fica com o usuário, porque a validação manual é obrigatória.
+    - Arquivos: `docs/aceite/roteiro-acessibilidade.md`
+    - Dono: designer-ux-a11y
+    - Revisão: qa-testes
+    - Depende de: 3.3
+    - _Requirements: 20.5, 3.10, 2.8, 7.8_
+  - [ ] 5.3 Desempenho
+    - Aplicar `import()` por tela, imagens e ícones vetoriais com dimensões declaradas e carregamento do Amigão em até 100 ms, e medir LCP, CLS e INP em perfil móvel 4G.
+    - Arquivos: `Prototipo/app.js`, `docs/aceite/desempenho.md`
+    - Dono: dev-frontend
+    - Revisão: qa-testes
+    - Depende de: 3.3
+    - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.6, 19.7_
+  - [ ] 5.4 Gráficos com alternativa textual em tabela
+    - Arquivos: `Prototipo/components/grafico.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 2.7
+    - _Requirements: 20.6_
+  - [ ] 5.5 Revisão de identidade e microcopy em todas as telas
+    - Conferir nomes dos agentes, ícones, tom de voz e ausência de nomes de produto e de textos promocionais do site.
+    - Arquivos: `docs/revisoes/identidade-visual.md`
+    - Dono: designer-ux-a11y
+    - Revisão: product-owner
+    - Depende de: 3.3
+    - _Requirements: 14.1, 14.5, 14.7, 15.7, 22.1, 22.2_
+  - [ ] 5.6 GATE: ajustes visuais da validação do protótipo registrados nesta spec
+    - Registrar os pedidos do usuário como alterações a `requirements.md` e `design.md` desta spec antes do Painel final.
+    - Arquivos: `.kiro/specs/olist-frontend-identidade-visual/requirements.md`, `design.md`
+    - Dono: product-owner
+    - Revisão: designer-ux-a11y
+    - Depende de: principal 6.6
+    - _Requirements: 21.5_
+
+## Cobertura
+
+### Requisito → tarefas
+
+| Requisito | Tarefas |
+|---|---|
+| 1 Tokens de design | 1.2 |
+| 2 Paleta e uso por contexto | 1.1, 1.3, 5.2 |
+| 3 Tipografia | 1.4, 2.11, 2.13, 5.2 |
+| 4 Cabeçalho e Barra_Aviso | 2.1 |
+| 5 Barra lateral e navegação | 2.1 |
+| 6 Tela Início | 3.2 |
+| 7 Botões e links | 2.12, 3.3, 5.2 |
+| 8 Cards e Destaque_Agente | 2.4 |
+| 9 Selos e chips | 2.5 |
+| 10 Formulários | 2.6, 2.13 |
+| 11 Listas, tabelas e caixa de entrada | 2.7 |
+| 12 Modais e notificações | 2.8 |
+| 13 Chat_Agente: aparência | 4.1 |
+| 14 Tom de voz e microcopy | 1.5, 5.5 |
+| 15 Ícones, ilustrações e marca | 1.6, 2.2, 3.2, 5.5 |
+| 16 Rodapé institucional | 2.2 |
+| 17 Layout responsivo | 2.3 |
+| 18 Movimento e animação | 2.10 |
+| 19 Desempenho de front-end | 1.4, 5.3 |
+| 20 Acessibilidade visual complementar | 2.1, 5.1, 5.2, 5.4 |
+| 21 Consistência entre protótipo e Painel | 1.2, 3.1, 3.3, 5.6 |
+| 22 Nomes e identidade dos agentes | 1.6, 2.4, 3.3, 5.5 |
+| 23 Trilha do pipeline | 4.1, 4.2, 4.5, 4.7 |
+| 24 Interações entre agentes | 4.3, 4.4, 4.6, 4.8 |
+| 25 Ações e ciclo de vida | 2.9, 2.14, 4.5 |
+
+### Property → tarefa
+
+| Property | Tarefa |
+|---|---|
+| F1 Trilha completa | 4.5 |
+| F2 Ações seguem o ciclo de vida | 4.5 |
+| F3 Idempotência das ações | 4.5 |
+| F4 Concorrência de versão | 4.5 |
+| F5 Texto editado sempre revalidado | 4.5 |
+| F6 Sinais com chave sem PII | 4.6 |
+| F7 Streaming só com frases validadas | 4.7 |
+| F8 Painel não exibe ação fora da lista | 2.14 |
+
+## Decisões em aberto que afetam o backlog
+
+| Decisão | Padrão provisório usado no backlog | Tarefas afetadas |
+|---|---|---|
+| D3 Framework de front-end (spec principal) | JS puro com ES modules | todas as tarefas de `Prototipo/` |
+| Biblioteca de ícones | Proposta na 1.6, a aprovar pelo usuário | 1.6, 2.1, 2.4 |
+| F-D7 Tokens oficiais, fonte Soleil e logotipo | Tokens extraídos do olist.com, Plus Jakarta Sans e nome em texto | 1.2, 1.4, 2.2 |
+| F-D1 a F-D6 | Ver a spec principal | 4.3, 4.5, 4.6 |
+| Hospedagem (FE Req 19) | Medição local em perfil 4G simulado | 5.3 |
