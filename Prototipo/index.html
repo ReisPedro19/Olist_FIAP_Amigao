@@ -1,44 +1,50 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Olist Intelligent Marketplace - Protótipo</title>
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
-<a class="skip" href="#main">Pular para o conteúdo</a>
-<div class="app">
-  <aside class="sidebar" aria-label="Navegação principal">
-    <div class="brand">Olist <span>Intelligent Marketplace</span></div>
-    <nav>
-      <button class="nav-item active" data-view="home">Início</button>
-      <button class="nav-item" data-view="amigao">Amigão</button>
-      <button class="nav-item" data-view="reviews">Reviews + Alertas <span class="count" id="cnt-reviews"></span></button>
-      <button class="nav-item" data-view="plus">Olist Plus</button>
-      <button class="nav-item" data-view="log">Log / Auditoria</button>
-      <button class="nav-item" data-view="config">Configurações</button>
-    </nav>
-    <p class="proto-note">Protótipo navegável. Dados de exemplo. Nenhuma chamada de rede.</p>
-  </aside>
-  <div class="content">
-    <header class="topbar">
-      <label>Seller
-        <select id="seller">
-          <option value="a">Loja Casa &amp; Conforto (SP)</option>
-          <option value="b">Esporte Total (MG)</option>
-          <option value="c">Beleza Brasil (RJ)</option>
-        </select>
-      </label>
-      <label>Data de referência
-        <input type="date" id="refdate" value="2018-08-29">
-      </label>
-      <span class="badge" id="llm-badge" title="LLM ativo"></span>
-      <span class="badge warn" id="sim-badge">Modo simulado</span>
-    </header>
-    <main id="main" tabindex="-1"></main>
-  </div>
-</div>
-<script src="app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Olist Intelligent Marketplace - Protótipo</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Pular para o conteúdo</a>
+    <div class="app">
+      <aside class="sidebar" aria-label="Navegação principal">
+        <div class="brand">Olist <span>Intelligent Marketplace</span></div>
+        <nav>
+          <button class="nav-item active" data-view="home">Início</button>
+          <button class="nav-item" data-view="amigao">Amigão</button>
+          <button class="nav-item" data-view="reviews">
+            Reviews + Alertas <span class="count" id="cnt-reviews"></span>
+          </button>
+          <button class="nav-item" data-view="plus">Olist Plus</button>
+          <button class="nav-item" data-view="log">Log / Auditoria</button>
+          <button class="nav-item" data-view="config">Configurações</button>
+        </nav>
+        <p class="proto-note">
+          Protótipo navegável. Dados de exemplo. Nenhuma chamada de rede.
+        </p>
+      </aside>
+      <div class="content">
+        <header class="topbar">
+          <label
+            >Vendedor
+            <select id="seller">
+              <option value="a">Loja Casa &amp; Conforto (SP)</option>
+              <option value="b">Esporte Total (MG)</option>
+              <option value="c">Beleza Brasil (RJ)</option>
+            </select>
+          </label>
+          <label
+            >Data de referência
+            <input type="date" id="refdate" value="2018-08-29" />
+          </label>
+          <span class="badge" id="llm-badge" title="LLM ativo"></span>
+          <span class="badge warn" id="sim-badge">Modo simulado</span>
+        </header>
+        <main id="main" tabindex="-1"></main>
+      </div>
+    </div>
+    <script src="app.js"></script>
+  </body>
 </html>
