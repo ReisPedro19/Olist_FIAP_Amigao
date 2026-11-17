@@ -115,7 +115,7 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: 3.1
     - _Requirements: 36.6_
-  - [ ] 3.5 Infraestrutura de testes comum
+  - [x] 3.5 Infraestrutura de testes comum
     - Criar o bloqueio de sockets, o relógio injetado, um banco DuckDB pequeno de fixture e os geradores base (datas, UFs, textos com PII).
     - Arquivos: `tests/conftest.py`, `tests/geradores/*.py`, `tests/fixtures/`
     - Dono: qa-testes
