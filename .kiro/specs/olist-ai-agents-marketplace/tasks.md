@@ -14,7 +14,7 @@ Legenda:
 ## Sprint 0: Fundação
 
 - [ ] 1. Sprint 0: Decisões de arquitetura e gate de início
-  - [ ] 1.1 ADR-001: stack do back-end (D1)
+  - [x] 1.1 ADR-001: stack do back-end (D1)
     - Comparar Python (FastAPI, DuckDB, Hypothesis) e TypeScript (Node, fast-check) em corretude, simplicidade, ecossistema de dados e custo, e recomendar uma opção.
     - Arquivos: `docs/adr/001-stack-backend.md`
     - Dono: arquiteto-python
