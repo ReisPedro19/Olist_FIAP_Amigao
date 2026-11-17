@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ReisPedro19/Olist_FIAP_Amigao/main/contratos/configuracao/configuracao_global.json",
+  "title": "Configuracao_Global",
+  "description": "Arquivo config/global.yaml. Traz o valor padrão de todos os campos obrigatórios da Configuracao_Agente (Req 29.1). A herança segue Configuracao_Global, agente, Subagente (Req 29.2, 29.3). Os valores numéricos de exemplo dependem de calibração (D8).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["versao_esquema", "habilitado", "idioma", "llm", "prompt", "limites", "guardrails"],
+  "properties": {
+    "versao_esquema": {
+      "description": "Versão do esquema do arquivo.",
+      "const": 1
+    },
+    "habilitado": {
+      "description": "Padrão de habilitação dos agentes. Agente desabilitado deixa de receber eventos (Req 29.7).",
+      "type": "boolean"
+    },
+    "idioma": { "$ref": "comum.json#/$defs/idioma" },
+    "llm": {
+      "description": "Padrões de LLM. Obrigatórios: perfil, temperatura, max_tokens, timeout_ms e retentativas (Req 28.3).",
+      "$ref": "comum.json#/$defs/llm",
+      "required": ["perfil", "temperatura", "max_tokens", "timeout_ms", "retentativas"]
+    },
+    "prompt": {
+      "description": "Prompt padrão, com versão (Req 28.3).",
+      "$ref": "comum.json#/$defs/prompt",
+      "required": ["id", "versao"]
+    },
+    "limites": {
+      "description": "Limites padrão (Req 28.4).",
+      "$ref": "comum.json#/$defs/limites",
+      "required": ["amostra_minima", "max_frases"]
+    },
+    "guardrails": {
+      "description": "Flags de guardrails padrão (Req 28.3).",
+      "$ref": "comum.json#/$defs/guardrails",
+      "required": ["pii", "termos_proibidos", "emojis", "limite_frases"]
+    },
+    "orcamento_llm": { "$ref": "comum.json#/$defs/orcamento_llm" },
+    "max_contexto_tokens": { "$ref": "comum.json#/$defs/max_contexto_tokens" }
+  },
+  "examples": [
+    {
+      "versao_esquema": 1,
+      "habilitado": true,
+      "idioma": "pt-BR",
+      "llm": {
+        "perfil": "simulado-padrao",
+        "fallback": ["openai-gpt", "ollama-local"],
+        "temperatura": 0.2,
+        "max_tokens": 400,
+        "timeout_ms": 1500,
+        "timeout_total_ms": 2000,
+        "retentativas": 1,
+        "classificacao_dado": "normal"
+      },
+      "prompt": { "id": "padrao", "versao": 1 },
+      "limites": { "amostra_minima": 30, "max_frases": 3 },
+      "guardrails": { "pii": true, "termos_proibidos": true, "emojis": false, "limite_frases": true },
+      "orcamento_llm": { "unidade": "tokens", "limite": 200000, "periodo": "mensal", "alerta_pct": 80 },
+      "max_contexto_tokens": 1500
+    }
+  ]
+}
