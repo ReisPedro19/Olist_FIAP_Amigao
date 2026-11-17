@@ -1,0 +1,6 @@
+# Perfis_LLM (Req 28.2, 32.1). Guarda só o nome do segredo (segredo_ref), nunca o valor.
+# Dono: engenheiro-ia. Perfis de provedores reais entram por tarefa própria.
+perfis:
+  - id: simulado-padrao
+    provedor: simulado
+    local: true

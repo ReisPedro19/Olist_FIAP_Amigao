@@ -1,0 +1,8 @@
+# Configuracao_Global (Req 28.2, 29.1). Conteúdo provisório do esqueleto.
+# Donos: dev-backend (esquema e serviço) e engenheiro-ia (campos de llm e guardrails).
+# Os valores completos seguem o exemplo do design, seção "Data Models".
+versao_esquema: 1
+habilitado: true
+idioma: pt-BR
+llm:
+  perfil: simulado-padrao
