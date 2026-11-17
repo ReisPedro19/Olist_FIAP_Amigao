@@ -88,7 +88,7 @@ Legenda:
     - _Requirements: 46.1, 46.2, 46.3, 46.9, 46.10, 46.11_
 
 - [ ] 3. Sprint 0: Esqueleto do repositório e ferramentas
-  - [ ] 3.1 `pyproject.toml` com uv, ruff, mypy, pytest e Hypothesis
+  - [x] 3.1 `pyproject.toml` com uv, ruff, mypy, pytest e Hypothesis
     - Configurar Python 3.11+, os grupos `dev` e `test`, os markers `dataset` e `integracao` e o profile Hypothesis `ci` com `max_examples` de pelo menos 100.
     - Arquivos: `pyproject.toml`, `uv.lock`
     - Dono: devops
