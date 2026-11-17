@@ -1,0 +1,109 @@
+name: CI
+
+# Req 36.6: a suíte rápida roda em Modo_Simulado, sem credenciais e sem rede.
+# Nenhum job usa secrets. As actions estão fixadas por SHA de commit (tag entre comentários).
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      dataset:
+        description: "Rodar também os testes -m dataset (lentos; exigem os CSVs em data_dir)"
+        type: boolean
+        default: false
+      data_dir:
+        description: "Diretório dos CSVs do Olist no runner (vira OLIST_DATA_DIR)"
+        type: string
+        default: Database_Olist
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_PYTHON: "3.12"
+  UV_FROZEN: "1"
+  HYPOTHESIS_PROFILE: ci
+
+jobs:
+  rapido:
+    name: Lint, tipos e testes rápidos
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configurar uv (com cache)
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências (uv.lock congelado)
+        run: uv sync --frozen
+
+      - name: Ruff (lint)
+        run: uv run ruff check .
+
+      - name: Ruff (formato)
+        run: uv run ruff format --check .
+
+      - name: Mypy
+        run: uv run mypy
+
+      # Exclui só `dataset` (lento, precisa dos CSVs). `integracao` não usa rede
+      # nem credenciais e fica na suíte rápida.
+      - name: Pytest (suíte rápida em Modo_Simulado)
+        run: uv run pytest -m "not dataset"
+
+  dataset:
+    name: Testes de dataset (manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.dataset
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OLIST_DATA_DIR: ${{ inputs.data_dir }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Os CSVs não são versionados, então o job não os baixa. Ele usa o diretório
+      # informado em `data_dir` (padrão Database_Olist/ no checkout) e falha com
+      # mensagem clara se não houver CSVs. Para rodar, o dado precisa estar no
+      # repositório ou ser provido por um runner próprio. Nenhum segredo é usado.
+      - name: Verificar os CSVs em OLIST_DATA_DIR
+        shell: bash
+        run: |
+          if ! compgen -G "${OLIST_DATA_DIR}/*.csv" > /dev/null; then
+            echo "::error title=Dados ausentes::Nenhum CSV em '${OLIST_DATA_DIR}'. Os CSVs do Olist não são versionados neste job. Informe data_dir com um diretório que já contenha os CSVs no runner."
+            exit 1
+          fi
+
+      - name: Configurar uv (com cache)
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências (uv.lock congelado)
+        run: uv sync --frozen
+
+      - name: Pytest (-m dataset)
+        shell: bash
+        run: |
+          # O pytest sai com 5 quando nenhum teste é coletado. Ainda não há testes
+          # `dataset`; tratamos isso como aviso e mantemos qualquer outra falha.
+          status=0
+          uv run pytest -m dataset || status=$?
+          if [ "$status" -eq 5 ]; then
+            echo "::warning title=Sem testes dataset::Nenhum teste marcado com 'dataset' foi coletado."
+            exit 0
+          fi
+          exit "$status"
