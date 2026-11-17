@@ -1,0 +1,17 @@
+{
+  "p25": 70.0,
+  "p50": 89.9,
+  "p75": 120.0,
+  "n": 340,
+  "percentil_preco": 48.5,
+  "posicao": "dentro_da_faixa",
+  "dados_insuficientes": true,
+  "motivo": "n_baixo",
+  "preco_alvo": "89.90",
+  "motivo_preco_alvo": null,
+  "base_preco_alvo": {
+    "n": 340,
+    "data_referencia": "2018-08-20"
+  },
+  "data_referencia": "2018-08-20"
+}

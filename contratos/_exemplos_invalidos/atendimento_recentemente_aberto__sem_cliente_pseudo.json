@@ -1,0 +1,12 @@
+{
+  "tipo": "atendimento_recentemente_aberto",
+  "origem": "reviews_alertas",
+  "destino": "reativacao",
+  "payload": {
+    "motivo": "termo_critico",
+    "caso_id": "caso-0001"
+  },
+  "data_referencia": "2018-08-20",
+  "versao_config": 12,
+  "correlacao": "c-7f3a"
+}

@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/sinais/atendimento_recentemente_aberto.json",
+  "title": "Sinal atendimento_recentemente_aberto",
+  "description": "Emitido pelo Reviews_Alertas ao escalar um caso; a Reativação exclui o cliente e bloqueia cupom (Req 20.4 e 20.5). O bloqueio de contato também vem de `v_politica_contato` (R-20). Identifica cliente só por `cliente_pseudo` (R-09). Sem campos de PII.",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "const": "atendimento_recentemente_aberto",
+      "description": "Tipo do sinal."
+    },
+    "origem": {
+      "const": "reviews_alertas",
+      "description": "Origem fixa: Reviews_Alertas."
+    },
+    "destino": {
+      "type": "string",
+      "description": "Destino do sinal (componente ou agente receptor)."
+    },
+    "payload": {
+      "$ref": "#/$defs/payload"
+    },
+    "data_referencia": {
+      "$ref": "../comum.json#/$defs/data_referencia"
+    },
+    "versao_config": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Versao_Configuracao vigente na emissão."
+    },
+    "correlacao": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "description": "Correlação da execução que emitiu o sinal."
+    }
+  },
+  "required": [
+    "tipo",
+    "origem",
+    "destino",
+    "payload",
+    "data_referencia",
+    "versao_config",
+    "correlacao"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "payload": {
+      "type": "object",
+      "properties": {
+        "cliente_pseudo": {
+          "$ref": "../comum.json#/$defs/cliente_pseudo"
+        },
+        "motivo": {
+          "enum": [
+            "risco_alto",
+            "termo_critico",
+            "tom_severo",
+            "atendimento_aberto",
+            "duvida"
+          ],
+          "description": "Motivo do escalonamento."
+        },
+        "caso_id": {
+          "$ref": "../comum.json#/$defs/identificador"
+        }
+      },
+      "required": [
+        "cliente_pseudo",
+        "motivo",
+        "caso_id"
+      ],
+      "additionalProperties": false,
+      "description": "Payload do sinal atendimento_recentemente_aberto."
+    }
+  },
+  "examples": [
+    {
+      "tipo": "atendimento_recentemente_aberto",
+      "origem": "reviews_alertas",
+      "destino": "reativacao",
+      "payload": {
+        "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+        "motivo": "termo_critico",
+        "caso_id": "caso-0001"
+      },
+      "data_referencia": "2018-08-20",
+      "versao_config": 12,
+      "correlacao": "c-7f3a"
+    }
+  ]
+}

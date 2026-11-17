@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/comum.json",
+  "title": "Definições comuns dos contratos",
+  "description": "Tipos reutilizados pelos esquemas de envelope, subagentes e sinais. Não é um contrato por si só: os demais esquemas apontam para `$defs` daqui.",
+  "$defs": {
+    "data_referencia": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Data_Referencia no formato AAAA-MM-DD. Nenhum cálculo temporal usa a data atual."
+    },
+    "uf": {
+      "enum": [
+        "AC",
+        "AL",
+        "AP",
+        "AM",
+        "BA",
+        "CE",
+        "DF",
+        "ES",
+        "GO",
+        "MA",
+        "MT",
+        "MS",
+        "MG",
+        "PA",
+        "PB",
+        "PR",
+        "PE",
+        "PI",
+        "RJ",
+        "RN",
+        "RS",
+        "RO",
+        "RR",
+        "SC",
+        "SP",
+        "SE",
+        "TO"
+      ],
+      "description": "Sigla de uma das 27 UFs, em caixa alta."
+    },
+    "nivel": {
+      "enum": [
+        "baixa",
+        "media",
+        "alta"
+      ],
+      "description": "Nível em três graus: baixa, media ou alta."
+    },
+    "cliente_pseudo": {
+      "type": "string",
+      "pattern": "^[0-9a-f]+$",
+      "description": "Hash hexadecimal determinístico do customer_unique_id. Única chave de cliente permitida em sinais e saídas (R-09). Nunca PII."
+    },
+    "decimal_brl": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d{2}$",
+      "description": "Valor monetário em BRL como texto com duas casas decimais, sem separador de milhar (ex.: \"89.90\")."
+    },
+    "agente": {
+      "enum": [
+        "amigao",
+        "reviews_alertas",
+        "mercado",
+        "reativacao"
+      ],
+      "description": "Identificador do agente."
+    },
+    "identificador": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identificador textual não vazio."
+    },
+    "contagem": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Contagem inteira não negativa."
+    }
+  }
+}

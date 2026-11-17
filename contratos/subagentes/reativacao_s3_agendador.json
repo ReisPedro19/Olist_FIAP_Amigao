@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reativacao_s3_agendador.json",
+  "title": "Reativação S3 Agendador: saída",
+  "description": "Saída do Agendador (Subagente_Regra, Req 18.5, 18.12, 18.14 a 18.16; esquema da R-11). Janela fechada ou bloqueada grava `proximo_disparo` e não prepara mensagem.",
+  "type": "object",
+  "properties": {
+    "cliente_pseudo": {
+      "$ref": "../comum.json#/$defs/cliente_pseudo"
+    },
+    "janela_aberta": {
+      "type": "boolean",
+      "description": "Verdadeiro quando a janela vigente está aberta."
+    },
+    "proximo_disparo": {
+      "oneOf": [
+        {
+          "$ref": "../comum.json#/$defs/data_referencia"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Data de abertura da próxima janela, quando houver agendamento."
+    },
+    "bloqueado_ate": {
+      "oneOf": [
+        {
+          "$ref": "../comum.json#/$defs/data_referencia"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Data até a qual o contato está bloqueado."
+    },
+    "motivo": {
+      "enum": [
+        "janela_fechada",
+        "reclamacao_em_aberto",
+        "ja_enviado_no_mes",
+        null
+      ],
+      "description": "Motivo de não preparar mensagem. Nulo quando segue."
+    }
+  },
+  "required": [
+    "cliente_pseudo",
+    "janela_aberta",
+    "proximo_disparo",
+    "bloqueado_ate",
+    "motivo"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "motivo": {
+            "const": "janela_fechada"
+          }
+        },
+        "required": [
+          "motivo"
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "properties": {
+              "janela_aberta": {
+                "const": false
+              }
+            },
+            "required": [
+              "janela_aberta"
+            ]
+          },
+          {
+            "properties": {
+              "proximo_disparo": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+      "janela_aberta": true,
+      "proximo_disparo": null,
+      "bloqueado_ate": null,
+      "motivo": null
+    },
+    {
+      "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+      "janela_aberta": false,
+      "proximo_disparo": "2018-09-02",
+      "bloqueado_ate": null,
+      "motivo": "janela_fechada"
+    }
+  ]
+}

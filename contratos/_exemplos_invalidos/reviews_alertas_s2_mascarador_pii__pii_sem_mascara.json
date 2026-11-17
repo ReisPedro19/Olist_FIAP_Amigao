@@ -1,0 +1,16 @@
+{
+  "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+  "texto": "Meu pedido ainda não chegou e ninguém responde.",
+  "pedido": {
+    "order_id": "e481f51cbdc54678b7cc49136f2d6af7",
+    "order_status": "shipped",
+    "customer_id": "<mascarado>",
+    "customer_city": "Sao Paulo"
+  },
+  "historico": {
+    "n_pedidos": 2,
+    "n_reclamacoes": 0
+  },
+  "canal_preferido": "chat",
+  "tem_reclamacao_anterior": false
+}

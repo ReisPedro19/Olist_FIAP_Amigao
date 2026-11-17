@@ -1,0 +1,10 @@
+{
+  "candidatos_avaliados": 120,
+  "atingiram_piso": 14,
+  "oportunidades": [],
+  "motivo_vazio": null,
+  "parametros_vies": {
+    "corte_por_categoria": 2,
+    "exposicao_minima": 1
+  }
+}

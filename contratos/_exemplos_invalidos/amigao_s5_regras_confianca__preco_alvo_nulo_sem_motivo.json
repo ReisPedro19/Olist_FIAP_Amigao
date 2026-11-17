@@ -1,0 +1,16 @@
+{
+  "n_min": 210,
+  "confianca_agente": "alta",
+  "dados_insuficientes": false,
+  "limites_ativos": {
+    "fora_faixa": false,
+    "sinal_pesa": true
+  },
+  "motivos": [],
+  "preco_alvo": null,
+  "motivo_preco_alvo": null,
+  "base_preco_alvo": {
+    "n": 340,
+    "data_referencia": "2018-08-20"
+  }
+}
