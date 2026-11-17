@@ -49,7 +49,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 1.1, 1.2, 1.3, 1.4
     - _Requirements: 24.7_
-  - [ ] 1.6 Atualizar o design principal com R-01 a R-22, o Esquema_Card 1.1 e a coluna "camada"
+  - [x] 1.6 Atualizar o design principal com R-01 a R-22, o Esquema_Card 1.1 e a coluna "camada"
     - Incorporar os ajustes do design de front-end, adicionar a coluna "camada" na Matriz de rastreabilidade e incluir os critérios novos (1.8 a 1.11, 2.9, 2.10 etc.). Mostrar o diff ao usuário antes de gravar.
     - Arquivos: `.kiro/specs/olist-ai-agents-marketplace/design.md`
     - Dono: product-owner
