@@ -21,7 +21,7 @@ Legenda:
     - Revisão: dev-backend, engenheiro-dados, engenheiro-ia
     - Depende de: —
     - _Requirements: 24.2, 24.3, 24.7_
-  - [ ] 1.2 ADR-002: framework de front-end (D3) e biblioteca de ícones
+  - [x] 1.2 ADR-002: framework de front-end (D3) e biblioteca de ícones
     - Comparar JS puro modular, React, Vue e Streamlit frente a FE Req 19 (desempenho), Req 45.9 (troca do `api.js`) e ao protótipo existente.
     - Arquivos: `docs/adr/002-frontend.md`
     - Dono: arquiteto-python
