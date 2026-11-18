@@ -95,7 +95,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 1.5
     - _Requirements: 36.6_
-  - [ ] 3.2 `.gitignore`, `.env.example`, `README.md` e pasta `config/`
+  - [x] 3.2 `.gitignore`, `.env.example`, `README.md` e pasta `config/`
     - Criar o esqueleto de `config/` (global, agentes, perfis_llm, sinteticos) e configurar o caminho dos CSVs por `OLIST_DATA_DIR`, sem versionar dados nem segredos.
     - Arquivos: `.gitignore`, `.env.example`, `README.md`, `config/`
     - Dono: devops
