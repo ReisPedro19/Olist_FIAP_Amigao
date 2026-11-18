@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/envelope.json",
+  "title": "Envelope de execução",
+  "description": "Criado pelo Orquestrador no início de cada execução de pipeline. Fixa a Versao_Configuracao e a Data_Referencia para todas as etapas (Req 30.7). O payload do evento não faz parte do envelope.",
+  "type": "object",
+  "properties": {
+    "correlacao": {
+      "$ref": "comum.json#/$defs/identificador",
+      "description": "Identificador de correlação que liga log, Card, trilha e sinais da execução."
+    },
+    "evento": {
+      "enum": [
+        "cadastro_aberto",
+        "cadastro_editado",
+        "prazo_vencido",
+        "avaliacao_registrada",
+        "mensagem_recebida",
+        "consulta_chat_assinante",
+        "base_atualizada",
+        "relatorio_semanal",
+        "pedido_entregue",
+        "agendador_diario"
+      ],
+      "description": "Evento que disparou a execução, conforme a tabela de roteamento do Orquestrador."
+    },
+    "agente": {
+      "$ref": "comum.json#/$defs/agente",
+      "description": "Agente que processa o evento."
+    },
+    "seller_id": {
+      "$ref": "comum.json#/$defs/identificador",
+      "description": "Seller dono da execução."
+    },
+    "data_referencia": {
+      "$ref": "comum.json#/$defs/data_referencia"
+    },
+    "versao_config": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Versao_Configuracao fixada no início da execução."
+    },
+    "modo_simulado": {
+      "type": "boolean",
+      "description": "Verdadeiro quando o Gateway_LLM opera em Modo_Simulado."
+    },
+    "iniciado_em": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Instante de início, em ISO 8601 com fuso."
+    }
+  },
+  "required": [
+    "correlacao",
+    "evento",
+    "agente",
+    "seller_id",
+    "data_referencia",
+    "versao_config",
+    "modo_simulado",
+    "iniciado_em"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "correlacao": "c-7f3a",
+      "evento": "cadastro_editado",
+      "agente": "amigao",
+      "seller_id": "seller_001",
+      "data_referencia": "2018-08-20",
+      "versao_config": 12,
+      "modo_simulado": true,
+      "iniciado_em": "2018-08-20T12:00:00+00:00"
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/amigao_s6_explicador_amigao.json",
+  "title": "Amigão S6 Explicador_Amigao: saída",
+  "description": "Saída do Explicador_Amigao (Subagente_IA, Req 8). Passa pelo guardrail numérico: o único valor monetário aceito em `frases` e `bullets` é o `preco_alvo` recebido. Saída rejeitada segue para a Cadeia_Fallback ou o Texto_Padrao.",
+  "type": "object",
+  "properties": {
+    "frases": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Frase em pt-BR, sem emojis."
+      },
+      "description": "Até 3 frases.",
+      "maxItems": 3
+    },
+    "bullets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Bullet de recomendação."
+      },
+      "description": "De 1 a 3 bullets.",
+      "minItems": 1,
+      "maxItems": 3
+    },
+    "card_resumo": {
+      "type": "object",
+      "properties": {
+        "preco_alvo": {
+          "type": "string",
+          "description": "Preco_Alvo como texto."
+        },
+        "faixa": {
+          "type": "string",
+          "description": "Faixa p25 a p75 como texto."
+        },
+        "frete": {
+          "type": "string",
+          "description": "Frete como texto."
+        },
+        "risco": {
+          "type": "string",
+          "description": "Risco como texto."
+        },
+        "confianca": {
+          "type": "string",
+          "description": "Confiança como texto."
+        }
+      },
+      "required": [
+        "preco_alvo",
+        "faixa",
+        "frete",
+        "risco",
+        "confianca"
+      ],
+      "additionalProperties": false,
+      "description": "Resumo do Card. Cada número deve ser igual ao campo correspondente das saídas de S2 a S5."
+    }
+  },
+  "required": [
+    "frases",
+    "bullets",
+    "card_resumo"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "frases": [
+        "O preço pretendido está dentro da faixa dos últimos 90 dias."
+      ],
+      "bullets": [
+        "Preço sugerido: R$ 89,90."
+      ],
+      "card_resumo": {
+        "preco_alvo": "R$ 89,90",
+        "faixa": "R$ 70,00 a R$ 120,00",
+        "frete": "R$ 18,40",
+        "risco": "média",
+        "confianca": "alta"
+      }
+    }
+  ]
+}

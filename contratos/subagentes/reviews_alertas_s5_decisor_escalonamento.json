@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reviews_alertas_s5_decisor_escalonamento.json",
+  "title": "Reviews + Alertas S5 Decisor_Escalonamento: saída",
+  "description": "Saída do Decisor_Escalonamento (Subagente_Regra, Req 13). Em caso de dúvida, escala (Req 13.9). O campo se chama `motivo`, igual ao Card (Req 13.5, 41.12).",
+  "type": "object",
+  "properties": {
+    "escalar": {
+      "type": "boolean",
+      "description": "Verdadeiro quando o caso vai ao atendimento humano."
+    },
+    "motivo": {
+      "enum": [
+        "risco_alto",
+        "termo_critico",
+        "tom_severo",
+        "atendimento_aberto",
+        "duvida",
+        null
+      ],
+      "description": "Motivo do escalonamento. Nulo quando não escala."
+    },
+    "encaminhar_juridico": {
+      "type": "boolean",
+      "description": "Verdadeiro para reclamação grave escalada (Req 13.10)."
+    }
+  },
+  "required": [
+    "escalar",
+    "motivo",
+    "encaminhar_juridico"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "escalar": {
+            "const": true
+          }
+        },
+        "required": [
+          "escalar"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo": {
+            "not": {
+              "type": "null"
+            }
+          }
+        },
+        "required": [
+          "motivo"
+        ]
+      },
+      "else": {
+        "properties": {
+          "motivo": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "motivo"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "encaminhar_juridico": {
+            "const": true
+          }
+        },
+        "required": [
+          "encaminhar_juridico"
+        ]
+      },
+      "then": {
+        "properties": {
+          "escalar": {
+            "const": true
+          }
+        },
+        "required": [
+          "escalar"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "escalar": true,
+      "motivo": "termo_critico",
+      "encaminhar_juridico": true
+    },
+    {
+      "escalar": false,
+      "motivo": null,
+      "encaminhar_juridico": false
+    }
+  ]
+}

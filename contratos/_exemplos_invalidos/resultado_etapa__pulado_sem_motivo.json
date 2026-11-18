@@ -1,0 +1,9 @@
+{
+  "etapa": "S3",
+  "subagente": "classificador",
+  "tipo": "ia",
+  "status": "pulado",
+  "duracao_ms": 0,
+  "motivo": null,
+  "saida": {}
+}

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reviews_alertas_s7_validador_review.json",
+  "title": "Reviews + Alertas S7 Validador_Review: saída",
+  "description": "Saída do Validador_Review (Subagente_Regra, Req 14.7 a 14.11). Também revalida toda edição do seller (R-13). Descarte exige ao menos um check.",
+  "type": "object",
+  "properties": {
+    "aprovado": {
+      "type": "boolean",
+      "description": "Falso quando o card é descartado."
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "vazamento_pii",
+          "card_ilegivel",
+          "limite_frases",
+          "termo_proibido"
+        ],
+        "description": "Check que disparou."
+      },
+      "description": "Checks que dispararam.",
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "aprovado",
+    "checks"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "aprovado": {
+            "const": false
+          }
+        },
+        "required": [
+          "aprovado"
+        ]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "aprovado": true,
+      "checks": []
+    },
+    {
+      "aprovado": false,
+      "checks": [
+        "card_ilegivel"
+      ]
+    }
+  ]
+}

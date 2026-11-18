@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/comum.json",
+  "title": "Definições comuns dos contratos",
+  "description": "Tipos reutilizados pelos esquemas de envelope, subagentes e sinais. Não é um contrato por si só: os demais esquemas apontam para `$defs` daqui.",
+  "$defs": {
+    "data_referencia": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Data_Referencia no formato AAAA-MM-DD. Nenhum cálculo temporal usa a data atual."
+    },
+    "uf": {
+      "enum": [
+        "AC",
+        "AL",
+        "AP",
+        "AM",
+        "BA",
+        "CE",
+        "DF",
+        "ES",
+        "GO",
+        "MA",
+        "MT",
+        "MS",
+        "MG",
+        "PA",
+        "PB",
+        "PR",
+        "PE",
+        "PI",
+        "RJ",
+        "RN",
+        "RS",
+        "RO",
+        "RR",
+        "SC",
+        "SP",
+        "SE",
+        "TO"
+      ],
+      "description": "Sigla de uma das 27 UFs, em caixa alta."
+    },
+    "nivel": {
+      "enum": [
+        "baixa",
+        "media",
+        "alta"
+      ],
+      "description": "Nível em três graus: baixa, media ou alta."
+    },
+    "cliente_pseudo": {
+      "type": "string",
+      "pattern": "^cp1_[0-9a-f]{32}$",
+      "description": "Pseudônimo do cliente: prefixo `cp1_` seguido de 32 caracteres hexadecimais minúsculos (128 bits), obtidos por HMAC-SHA256 do customer_unique_id com a chave PSEUDONIMO_CHAVE, truncado em 128 bits. O prefixo versiona o esquema de pseudonimização. Única chave de cliente permitida em sinais e saídas (R-09). Nunca PII. Um customer_unique_id bruto de 32 hexadecimais não casa (Req 11.2, 11.10; Property 3)."
+    },
+    "decimal_brl": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d{2}$",
+      "description": "Valor monetário em BRL como texto com duas casas decimais, sem separador de milhar (ex.: \"89.90\")."
+    },
+    "agente": {
+      "enum": [
+        "amigao",
+        "reviews_alertas",
+        "mercado",
+        "reativacao"
+      ],
+      "description": "Identificador do agente."
+    },
+    "identificador": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identificador textual não vazio."
+    },
+    "contagem": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Contagem inteira não negativa."
+    },
+    "classificacao": {
+      "type": "object",
+      "description": "Classificação de um caso do Reviews + Alertas. Uma definição única, usada pelo S3 (origem `ia`) e pelo S4, que também recebe a classificação por regra do modo proativo (origem `regra_proativa`, Req 12.1 a 12.3, R-05). Unidades: `confianca_clf` é proporção de 0 a 1.",
+      "properties": {
+        "motivo": {
+          "enum": [
+            "atraso",
+            "embalagem",
+            "produto",
+            "frete",
+            "atendimento",
+            "outros"
+          ],
+          "description": "Motivo da avaliação ou mensagem."
+        },
+        "sentimento": {
+          "enum": [
+            "positivo",
+            "neutro",
+            "negativo"
+          ],
+          "description": "Sentimento do cliente."
+        },
+        "severidade": {
+          "enum": [
+            "leve",
+            "baixa",
+            "media",
+            "alta"
+          ],
+          "description": "Severidade em quatro graus. `leve` só vem da regra do modo proativo (Detector_Atraso). A origem `ia` usa `baixa`, `media` ou `alta`."
+        },
+        "confianca_clf": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Confiança da classificação, proporção de 0,0 a 1,0. Vale 1,0 quando a origem é `regra_proativa`."
+        },
+        "contraditorio": {
+          "type": "boolean",
+          "description": "Verdadeiro quando o texto é contraditório. Sempre falso na origem `regra_proativa`."
+        },
+        "observacao_curta": {
+          "type": "string",
+          "description": "Observação de uma frase. Registra a nota quando o texto é contraditório. Pode ser vazia na origem `regra_proativa`."
+        },
+        "origem": {
+          "enum": [
+            "regra_proativa",
+            "ia"
+          ],
+          "description": "Quem classificou: `regra_proativa` (modo proativo, sem texto do cliente) ou `ia` (Classificador)."
+        }
+      },
+      "required": [
+        "motivo",
+        "sentimento",
+        "severidade",
+        "confianca_clf",
+        "contraditorio",
+        "observacao_curta",
+        "origem"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "origem": {
+                "const": "ia"
+              }
+            },
+            "required": [
+              "origem"
+            ]
+          },
+          "then": {
+            "properties": {
+              "severidade": {
+                "enum": [
+                  "baixa",
+                  "media",
+                  "alta"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "origem": {
+                "const": "regra_proativa"
+              }
+            },
+            "required": [
+              "origem"
+            ]
+          },
+          "then": {
+            "properties": {
+              "confianca_clf": {
+                "const": 1
+              },
+              "contraditorio": {
+                "const": false
+              }
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "motivo": "atraso",
+          "sentimento": "negativo",
+          "severidade": "media",
+          "confianca_clf": 0.82,
+          "contraditorio": false,
+          "observacao_curta": "Cliente reclama de entrega fora do prazo.",
+          "origem": "ia"
+        },
+        {
+          "motivo": "atraso",
+          "sentimento": "neutro",
+          "severidade": "leve",
+          "confianca_clf": 1,
+          "contraditorio": false,
+          "observacao_curta": "",
+          "origem": "regra_proativa"
+        }
+      ]
+    }
+  }
+}

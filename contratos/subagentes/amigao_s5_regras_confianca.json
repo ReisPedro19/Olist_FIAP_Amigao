@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/amigao_s5_regras_confianca.json",
+  "title": "Amigão S5 Regras_Confianca: saída",
+  "description": "Saída das Regras_Confianca (Subagente_Regra, Req 7). Não rebaixa a classe de risco (Req 7.7). Os limiares vivem na Configuracao_Agente.",
+  "type": "object",
+  "properties": {
+    "n_min": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Menor n entre S2, S3 e S4 (S4 usa `agregado.n`)."
+    },
+    "confianca_agente": {
+      "$ref": "../comum.json#/$defs/nivel",
+      "description": "Confiança consolidada do agente."
+    },
+    "dados_insuficientes": {
+      "type": "boolean",
+      "description": "Verdadeiro se S2, S3 ou S4 indicam dados insuficientes."
+    },
+    "limites_ativos": {
+      "type": "object",
+      "properties": {
+        "fora_faixa": {
+          "type": "boolean",
+          "description": "Posição diferente de dentro_da_faixa."
+        },
+        "sinal_pesa": {
+          "type": "boolean",
+          "description": "Sinal de S3."
+        }
+      },
+      "required": [
+        "fora_faixa",
+        "sinal_pesa"
+      ],
+      "additionalProperties": false,
+      "description": "Limites ativos que condicionam o texto do Explicador."
+    },
+    "motivos": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Motivo curto."
+      },
+      "description": "Motivos de confiança baixa, curtos, no máximo 3. Quando há mais, o risco alto entra primeiro (Req 7.6, 7.7).",
+      "maxItems": 3
+    },
+    "preco_alvo": {
+      "oneOf": [
+        {
+          "$ref": "../comum.json#/$defs/decimal_brl"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Preco_Alvo repassado de S2."
+    },
+    "motivo_preco_alvo": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Motivo de `preco_alvo` nulo, repassado de S2."
+    },
+    "base_preco_alvo": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Tamanho da amostra usada no Preco_Alvo."
+        },
+        "data_referencia": {
+          "$ref": "../comum.json#/$defs/data_referencia"
+        }
+      },
+      "required": [
+        "n",
+        "data_referencia"
+      ],
+      "additionalProperties": false,
+      "description": "Base do Preco_Alvo: n e Data_Referencia da janela de 90 dias."
+    }
+  },
+  "required": [
+    "n_min",
+    "confianca_agente",
+    "dados_insuficientes",
+    "limites_ativos",
+    "motivos",
+    "preco_alvo",
+    "motivo_preco_alvo",
+    "base_preco_alvo"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "preco_alvo": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "preco_alvo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo_preco_alvo": {
+            "not": {
+              "type": "null"
+            }
+          }
+        },
+        "required": [
+          "motivo_preco_alvo"
+        ]
+      },
+      "else": {
+        "properties": {
+          "motivo_preco_alvo": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "motivo_preco_alvo"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "n_min": 210,
+      "confianca_agente": "alta",
+      "dados_insuficientes": false,
+      "limites_ativos": {
+        "fora_faixa": false,
+        "sinal_pesa": true
+      },
+      "motivos": [],
+      "preco_alvo": "89.90",
+      "motivo_preco_alvo": null,
+      "base_preco_alvo": {
+        "n": 340,
+        "data_referencia": "2018-08-20"
+      }
+    }
+  ]
+}

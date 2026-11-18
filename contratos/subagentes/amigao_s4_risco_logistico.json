@@ -1,0 +1,387 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/amigao_s4_risco_logistico.json",
+  "title": "Amigão S4 Risco_Logistico: saída",
+  "description": "Saída do Risco_Logistico (Subagente_SQL, Req 6) conforme R-01: as 27 rotas a partir da UF do vendedor mais um agregado ponderado pela participação de cada UF nos pedidos da categoria. `destinos_alto_risco` é descritivo e não recomenda região.",
+  "type": "object",
+  "properties": {
+    "uf_origem": {
+      "$ref": "../comum.json#/$defs/uf",
+      "description": "UF do vendedor."
+    },
+    "agregado": {
+      "type": "object",
+      "properties": {
+        "prob_atraso_ponderada": {
+          "type": "number",
+          "description": "Probabilidade de atraso ponderada pela participação das UFs. Proporção de 0 a 1 (sem sufixo `_pct`).",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "classe": {
+          "$ref": "../comum.json#/$defs/nivel",
+          "description": "Classe do agregado. `alta` publica o sinal risco_logistico_alto."
+        },
+        "confianca_rota": {
+          "$ref": "../comum.json#/$defs/nivel",
+          "description": "Confiança do agregado."
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "n do agregado, usado por S5 no cálculo de n_min."
+        },
+        "ponderacao": {
+          "const": "participacao_pedidos_categoria_por_uf",
+          "description": "Critério de ponderação."
+        }
+      },
+      "required": [
+        "prob_atraso_ponderada",
+        "classe",
+        "confianca_rota",
+        "n",
+        "ponderacao"
+      ],
+      "additionalProperties": false,
+      "description": "Resumo ponderado das rotas."
+    },
+    "rotas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "uf_destino": {
+            "$ref": "../comum.json#/$defs/uf"
+          },
+          "prazo_medio_dias": {
+            "type": "number",
+            "description": "Prazo médio de entrega em dias.",
+            "minimum": 0
+          },
+          "prob_atraso": {
+            "type": "number",
+            "description": "Probabilidade de atraso (atraso operacional, dias_diff ≥ 1) nos 12 meses antes da Data_Referencia. Proporção de 0 a 1 (sem sufixo `_pct`).",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "classe": {
+            "$ref": "../comum.json#/$defs/nivel",
+            "description": "Classe de risco: baixa, media ou alta."
+          },
+          "confianca_rota": {
+            "$ref": "../comum.json#/$defs/nivel",
+            "description": "Confiança da rota conforme o n da rota."
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Pedidos da rota na janela."
+          },
+          "aviso": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Aviso, por exemplo rota sem dados."
+          }
+        },
+        "required": [
+          "uf_destino",
+          "prazo_medio_dias",
+          "prob_atraso",
+          "classe",
+          "confianca_rota",
+          "n",
+          "aviso"
+        ],
+        "additionalProperties": false,
+        "description": "Risco da rota da UF do vendedor até uma UF de destino."
+      },
+      "description": "Uma entrada por UF de destino (as 27 UFs, Req 6.5).",
+      "minItems": 27,
+      "maxItems": 27
+    },
+    "destinos_alto_risco": {
+      "type": "array",
+      "items": {
+        "$ref": "../comum.json#/$defs/uf"
+      },
+      "description": "UFs com classe `alta` e confiança da rota `media` ou `alta`.",
+      "uniqueItems": true
+    },
+    "data_referencia": {
+      "$ref": "../comum.json#/$defs/data_referencia"
+    }
+  },
+  "required": [
+    "uf_origem",
+    "agregado",
+    "rotas",
+    "destinos_alto_risco",
+    "data_referencia"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "uf_origem": "SP",
+      "agregado": {
+        "prob_atraso_ponderada": 0.07,
+        "classe": "media",
+        "confianca_rota": "alta",
+        "n": 5200,
+        "ponderacao": "participacao_pedidos_categoria_por_uf"
+      },
+      "rotas": [
+        {
+          "uf_destino": "AC",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "AL",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "AP",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "AM",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "alta",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "BA",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "CE",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "DF",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "ES",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "GO",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "MA",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "MT",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "MS",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "MG",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "PA",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "PB",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "PR",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "PE",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "PI",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "RJ",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "RN",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "RS",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "RO",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "RR",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "alta",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "SC",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "SP",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "SE",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        },
+        {
+          "uf_destino": "TO",
+          "prazo_medio_dias": 12.5,
+          "prob_atraso": 0.04,
+          "classe": "baixa",
+          "confianca_rota": "alta",
+          "n": 420,
+          "aviso": null
+        }
+      ],
+      "destinos_alto_risco": [
+        "AM",
+        "RR"
+      ],
+      "data_referencia": "2018-08-20"
+    }
+  ]
+}

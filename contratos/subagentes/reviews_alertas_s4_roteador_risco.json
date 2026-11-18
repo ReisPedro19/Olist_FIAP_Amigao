@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reviews_alertas_s4_roteador_risco.json",
+  "title": "Reviews + Alertas S4 Roteador_Risco: saída",
+  "description": "Saída do Roteador_Risco (Subagente_Regra, Req 13). `risco_alto` é verdadeiro com score ≥ 2. Repete a `classificacao` usada (origem `regra_proativa` ou `ia`, Req 12.1 a 12.3). A configuração rejeita LLM nesta etapa.",
+  "type": "object",
+  "properties": {
+    "score": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Soma das regras da Req 13.1."
+    },
+    "risco_alto": {
+      "type": "boolean",
+      "description": "Verdadeiro com score maior ou igual a 2."
+    },
+    "classificacao": {
+      "$ref": "../comum.json#/$defs/classificacao",
+      "description": "Classificação considerada pelo roteador: do S3 (`ia`) ou da regra do modo proativo (`regra_proativa`)."
+    }
+  },
+  "required": [
+    "score",
+    "risco_alto",
+    "classificacao"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "score": {
+            "minimum": 2
+          }
+        },
+        "required": [
+          "score"
+        ]
+      },
+      "then": {
+        "properties": {
+          "risco_alto": {
+            "const": true
+          }
+        },
+        "required": [
+          "risco_alto"
+        ]
+      },
+      "else": {
+        "properties": {
+          "risco_alto": {
+            "const": false
+          }
+        },
+        "required": [
+          "risco_alto"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "score": 2,
+      "risco_alto": true,
+      "classificacao": {
+        "motivo": "atraso",
+        "sentimento": "negativo",
+        "severidade": "alta",
+        "confianca_clf": 0.9,
+        "contraditorio": false,
+        "observacao_curta": "Cliente cita atraso e ameaça processar.",
+        "origem": "ia"
+      }
+    },
+    {
+      "score": 1,
+      "risco_alto": false,
+      "classificacao": {
+        "motivo": "atraso",
+        "sentimento": "neutro",
+        "severidade": "leve",
+        "confianca_clf": 1,
+        "contraditorio": false,
+        "observacao_curta": "",
+        "origem": "regra_proativa"
+      }
+    }
+  ]
+}

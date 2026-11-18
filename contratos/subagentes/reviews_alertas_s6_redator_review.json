@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reviews_alertas_s6_redator_review.json",
+  "title": "Reviews + Alertas S6 Redator_Review: saída",
+  "description": "Saída do Redator_Review (Subagente_IA, Req 14). O rascunho vai ao Painel e nunca a um canal de envio. Os limites de 2 e 4 frases são verificados por S7, por isso este esquema não os impõe.",
+  "type": "object",
+  "properties": {
+    "resumo": {
+      "type": "string",
+      "description": "Resumo do caso, até 2 frases (verificado por S7)."
+    },
+    "resposta": {
+      "type": "string",
+      "description": "Resposta sugerida, até 4 frases (verificado por S7)."
+    },
+    "tom": {
+      "enum": [
+        "empatico",
+        "neutro",
+        "formal"
+      ],
+      "description": "Tom escolhido pelo canal."
+    }
+  },
+  "required": [
+    "resumo",
+    "resposta",
+    "tom"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "resumo": "Cliente relata atraso na entrega. Pedido está 5 dias após a estimativa.",
+      "resposta": "Olá. Lamentamos o atraso e já estamos acompanhando seu pedido.",
+      "tom": "empatico"
+    }
+  ]
+}

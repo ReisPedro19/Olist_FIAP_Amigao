@@ -1,0 +1,15 @@
+{
+  "tipo": "atendimento_recentemente_aberto",
+  "origem": "reviews_alertas",
+  "destino": "reativacao",
+  "payload": {
+    "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+    "motivo": "termo_critico",
+    "caso_id": "caso-0001",
+    "customer_unique_id": "abc",
+    "email": "a@b.com"
+  },
+  "data_referencia": "2018-08-20",
+  "versao_config": 12,
+  "correlacao": "c-7f3a"
+}

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/mercado_s2_perfil_assinante.json",
+  "title": "Mercado S2 Perfil_Assinante: saída",
+  "description": "Saída do Perfil_Assinante (Subagente_SQL, Req 16.2 e 16.3; esquema da R-11). Sazonalidade pela amplitude relativa mensal dos 12 meses antes da Data_Referencia.",
+  "type": "object",
+  "properties": {
+    "seller_id": {
+      "$ref": "../comum.json#/$defs/identificador"
+    },
+    "volume_por_categoria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "categoria": {
+            "type": "string",
+            "description": "Categoria_Canonica."
+          },
+          "pedidos": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Pedidos da categoria."
+          }
+        },
+        "required": [
+          "categoria",
+          "pedidos"
+        ],
+        "additionalProperties": false,
+        "description": "Volume de uma categoria."
+      },
+      "description": "Volume histórico por categoria."
+    },
+    "ticket_medio": {
+      "type": "number",
+      "description": "Ticket médio.",
+      "minimum": 0
+    },
+    "ticket_p75": {
+      "type": "number",
+      "description": "Ticket p75.",
+      "minimum": 0
+    },
+    "sazonalidade": {
+      "$ref": "../comum.json#/$defs/nivel",
+      "description": "Sazonalidade: alta (> 0,4), media (0,2 a 0,4) ou baixa (< 0,2)."
+    },
+    "amplitude_relativa": {
+      "type": "number",
+      "description": "(máximo − mínimo) ÷ média mensal dos 12 meses.",
+      "minimum": 0
+    },
+    "mix": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "categoria": {
+            "type": "string",
+            "description": "Categoria_Canonica."
+          },
+          "uf": {
+            "$ref": "../comum.json#/$defs/uf"
+          },
+          "participacao": {
+            "type": "number",
+            "description": "Participação no mix, de 0 a 1.",
+            "maximum": 1,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "categoria",
+          "uf",
+          "participacao"
+        ],
+        "additionalProperties": false,
+        "description": "Item do mix de categoria e UF."
+      },
+      "description": "Mix de categoria e UF."
+    },
+    "data_referencia": {
+      "$ref": "../comum.json#/$defs/data_referencia"
+    }
+  },
+  "required": [
+    "seller_id",
+    "volume_por_categoria",
+    "ticket_medio",
+    "ticket_p75",
+    "sazonalidade",
+    "amplitude_relativa",
+    "mix",
+    "data_referencia"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "seller_id": "seller_001",
+      "volume_por_categoria": [
+        {
+          "categoria": "cama_mesa_banho",
+          "pedidos": 320
+        }
+      ],
+      "ticket_medio": 95.4,
+      "ticket_p75": 130.0,
+      "sazonalidade": "media",
+      "amplitude_relativa": 0.31,
+      "mix": [
+        {
+          "categoria": "cama_mesa_banho",
+          "uf": "SP",
+          "participacao": 0.6
+        }
+      ],
+      "data_referencia": "2018-08-20"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "frases": [
+    "O preço pretendido está dentro da faixa dos últimos 90 dias."
+  ],
+  "bullets": [
+    "a",
+    "b",
+    "c",
+    "d"
+  ],
+  "card_resumo": {
+    "preco_alvo": "R$ 89,90",
+    "faixa": "R$ 70,00 a R$ 120,00",
+    "frete": "R$ 18,40",
+    "risco": "média",
+    "confianca": "alta"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reviews_alertas_s3_classificador.json",
+  "title": "Reviews + Alertas S3 Classificador: saída",
+  "description": "Saída do Classificador (Subagente_IA, Req 12). É a `$defs/classificacao` de `comum.json` com `origem = ia`. Não tem campos de resposta, escalonamento ou promessa (Req 12.8). O esquema não limita `confianca_clf` quando `contraditorio` é verdadeiro: o validador de S3 é quem rebaixa para 0,59 (Req 12.7). No modo proativo a etapa é pulada e a classificação por regra aparece no S4.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "../comum.json#/$defs/classificacao"
+    },
+    {
+      "properties": {
+        "origem": {
+          "const": "ia"
+        }
+      },
+      "required": [
+        "origem"
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "motivo": "atraso",
+      "sentimento": "negativo",
+      "severidade": "media",
+      "confianca_clf": 0.82,
+      "contraditorio": false,
+      "observacao_curta": "Cliente reclama de entrega fora do prazo.",
+      "origem": "ia"
+    }
+  ]
+}

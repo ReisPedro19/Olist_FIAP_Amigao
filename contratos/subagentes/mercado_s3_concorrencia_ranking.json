@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/mercado_s3_concorrencia_ranking.json",
+  "title": "Mercado S3 Concorrencia_Ranking: saída",
+  "description": "Saída da Concorrencia_Ranking (SQL/REGRA, Req 16.4 a 16.14; esquema da R-11). Até 5 oportunidades, já com controle de viés de concentração. A fórmula do score é configurável (decisão em aberto). Nomes iguais aos do corpo `mercado_oportunidade` do Card; `baixa_concentracao` e `amostra_baixa` não existem no Card e não entram aqui.",
+  "type": "object",
+  "properties": {
+    "candidatos_avaliados": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Pares (categoria, UF) avaliados."
+    },
+    "atingiram_piso": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Candidatos que atingiram o piso de amostra (Req 17.4)."
+    },
+    "oportunidades": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/oportunidade"
+      },
+      "description": "Top 5 final, ordenado por score.",
+      "maxItems": 5
+    },
+    "motivo_vazio": {
+      "enum": [
+        "amostra_insuficiente",
+        null
+      ],
+      "description": "Motivo da lista vazia. Nulo quando há oportunidades."
+    },
+    "parametros_vies": {
+      "type": "object",
+      "properties": {
+        "corte_por_categoria": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Máximo de oportunidades por Categoria_Canonica."
+        },
+        "exposicao_minima": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Vagas mínimas para pares de baixa concentração."
+        }
+      },
+      "required": [
+        "corte_por_categoria",
+        "exposicao_minima"
+      ],
+      "additionalProperties": false,
+      "description": "Parâmetros de viés usados (Parametros_Calibraveis, Req 16.14)."
+    }
+  },
+  "required": [
+    "candidatos_avaliados",
+    "atingiram_piso",
+    "oportunidades",
+    "motivo_vazio",
+    "parametros_vies"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "oportunidades": {
+            "maxItems": 0
+          }
+        },
+        "required": [
+          "oportunidades"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo_vazio": {
+            "not": {
+              "type": "null"
+            }
+          }
+        },
+        "required": [
+          "motivo_vazio"
+        ]
+      },
+      "else": {
+        "properties": {
+          "motivo_vazio": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "motivo_vazio"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "oportunidade": {
+      "type": "object",
+      "properties": {
+        "oportunidade_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identificador determinístico da oportunidade: `op_` seguido dos 16 primeiros hexadecimais do SHA-256 de `seller_id|data_referencia|categoria|uf` (separador `|`, UTF-8, sem relógio). Nova Data_Referencia gera outro id e outro Card, sem reviver `ignorada` (Req 26.9)."
+        },
+        "categoria": {
+          "type": "string",
+          "description": "Categoria_Canonica."
+        },
+        "uf": {
+          "$ref": "../comum.json#/$defs/uf",
+          "description": "UF de destino (customer_state)."
+        },
+        "score": {
+          "type": "number",
+          "description": "Score da oportunidade, duas casas decimais.",
+          "minimum": 0
+        },
+        "concorrentes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Sellers ativos distintos."
+        },
+        "concentracao_top10": {
+          "type": "number",
+          "description": "Concentração da receita do top 10% de sellers. Proporção de 0 a 1 (sem sufixo `_pct`). Mesmo nome do Card.",
+          "maximum": 1,
+          "minimum": 0
+        },
+        "preco_p25": {
+          "type": "number",
+          "description": "Preço p25.",
+          "minimum": 0
+        },
+        "preco_p75": {
+          "type": "number",
+          "description": "Preço p75.",
+          "minimum": 0
+        },
+        "frete_medio": {
+          "type": "number",
+          "description": "Frete médio.",
+          "minimum": 0
+        },
+        "prazo_medio": {
+          "type": "number",
+          "description": "Prazo médio em dias.",
+          "minimum": 0
+        },
+        "confianca": {
+          "$ref": "../comum.json#/$defs/nivel",
+          "description": "Confiança pelo n_amostra."
+        },
+        "origem": {
+          "type": "object",
+          "properties": {
+            "data_referencia": {
+              "$ref": "../comum.json#/$defs/data_referencia"
+            },
+            "n_amostra": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Pedidos na amostra de 90 dias. Mesmo nome do Card."
+            }
+          },
+          "required": [
+            "data_referencia",
+            "n_amostra"
+          ],
+          "additionalProperties": false,
+          "description": "Origem do dado (Req 17.3)."
+        }
+      },
+      "required": [
+        "oportunidade_id",
+        "categoria",
+        "uf",
+        "score",
+        "concorrentes",
+        "concentracao_top10",
+        "preco_p25",
+        "preco_p75",
+        "frete_medio",
+        "prazo_medio",
+        "confianca",
+        "origem"
+      ],
+      "additionalProperties": false,
+      "description": "Oportunidade do ranking. Não contém campos de preço, estoque ou cadastro do seller (Req 17.8)."
+    }
+  },
+  "examples": [
+    {
+      "candidatos_avaliados": 120,
+      "atingiram_piso": 14,
+      "oportunidades": [
+        {
+          "oportunidade_id": "op_fe42301c694ee769",
+          "categoria": "cama_mesa_banho",
+          "uf": "RJ",
+          "score": 7.42,
+          "concorrentes": 35,
+          "concentracao_top10": 0.52,
+          "preco_p25": 60.0,
+          "preco_p75": 110.0,
+          "frete_medio": 19.2,
+          "prazo_medio": 13.1,
+          "confianca": "alta",
+          "origem": {
+            "data_referencia": "2018-08-20",
+            "n_amostra": 280
+          }
+        }
+      ],
+      "motivo_vazio": null,
+      "parametros_vies": {
+        "corte_por_categoria": 2,
+        "exposicao_minima": 1
+      }
+    },
+    {
+      "candidatos_avaliados": 120,
+      "atingiram_piso": 0,
+      "oportunidades": [],
+      "motivo_vazio": "amostra_insuficiente",
+      "parametros_vies": {
+        "corte_por_categoria": 2,
+        "exposicao_minima": 1
+      }
+    }
+  ]
+}

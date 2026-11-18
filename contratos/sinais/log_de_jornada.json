@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/sinais/log_de_jornada.json",
+  "title": "Sinal log_de_jornada",
+  "description": "Emitido pelo Reviews_Alertas para o Amigão, apenas como log (Req 20.3). Não altera faixa, Preco_Alvo nem Card. Chave: (seller, categoria, UF de destino). Identifica cliente só por `cliente_pseudo` (R-09). Sem campos de PII.",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "const": "log_de_jornada",
+      "description": "Tipo do sinal."
+    },
+    "origem": {
+      "const": "reviews_alertas",
+      "description": "Origem fixa: Reviews_Alertas."
+    },
+    "destino": {
+      "enum": [
+        "amigao"
+      ],
+      "description": "Destino do sinal, em minúsculas, conforme a tabela dos quatro sinais do design principal: Amigão. Outro valor é rejeitado e a divergência é registrada pelo Barramento (Req 20.1)."
+    },
+    "payload": {
+      "$ref": "#/$defs/payload"
+    },
+    "data_referencia": {
+      "$ref": "../comum.json#/$defs/data_referencia"
+    },
+    "versao_config": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Versao_Configuracao vigente na emissão."
+    },
+    "correlacao": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "description": "Correlação da execução que emitiu o sinal."
+    }
+  },
+  "required": [
+    "tipo",
+    "origem",
+    "destino",
+    "payload",
+    "data_referencia",
+    "versao_config",
+    "correlacao"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "payload": {
+      "type": "object",
+      "properties": {
+        "seller_id": {
+          "$ref": "../comum.json#/$defs/identificador"
+        },
+        "categoria_canonica": {
+          "type": "string",
+          "description": "Categoria_Canonica do pedido."
+        },
+        "uf_destino": {
+          "$ref": "../comum.json#/$defs/uf"
+        },
+        "evento": {
+          "enum": [
+            "atraso",
+            "iminente",
+            "avaliacao_baixa",
+            "escalado",
+            "resolvido"
+          ],
+          "description": "Evento observado."
+        },
+        "severidade": {
+          "enum": [
+            "leve",
+            "baixa",
+            "media",
+            "alta"
+          ],
+          "description": "Severidade do evento."
+        },
+        "caso_id": {
+          "$ref": "../comum.json#/$defs/identificador"
+        }
+      },
+      "required": [
+        "seller_id",
+        "categoria_canonica",
+        "uf_destino",
+        "evento",
+        "severidade",
+        "caso_id"
+      ],
+      "additionalProperties": false,
+      "description": "Payload do sinal log_de_jornada."
+    }
+  },
+  "examples": [
+    {
+      "tipo": "log_de_jornada",
+      "origem": "reviews_alertas",
+      "destino": "amigao",
+      "payload": {
+        "seller_id": "seller_001",
+        "categoria_canonica": "cama_mesa_banho",
+        "uf_destino": "RJ",
+        "evento": "atraso",
+        "severidade": "media",
+        "caso_id": "caso-0001"
+      },
+      "data_referencia": "2018-08-20",
+      "versao_config": 12,
+      "correlacao": "c-7f3a"
+    }
+  ]
+}
