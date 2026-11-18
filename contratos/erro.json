@@ -1,0 +1,285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/erro.json",
+  "title": "Erro padronizado da API_Painel",
+  "description": "Corpo de toda resposta de erro da API_Painel `/v1` (Req 46.8): `{codigo, mensagem, correlacao, detalhes}`. A mensagem é em pt-BR e nunca traz segredo, token, PII nem rastro de pilha. Códigos mapeados para HTTP quando o design fixa o status: NAO_AUTENTICADO 401 (ADR-004, proposto), ACESSO_NEGADO 403, CONFLITO_VERSAO 409, ACAO_NAO_PERMITIDA 422, VALIDACAO_TEXTO 422, ERRO_INTERNO 500. Os demais status ficam para o OpenAPI (tarefa 2.4). Sem ator humano em `POST /v1/acoes`, o código é ACESSO_NEGADO (Req 23.5). Compatibilidade garantida dentro de `/v1` (Req 46.9): código novo só entra com versão nova do contrato.",
+  "type": "object",
+  "properties": {
+    "codigo": {
+      "enum": [
+        "CONFIG_INVALIDA",
+        "LLM_NAO_PERMITIDO",
+        "ACESSO_NEGADO",
+        "NAO_AUTENTICADO",
+        "CARD_INVALIDO",
+        "AGENTE_DESABILITADO",
+        "DADOS_INSUFICIENTES",
+        "PERFIL_INDISPONIVEL",
+        "ERRO_INTERNO",
+        "CONFLITO_VERSAO",
+        "ACAO_NAO_PERMITIDA",
+        "VALIDACAO_TEXTO"
+      ],
+      "description": "Código estável do erro. CONFIG_INVALIDA: configuração reprovada, com campo e motivo (Req 28.6, 44.12). LLM_NAO_PERMITIDO: LLM em subagente SQL ou REGRA, ou tarefa fora da lista (Req 29.5, 2.2). ACESSO_NEGADO: papel sem permissão ou ação sem ator humano (Req 44.9, 23.5). NAO_AUTENTICADO: sem identidade válida (ADR-004). CARD_INVALIDO: Card fora do Esquema_Card, descartado (Req 46.6). AGENTE_DESABILITADO: agente desabilitado na configuração (Req 29.7). DADOS_INSUFICIENTES: amostra abaixo do mínimo (Req 26.4). PERFIL_INDISPONIVEL: Perfil_LLM sem segredo ou sem conexão (Req 32.6). ERRO_INTERNO: falha de etapa SQL ou REGRA ou erro não previsto, sem estimativa (R-21). CONFLITO_VERSAO: `versao_card` desatualizada (R-15). ACAO_NAO_PERMITIDA: ação fora de `acoes_permitidas` (R-18). VALIDACAO_TEXTO: texto editado reprovado por S6 ou S7 (R-13)."
+    },
+    "mensagem": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Mensagem em português do Brasil, legível para a pessoa (ex.: \"Campo temperatura fora do intervalo.\")."
+    },
+    "correlacao": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identificador de correlação da requisição. Liga o erro ao Log_Estruturado (Req 22.8)."
+    },
+    "detalhes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/detalhe"
+      },
+      "description": "Detalhes por campo ou por verificação. Pode ser vazio."
+    }
+  },
+  "required": [
+    "codigo",
+    "mensagem",
+    "correlacao",
+    "detalhes"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "codigo": {
+            "enum": [
+              "CONFIG_INVALIDA",
+              "VALIDACAO_TEXTO"
+            ]
+          }
+        },
+        "required": [
+          "codigo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "detalhes": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "codigo": {
+            "const": "CONFLITO_VERSAO"
+          }
+        },
+        "required": [
+          "codigo"
+        ]
+      },
+      "else": {
+        "properties": {
+          "detalhes": {
+            "items": {
+              "not": {
+                "required": [
+                  "card_atual"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "detalhe": {
+      "type": "object",
+      "properties": {
+        "campo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Campo ou verificação a que o detalhe se refere (ex.: temperatura, versao_card, texto_editado)."
+        },
+        "motivo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Motivo em código (ex.: fora_do_intervalo, versao_desatualizada, vazamento_pii). Em VALIDACAO_TEXTO, um detalhe por check reprovado."
+        },
+        "card_atual": {
+          "$ref": "esquema_card/card.json",
+          "description": "Card na versão atual. Só existe em CONFLITO_VERSAO (R-15)."
+        }
+      },
+      "required": [
+        "campo",
+        "motivo"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "examples": [
+    {
+      "codigo": "CONFIG_INVALIDA",
+      "mensagem": "Campo temperatura fora do intervalo.",
+      "correlacao": "c-123",
+      "detalhes": [
+        {
+          "campo": "temperatura",
+          "motivo": "fora_do_intervalo"
+        }
+      ]
+    },
+    {
+      "codigo": "ERRO_INTERNO",
+      "mensagem": "Não foi possível concluir a análise. Tente novamente.",
+      "correlacao": "c-7f3a",
+      "detalhes": []
+    },
+    {
+      "codigo": "NAO_AUTENTICADO",
+      "mensagem": "Identificação do usuário ausente ou inválida.",
+      "correlacao": "c-9d21",
+      "detalhes": []
+    },
+    {
+      "codigo": "ACESSO_NEGADO",
+      "mensagem": "Seu perfil não tem acesso a este recurso.",
+      "correlacao": "c-9d22",
+      "detalhes": []
+    },
+    {
+      "codigo": "ACAO_NAO_PERMITIDA",
+      "mensagem": "Esta ação não está disponível para o Card no estado atual.",
+      "correlacao": "c-9d23",
+      "detalhes": [
+        {
+          "campo": "tipo",
+          "motivo": "fora_de_acoes_permitidas"
+        }
+      ]
+    },
+    {
+      "codigo": "VALIDACAO_TEXTO",
+      "mensagem": "O texto editado não passou na validação.",
+      "correlacao": "c-9d24",
+      "detalhes": [
+        {
+          "campo": "texto_editado",
+          "motivo": "limite_frases"
+        }
+      ]
+    },
+    {
+      "codigo": "CONFLITO_VERSAO",
+      "mensagem": "O Card foi atualizado. Recarregamos a versão atual.",
+      "correlacao": "c-9d25",
+      "detalhes": [
+        {
+          "campo": "versao_card",
+          "motivo": "versao_desatualizada",
+          "card_atual": {
+            "card_id": "card-mercado-0001",
+            "versao_card": 3,
+            "tipo": "mercado_oportunidade",
+            "versao_esquema": "1.1",
+            "agente": "mercado",
+            "seller_id": "seller_001",
+            "correlacao": "c-7f3a",
+            "versao_config": 12,
+            "data_referencia": "2018-08-20",
+            "confianca": "alta",
+            "n": 280,
+            "dados_insuficientes": false,
+            "usa_llm": true,
+            "perfil_usado": "simulado-padrao",
+            "fallback": false,
+            "texto_padrao": false,
+            "modo_simulado": true,
+            "estado": "nova",
+            "acoes_permitidas": [
+              "seguir",
+              "ignorar",
+              "registrar_interesse",
+              "feedback_util",
+              "feedback_nao_util"
+            ],
+            "trilha": [
+              {
+                "etapa": "S1",
+                "subagente": "atualidade",
+                "tipo": "sql",
+                "status": "ok",
+                "duracao_ms": 30,
+                "motivo": null
+              },
+              {
+                "etapa": "S2",
+                "subagente": "perfil_assinante",
+                "tipo": "sql",
+                "status": "ok",
+                "duracao_ms": 90,
+                "motivo": null
+              },
+              {
+                "etapa": "S3",
+                "subagente": "concorrencia_ranking",
+                "tipo": "sql",
+                "status": "ok",
+                "duracao_ms": 400,
+                "motivo": null
+              },
+              {
+                "etapa": "S4",
+                "subagente": "explicador_mercado",
+                "tipo": "ia",
+                "status": "ok",
+                "duracao_ms": 800,
+                "motivo": null
+              }
+            ],
+            "sinais_contexto": [],
+            "corpo": {
+              "oportunidade_id": "op-cama_mesa_banho-RJ-2018-08-20",
+              "posicao_ranking": 1,
+              "status": "nova",
+              "categoria": "cama_mesa_banho",
+              "uf": "RJ",
+              "score": 7.42,
+              "metricas": {
+                "concorrentes": 35,
+                "concentracao_top10": 0.52,
+                "preco_p25": 60.0,
+                "preco_p75": 110.0,
+                "frete_medio": 19.2,
+                "prazo_medio": 13.1
+              },
+              "texto": {
+                "titulo": "Cama, mesa e banho no RJ",
+                "dado_chave": "35 concorrentes e baixa concentração de receita.",
+                "frases": [
+                  "A categoria tem baixa concentração entre os sellers."
+                ],
+                "bullets": [
+                  "Avalie seguir a oportunidade."
+                ],
+                "proximo_passo": "Seguir para abrir o cadastro guiado."
+              },
+              "origem": {
+                "data_referencia": "2018-08-20",
+                "n_amostra": 280
+              },
+              "ranking": {
+                "atingiram_piso": 14
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

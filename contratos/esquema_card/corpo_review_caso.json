@@ -1,0 +1,497 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/esquema_card/corpo_review_caso.json",
+  "title": "Corpo do Card review_caso",
+  "description": "Corpo do Card com `tipo = review_caso` (Reviews + Alertas). Não tem PII: o cliente aparece só como `cliente_pseudo` e o texto do cliente chega mascarado (`<mascarado>`). Estados em `status`: `aberto`, `em_tratamento`, `escalado`, `resolvido`. Caso escalado não leva `rascunho` (Req 41.8, 41.12). O rascunho vai ao Painel e nunca a um canal de envio (Req 14.6).",
+  "type": "object",
+  "properties": {
+    "caso_id": {
+      "$ref": "comum.json#/$defs/identificador",
+      "description": "Identificador do caso."
+    },
+    "modo": {
+      "enum": [
+        "proativo",
+        "reativo"
+      ],
+      "description": "Proativo: aberto por atraso ou prazo iminente. Reativo: aberto por avaliação ou mensagem."
+    },
+    "tipo": {
+      "enum": [
+        "atraso",
+        "iminente",
+        "avaliacao",
+        "mensagem"
+      ],
+      "description": "Origem do caso. `atraso` e `iminente` são do modo proativo. `avaliacao` e `mensagem` são do modo reativo."
+    },
+    "status": {
+      "enum": [
+        "aberto",
+        "em_tratamento",
+        "escalado",
+        "resolvido"
+      ],
+      "description": "Estado do caso. Igual ao `estado` do Card."
+    },
+    "cliente_pseudo": {
+      "$ref": "comum.json#/$defs/cliente_pseudo"
+    },
+    "order_id": {
+      "$ref": "comum.json#/$defs/identificador",
+      "description": "Identificador do pedido."
+    },
+    "mensagem_cliente": {
+      "$ref": "comum.json#/$defs/texto_sem_pii_evidente",
+      "description": "Texto do cliente já mascarado, ou vazio no modo proativo."
+    },
+    "classificacao": {
+      "type": "object",
+      "properties": {
+        "motivo": {
+          "enum": [
+            "atraso",
+            "embalagem",
+            "produto",
+            "frete",
+            "atendimento",
+            "outros"
+          ],
+          "description": "Motivo da classificação."
+        },
+        "sentimento": {
+          "enum": [
+            "positivo",
+            "neutro",
+            "negativo"
+          ],
+          "description": "Sentimento do cliente."
+        },
+        "severidade": {
+          "$ref": "comum.json#/$defs/severidade"
+        },
+        "confianca_clf": {
+          "$ref": "comum.json#/$defs/proporcao",
+          "description": "Confiança da classificação, de 0,0 a 1,0. Vale 1,0 quando a origem é `regra` (R-05)."
+        },
+        "origem": {
+          "enum": [
+            "regra",
+            "ia"
+          ],
+          "description": "Regra no modo proativo (S3 pulado). IA no modo reativo."
+        }
+      },
+      "required": [
+        "motivo",
+        "sentimento",
+        "severidade",
+        "confianca_clf",
+        "origem"
+      ],
+      "additionalProperties": false,
+      "description": "Classificação do caso (S3 ou regra sobre S1)."
+    },
+    "escalonamento": {
+      "type": "object",
+      "properties": {
+        "escalado": {
+          "type": "boolean",
+          "description": "Verdadeiro quando o caso vai ao atendimento humano."
+        },
+        "motivo": {
+          "enum": [
+            "risco_alto",
+            "termo_critico",
+            "tom_severo",
+            "atendimento_aberto",
+            "duvida",
+            null
+          ],
+          "description": "Motivo do escalonamento. Nulo quando não escala."
+        },
+        "juridico": {
+          "type": "boolean",
+          "description": "Verdadeiro quando o caso entra na fila do Jurídico (Req 13.10)."
+        }
+      },
+      "required": [
+        "escalado",
+        "motivo",
+        "juridico"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "escalado": {
+                "const": true
+              }
+            },
+            "required": [
+              "escalado"
+            ]
+          },
+          "then": {
+            "properties": {
+              "motivo": {
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "motivo": {
+                "type": "null"
+              },
+              "juridico": {
+                "const": false
+              }
+            }
+          }
+        }
+      ],
+      "description": "Decisão do Decisor_Escalonamento (S5)."
+    },
+    "rascunho": {
+      "type": "object",
+      "properties": {
+        "rascunho_id": {
+          "$ref": "comum.json#/$defs/identificador"
+        },
+        "versao": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Versão do rascunho. Cada `gerar_rascunho` cria uma nova (R-19)."
+        },
+        "resumo": {
+          "$ref": "comum.json#/$defs/texto_curto",
+          "description": "Resumo do caso, até 2 frases (verificado por S7)."
+        },
+        "resposta": {
+          "$ref": "comum.json#/$defs/texto_curto",
+          "description": "Resposta sugerida, até 4 frases (verificado por S7)."
+        },
+        "tom": {
+          "enum": [
+            "empatico",
+            "neutro",
+            "formal"
+          ],
+          "description": "Tom escolhido pelo canal (Req 14.2)."
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "vazamento_pii",
+              "card_ilegivel",
+              "limite_frases",
+              "termo_proibido"
+            ]
+          },
+          "uniqueItems": true,
+          "description": "Checks do Validador_Review (S7) que dispararam. Vazio quando aprovado."
+        },
+        "status": {
+          "enum": [
+            "proposto",
+            "editado",
+            "aprovado",
+            "rejeitado",
+            "descartado"
+          ],
+          "description": "Estado do rascunho. `descartado` quando S7 reprovou."
+        }
+      },
+      "required": [
+        "rascunho_id",
+        "versao",
+        "checks",
+        "status"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "descartado"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "checks": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "required": [
+              "resumo",
+              "resposta",
+              "tom"
+            ]
+          }
+        }
+      ],
+      "description": "Rascunho de resposta (S6 e S7). Em `descartado`, os textos são omitidos e `checks` explica o descarte. Ausente em caso escalado."
+    },
+    "contato": {
+      "type": "object",
+      "properties": {
+        "opt_in": {
+          "type": "boolean",
+          "description": "Opt_In válido para contato com o cliente."
+        },
+        "bloqueio": {
+          "enum": [
+            "sem_opt_in",
+            "opt_out",
+            null
+          ],
+          "description": "Motivo do bloqueio de contato. Nulo quando o contato está liberado. Com bloqueio, `aprovar` sai de `acoes_permitidas`."
+        }
+      },
+      "required": [
+        "opt_in",
+        "bloqueio"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "bloqueio": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "bloqueio"
+            ]
+          },
+          "then": {
+            "properties": {
+              "opt_in": {
+                "const": false
+              }
+            }
+          }
+        }
+      ],
+      "description": "Política de contato (Req 15.3, 21.3, 21.4), lida de `v_politica_contato`."
+    },
+    "tempos": {
+      "type": "object",
+      "properties": {
+        "aberto_em": {
+          "$ref": "comum.json#/$defs/data_hora"
+        },
+        "primeira_resposta_em": {
+          "anyOf": [
+            {
+              "$ref": "comum.json#/$defs/data_hora"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Gravado na primeira ação `aprovar` (Req 15.7). Nulo antes disso."
+        }
+      },
+      "required": [
+        "aberto_em",
+        "primeira_resposta_em"
+      ],
+      "additionalProperties": false,
+      "description": "Tempos do caso (Req 15.2)."
+    }
+  },
+  "required": [
+    "caso_id",
+    "modo",
+    "tipo",
+    "status",
+    "cliente_pseudo",
+    "order_id",
+    "mensagem_cliente",
+    "classificacao",
+    "escalonamento",
+    "contato",
+    "tempos"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "modo": {
+            "const": "proativo"
+          }
+        },
+        "required": [
+          "modo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "tipo": {
+            "enum": [
+              "atraso",
+              "iminente"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "tipo": {
+            "enum": [
+              "avaliacao",
+              "mensagem"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "escalado"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "rascunho"
+          ]
+        },
+        "properties": {
+          "escalonamento": {
+            "properties": {
+              "escalado": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "caso_id": "caso-0001",
+      "modo": "proativo",
+      "tipo": "atraso",
+      "status": "aberto",
+      "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+      "order_id": "e481f51cbdc54678b7cc49136f2d6af7",
+      "mensagem_cliente": "",
+      "classificacao": {
+        "motivo": "atraso",
+        "sentimento": "neutro",
+        "severidade": "media",
+        "confianca_clf": 1.0,
+        "origem": "regra"
+      },
+      "escalonamento": {
+        "escalado": false,
+        "motivo": null,
+        "juridico": false
+      },
+      "rascunho": {
+        "rascunho_id": "rasc-0001",
+        "versao": 1,
+        "resumo": "Pedido está 5 dias após a estimativa de entrega.",
+        "resposta": "Olá. Lamentamos o atraso e já estamos acompanhando seu pedido.",
+        "tom": "empatico",
+        "checks": [],
+        "status": "proposto"
+      },
+      "contato": {
+        "opt_in": true,
+        "bloqueio": null
+      },
+      "tempos": {
+        "aberto_em": "2018-08-20T09:00:00+00:00",
+        "primeira_resposta_em": null
+      }
+    },
+    {
+      "caso_id": "caso-0002",
+      "modo": "reativo",
+      "tipo": "mensagem",
+      "status": "escalado",
+      "cliente_pseudo": "1a2b3c4d5e6f708192a3b4c5d6e7f801",
+      "order_id": "53cdb2fc8bc7dce0b6741e2150273451",
+      "mensagem_cliente": "Meu pedido não chegou e <mascarado> vai ser acionado.",
+      "classificacao": {
+        "motivo": "atraso",
+        "sentimento": "negativo",
+        "severidade": "alta",
+        "confianca_clf": 0.91,
+        "origem": "ia"
+      },
+      "escalonamento": {
+        "escalado": true,
+        "motivo": "termo_critico",
+        "juridico": true
+      },
+      "contato": {
+        "opt_in": true,
+        "bloqueio": null
+      },
+      "tempos": {
+        "aberto_em": "2018-08-20T10:30:00+00:00",
+        "primeira_resposta_em": null
+      }
+    },
+    {
+      "caso_id": "caso-0003",
+      "modo": "reativo",
+      "tipo": "avaliacao",
+      "status": "em_tratamento",
+      "cliente_pseudo": "00ff00ff00ff00ff00ff00ff00ff00ff",
+      "order_id": "47770eb9100c2d0c44946d9cf07ec65d",
+      "mensagem_cliente": "Produto chegou com a caixa amassada.",
+      "classificacao": {
+        "motivo": "embalagem",
+        "sentimento": "negativo",
+        "severidade": "baixa",
+        "confianca_clf": 0.77,
+        "origem": "ia"
+      },
+      "escalonamento": {
+        "escalado": false,
+        "motivo": null,
+        "juridico": false
+      },
+      "rascunho": {
+        "rascunho_id": "rasc-0003",
+        "versao": 2,
+        "checks": [
+          "limite_frases"
+        ],
+        "status": "descartado"
+      },
+      "contato": {
+        "opt_in": false,
+        "bloqueio": "sem_opt_in"
+      },
+      "tempos": {
+        "aberto_em": "2018-08-20T11:00:00+00:00",
+        "primeira_resposta_em": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "codigo": "CONFIG_INVALIDA",
+  "mensagem": "Campo temperatura fora do intervalo.",
+  "correlacao": "c-123",
+  "detalhes": []
+}

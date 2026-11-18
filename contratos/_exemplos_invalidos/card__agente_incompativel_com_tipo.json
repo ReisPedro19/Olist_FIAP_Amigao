@@ -1,0 +1,143 @@
+{
+  "card_id": "card-amigao-0001",
+  "versao_card": 3,
+  "tipo": "amigao",
+  "versao_esquema": "1.1",
+  "agente": "mercado",
+  "seller_id": "seller_001",
+  "correlacao": "c-7f3a",
+  "versao_config": 12,
+  "data_referencia": "2018-08-20",
+  "confianca": "alta",
+  "n": 340,
+  "dados_insuficientes": false,
+  "usa_llm": true,
+  "perfil_usado": "simulado-padrao",
+  "fallback": false,
+  "texto_padrao": false,
+  "modo_simulado": true,
+  "estado": "analisado",
+  "acoes_permitidas": [
+    "aplicar_preco_sugerido",
+    "cancelar_preco_sugerido",
+    "ajustar_preco",
+    "ignorar_recomendacao",
+    "feedback_util",
+    "feedback_nao_util"
+  ],
+  "trilha": [
+    {
+      "etapa": "S1",
+      "subagente": "normalizador",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 12,
+      "motivo": null
+    },
+    {
+      "etapa": "S2",
+      "subagente": "benchmark_preco",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 120,
+      "motivo": null
+    },
+    {
+      "etapa": "S3",
+      "subagente": "estimador_frete",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 95,
+      "motivo": null
+    },
+    {
+      "etapa": "S4",
+      "subagente": "risco_logistico",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 210,
+      "motivo": null
+    },
+    {
+      "etapa": "S5",
+      "subagente": "regras_confianca",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 8,
+      "motivo": null
+    },
+    {
+      "etapa": "S6",
+      "subagente": "explicador_amigao",
+      "tipo": "ia",
+      "status": "ok",
+      "duracao_ms": 640,
+      "motivo": null
+    }
+  ],
+  "sinais_contexto": [],
+  "corpo": {
+    "estado": "analisado",
+    "cadastro": {
+      "categoria_canonica": "cama_mesa_banho",
+      "preco_brl": "95.00",
+      "uf_vendedor": "SP"
+    },
+    "erros": [],
+    "preco_alvo": "89.90",
+    "motivo_preco_alvo": null,
+    "base_preco_alvo": {
+      "n": 340,
+      "data_referencia": "2018-08-20"
+    },
+    "faixa": {
+      "p25": 70.0,
+      "p50": 89.9,
+      "p75": 120.0,
+      "posicao": "dentro_da_faixa",
+      "percentil_preco": 56.5
+    },
+    "frete": {
+      "frete_medio": 18.4,
+      "frete_sobre_preco_pct": 19.4,
+      "sinal_pesa": false
+    },
+    "risco": {
+      "classe": "alta",
+      "confianca_rota": "media",
+      "destinos_alto_risco": [
+        "AM",
+        "RR"
+      ]
+    },
+    "confianca": {
+      "confianca_agente": "alta",
+      "motivos": [
+        "Amostra de 340 pedidos nos últimos 90 dias."
+      ]
+    },
+    "limites_ativos": {
+      "fora_faixa": false,
+      "sinal_pesa": false
+    },
+    "texto": {
+      "frases": [
+        "O preço pretendido está dentro da faixa dos últimos 90 dias."
+      ],
+      "bullets": [
+        "Preço sugerido: R$ 89,90."
+      ]
+    },
+    "card_resumo": {
+      "preco_alvo": "R$ 89,90",
+      "faixa": "R$ 70,00 a R$ 120,00",
+      "frete": "R$ 18,40",
+      "risco": "alta",
+      "confianca": "alta"
+    },
+    "decisao": {
+      "acao": null,
+      "preco_final": null
+    }
+  }
+}

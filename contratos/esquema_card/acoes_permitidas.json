@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/esquema_card/acoes_permitidas.json",
+  "title": "Ações permitidas do Card",
+  "description": "Lista das ações que o Painel pode mostrar no Card. O servidor deriva a lista do estado e das regras (Req 46.12 a 46.14, Property F8). A enumeração exata por tipo e estado está em `ciclo_de_vida.json`. `feedback_util` e `feedback_nao_util` estão sempre presentes. Decisão do arquiteto (tarefa 2.1): a ação de aplicar o valor sugerido chama-se `aplicar_preco_sugerido` (a `aplicar_faixa` do design de front-end original foi descartada) e `cancelar_preco_sugerido` continua como tipo de ação do Amigão.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/acao_card"
+  },
+  "uniqueItems": true,
+  "allOf": [
+    {
+      "contains": {
+        "const": "feedback_util"
+      }
+    },
+    {
+      "contains": {
+        "const": "feedback_nao_util"
+      }
+    }
+  ],
+  "$defs": {
+    "tipo_acao": {
+      "enum": [
+        "aplicar_preco_sugerido",
+        "cancelar_preco_sugerido",
+        "ajustar_preco",
+        "ignorar_recomendacao",
+        "aprovar",
+        "editar",
+        "rejeitar",
+        "escalar",
+        "gerar_rascunho",
+        "seguir",
+        "ignorar",
+        "registrar_interesse",
+        "confirmar_reativacao",
+        "opt_out",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "description": "Tipos aceitos por `POST /v1/acoes` (design principal, seção API_Painel). Cada ação gera uma entrada no Log_Estruturado e nenhuma dispara envio ao cliente (Req 2.5, 19.11, 43.6)."
+    },
+    "acao_card": {
+      "enum": [
+        "aplicar_preco_sugerido",
+        "cancelar_preco_sugerido",
+        "ajustar_preco",
+        "ignorar_recomendacao",
+        "aprovar",
+        "editar",
+        "rejeitar",
+        "escalar",
+        "gerar_rascunho",
+        "seguir",
+        "ignorar",
+        "registrar_interesse",
+        "confirmar_reativacao",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "description": "Ações que podem aparecer em `acoes_permitidas`: todos os tipos de ação, menos `opt_out`. Nenhum estado da tabela de ciclo de vida do design lista `opt_out`. O registro de opt-out entra por outro caminho (pendência para o product-owner)."
+    }
+  },
+  "examples": [
+    [
+      "feedback_util",
+      "feedback_nao_util"
+    ],
+    [
+      "aplicar_preco_sugerido",
+      "cancelar_preco_sugerido",
+      "ajustar_preco",
+      "ignorar_recomendacao",
+      "feedback_util",
+      "feedback_nao_util"
+    ],
+    [
+      "aprovar",
+      "editar",
+      "rejeitar",
+      "escalar",
+      "feedback_util",
+      "feedback_nao_util"
+    ]
+  ]
+}

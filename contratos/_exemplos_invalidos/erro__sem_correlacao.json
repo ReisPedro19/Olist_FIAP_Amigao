@@ -1,0 +1,10 @@
+{
+  "codigo": "CONFIG_INVALIDA",
+  "mensagem": "Campo temperatura fora do intervalo.",
+  "detalhes": [
+    {
+      "campo": "temperatura",
+      "motivo": "fora_do_intervalo"
+    }
+  ]
+}

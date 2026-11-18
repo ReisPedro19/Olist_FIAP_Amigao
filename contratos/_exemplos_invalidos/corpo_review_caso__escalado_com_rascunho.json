@@ -1,0 +1,38 @@
+{
+  "caso_id": "caso-0002",
+  "modo": "reativo",
+  "tipo": "mensagem",
+  "status": "escalado",
+  "cliente_pseudo": "1a2b3c4d5e6f708192a3b4c5d6e7f801",
+  "order_id": "53cdb2fc8bc7dce0b6741e2150273451",
+  "mensagem_cliente": "Meu pedido não chegou e <mascarado> vai ser acionado.",
+  "classificacao": {
+    "motivo": "atraso",
+    "sentimento": "negativo",
+    "severidade": "alta",
+    "confianca_clf": 0.91,
+    "origem": "ia"
+  },
+  "escalonamento": {
+    "escalado": true,
+    "motivo": "termo_critico",
+    "juridico": true
+  },
+  "contato": {
+    "opt_in": true,
+    "bloqueio": null
+  },
+  "tempos": {
+    "aberto_em": "2018-08-20T10:30:00+00:00",
+    "primeira_resposta_em": null
+  },
+  "rascunho": {
+    "rascunho_id": "rasc-0001",
+    "versao": 1,
+    "resumo": "Pedido está 5 dias após a estimativa de entrega.",
+    "resposta": "Olá. Lamentamos o atraso e já estamos acompanhando seu pedido.",
+    "tom": "empatico",
+    "checks": [],
+    "status": "proposto"
+  }
+}

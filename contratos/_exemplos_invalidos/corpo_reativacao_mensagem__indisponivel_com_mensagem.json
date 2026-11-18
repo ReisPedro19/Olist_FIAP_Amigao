@@ -1,0 +1,27 @@
+{
+  "mensagem_id": "msg-0002",
+  "cliente_pseudo": "1a2b3c4d5e6f708192a3b4c5d6e7f801",
+  "status": "indisponivel",
+  "segmento": {
+    "cluster_rfm": "antigo_baixo_valor",
+    "categoria_principal": "utilidades_domesticas",
+    "score_propensao": 0.12,
+    "janela": {
+      "inicio_dias": 30,
+      "fim_dias": 60
+    }
+  },
+  "oferta": {
+    "tipo": "indisponivel",
+    "categoria_sugerida": null,
+    "coocorrencia_n": 0,
+    "cupom": null,
+    "motivo": "cupom_zerado"
+  },
+  "mensagem": {
+    "versao": 1,
+    "texto": "Olá! Que tal aproveitar um cupom de 10% na sua próxima compra de cama, mesa e banho?",
+    "caracteres": 84,
+    "limite": 300
+  }
+}

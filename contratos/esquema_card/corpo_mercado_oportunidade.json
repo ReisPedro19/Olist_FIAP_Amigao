@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/esquema_card/corpo_mercado_oportunidade.json",
+  "title": "Corpo do Card mercado_oportunidade",
+  "description": "Corpo do Card com `tipo = mercado_oportunidade` (Olist Plus · Mercado), um Card por oportunidade do top 5. Não tem campos de preço, estoque ou cadastro do seller (Req 17.8). Estados em `status`: `nova`, `interesse`, `seguida`, `ignorada`. As métricas são números calculados por SQL e REGRA. O design não define `baixa_concentracao` e `amostra_baixa` no corpo, por isso eles não entram (pendência no PR da tarefa 2.1).",
+  "type": "object",
+  "properties": {
+    "oportunidade_id": {
+      "$ref": "comum.json#/$defs/identificador",
+      "description": "Identificador da oportunidade (categoria, UF e Data_Referencia)."
+    },
+    "posicao_ranking": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "description": "Posição no top 5 vigente (Req 16.6)."
+    },
+    "status": {
+      "enum": [
+        "nova",
+        "interesse",
+        "seguida",
+        "ignorada"
+      ],
+      "description": "Estado da oportunidade. Igual ao `estado` do Card."
+    },
+    "categoria": {
+      "$ref": "comum.json#/$defs/identificador",
+      "description": "Categoria_Canonica."
+    },
+    "uf": {
+      "$ref": "comum.json#/$defs/uf",
+      "description": "UF de destino (customer_state)."
+    },
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Score da oportunidade, duas casas decimais. A fórmula do score_comb está em aberto no design."
+    },
+    "metricas": {
+      "type": "object",
+      "properties": {
+        "concorrentes": {
+          "$ref": "comum.json#/$defs/contagem",
+          "description": "Sellers ativos distintos nos últimos 90 dias."
+        },
+        "concentracao_top10": {
+          "$ref": "comum.json#/$defs/proporcao",
+          "description": "Concentração da receita do top 10% de sellers, de 0 a 1."
+        },
+        "preco_p25": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Preço p25."
+        },
+        "preco_p75": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Preço p75."
+        },
+        "frete_medio": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Frete médio."
+        },
+        "prazo_medio": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Prazo médio em dias."
+        }
+      },
+      "required": [
+        "concorrentes",
+        "concentracao_top10",
+        "preco_p25",
+        "preco_p75",
+        "frete_medio",
+        "prazo_medio"
+      ],
+      "additionalProperties": false,
+      "description": "Métricas da oportunidade (S3)."
+    },
+    "texto": {
+      "type": "object",
+      "properties": {
+        "titulo": {
+          "$ref": "comum.json#/$defs/texto_curto",
+          "description": "Título curto."
+        },
+        "dado_chave": {
+          "$ref": "comum.json#/$defs/texto_curto",
+          "description": "Dado-chave em uma linha."
+        },
+        "frases": {
+          "$ref": "comum.json#/$defs/frases"
+        },
+        "bullets": {
+          "$ref": "comum.json#/$defs/bullets"
+        },
+        "proximo_passo": {
+          "$ref": "comum.json#/$defs/texto_curto",
+          "description": "Próximo passo sugerido ao assinante."
+        }
+      },
+      "required": [
+        "titulo",
+        "dado_chave",
+        "frases",
+        "bullets",
+        "proximo_passo"
+      ],
+      "additionalProperties": false,
+      "description": "Texto do Explicador_Mercado (S4) ou do Texto_Padrao. Sem promessa de receita."
+    },
+    "origem": {
+      "type": "object",
+      "properties": {
+        "data_referencia": {
+          "$ref": "comum.json#/$defs/data_referencia"
+        },
+        "n_amostra": {
+          "$ref": "comum.json#/$defs/contagem",
+          "description": "Pedidos na amostra de 90 dias."
+        }
+      },
+      "required": [
+        "data_referencia",
+        "n_amostra"
+      ],
+      "additionalProperties": false,
+      "description": "Origem do dado (Req 17.3)."
+    },
+    "ranking": {
+      "type": "object",
+      "properties": {
+        "atingiram_piso": {
+          "$ref": "comum.json#/$defs/contagem",
+          "description": "Candidatos que atingiram o piso de amostra (Req 17.4, 42.4)."
+        }
+      },
+      "required": [
+        "atingiram_piso"
+      ],
+      "additionalProperties": false,
+      "description": "Dados do ranking que contém a oportunidade."
+    }
+  },
+  "required": [
+    "oportunidade_id",
+    "posicao_ranking",
+    "status",
+    "categoria",
+    "uf",
+    "score",
+    "metricas",
+    "texto",
+    "origem",
+    "ranking"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "oportunidade_id": "op-cama_mesa_banho-RJ-2018-08-20",
+      "posicao_ranking": 1,
+      "status": "nova",
+      "categoria": "cama_mesa_banho",
+      "uf": "RJ",
+      "score": 7.42,
+      "metricas": {
+        "concorrentes": 35,
+        "concentracao_top10": 0.52,
+        "preco_p25": 60.0,
+        "preco_p75": 110.0,
+        "frete_medio": 19.2,
+        "prazo_medio": 13.1
+      },
+      "texto": {
+        "titulo": "Cama, mesa e banho no RJ",
+        "dado_chave": "35 concorrentes e baixa concentração de receita.",
+        "frases": [
+          "A categoria tem baixa concentração entre os sellers."
+        ],
+        "bullets": [
+          "Avalie seguir a oportunidade."
+        ],
+        "proximo_passo": "Seguir para abrir o cadastro guiado."
+      },
+      "origem": {
+        "data_referencia": "2018-08-20",
+        "n_amostra": 280
+      },
+      "ranking": {
+        "atingiram_piso": 14
+      }
+    }
+  ]
+}

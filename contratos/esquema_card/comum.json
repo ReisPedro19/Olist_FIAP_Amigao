@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/esquema_card/comum.json",
+  "title": "Definições comuns do Esquema_Card",
+  "description": "Tipos reutilizados pelos esquemas do Card, dos corpos por tipo, da trilha e dos sinais de contexto. Só contém `$defs` e não valida documentos por si. Os tipos básicos (`data_referencia`, `uf`, `nivel`, `agente`, `cliente_pseudo`, `decimal_brl`, `identificador`, `contagem`) repetem de propósito as definições de `contratos/comum.json` (PR #193, tarefa 2.2), para o Esquema_Card poder ser mesclado e validado sem depender dessa tarefa. Consolidar em uma só fonte é pendência registrada no PR da tarefa 2.1.",
+  "$defs": {
+    "data_referencia": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Data_Referencia no formato AAAA-MM-DD. Nenhum cálculo temporal usa a data atual (Req 26.9, 26.10)."
+    },
+    "data_hora": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Instante em ISO 8601 com fuso."
+    },
+    "uf": {
+      "enum": [
+        "AC",
+        "AL",
+        "AP",
+        "AM",
+        "BA",
+        "CE",
+        "DF",
+        "ES",
+        "GO",
+        "MA",
+        "MT",
+        "MS",
+        "MG",
+        "PA",
+        "PB",
+        "PR",
+        "PE",
+        "PI",
+        "RJ",
+        "RN",
+        "RS",
+        "RO",
+        "RR",
+        "SC",
+        "SP",
+        "SE",
+        "TO"
+      ],
+      "description": "Sigla de uma das 27 UFs, em caixa alta."
+    },
+    "nivel": {
+      "enum": [
+        "baixa",
+        "media",
+        "alta"
+      ],
+      "description": "Nível em três graus: baixa, media ou alta."
+    },
+    "agente": {
+      "enum": [
+        "amigao",
+        "reviews_alertas",
+        "mercado",
+        "reativacao"
+      ],
+      "description": "Identificador técnico do agente."
+    },
+    "identificador": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identificador textual não vazio."
+    },
+    "contagem": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Contagem inteira não negativa."
+    },
+    "cliente_pseudo": {
+      "type": "string",
+      "pattern": "^[0-9a-f]+$",
+      "description": "Hash hexadecimal determinístico do customer_unique_id. Única chave de cliente permitida no Card (R-09). Nunca PII."
+    },
+    "decimal_brl": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d{2}$",
+      "description": "Valor monetário em BRL como texto com duas casas decimais e ponto, sem separador de milhar (ex.: \"89.90\"). Evita erro de ponto flutuante em preço."
+    },
+    "proporcao": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Número de 0,0 a 1,0."
+    },
+    "severidade": {
+      "enum": [
+        "leve",
+        "baixa",
+        "media",
+        "alta"
+      ],
+      "description": "Severidade do caso. `leve` vem da severidade provisória do Detector_Atraso (modo proativo, R-05). `baixa`, `media` e `alta` vêm do Classificador. O design de Reviews usa os dois vocabulários, por isso o Card aceita a união."
+    },
+    "texto_sem_pii_evidente": {
+      "type": "string",
+      "not": {
+        "pattern": "[^\\s@]+@[^\\s@]+\\.[^\\s@]+|\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}|\\d{2}\\.\\d{3}\\.\\d{3}/\\d{4}-\\d{2}|\\(\\d{2}\\)\\s?9?\\d{4}-?\\d{4}"
+      },
+      "description": "Texto livre sem e-mail, CPF, CNPJ ou telefone com DDD em formato usual. É uma rede de segurança do contrato: o controle real é o Mascarador_PII e os validadores S6 e S7 (Req 11, 21). PII aparece só como `<mascarado>` ou `cliente_pseudo`."
+    },
+    "texto_curto": {
+      "$ref": "#/$defs/texto_sem_pii_evidente",
+      "minLength": 1,
+      "description": "Texto livre não vazio, em pt-BR, sem PII evidente."
+    },
+    "frases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/texto_curto"
+      },
+      "maxItems": 3,
+      "description": "Até 3 frases em pt-BR, sem emojis (verificado pelo guardrail do Gateway_LLM)."
+    },
+    "bullets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/texto_curto"
+      },
+      "maxItems": 3,
+      "description": "Até 3 bullets em pt-BR."
+    }
+  }
+}

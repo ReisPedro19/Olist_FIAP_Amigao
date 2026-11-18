@@ -1,0 +1,11 @@
+{
+  "codigo": "CONFIG_INVALIDA",
+  "mensagem": "",
+  "correlacao": "c-123",
+  "detalhes": [
+    {
+      "campo": "temperatura",
+      "motivo": "fora_do_intervalo"
+    }
+  ]
+}

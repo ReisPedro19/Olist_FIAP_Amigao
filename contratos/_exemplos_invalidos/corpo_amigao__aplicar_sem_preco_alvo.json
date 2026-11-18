@@ -1,0 +1,61 @@
+{
+  "estado": "decidido",
+  "cadastro": {
+    "categoria_canonica": "moveis_escritorio",
+    "preco_brl": "250.00",
+    "uf_vendedor": "MG"
+  },
+  "erros": [],
+  "preco_alvo": null,
+  "motivo_preco_alvo": "dados_insuficientes",
+  "base_preco_alvo": {
+    "n": 6,
+    "data_referencia": "2018-08-20"
+  },
+  "faixa": {
+    "p25": 0,
+    "p50": 0,
+    "p75": 0,
+    "posicao": null,
+    "percentil_preco": null
+  },
+  "frete": {
+    "frete_medio": 0,
+    "frete_sobre_preco_pct": 0,
+    "sinal_pesa": false
+  },
+  "risco": {
+    "classe": "baixa",
+    "confianca_rota": "baixa",
+    "destinos_alto_risco": []
+  },
+  "confianca": {
+    "confianca_agente": "baixa",
+    "motivos": [
+      "Dados insuficientes para estimar o preço."
+    ]
+  },
+  "limites_ativos": {
+    "fora_faixa": false,
+    "sinal_pesa": false
+  },
+  "texto": {
+    "frases": [
+      "Dados insuficientes: há poucas vendas comparáveis na categoria."
+    ],
+    "bullets": [
+      "Acumule vendas comparáveis antes de decidir o preço."
+    ]
+  },
+  "card_resumo": {
+    "preco_alvo": "dados insuficientes",
+    "faixa": "sem faixa",
+    "frete": "sem estimativa",
+    "risco": "baixa",
+    "confianca": "baixa"
+  },
+  "decisao": {
+    "acao": "aplicar_preco_sugerido",
+    "preco_final": "89.90"
+  }
+}

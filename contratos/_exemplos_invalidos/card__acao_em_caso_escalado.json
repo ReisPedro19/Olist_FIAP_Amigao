@@ -1,0 +1,95 @@
+{
+  "card_id": "card-review-0002",
+  "versao_card": 3,
+  "tipo": "review_caso",
+  "versao_esquema": "1.1",
+  "agente": "reviews_alertas",
+  "seller_id": "seller_001",
+  "correlacao": "c-7f3a",
+  "versao_config": 12,
+  "data_referencia": "2018-08-20",
+  "confianca": "alta",
+  "n": 1,
+  "dados_insuficientes": false,
+  "usa_llm": true,
+  "perfil_usado": "simulado-padrao",
+  "fallback": false,
+  "texto_padrao": false,
+  "modo_simulado": true,
+  "estado": "escalado",
+  "acoes_permitidas": [
+    "escalar",
+    "feedback_util",
+    "feedback_nao_util"
+  ],
+  "trilha": [
+    {
+      "etapa": "S2",
+      "subagente": "mascarador_pii",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 15,
+      "motivo": null
+    },
+    {
+      "etapa": "S3",
+      "subagente": "classificador",
+      "tipo": "ia",
+      "status": "ok",
+      "duracao_ms": 520,
+      "motivo": null
+    },
+    {
+      "etapa": "S4",
+      "subagente": "roteador_risco",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 4,
+      "motivo": null
+    },
+    {
+      "etapa": "S5",
+      "subagente": "decisor_escalonamento",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 3,
+      "motivo": null
+    }
+  ],
+  "sinais_contexto": [
+    {
+      "tipo": "atendimento_recentemente_aberto",
+      "origem": "reviews_alertas",
+      "resumo": "Reviews + Alertas tem atendimento aberto para este cliente."
+    }
+  ],
+  "corpo": {
+    "caso_id": "caso-0002",
+    "modo": "reativo",
+    "tipo": "mensagem",
+    "status": "escalado",
+    "cliente_pseudo": "1a2b3c4d5e6f708192a3b4c5d6e7f801",
+    "order_id": "53cdb2fc8bc7dce0b6741e2150273451",
+    "mensagem_cliente": "Meu pedido não chegou e <mascarado> vai ser acionado.",
+    "classificacao": {
+      "motivo": "atraso",
+      "sentimento": "negativo",
+      "severidade": "alta",
+      "confianca_clf": 0.91,
+      "origem": "ia"
+    },
+    "escalonamento": {
+      "escalado": true,
+      "motivo": "termo_critico",
+      "juridico": true
+    },
+    "contato": {
+      "opt_in": true,
+      "bloqueio": null
+    },
+    "tempos": {
+      "aberto_em": "2018-08-20T10:30:00+00:00",
+      "primeira_resposta_em": null
+    }
+  }
+}

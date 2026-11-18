@@ -1,0 +1,35 @@
+{
+  "caso_id": "caso-0003",
+  "modo": "reativo",
+  "tipo": "avaliacao",
+  "status": "em_tratamento",
+  "cliente_pseudo": "00ff00ff00ff00ff00ff00ff00ff00ff",
+  "order_id": "47770eb9100c2d0c44946d9cf07ec65d",
+  "mensagem_cliente": "Produto chegou com a caixa amassada.",
+  "classificacao": {
+    "motivo": "embalagem",
+    "sentimento": "negativo",
+    "severidade": "baixa",
+    "confianca_clf": 0.77,
+    "origem": "ia"
+  },
+  "escalonamento": {
+    "escalado": false,
+    "motivo": null,
+    "juridico": false
+  },
+  "rascunho": {
+    "rascunho_id": "rasc-0003",
+    "versao": 2,
+    "checks": [],
+    "status": "descartado"
+  },
+  "contato": {
+    "opt_in": false,
+    "bloqueio": "sem_opt_in"
+  },
+  "tempos": {
+    "aberto_em": "2018-08-20T11:00:00+00:00",
+    "primeira_resposta_em": null
+  }
+}

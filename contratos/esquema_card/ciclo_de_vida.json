@@ -1,0 +1,1555 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/esquema_card/ciclo_de_vida.json",
+  "title": "Ciclo de vida dos Cards: estado e ações permitidas",
+  "description": "Regras que ligam `tipo`, `estado`, `corpo` e `acoes_permitidas` de um Card (R-18, Req 46.12 a 46.14). Valem sobre o objeto Card inteiro e são aplicadas por `card.json`. Para cada tipo, `estado` só aceita os estados da máquina de estados do design, o estado do Card é igual ao `estado` (Amigão) ou ao `status` (demais tipos) do corpo, e `acoes_permitidas` é exatamente o conjunto da tabela do design, sempre com `feedback_util` e `feedback_nao_util`. Este arquivo é gerado a partir da tabela do design. Amigão com `analisado`: quatro ações quando `dados_insuficientes` é falso e `preco_alvo` não é nulo, duas nos demais casos. Reviews em `aberto` ou `em_tratamento`: sem rascunho utilizável (ausente, `rejeitado` ou `descartado`), `gerar_rascunho` e `escalar`. Com rascunho `proposto` ou `editado`: `aprovar`, `editar`, `rejeitar` e `escalar`, sem `aprovar` quando `contato.bloqueio` não é nulo. Estados terminais só têm feedback. Não valida a ordem das transições, que é do Serviço de Ações (Property F2).",
+  "type": "object",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "amigao"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "estado": {
+            "enum": [
+              "analisado",
+              "invalido",
+              "decidido"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "analisado"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "estado": {
+                          "const": "analisado"
+                        }
+                      },
+                      "required": [
+                        "estado"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "dados_insuficientes": {
+                        "const": false
+                      },
+                      "corpo": {
+                        "properties": {
+                          "preco_alvo": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "preco_alvo"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "dados_insuficientes",
+                      "corpo"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "acoes_permitidas": {
+                        "items": {
+                          "enum": [
+                            "aplicar_preco_sugerido",
+                            "cancelar_preco_sugerido",
+                            "ajustar_preco",
+                            "ignorar_recomendacao",
+                            "feedback_util",
+                            "feedback_nao_util"
+                          ]
+                        },
+                        "allOf": [
+                          {
+                            "contains": {
+                              "const": "aplicar_preco_sugerido"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "cancelar_preco_sugerido"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "ajustar_preco"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "ignorar_recomendacao"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "feedback_util"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "feedback_nao_util"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acoes_permitidas"
+                    ]
+                  },
+                  "else": {
+                    "properties": {
+                      "acoes_permitidas": {
+                        "items": {
+                          "enum": [
+                            "ajustar_preco",
+                            "ignorar_recomendacao",
+                            "feedback_util",
+                            "feedback_nao_util"
+                          ]
+                        },
+                        "allOf": [
+                          {
+                            "contains": {
+                              "const": "ajustar_preco"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "ignorar_recomendacao"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "feedback_util"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "feedback_nao_util"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acoes_permitidas"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "invalido"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "estado": {
+                          "const": "invalido"
+                        }
+                      },
+                      "required": [
+                        "estado"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "decidido"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "estado": {
+                          "const": "decidido"
+                        }
+                      },
+                      "required": [
+                        "estado"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "review_caso"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "estado": {
+            "enum": [
+              "aberto",
+              "em_tratamento",
+              "escalado",
+              "resolvido"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "aberto"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "aberto"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "corpo": {
+                        "properties": {
+                          "rascunho": {
+                            "properties": {
+                              "status": {
+                                "enum": [
+                                  "proposto",
+                                  "editado"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "status"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "rascunho"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "corpo"
+                    ]
+                  },
+                  "then": {
+                    "if": {
+                      "properties": {
+                        "corpo": {
+                          "properties": {
+                            "contato": {
+                              "properties": {
+                                "bloqueio": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "bloqueio"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "contato"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "corpo"
+                      ]
+                    },
+                    "then": {
+                      "properties": {
+                        "acoes_permitidas": {
+                          "items": {
+                            "enum": [
+                              "editar",
+                              "rejeitar",
+                              "escalar",
+                              "feedback_util",
+                              "feedback_nao_util"
+                            ]
+                          },
+                          "allOf": [
+                            {
+                              "contains": {
+                                "const": "editar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "rejeitar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "escalar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_util"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_nao_util"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "acoes_permitidas"
+                      ]
+                    },
+                    "else": {
+                      "properties": {
+                        "acoes_permitidas": {
+                          "items": {
+                            "enum": [
+                              "aprovar",
+                              "editar",
+                              "rejeitar",
+                              "escalar",
+                              "feedback_util",
+                              "feedback_nao_util"
+                            ]
+                          },
+                          "allOf": [
+                            {
+                              "contains": {
+                                "const": "aprovar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "editar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "rejeitar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "escalar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_util"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_nao_util"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "acoes_permitidas"
+                      ]
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "acoes_permitidas": {
+                        "items": {
+                          "enum": [
+                            "gerar_rascunho",
+                            "escalar",
+                            "feedback_util",
+                            "feedback_nao_util"
+                          ]
+                        },
+                        "allOf": [
+                          {
+                            "contains": {
+                              "const": "gerar_rascunho"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "escalar"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "feedback_util"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "feedback_nao_util"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acoes_permitidas"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "em_tratamento"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "em_tratamento"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "corpo": {
+                        "properties": {
+                          "rascunho": {
+                            "properties": {
+                              "status": {
+                                "enum": [
+                                  "proposto",
+                                  "editado"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "status"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "rascunho"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "corpo"
+                    ]
+                  },
+                  "then": {
+                    "if": {
+                      "properties": {
+                        "corpo": {
+                          "properties": {
+                            "contato": {
+                              "properties": {
+                                "bloqueio": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "bloqueio"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "contato"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "corpo"
+                      ]
+                    },
+                    "then": {
+                      "properties": {
+                        "acoes_permitidas": {
+                          "items": {
+                            "enum": [
+                              "editar",
+                              "rejeitar",
+                              "escalar",
+                              "feedback_util",
+                              "feedback_nao_util"
+                            ]
+                          },
+                          "allOf": [
+                            {
+                              "contains": {
+                                "const": "editar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "rejeitar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "escalar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_util"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_nao_util"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "acoes_permitidas"
+                      ]
+                    },
+                    "else": {
+                      "properties": {
+                        "acoes_permitidas": {
+                          "items": {
+                            "enum": [
+                              "aprovar",
+                              "editar",
+                              "rejeitar",
+                              "escalar",
+                              "feedback_util",
+                              "feedback_nao_util"
+                            ]
+                          },
+                          "allOf": [
+                            {
+                              "contains": {
+                                "const": "aprovar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "editar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "rejeitar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "escalar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_util"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_nao_util"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "acoes_permitidas"
+                      ]
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "acoes_permitidas": {
+                        "items": {
+                          "enum": [
+                            "gerar_rascunho",
+                            "escalar",
+                            "feedback_util",
+                            "feedback_nao_util"
+                          ]
+                        },
+                        "allOf": [
+                          {
+                            "contains": {
+                              "const": "gerar_rascunho"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "escalar"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "feedback_util"
+                            }
+                          },
+                          {
+                            "contains": {
+                              "const": "feedback_nao_util"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acoes_permitidas"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "escalado"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "escalado"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "resolvido"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "resolvido"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "mercado_oportunidade"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "estado": {
+            "enum": [
+              "nova",
+              "interesse",
+              "seguida",
+              "ignorada"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "nova"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "nova"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "seguir",
+                          "ignorar",
+                          "registrar_interesse",
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "seguir"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "ignorar"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "registrar_interesse"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "interesse"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "interesse"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "seguir",
+                          "ignorar",
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "seguir"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "ignorar"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "seguida"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "seguida"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "ignorada"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "ignorada"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "reativacao_mensagem"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "estado": {
+            "enum": [
+              "sugerida",
+              "aprovada",
+              "rejeitada",
+              "contato_confirmado",
+              "indisponivel"
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "sugerida"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "sugerida"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "aprovar",
+                          "editar",
+                          "rejeitar",
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "aprovar"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "editar"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "rejeitar"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "aprovada"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "aprovada"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "confirmar_reativacao",
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "confirmar_reativacao"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "rejeitada"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "rejeitada"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "contato_confirmado"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "contato_confirmado"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "estado": {
+                  "const": "indisponivel"
+                }
+              },
+              "required": [
+                "estado"
+              ]
+            },
+            "then": {
+              "allOf": [
+                {
+                  "properties": {
+                    "corpo": {
+                      "properties": {
+                        "status": {
+                          "const": "indisponivel"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "corpo"
+                  ]
+                },
+                {
+                  "properties": {
+                    "acoes_permitidas": {
+                      "items": {
+                        "enum": [
+                          "feedback_util",
+                          "feedback_nao_util"
+                        ]
+                      },
+                      "allOf": [
+                        {
+                          "contains": {
+                            "const": "feedback_util"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "feedback_nao_util"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "acoes_permitidas"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "tipo": "mercado_oportunidade",
+      "estado": "nova",
+      "acoes_permitidas": [
+        "seguir",
+        "ignorar",
+        "registrar_interesse",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "corpo": {
+        "status": "nova"
+      }
+    }
+  ]
+}
