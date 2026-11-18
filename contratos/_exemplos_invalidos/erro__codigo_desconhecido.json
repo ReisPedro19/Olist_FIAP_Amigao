@@ -1,0 +1,11 @@
+{
+  "codigo": "ERRO_DESCONHECIDO",
+  "mensagem": "Campo temperatura fora do intervalo.",
+  "correlacao": "c-123",
+  "detalhes": [
+    {
+      "campo": "temperatura",
+      "motivo": "fora_do_intervalo"
+    }
+  ]
+}

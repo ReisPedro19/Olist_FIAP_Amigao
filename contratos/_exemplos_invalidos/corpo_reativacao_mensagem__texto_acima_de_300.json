@@ -1,0 +1,35 @@
+{
+  "mensagem_id": "msg-0001",
+  "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+  "status": "sugerida",
+  "segmento": {
+    "cluster_rfm": "recente_alto_valor",
+    "categoria_principal": "cama_mesa_banho",
+    "score_propensao": 0.34,
+    "janela": {
+      "inicio_dias": 14,
+      "fim_dias": 26
+    }
+  },
+  "oferta": {
+    "tipo": "cupom",
+    "categoria_sugerida": null,
+    "coocorrencia_n": 0,
+    "cupom": {
+      "valor_pct": 10,
+      "piso": 5,
+      "teto": 15
+    },
+    "motivo": null
+  },
+  "mensagem": {
+    "versao": 1,
+    "texto": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "caracteres": 300,
+    "limite": 300
+  },
+  "validacao": {
+    "valida": true,
+    "motivo": null
+  }
+}

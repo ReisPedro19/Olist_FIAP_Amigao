@@ -1,0 +1,449 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/esquema_card/corpo_reativacao_mensagem.json",
+  "title": "Corpo do Card reativacao_mensagem",
+  "description": "Corpo do Card com `tipo = reativacao_mensagem` (Olist Plus · Reativação). O cliente aparece só como `cliente_pseudo`. A Plataforma não envia a mensagem: o seller aprova e contata fora dela. Estados em `status`: `sugerida`, `aprovada`, `rejeitada`, `contato_confirmado`, `indisponivel`. Em `indisponivel` (S4 sem oferta) não há mensagem nem validação. Nos demais estados as duas existem. Mensagem em `sugerida` ou `aprovada` passou no S6 (Req 19.16). O esquema repete o formato da saída de S4 em `oferta` para o Card poder mudar de versão sem depender do esquema interno do subagente.",
+  "type": "object",
+  "properties": {
+    "mensagem_id": {
+      "$ref": "comum.json#/$defs/identificador",
+      "description": "Identificador da mensagem."
+    },
+    "cliente_pseudo": {
+      "$ref": "comum.json#/$defs/cliente_pseudo"
+    },
+    "status": {
+      "enum": [
+        "sugerida",
+        "aprovada",
+        "rejeitada",
+        "contato_confirmado",
+        "indisponivel"
+      ],
+      "description": "Estado da mensagem. Igual ao `estado` do Card. Contam para o limite mensal `aprovada` e `contato_confirmado` (R-17)."
+    },
+    "segmento": {
+      "type": "object",
+      "properties": {
+        "cluster_rfm": {
+          "$ref": "comum.json#/$defs/identificador",
+          "description": "Cluster RFM do cliente (S2)."
+        },
+        "categoria_principal": {
+          "$ref": "comum.json#/$defs/identificador",
+          "description": "Categoria principal da primeira compra."
+        },
+        "score_propensao": {
+          "$ref": "comum.json#/$defs/proporcao",
+          "description": "Score de propensão à segunda compra, de 0,0 a 1,0."
+        },
+        "janela": {
+          "type": "object",
+          "properties": {
+            "inicio_dias": {
+              "$ref": "comum.json#/$defs/contagem",
+              "description": "Dias após a última compra em que a Janela_Tipica abre (`abre_em_dias` de S2)."
+            },
+            "fim_dias": {
+              "$ref": "comum.json#/$defs/contagem",
+              "description": "Dias após a última compra em que a Janela_Tipica encerra (`encerra_em_dias` de S2)."
+            }
+          },
+          "required": [
+            "inicio_dias",
+            "fim_dias"
+          ],
+          "additionalProperties": false,
+          "description": "Janela_Tipica da categoria."
+        }
+      },
+      "required": [
+        "cluster_rfm",
+        "categoria_principal",
+        "score_propensao",
+        "janela"
+      ],
+      "additionalProperties": false,
+      "description": "Segmentação do cliente (S2)."
+    },
+    "oferta": {
+      "type": "object",
+      "properties": {
+        "tipo": {
+          "enum": [
+            "cross_sell",
+            "cupom",
+            "indisponivel"
+          ],
+          "description": "Tipo de oferta."
+        },
+        "categoria_sugerida": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Categoria do cross-sell. Nula fora de cross-sell."
+        },
+        "coocorrencia_n": {
+          "$ref": "comum.json#/$defs/contagem",
+          "description": "Amostra de coocorrência do cross-sell."
+        },
+        "cupom": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "valor_pct": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Valor do cupom em percentual."
+                },
+                "piso": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Piso da Alçada."
+                },
+                "teto": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Teto da Alçada."
+                }
+              },
+              "required": [
+                "valor_pct",
+                "piso",
+                "teto"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Cupom proposto, dentro da Alçada. Nulo sem cupom."
+        },
+        "motivo": {
+          "enum": [
+            "acima_do_teto",
+            "cupom_zerado",
+            "ja_enviado_no_mes",
+            null
+          ],
+          "description": "Motivo da indisponibilidade. Nulo quando há oferta."
+        }
+      },
+      "required": [
+        "tipo",
+        "categoria_sugerida",
+        "coocorrencia_n",
+        "cupom",
+        "motivo"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "indisponivel"
+              }
+            },
+            "required": [
+              "tipo"
+            ]
+          },
+          "then": {
+            "properties": {
+              "motivo": {
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "motivo": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "cross_sell"
+              }
+            },
+            "required": [
+              "tipo"
+            ]
+          },
+          "then": {
+            "properties": {
+              "categoria_sugerida": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "cupom"
+              }
+            },
+            "required": [
+              "tipo"
+            ]
+          },
+          "then": {
+            "properties": {
+              "cupom": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      ],
+      "description": "Oferta da etapa S4 (Oferta). Oferta `indisponivel` não permite aprovar."
+    },
+    "mensagem": {
+      "type": "object",
+      "properties": {
+        "versao": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Versão da mensagem. Cada edição aceita cria uma nova."
+        },
+        "texto": {
+          "$ref": "comum.json#/$defs/texto_curto",
+          "maxLength": 300,
+          "description": "Texto da mensagem, de até 300 caracteres (Req 19.1). Variável faltante aparece como `<falta_X>` e reprova no S6."
+        },
+        "caracteres": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300,
+          "description": "Quantidade de caracteres de `texto`."
+        },
+        "limite": {
+          "const": 300,
+          "description": "Limite de caracteres da mensagem."
+        }
+      },
+      "required": [
+        "versao",
+        "texto",
+        "caracteres",
+        "limite"
+      ],
+      "additionalProperties": false,
+      "description": "Mensagem sugerida (S5), com o texto vigente."
+    },
+    "validacao": {
+      "type": "object",
+      "properties": {
+        "valida": {
+          "type": "boolean",
+          "description": "Verdadeiro quando a mensagem passa em todas as verificações do S6."
+        },
+        "motivo": {
+          "enum": [
+            "excede_300",
+            "acima_do_teto",
+            "pii",
+            "url_nao_autorizada",
+            null
+          ],
+          "description": "Motivo da reprovação. Nulo quando válida."
+        }
+      },
+      "required": [
+        "valida",
+        "motivo"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "valida": {
+                "const": true
+              }
+            },
+            "required": [
+              "valida"
+            ]
+          },
+          "then": {
+            "properties": {
+              "motivo": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "motivo": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "description": "Resultado do Validador_Mensagem (S6)."
+    }
+  },
+  "required": [
+    "mensagem_id",
+    "cliente_pseudo",
+    "status",
+    "segmento",
+    "oferta"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "indisponivel"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "oferta": {
+            "properties": {
+              "tipo": {
+                "const": "indisponivel"
+              }
+            }
+          }
+        },
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "mensagem"
+              ]
+            },
+            {
+              "required": [
+                "validacao"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "mensagem",
+          "validacao"
+        ],
+        "properties": {
+          "oferta": {
+            "properties": {
+              "tipo": {
+                "enum": [
+                  "cross_sell",
+                  "cupom"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "sugerida",
+              "aprovada"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "validacao": {
+            "properties": {
+              "valida": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "mensagem_id": "msg-0001",
+      "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+      "status": "sugerida",
+      "segmento": {
+        "cluster_rfm": "recente_alto_valor",
+        "categoria_principal": "cama_mesa_banho",
+        "score_propensao": 0.34,
+        "janela": {
+          "inicio_dias": 14,
+          "fim_dias": 26
+        }
+      },
+      "oferta": {
+        "tipo": "cupom",
+        "categoria_sugerida": null,
+        "coocorrencia_n": 0,
+        "cupom": {
+          "valor_pct": 10,
+          "piso": 5,
+          "teto": 15
+        },
+        "motivo": null
+      },
+      "mensagem": {
+        "versao": 1,
+        "texto": "Olá! Que tal aproveitar um cupom de 10% na sua próxima compra de cama, mesa e banho?",
+        "caracteres": 84,
+        "limite": 300
+      },
+      "validacao": {
+        "valida": true,
+        "motivo": null
+      }
+    },
+    {
+      "mensagem_id": "msg-0002",
+      "cliente_pseudo": "1a2b3c4d5e6f708192a3b4c5d6e7f801",
+      "status": "indisponivel",
+      "segmento": {
+        "cluster_rfm": "antigo_baixo_valor",
+        "categoria_principal": "utilidades_domesticas",
+        "score_propensao": 0.12,
+        "janela": {
+          "inicio_dias": 30,
+          "fim_dias": 60
+        }
+      },
+      "oferta": {
+        "tipo": "indisponivel",
+        "categoria_sugerida": null,
+        "coocorrencia_n": 0,
+        "cupom": null,
+        "motivo": "cupom_zerado"
+      }
+    }
+  ]
+}

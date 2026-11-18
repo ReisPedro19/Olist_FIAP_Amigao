@@ -1,0 +1,96 @@
+{
+  "card_id": "card-mercado-0001",
+  "versao_card": 3,
+  "tipo": "mercado_oportunidade",
+  "versao_esquema": "1.1",
+  "agente": "mercado",
+  "seller_id": "seller_001",
+  "correlacao": "c-7f3a",
+  "versao_config": 12,
+  "data_referencia": "2018-08-20",
+  "confianca": "alta",
+  "n": 280,
+  "dados_insuficientes": false,
+  "usa_llm": true,
+  "perfil_usado": "simulado-padrao",
+  "fallback": false,
+  "texto_padrao": false,
+  "modo_simulado": true,
+  "estado": "analisado",
+  "acoes_permitidas": [
+    "seguir",
+    "ignorar",
+    "registrar_interesse",
+    "feedback_util",
+    "feedback_nao_util"
+  ],
+  "trilha": [
+    {
+      "etapa": "S1",
+      "subagente": "atualidade",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 30,
+      "motivo": null
+    },
+    {
+      "etapa": "S2",
+      "subagente": "perfil_assinante",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 90,
+      "motivo": null
+    },
+    {
+      "etapa": "S3",
+      "subagente": "concorrencia_ranking",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 400,
+      "motivo": null
+    },
+    {
+      "etapa": "S4",
+      "subagente": "explicador_mercado",
+      "tipo": "ia",
+      "status": "ok",
+      "duracao_ms": 800,
+      "motivo": null
+    }
+  ],
+  "sinais_contexto": [],
+  "corpo": {
+    "oportunidade_id": "op-cama_mesa_banho-RJ-2018-08-20",
+    "posicao_ranking": 1,
+    "status": "analisado",
+    "categoria": "cama_mesa_banho",
+    "uf": "RJ",
+    "score": 7.42,
+    "metricas": {
+      "concorrentes": 35,
+      "concentracao_top10": 0.52,
+      "preco_p25": 60.0,
+      "preco_p75": 110.0,
+      "frete_medio": 19.2,
+      "prazo_medio": 13.1
+    },
+    "texto": {
+      "titulo": "Cama, mesa e banho no RJ",
+      "dado_chave": "35 concorrentes e baixa concentração de receita.",
+      "frases": [
+        "A categoria tem baixa concentração entre os sellers."
+      ],
+      "bullets": [
+        "Avalie seguir a oportunidade."
+      ],
+      "proximo_passo": "Seguir para abrir o cadastro guiado."
+    },
+    "origem": {
+      "data_referencia": "2018-08-20",
+      "n_amostra": 280
+    },
+    "ranking": {
+      "atingiram_piso": 14
+    }
+  }
+}

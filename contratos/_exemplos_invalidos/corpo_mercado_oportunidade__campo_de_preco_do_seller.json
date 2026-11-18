@@ -1,0 +1,35 @@
+{
+  "oportunidade_id": "op-cama_mesa_banho-RJ-2018-08-20",
+  "posicao_ranking": 1,
+  "status": "nova",
+  "categoria": "cama_mesa_banho",
+  "uf": "RJ",
+  "score": 7.42,
+  "metricas": {
+    "concorrentes": 35,
+    "concentracao_top10": 0.52,
+    "preco_p25": 60.0,
+    "preco_p75": 110.0,
+    "frete_medio": 19.2,
+    "prazo_medio": 13.1
+  },
+  "texto": {
+    "titulo": "Cama, mesa e banho no RJ",
+    "dado_chave": "35 concorrentes e baixa concentração de receita.",
+    "frases": [
+      "A categoria tem baixa concentração entre os sellers."
+    ],
+    "bullets": [
+      "Avalie seguir a oportunidade."
+    ],
+    "proximo_passo": "Seguir para abrir o cadastro guiado."
+  },
+  "origem": {
+    "data_referencia": "2018-08-20",
+    "n_amostra": 280
+  },
+  "ranking": {
+    "atingiram_piso": 14
+  },
+  "preco_sugerido_seller": "99.90"
+}

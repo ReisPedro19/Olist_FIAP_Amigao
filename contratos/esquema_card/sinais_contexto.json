@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/esquema_card/sinais_contexto.json",
+  "title": "Sinais de contexto do Card",
+  "description": "Sinais do Barramento que o Painel mostra como nota no Card, com o nome do agente de origem (FE Req 24). Cada item resume o sinal em uma frase, sem payload e sem PII. Os quatro tipos são a enumeração fixa do Barramento (Req 20.1). A lista pode ser vazia.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/sinal_contexto"
+  },
+  "$defs": {
+    "sinal_contexto": {
+      "type": "object",
+      "properties": {
+        "tipo": {
+          "enum": [
+            "risco_logistico_alto",
+            "log_de_jornada",
+            "atendimento_recentemente_aberto",
+            "padrao_recorrente"
+          ],
+          "description": "Tipo do sinal autorizado."
+        },
+        "origem": {
+          "$ref": "comum.json#/$defs/agente",
+          "description": "Agente que emitiu o sinal."
+        },
+        "resumo": {
+          "$ref": "comum.json#/$defs/texto_curto",
+          "description": "Resumo em uma frase, em pt-BR (ex.: \"Amigão indicou risco logístico alto nesta rota\")."
+        }
+      },
+      "required": [
+        "tipo",
+        "origem",
+        "resumo"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "risco_logistico_alto"
+              }
+            },
+            "required": [
+              "tipo"
+            ]
+          },
+          "then": {
+            "properties": {
+              "origem": {
+                "const": "amigao"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "enum": [
+                  "log_de_jornada",
+                  "atendimento_recentemente_aberto"
+                ]
+              }
+            },
+            "required": [
+              "tipo"
+            ]
+          },
+          "then": {
+            "properties": {
+              "origem": {
+                "const": "reviews_alertas"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "padrao_recorrente"
+              }
+            },
+            "required": [
+              "tipo"
+            ]
+          },
+          "then": {
+            "properties": {
+              "origem": {
+                "enum": [
+                  "amigao",
+                  "reviews_alertas"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "examples": [
+    [],
+    [
+      {
+        "tipo": "risco_logistico_alto",
+        "origem": "amigao",
+        "resumo": "Amigão indicou risco logístico alto nesta rota."
+      }
+    ],
+    [
+      {
+        "tipo": "atendimento_recentemente_aberto",
+        "origem": "reviews_alertas",
+        "resumo": "Reviews + Alertas tem atendimento aberto para este cliente."
+      }
+    ]
+  ]
+}

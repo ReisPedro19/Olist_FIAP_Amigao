@@ -1,0 +1,8 @@
+[
+  {
+    "tipo": "risco_logistico_alto",
+    "origem": "amigao",
+    "resumo": "Amigão indicou risco logístico alto nesta rota.",
+    "cliente_nome": "Maria"
+  }
+]

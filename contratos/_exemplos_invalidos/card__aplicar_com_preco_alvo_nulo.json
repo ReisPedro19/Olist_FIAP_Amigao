@@ -1,0 +1,139 @@
+{
+  "card_id": "card-amigao-0002",
+  "versao_card": 3,
+  "tipo": "amigao",
+  "versao_esquema": "1.1",
+  "agente": "amigao",
+  "seller_id": "seller_001",
+  "correlacao": "c-7f3a",
+  "versao_config": 12,
+  "data_referencia": "2018-08-20",
+  "confianca": "baixa",
+  "n": 6,
+  "dados_insuficientes": true,
+  "usa_llm": false,
+  "perfil_usado": null,
+  "fallback": false,
+  "texto_padrao": true,
+  "modo_simulado": true,
+  "estado": "analisado",
+  "acoes_permitidas": [
+    "aplicar_preco_sugerido",
+    "ajustar_preco",
+    "ignorar_recomendacao",
+    "feedback_util",
+    "feedback_nao_util"
+  ],
+  "trilha": [
+    {
+      "etapa": "S1",
+      "subagente": "normalizador",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 10,
+      "motivo": null
+    },
+    {
+      "etapa": "S2",
+      "subagente": "benchmark_preco",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 80,
+      "motivo": null
+    },
+    {
+      "etapa": "S3",
+      "subagente": "estimador_frete",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 70,
+      "motivo": null
+    },
+    {
+      "etapa": "S4",
+      "subagente": "risco_logistico",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 150,
+      "motivo": null
+    },
+    {
+      "etapa": "S5",
+      "subagente": "regras_confianca",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 6,
+      "motivo": null
+    },
+    {
+      "etapa": "S6",
+      "subagente": "explicador_amigao",
+      "tipo": "ia",
+      "status": "degradado",
+      "duracao_ms": 1200,
+      "motivo": "cadeia_fallback_esgotada"
+    }
+  ],
+  "sinais_contexto": [],
+  "corpo": {
+    "estado": "analisado",
+    "cadastro": {
+      "categoria_canonica": "moveis_escritorio",
+      "preco_brl": "250.00",
+      "uf_vendedor": "MG"
+    },
+    "erros": [],
+    "preco_alvo": null,
+    "motivo_preco_alvo": "dados_insuficientes",
+    "base_preco_alvo": {
+      "n": 6,
+      "data_referencia": "2018-08-20"
+    },
+    "faixa": {
+      "p25": 0,
+      "p50": 0,
+      "p75": 0,
+      "posicao": null,
+      "percentil_preco": null
+    },
+    "frete": {
+      "frete_medio": 0,
+      "frete_sobre_preco_pct": 0,
+      "sinal_pesa": false
+    },
+    "risco": {
+      "classe": "baixa",
+      "confianca_rota": "baixa",
+      "destinos_alto_risco": []
+    },
+    "confianca": {
+      "confianca_agente": "baixa",
+      "motivos": [
+        "Dados insuficientes para estimar o preço."
+      ]
+    },
+    "limites_ativos": {
+      "fora_faixa": false,
+      "sinal_pesa": false
+    },
+    "texto": {
+      "frases": [
+        "Dados insuficientes: há poucas vendas comparáveis na categoria."
+      ],
+      "bullets": [
+        "Acumule vendas comparáveis antes de decidir o preço."
+      ]
+    },
+    "card_resumo": {
+      "preco_alvo": "dados insuficientes",
+      "faixa": "sem faixa",
+      "frete": "sem estimativa",
+      "risco": "baixa",
+      "confianca": "baixa"
+    },
+    "decisao": {
+      "acao": null,
+      "preco_final": null
+    }
+  }
+}

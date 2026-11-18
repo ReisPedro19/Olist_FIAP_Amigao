@@ -1,0 +1,12 @@
+{
+  "codigo": "CONFIG_INVALIDA",
+  "mensagem": "Campo temperatura fora do intervalo.",
+  "correlacao": "c-123",
+  "detalhes": [
+    {
+      "campo": "temperatura",
+      "motivo": "fora_do_intervalo"
+    }
+  ],
+  "rastro": "Traceback (most recent call last): ..."
+}

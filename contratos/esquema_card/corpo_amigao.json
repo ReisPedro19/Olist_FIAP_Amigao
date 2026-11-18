@@ -1,0 +1,742 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/esquema_card/corpo_amigao.json",
+  "title": "Corpo do Card amigao",
+  "description": "Corpo do Card com `tipo = amigao` (design principal, seção Esquema_Card 1.1, e design de front-end). Reúne as saídas de S1 a S6 já calculadas. Os números vêm de SQL ou REGRA. O Painel só exibe. `preco_alvo`, `preco_brl` e `preco_final` são texto decimal com duas casas. As demais métricas são números. Estados: `analisado`, `invalido` (S1 reprovou, vai direto ao Montador, sem S2 a S6) e `decidido` (o seller aplicou, ajustou ou ignorou).",
+  "type": "object",
+  "properties": {
+    "estado": {
+      "enum": [
+        "analisado",
+        "invalido",
+        "decidido"
+      ],
+      "description": "Estado do Card do Amigão. Igual ao `estado` do Card."
+    },
+    "cadastro": {
+      "type": "object",
+      "properties": {
+        "categoria_canonica": {
+          "$ref": "comum.json#/$defs/identificador",
+          "description": "Categoria_Canonica normalizada por S1."
+        },
+        "preco_brl": {
+          "$ref": "comum.json#/$defs/decimal_brl",
+          "description": "Preço pretendido pelo seller, em BRL."
+        },
+        "uf_vendedor": {
+          "$ref": "comum.json#/$defs/uf",
+          "description": "UF do vendedor (origem)."
+        }
+      },
+      "required": [
+        "categoria_canonica",
+        "preco_brl",
+        "uf_vendedor"
+      ],
+      "additionalProperties": false,
+      "description": "Cadastro normalizado por S1."
+    },
+    "erros": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "campo": {
+            "$ref": "comum.json#/$defs/identificador",
+            "description": "Campo do formulário com problema."
+          },
+          "motivo": {
+            "$ref": "comum.json#/$defs/identificador",
+            "description": "Motivo do erro, em código (ex.: preco_nao_positivo)."
+          }
+        },
+        "required": [
+          "campo",
+          "motivo"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Erros por campo vindos de S1 (R-02, Req 40.3). Um item por campo inválido. Vazio quando a análise foi feita."
+    },
+    "preco_alvo": {
+      "anyOf": [
+        {
+          "$ref": "comum.json#/$defs/decimal_brl"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Preco_Alvo: round(p50, 2) da janela de 90 dias (Req 4.7). Nulo sem dados suficientes."
+    },
+    "motivo_preco_alvo": {
+      "enum": [
+        "dados_insuficientes",
+        "categoria_ausente",
+        "sem_vendas",
+        null
+      ],
+      "description": "Motivo de `preco_alvo` nulo. Obrigatório quando `preco_alvo` é nulo e nulo quando há preço (Req 4.8, 40.10)."
+    },
+    "base_preco_alvo": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "$ref": "comum.json#/$defs/contagem",
+          "description": "Tamanho da amostra usada no Preco_Alvo."
+        },
+        "data_referencia": {
+          "$ref": "comum.json#/$defs/data_referencia"
+        }
+      },
+      "required": [
+        "n",
+        "data_referencia"
+      ],
+      "additionalProperties": false,
+      "description": "Base do Preco_Alvo: n e Data_Referencia da janela."
+    },
+    "faixa": {
+      "type": "object",
+      "properties": {
+        "p25": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Percentil 25 do preço."
+        },
+        "p50": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Mediana do preço."
+        },
+        "p75": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Percentil 75 do preço."
+        },
+        "posicao": {
+          "enum": [
+            "abaixo_da_faixa",
+            "dentro_da_faixa",
+            "acima_da_faixa",
+            null
+          ],
+          "description": "Posição do preço pretendido na faixa. Nula com dados insuficientes."
+        },
+        "percentil_preco": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Percentil do preço pretendido, de 0 a 100. Nulo quando não classificado."
+        }
+      },
+      "required": [
+        "p25",
+        "p50",
+        "p75",
+        "posicao",
+        "percentil_preco"
+      ],
+      "additionalProperties": false,
+      "description": "Faixa de preço dos últimos 90 dias (S2)."
+    },
+    "frete": {
+      "type": "object",
+      "properties": {
+        "frete_medio": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Frete médio da categoria e origem."
+        },
+        "frete_sobre_preco_pct": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Frete como percentual do preço."
+        },
+        "sinal_pesa": {
+          "type": "boolean",
+          "description": "Verdadeiro quando o frete pesa sobre o preço (acima de 20%)."
+        }
+      },
+      "required": [
+        "frete_medio",
+        "frete_sobre_preco_pct",
+        "sinal_pesa"
+      ],
+      "additionalProperties": false,
+      "description": "Estimativa de frete (S3)."
+    },
+    "risco": {
+      "type": "object",
+      "properties": {
+        "classe": {
+          "$ref": "comum.json#/$defs/nivel",
+          "description": "Classe de risco logístico agregada (S4)."
+        },
+        "confianca_rota": {
+          "$ref": "comum.json#/$defs/nivel",
+          "description": "Confiança da rota agregada."
+        },
+        "destinos_alto_risco": {
+          "type": "array",
+          "items": {
+            "$ref": "comum.json#/$defs/uf"
+          },
+          "uniqueItems": true,
+          "description": "UFs de destino com classe alta e confiança média ou alta. Informação descritiva (Req 5.8, 8.9)."
+        }
+      },
+      "required": [
+        "classe",
+        "confianca_rota",
+        "destinos_alto_risco"
+      ],
+      "additionalProperties": false,
+      "description": "Risco logístico (S4, R-01)."
+    },
+    "confianca": {
+      "type": "object",
+      "properties": {
+        "confianca_agente": {
+          "$ref": "comum.json#/$defs/nivel",
+          "description": "Confiança do agente (S5)."
+        },
+        "motivos": {
+          "type": "array",
+          "items": {
+            "$ref": "comum.json#/$defs/texto_curto"
+          },
+          "description": "Motivos da confiança, incluindo classe alta com confiança de rota baixa (Req 7.7)."
+        }
+      },
+      "required": [
+        "confianca_agente",
+        "motivos"
+      ],
+      "additionalProperties": false,
+      "description": "Confiança do Amigão (S5)."
+    },
+    "limites_ativos": {
+      "type": "object",
+      "properties": {
+        "fora_faixa": {
+          "type": "boolean",
+          "description": "Preço fora da faixa de 90 dias."
+        },
+        "sinal_pesa": {
+          "type": "boolean",
+          "description": "Frete pesa sobre o preço."
+        }
+      },
+      "required": [
+        "fora_faixa",
+        "sinal_pesa"
+      ],
+      "additionalProperties": false,
+      "description": "Limites ativos (S5)."
+    },
+    "texto": {
+      "type": "object",
+      "properties": {
+        "frases": {
+          "$ref": "comum.json#/$defs/frases"
+        },
+        "bullets": {
+          "$ref": "comum.json#/$defs/bullets",
+          "minItems": 1
+        }
+      },
+      "required": [
+        "frases",
+        "bullets"
+      ],
+      "additionalProperties": false,
+      "description": "Texto do Explicador_Amigao (S6) ou do Texto_Padrao. O único valor monetário permitido é o `preco_alvo` (Req 8.9)."
+    },
+    "card_resumo": {
+      "type": "object",
+      "properties": {
+        "preco_alvo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Preco_Alvo como texto de exibição."
+        },
+        "faixa": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Faixa p25 a p75 como texto."
+        },
+        "frete": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Frete como texto."
+        },
+        "risco": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Risco como texto."
+        },
+        "confianca": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Confiança como texto."
+        }
+      },
+      "required": [
+        "preco_alvo",
+        "faixa",
+        "frete",
+        "risco",
+        "confianca"
+      ],
+      "additionalProperties": false,
+      "description": "Resumo do Card (Req 8.8). Cada número é igual ao campo correspondente."
+    },
+    "decisao": {
+      "type": "object",
+      "properties": {
+        "acao": {
+          "enum": [
+            "aplicar_preco_sugerido",
+            "ajustar_preco",
+            "ignorar_recomendacao",
+            null
+          ],
+          "description": "Decisão do seller. Nula até o seller decidir. `cancelar_preco_sugerido` não é decisão: só fecha o diálogo e não muda o estado."
+        },
+        "preco_final": {
+          "anyOf": [
+            {
+              "$ref": "comum.json#/$defs/decimal_brl"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Preço final gravado no cadastro. Nulo enquanto não há decisão."
+        }
+      },
+      "required": [
+        "acao",
+        "preco_final"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "acao": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "acao"
+            ]
+          },
+          "then": {
+            "properties": {
+              "preco_final": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "acao": {
+                "enum": [
+                  "aplicar_preco_sugerido",
+                  "ajustar_preco"
+                ]
+              }
+            },
+            "required": [
+              "acao"
+            ]
+          },
+          "then": {
+            "properties": {
+              "preco_final": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "description": "Decisão do seller registrada pelo Serviço de Ações."
+    }
+  },
+  "required": [
+    "estado",
+    "erros"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "estado": {
+            "enum": [
+              "analisado",
+              "decidido"
+            ]
+          }
+        },
+        "required": [
+          "estado"
+        ]
+      },
+      "then": {
+        "required": [
+          "cadastro",
+          "preco_alvo",
+          "motivo_preco_alvo",
+          "base_preco_alvo",
+          "faixa",
+          "frete",
+          "risco",
+          "confianca",
+          "limites_ativos",
+          "texto",
+          "card_resumo",
+          "decisao"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "estado": {
+            "const": "invalido"
+          }
+        },
+        "required": [
+          "estado"
+        ]
+      },
+      "then": {
+        "properties": {
+          "erros": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "preco_alvo": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "preco_alvo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo_preco_alvo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "motivo_preco_alvo"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "preco_alvo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "preco_alvo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo_preco_alvo": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "estado": {
+            "const": "analisado"
+          }
+        },
+        "required": [
+          "estado"
+        ]
+      },
+      "then": {
+        "properties": {
+          "decisao": {
+            "properties": {
+              "acao": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "estado": {
+            "const": "decidido"
+          }
+        },
+        "required": [
+          "estado"
+        ]
+      },
+      "then": {
+        "properties": {
+          "decisao": {
+            "properties": {
+              "acao": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "decisao": {
+            "properties": {
+              "acao": {
+                "const": "aplicar_preco_sugerido"
+              }
+            },
+            "required": [
+              "acao"
+            ]
+          }
+        },
+        "required": [
+          "decisao"
+        ]
+      },
+      "then": {
+        "properties": {
+          "preco_alvo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "preco_alvo"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "estado": "analisado",
+      "cadastro": {
+        "categoria_canonica": "cama_mesa_banho",
+        "preco_brl": "95.00",
+        "uf_vendedor": "SP"
+      },
+      "erros": [],
+      "preco_alvo": "89.90",
+      "motivo_preco_alvo": null,
+      "base_preco_alvo": {
+        "n": 340,
+        "data_referencia": "2018-08-20"
+      },
+      "faixa": {
+        "p25": 70.0,
+        "p50": 89.9,
+        "p75": 120.0,
+        "posicao": "dentro_da_faixa",
+        "percentil_preco": 56.5
+      },
+      "frete": {
+        "frete_medio": 18.4,
+        "frete_sobre_preco_pct": 19.4,
+        "sinal_pesa": false
+      },
+      "risco": {
+        "classe": "alta",
+        "confianca_rota": "media",
+        "destinos_alto_risco": [
+          "AM",
+          "RR"
+        ]
+      },
+      "confianca": {
+        "confianca_agente": "alta",
+        "motivos": [
+          "Amostra de 340 pedidos nos últimos 90 dias."
+        ]
+      },
+      "limites_ativos": {
+        "fora_faixa": false,
+        "sinal_pesa": false
+      },
+      "texto": {
+        "frases": [
+          "O preço pretendido está dentro da faixa dos últimos 90 dias."
+        ],
+        "bullets": [
+          "Preço sugerido: R$ 89,90."
+        ]
+      },
+      "card_resumo": {
+        "preco_alvo": "R$ 89,90",
+        "faixa": "R$ 70,00 a R$ 120,00",
+        "frete": "R$ 18,40",
+        "risco": "alta",
+        "confianca": "alta"
+      },
+      "decisao": {
+        "acao": null,
+        "preco_final": null
+      }
+    },
+    {
+      "estado": "analisado",
+      "cadastro": {
+        "categoria_canonica": "moveis_escritorio",
+        "preco_brl": "250.00",
+        "uf_vendedor": "MG"
+      },
+      "erros": [],
+      "preco_alvo": null,
+      "motivo_preco_alvo": "dados_insuficientes",
+      "base_preco_alvo": {
+        "n": 6,
+        "data_referencia": "2018-08-20"
+      },
+      "faixa": {
+        "p25": 0,
+        "p50": 0,
+        "p75": 0,
+        "posicao": null,
+        "percentil_preco": null
+      },
+      "frete": {
+        "frete_medio": 0,
+        "frete_sobre_preco_pct": 0,
+        "sinal_pesa": false
+      },
+      "risco": {
+        "classe": "baixa",
+        "confianca_rota": "baixa",
+        "destinos_alto_risco": []
+      },
+      "confianca": {
+        "confianca_agente": "baixa",
+        "motivos": [
+          "Dados insuficientes para estimar o preço."
+        ]
+      },
+      "limites_ativos": {
+        "fora_faixa": false,
+        "sinal_pesa": false
+      },
+      "texto": {
+        "frases": [
+          "Dados insuficientes: há poucas vendas comparáveis na categoria."
+        ],
+        "bullets": [
+          "Acumule vendas comparáveis antes de decidir o preço."
+        ]
+      },
+      "card_resumo": {
+        "preco_alvo": "dados insuficientes",
+        "faixa": "sem faixa",
+        "frete": "sem estimativa",
+        "risco": "baixa",
+        "confianca": "baixa"
+      },
+      "decisao": {
+        "acao": null,
+        "preco_final": null
+      }
+    },
+    {
+      "estado": "invalido",
+      "erros": [
+        {
+          "campo": "preco",
+          "motivo": "preco_nao_positivo"
+        }
+      ]
+    },
+    {
+      "estado": "decidido",
+      "cadastro": {
+        "categoria_canonica": "cama_mesa_banho",
+        "preco_brl": "95.00",
+        "uf_vendedor": "SP"
+      },
+      "erros": [],
+      "preco_alvo": "89.90",
+      "motivo_preco_alvo": null,
+      "base_preco_alvo": {
+        "n": 340,
+        "data_referencia": "2018-08-20"
+      },
+      "faixa": {
+        "p25": 70.0,
+        "p50": 89.9,
+        "p75": 120.0,
+        "posicao": "dentro_da_faixa",
+        "percentil_preco": 56.5
+      },
+      "frete": {
+        "frete_medio": 18.4,
+        "frete_sobre_preco_pct": 19.4,
+        "sinal_pesa": false
+      },
+      "risco": {
+        "classe": "media",
+        "confianca_rota": "alta",
+        "destinos_alto_risco": []
+      },
+      "confianca": {
+        "confianca_agente": "alta",
+        "motivos": []
+      },
+      "limites_ativos": {
+        "fora_faixa": false,
+        "sinal_pesa": false
+      },
+      "texto": {
+        "frases": [
+          "O preço pretendido está dentro da faixa dos últimos 90 dias."
+        ],
+        "bullets": [
+          "Preço sugerido: R$ 89,90."
+        ]
+      },
+      "card_resumo": {
+        "preco_alvo": "R$ 89,90",
+        "faixa": "R$ 70,00 a R$ 120,00",
+        "frete": "R$ 18,40",
+        "risco": "média",
+        "confianca": "alta"
+      },
+      "decisao": {
+        "acao": "aplicar_preco_sugerido",
+        "preco_final": "89.90"
+      }
+    }
+  ]
+}

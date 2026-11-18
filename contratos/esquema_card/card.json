@@ -1,0 +1,1004 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/esquema_card/card.json",
+  "title": "Card (Esquema_Card 1.1)",
+  "description": "Card entregue pela API_Painel ao Painel (Req 46.4, 46.5). Card que não satisfaz este esquema é descartado com o erro `CARD_INVALIDO` (Req 46.6). O servidor valida o Card antes de entregar, e o Painel só exibe o que recebe. Não há PII em nenhum campo: cliente só como `cliente_pseudo` ou `<mascarado>`. Não há segredo. Números de negócio vêm de SQL ou REGRA. Preços do Amigão são texto decimal com duas casas. O discriminador é `tipo`: ele fixa o `agente` e o esquema de `corpo`. `ciclo_de_vida.json` liga `estado`, `corpo` e `acoes_permitidas`. Premissa do ADR-001 a ADR-004 ainda no status Proposto (gate 1.5 pendente): este contrato não depende de escolha de stack.",
+  "type": "object",
+  "properties": {
+    "card_id": {
+      "$ref": "comum.json#/$defs/identificador",
+      "description": "Identificador do Card. Feedback, ações e eventos SSE referenciam o Card por ele (R-03, Req 38.7)."
+    },
+    "versao_card": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Versão do Card. Sobe a cada mudança de estado ou de conteúdo. O Painel descarta `card.atualizado` de versão menor ou igual e envia a versão em cada ação (R-15)."
+    },
+    "tipo": {
+      "enum": [
+        "amigao",
+        "review_caso",
+        "mercado_oportunidade",
+        "reativacao_mensagem"
+      ],
+      "description": "Tipo do Card. Define o esquema de `corpo`, o `agente` e o ciclo de vida."
+    },
+    "versao_esquema": {
+      "const": "1.1",
+      "description": "Versão do Esquema_Card. A 1.1 só acrescenta campos à 1.0 (Req 46.5, 46.9)."
+    },
+    "agente": {
+      "$ref": "comum.json#/$defs/agente",
+      "description": "Agente de origem. O Painel exibe o Card na área desse agente (Req 1.9)."
+    },
+    "seller_id": {
+      "$ref": "comum.json#/$defs/identificador",
+      "description": "Seller dono do Card (Persona_Seller)."
+    },
+    "correlacao": {
+      "$ref": "comum.json#/$defs/identificador",
+      "description": "Identificador de correlação que liga log, Card, trilha e sinais da execução."
+    },
+    "versao_config": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Versao_Configuracao fixada no início da execução que gerou o Card (Req 30.7)."
+    },
+    "data_referencia": {
+      "$ref": "comum.json#/$defs/data_referencia",
+      "description": "Data_Referencia dos dados do Card (Req 26.7, 26.10)."
+    },
+    "confianca": {
+      "$ref": "comum.json#/$defs/nivel",
+      "description": "Nível de confiança do resultado (Req 26.7)."
+    },
+    "n": {
+      "$ref": "comum.json#/$defs/contagem",
+      "description": "Tamanho da amostra que sustenta o resultado."
+    },
+    "dados_insuficientes": {
+      "type": "boolean",
+      "description": "Verdadeiro quando a amostra não permite análise confiável. O Painel mostra \"dados insuficientes\" (Req 26.4)."
+    },
+    "usa_llm": {
+      "type": "boolean",
+      "description": "Verdadeiro quando o texto veio de um Perfil_LLM. O Painel mostra o Selo_IA \"IA rascunho: requer aprovação humana\" (Req 38.2)."
+    },
+    "perfil_usado": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Nome do Perfil_LLM que gerou o texto. Nulo quando nenhum perfil foi usado (Req 33.10). Nunca guarda segredo."
+    },
+    "fallback": {
+      "type": "boolean",
+      "description": "Verdadeiro quando o texto veio de um perfil que não é o primeiro da Cadeia_Fallback (Req 33.6, 33.10)."
+    },
+    "texto_padrao": {
+      "type": "boolean",
+      "description": "Verdadeiro quando o texto é o Texto_Padrao. O Painel mostra \"texto padrão, sem IA\" (Req 33.8, 33.10)."
+    },
+    "modo_simulado": {
+      "type": "boolean",
+      "description": "Verdadeiro quando o Gateway_LLM está em Modo_Simulado. O Painel mostra o selo \"Modo simulado\" (Req 36.5)."
+    },
+    "estado": {
+      "enum": [
+        "aberto",
+        "analisado",
+        "aprovada",
+        "contato_confirmado",
+        "decidido",
+        "em_tratamento",
+        "escalado",
+        "ignorada",
+        "indisponivel",
+        "interesse",
+        "invalido",
+        "nova",
+        "rejeitada",
+        "resolvido",
+        "seguida",
+        "sugerida"
+      ],
+      "description": "Estado do Card no ciclo de vida do tipo (R-18). É igual ao `estado` (Amigão) ou ao `status` (demais tipos) do corpo. Os estados válidos de cada tipo e as transições estão em `ciclo_de_vida.json`."
+    },
+    "acoes_permitidas": {
+      "$ref": "acoes_permitidas.json",
+      "description": "Ações que o Painel mostra, derivadas pelo servidor do estado e das regras (Req 46.12 a 46.14, Property F8)."
+    },
+    "trilha": {
+      "$ref": "trilha.json",
+      "description": "Trilha_Pipeline: resultados de etapa sem `saida` (R-03)."
+    },
+    "sinais_contexto": {
+      "$ref": "sinais_contexto.json",
+      "description": "Sinais de outros agentes que o Painel mostra como nota (FE Req 24). Pode ser vazio."
+    },
+    "corpo": {
+      "type": "object",
+      "description": "Corpo do Card. O esquema depende de `tipo`: `corpo_amigao.json`, `corpo_review_caso.json`, `corpo_mercado_oportunidade.json` ou `corpo_reativacao_mensagem.json`."
+    }
+  },
+  "required": [
+    "card_id",
+    "versao_card",
+    "tipo",
+    "versao_esquema",
+    "agente",
+    "seller_id",
+    "correlacao",
+    "versao_config",
+    "data_referencia",
+    "confianca",
+    "n",
+    "dados_insuficientes",
+    "usa_llm",
+    "perfil_usado",
+    "fallback",
+    "texto_padrao",
+    "modo_simulado",
+    "estado",
+    "acoes_permitidas",
+    "trilha",
+    "sinais_contexto",
+    "corpo"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "$ref": "ciclo_de_vida.json"
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "amigao"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "agente": {
+            "const": "amigao"
+          },
+          "corpo": {
+            "$ref": "corpo_amigao.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "review_caso"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "agente": {
+            "const": "reviews_alertas"
+          },
+          "corpo": {
+            "$ref": "corpo_review_caso.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "mercado_oportunidade"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "agente": {
+            "const": "mercado"
+          },
+          "corpo": {
+            "$ref": "corpo_mercado_oportunidade.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "reativacao_mensagem"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "agente": {
+            "const": "reativacao"
+          },
+          "corpo": {
+            "$ref": "corpo_reativacao_mensagem.json"
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "card_id": "card-amigao-0001",
+      "versao_card": 3,
+      "tipo": "amigao",
+      "versao_esquema": "1.1",
+      "agente": "amigao",
+      "seller_id": "seller_001",
+      "correlacao": "c-7f3a",
+      "versao_config": 12,
+      "data_referencia": "2018-08-20",
+      "confianca": "alta",
+      "n": 340,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "analisado",
+      "acoes_permitidas": [
+        "aplicar_preco_sugerido",
+        "cancelar_preco_sugerido",
+        "ajustar_preco",
+        "ignorar_recomendacao",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "normalizador",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 12,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "benchmark_preco",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 120,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "estimador_frete",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 95,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "risco_logistico",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 210,
+          "motivo": null
+        },
+        {
+          "etapa": "S5",
+          "subagente": "regras_confianca",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 8,
+          "motivo": null
+        },
+        {
+          "etapa": "S6",
+          "subagente": "explicador_amigao",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 640,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "corpo": {
+        "estado": "analisado",
+        "cadastro": {
+          "categoria_canonica": "cama_mesa_banho",
+          "preco_brl": "95.00",
+          "uf_vendedor": "SP"
+        },
+        "erros": [],
+        "preco_alvo": "89.90",
+        "motivo_preco_alvo": null,
+        "base_preco_alvo": {
+          "n": 340,
+          "data_referencia": "2018-08-20"
+        },
+        "faixa": {
+          "p25": 70.0,
+          "p50": 89.9,
+          "p75": 120.0,
+          "posicao": "dentro_da_faixa",
+          "percentil_preco": 56.5
+        },
+        "frete": {
+          "frete_medio": 18.4,
+          "frete_sobre_preco_pct": 19.4,
+          "sinal_pesa": false
+        },
+        "risco": {
+          "classe": "alta",
+          "confianca_rota": "media",
+          "destinos_alto_risco": [
+            "AM",
+            "RR"
+          ]
+        },
+        "confianca": {
+          "confianca_agente": "alta",
+          "motivos": [
+            "Amostra de 340 pedidos nos últimos 90 dias."
+          ]
+        },
+        "limites_ativos": {
+          "fora_faixa": false,
+          "sinal_pesa": false
+        },
+        "texto": {
+          "frases": [
+            "O preço pretendido está dentro da faixa dos últimos 90 dias."
+          ],
+          "bullets": [
+            "Preço sugerido: R$ 89,90."
+          ]
+        },
+        "card_resumo": {
+          "preco_alvo": "R$ 89,90",
+          "faixa": "R$ 70,00 a R$ 120,00",
+          "frete": "R$ 18,40",
+          "risco": "alta",
+          "confianca": "alta"
+        },
+        "decisao": {
+          "acao": null,
+          "preco_final": null
+        }
+      }
+    },
+    {
+      "card_id": "card-amigao-0002",
+      "versao_card": 3,
+      "tipo": "amigao",
+      "versao_esquema": "1.1",
+      "agente": "amigao",
+      "seller_id": "seller_001",
+      "correlacao": "c-7f3a",
+      "versao_config": 12,
+      "data_referencia": "2018-08-20",
+      "confianca": "baixa",
+      "n": 6,
+      "dados_insuficientes": true,
+      "usa_llm": false,
+      "perfil_usado": null,
+      "fallback": false,
+      "texto_padrao": true,
+      "modo_simulado": true,
+      "estado": "analisado",
+      "acoes_permitidas": [
+        "ajustar_preco",
+        "ignorar_recomendacao",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "normalizador",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 10,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "benchmark_preco",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 80,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "estimador_frete",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 70,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "risco_logistico",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 150,
+          "motivo": null
+        },
+        {
+          "etapa": "S5",
+          "subagente": "regras_confianca",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 6,
+          "motivo": null
+        },
+        {
+          "etapa": "S6",
+          "subagente": "explicador_amigao",
+          "tipo": "ia",
+          "status": "degradado",
+          "duracao_ms": 1200,
+          "motivo": "cadeia_fallback_esgotada"
+        }
+      ],
+      "sinais_contexto": [],
+      "corpo": {
+        "estado": "analisado",
+        "cadastro": {
+          "categoria_canonica": "moveis_escritorio",
+          "preco_brl": "250.00",
+          "uf_vendedor": "MG"
+        },
+        "erros": [],
+        "preco_alvo": null,
+        "motivo_preco_alvo": "dados_insuficientes",
+        "base_preco_alvo": {
+          "n": 6,
+          "data_referencia": "2018-08-20"
+        },
+        "faixa": {
+          "p25": 0,
+          "p50": 0,
+          "p75": 0,
+          "posicao": null,
+          "percentil_preco": null
+        },
+        "frete": {
+          "frete_medio": 0,
+          "frete_sobre_preco_pct": 0,
+          "sinal_pesa": false
+        },
+        "risco": {
+          "classe": "baixa",
+          "confianca_rota": "baixa",
+          "destinos_alto_risco": []
+        },
+        "confianca": {
+          "confianca_agente": "baixa",
+          "motivos": [
+            "Dados insuficientes para estimar o preço."
+          ]
+        },
+        "limites_ativos": {
+          "fora_faixa": false,
+          "sinal_pesa": false
+        },
+        "texto": {
+          "frases": [
+            "Dados insuficientes: há poucas vendas comparáveis na categoria."
+          ],
+          "bullets": [
+            "Acumule vendas comparáveis antes de decidir o preço."
+          ]
+        },
+        "card_resumo": {
+          "preco_alvo": "dados insuficientes",
+          "faixa": "sem faixa",
+          "frete": "sem estimativa",
+          "risco": "baixa",
+          "confianca": "baixa"
+        },
+        "decisao": {
+          "acao": null,
+          "preco_final": null
+        }
+      }
+    },
+    {
+      "card_id": "card-amigao-0003",
+      "versao_card": 3,
+      "tipo": "amigao",
+      "versao_esquema": "1.1",
+      "agente": "amigao",
+      "seller_id": "seller_001",
+      "correlacao": "c-7f3a",
+      "versao_config": 12,
+      "data_referencia": "2018-08-20",
+      "confianca": "baixa",
+      "n": 0,
+      "dados_insuficientes": true,
+      "usa_llm": false,
+      "perfil_usado": null,
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "invalido",
+      "acoes_permitidas": [
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "normalizador",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 9,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "corpo": {
+        "estado": "invalido",
+        "erros": [
+          {
+            "campo": "preco",
+            "motivo": "preco_nao_positivo"
+          }
+        ]
+      }
+    },
+    {
+      "card_id": "card-review-0001",
+      "versao_card": 3,
+      "tipo": "review_caso",
+      "versao_esquema": "1.1",
+      "agente": "reviews_alertas",
+      "seller_id": "seller_001",
+      "correlacao": "c-7f3a",
+      "versao_config": 12,
+      "data_referencia": "2018-08-20",
+      "confianca": "alta",
+      "n": 1,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "aberto",
+      "acoes_permitidas": [
+        "aprovar",
+        "editar",
+        "rejeitar",
+        "escalar",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "detector_atraso",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 140,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "mascarador_pii",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 15,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "classificador",
+          "tipo": "ia",
+          "status": "pulado",
+          "duracao_ms": 0,
+          "motivo": "modo proativo sem texto do cliente"
+        },
+        {
+          "etapa": "S4",
+          "subagente": "roteador_risco",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 4,
+          "motivo": null
+        },
+        {
+          "etapa": "S5",
+          "subagente": "decisor_escalonamento",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 3,
+          "motivo": null
+        },
+        {
+          "etapa": "S6",
+          "subagente": "redator_review",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 700,
+          "motivo": null
+        },
+        {
+          "etapa": "S7",
+          "subagente": "validador_review",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 11,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [
+        {
+          "tipo": "risco_logistico_alto",
+          "origem": "amigao",
+          "resumo": "Amigão indicou risco logístico alto nesta rota."
+        }
+      ],
+      "corpo": {
+        "caso_id": "caso-0001",
+        "modo": "proativo",
+        "tipo": "atraso",
+        "status": "aberto",
+        "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+        "order_id": "e481f51cbdc54678b7cc49136f2d6af7",
+        "mensagem_cliente": "",
+        "classificacao": {
+          "motivo": "atraso",
+          "sentimento": "neutro",
+          "severidade": "media",
+          "confianca_clf": 1.0,
+          "origem": "regra"
+        },
+        "escalonamento": {
+          "escalado": false,
+          "motivo": null,
+          "juridico": false
+        },
+        "rascunho": {
+          "rascunho_id": "rasc-0001",
+          "versao": 1,
+          "resumo": "Pedido está 5 dias após a estimativa de entrega.",
+          "resposta": "Olá. Lamentamos o atraso e já estamos acompanhando seu pedido.",
+          "tom": "empatico",
+          "checks": [],
+          "status": "proposto"
+        },
+        "contato": {
+          "opt_in": true,
+          "bloqueio": null
+        },
+        "tempos": {
+          "aberto_em": "2018-08-20T09:00:00+00:00",
+          "primeira_resposta_em": null
+        }
+      }
+    },
+    {
+      "card_id": "card-review-0002",
+      "versao_card": 3,
+      "tipo": "review_caso",
+      "versao_esquema": "1.1",
+      "agente": "reviews_alertas",
+      "seller_id": "seller_001",
+      "correlacao": "c-7f3a",
+      "versao_config": 12,
+      "data_referencia": "2018-08-20",
+      "confianca": "alta",
+      "n": 1,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "escalado",
+      "acoes_permitidas": [
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S2",
+          "subagente": "mascarador_pii",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 15,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "classificador",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 520,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "roteador_risco",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 4,
+          "motivo": null
+        },
+        {
+          "etapa": "S5",
+          "subagente": "decisor_escalonamento",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 3,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [
+        {
+          "tipo": "atendimento_recentemente_aberto",
+          "origem": "reviews_alertas",
+          "resumo": "Reviews + Alertas tem atendimento aberto para este cliente."
+        }
+      ],
+      "corpo": {
+        "caso_id": "caso-0002",
+        "modo": "reativo",
+        "tipo": "mensagem",
+        "status": "escalado",
+        "cliente_pseudo": "1a2b3c4d5e6f708192a3b4c5d6e7f801",
+        "order_id": "53cdb2fc8bc7dce0b6741e2150273451",
+        "mensagem_cliente": "Meu pedido não chegou e <mascarado> vai ser acionado.",
+        "classificacao": {
+          "motivo": "atraso",
+          "sentimento": "negativo",
+          "severidade": "alta",
+          "confianca_clf": 0.91,
+          "origem": "ia"
+        },
+        "escalonamento": {
+          "escalado": true,
+          "motivo": "termo_critico",
+          "juridico": true
+        },
+        "contato": {
+          "opt_in": true,
+          "bloqueio": null
+        },
+        "tempos": {
+          "aberto_em": "2018-08-20T10:30:00+00:00",
+          "primeira_resposta_em": null
+        }
+      }
+    },
+    {
+      "card_id": "card-mercado-0001",
+      "versao_card": 3,
+      "tipo": "mercado_oportunidade",
+      "versao_esquema": "1.1",
+      "agente": "mercado",
+      "seller_id": "seller_001",
+      "correlacao": "c-7f3a",
+      "versao_config": 12,
+      "data_referencia": "2018-08-20",
+      "confianca": "alta",
+      "n": 280,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "nova",
+      "acoes_permitidas": [
+        "seguir",
+        "ignorar",
+        "registrar_interesse",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "atualidade",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 30,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "perfil_assinante",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 90,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "concorrencia_ranking",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 400,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "explicador_mercado",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 800,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "corpo": {
+        "oportunidade_id": "op-cama_mesa_banho-RJ-2018-08-20",
+        "posicao_ranking": 1,
+        "status": "nova",
+        "categoria": "cama_mesa_banho",
+        "uf": "RJ",
+        "score": 7.42,
+        "metricas": {
+          "concorrentes": 35,
+          "concentracao_top10": 0.52,
+          "preco_p25": 60.0,
+          "preco_p75": 110.0,
+          "frete_medio": 19.2,
+          "prazo_medio": 13.1
+        },
+        "texto": {
+          "titulo": "Cama, mesa e banho no RJ",
+          "dado_chave": "35 concorrentes e baixa concentração de receita.",
+          "frases": [
+            "A categoria tem baixa concentração entre os sellers."
+          ],
+          "bullets": [
+            "Avalie seguir a oportunidade."
+          ],
+          "proximo_passo": "Seguir para abrir o cadastro guiado."
+        },
+        "origem": {
+          "data_referencia": "2018-08-20",
+          "n_amostra": 280
+        },
+        "ranking": {
+          "atingiram_piso": 14
+        }
+      }
+    },
+    {
+      "card_id": "card-reativacao-0001",
+      "versao_card": 3,
+      "tipo": "reativacao_mensagem",
+      "versao_esquema": "1.1",
+      "agente": "reativacao",
+      "seller_id": "seller_001",
+      "correlacao": "c-7f3a",
+      "versao_config": 12,
+      "data_referencia": "2018-08-20",
+      "confianca": "media",
+      "n": 120,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "sugerida",
+      "acoes_permitidas": [
+        "aprovar",
+        "editar",
+        "rejeitar",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "elegibilidade",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 20,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "segmentacao",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 110,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "agendador",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 5,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "oferta",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 60,
+          "motivo": null
+        },
+        {
+          "etapa": "S5",
+          "subagente": "redator_mensagem",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 650,
+          "motivo": null
+        },
+        {
+          "etapa": "S6",
+          "subagente": "validador_mensagem",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 9,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "corpo": {
+        "mensagem_id": "msg-0001",
+        "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+        "status": "sugerida",
+        "segmento": {
+          "cluster_rfm": "recente_alto_valor",
+          "categoria_principal": "cama_mesa_banho",
+          "score_propensao": 0.34,
+          "janela": {
+            "inicio_dias": 14,
+            "fim_dias": 26
+          }
+        },
+        "oferta": {
+          "tipo": "cupom",
+          "categoria_sugerida": null,
+          "coocorrencia_n": 0,
+          "cupom": {
+            "valor_pct": 10,
+            "piso": 5,
+            "teto": 15
+          },
+          "motivo": null
+        },
+        "mensagem": {
+          "versao": 1,
+          "texto": "Olá! Que tal aproveitar um cupom de 10% na sua próxima compra de cama, mesa e banho?",
+          "caracteres": 84,
+          "limite": 300
+        },
+        "validacao": {
+          "valida": true,
+          "motivo": null
+        }
+      }
+    }
+  ]
+}

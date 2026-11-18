@@ -1,0 +1,26 @@
+[
+  {
+    "etapa": "S1",
+    "subagente": "normalizador",
+    "tipo": "ia",
+    "status": "falhou",
+    "duracao_ms": 12,
+    "motivo": null
+  },
+  {
+    "etapa": "S2",
+    "subagente": "benchmark_preco",
+    "tipo": "sql",
+    "status": "ok",
+    "duracao_ms": 120,
+    "motivo": null
+  },
+  {
+    "etapa": "S6",
+    "subagente": "explicador_amigao",
+    "tipo": "ia",
+    "status": "degradado",
+    "duracao_ms": 1200,
+    "motivo": "cadeia_fallback_esgotada"
+  }
+]

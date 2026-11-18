@@ -1,0 +1,14 @@
+{
+  "tipo": "mercado_oportunidade",
+  "estado": "seguida",
+  "acoes_permitidas": [
+    "seguir",
+    "ignorar",
+    "registrar_interesse",
+    "feedback_util",
+    "feedback_nao_util"
+  ],
+  "corpo": {
+    "status": "seguida"
+  }
+}
