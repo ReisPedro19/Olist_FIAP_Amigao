@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/configuracao/comum.json",
+  "title": "Definições comuns da configuração",
+  "description": "Blocos reutilizados pelos esquemas da Configuracao_Global, da Configuracao_Agente e do Perfil_LLM (Req 28.3, 28.4, 31.4, 32.2, 33.1, 34.2). Este arquivo só contém $defs e não valida documentos por si.",
+  "$defs": {
+    "identificador": {
+      "description": "Identificador em minúsculas, usado para perfis, prompts, agentes e subagentes (ex.: openai-gpt, explicador_amigao).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}$"
+    },
+    "nome_segredo": {
+      "description": "NOME de uma variável de ambiente ou entrada do Cofre_Segredos (ex.: OPENAI_API_KEY). Nunca o valor da chave (Req 32.1, 32.2). O padrão só aceita maiúsculas, dígitos e sublinhado e recusa valores com cara de chave de API, que o Serviço de Configuração rejeita com o motivo segredo_em_configuracao (Req 32.3).",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+      "not": {
+        "pattern": "^((AKIA|ASIA)[A-Z0-9]{16}|[A-Z0-9]{32,})$"
+      }
+    },
+    "sem_chave_em_claro": {
+      "description": "Recusa texto que casa com padrões conhecidos de chave de API, token ou chave privada (Req 32.3): sk-, AWS, Google, GitHub, Slack, cabeçalho Bearer com token, JWT (eyJ...), chave Azure (32 caracteres hexadecimais isolados) e PEM. Lista provisória, sob revisão de seguranca-lgpd. Chaves sem prefixo reconhecível (por exemplo, chave Azure em base64 ou token opaco) não são detectadas por regex sem falso positivo. O Serviço de Configuração ainda varre todos os valores do arquivo, e não só os campos que usam esta definição.",
+      "not": {
+        "pattern": "(sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|[Bb]earer\\s+[A-Za-z0-9._~+/=-]{16,}|eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}|(^|[^0-9A-Fa-f])[0-9A-Fa-f]{32}($|[^0-9A-Fa-f]))"
+      }
+    },
+    "url_sem_credencial": {
+      "description": "URL http(s) sem usuário, senha, query string ou fragmento. Credenciais não podem viajar no endpoint (Req 32.1, 32.2).",
+      "type": "string",
+      "pattern": "^https?://[^\\s@?#]+$",
+      "maxLength": 512
+    },
+    "perfil_llm_ref": {
+      "description": "Id de um Perfil_LLM definido em config/perfis_llm.yaml.",
+      "$ref": "#/$defs/identificador"
+    },
+    "classificacao_dado": {
+      "description": "Classificação do fluxo. Com dado_sensivel só Perfis_Locais são permitidos (Req 35.5). A regra cruzada exige olhar o Perfil_LLM, então o Serviço de Configuração rejeita perfil não local com o motivo perfil_externo_nao_permitido (Req 35.6).",
+      "type": "string",
+      "enum": ["normal", "dado_sensivel"],
+      "default": "normal"
+    },
+    "llm": {
+      "description": "Parâmetros de LLM de um nível da configuração (global, agente ou subagente). No nível global os campos obrigatórios são exigidos pelo esquema da Configuracao_Global. Nos demais níveis, campo ausente herda do nível acima (Req 29.3).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "perfil": {
+          "description": "Perfil_LLM ativo (Req 28.3, 31.3, 31.5).",
+          "$ref": "#/$defs/perfil_llm_ref"
+        },
+        "fallback": {
+          "description": "Cadeia_Fallback: ids de Perfis_LLM em ordem de prioridade, tentados depois do perfil ativo (Req 33.1, 33.2). Regras cruzadas no Serviço de Configuração: cada id existe em perfis_llm, o perfil ativo não se repete e, em fluxo dado_sensivel, todos são locais.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/perfil_llm_ref" },
+          "uniqueItems": true
+        },
+        "temperatura": {
+          "description": "Temperatura de amostragem. Faixa 0 a 2 provisória, pois os valores dependem de calibração (D8).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "max_tokens": {
+          "description": "Máximo de tokens de saída por chamada (Req 28.3).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeout_ms": {
+          "description": "Timeout por tentativa, em milissegundos (Req 28.3).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeout_total_ms": {
+          "description": "Tempo total de todas as tentativas de uma chamada, em milissegundos (Req 33.3). Deve ser maior ou igual a timeout_ms (regra cruzada). No Amigão a soma dos timeouts da cadeia do S6 mais o tempo estimado de SQL e REGRA não pode passar de 3000 ms (Req 33.4, 33.5, motivo orcamento_latencia_excedido).",
+          "type": "integer",
+          "minimum": 1
+        },
+        "retentativas": {
+          "description": "Retentativas por perfil antes de passar ao próximo da cadeia (Req 28.3, 33.2). Cada perfil recebe até retentativas + 1 tentativas.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "classificacao_dado": { "$ref": "#/$defs/classificacao_dado" }
+      }
+    },
+    "prompt": {
+      "description": "Prompt ou template versionado (Req 28.3).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/identificador" },
+        "versao": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "limites": {
+      "description": "Limites do agente (Req 28.4).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "amostra_minima": {
+          "description": "Amostra mínima para classificar ou ranquear. Padrão 30. Valor menor que 1 é rejeitado com o motivo limiar_invalido (Req 28.4, 29.6).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 30,
+          "x-motivo-rejeicao": "limiar_invalido"
+        },
+        "max_frases": {
+          "description": "Máximo de frases por saída de texto (Req 28.4).",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "guardrails": {
+      "description": "Flags de guardrails (Req 28.3). pii, termos_proibidos e limite_frases valem para qualquer provedor, inclusive o Modo_Simulado, e não podem ser desligados (Req 21.2, 35.3, 35.7). emojis indica se a saída pode conter emojis.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pii": { "const": true },
+        "termos_proibidos": { "const": true },
+        "emojis": { "type": "boolean" },
+        "limite_frases": { "const": true }
+      }
+    },
+    "orcamento_llm": {
+      "description": "Orcamento_LLM por agente e período (Req 34.2). Ao atingir o limite, o Gateway_LLM para de chamar o LLM do agente e aplica a Degradacao_Graciosa (Req 34.3). Ao chegar a alerta_pct, o Administrador é notificado (Req 34.4).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unidade", "limite", "periodo"],
+      "properties": {
+        "unidade": {
+          "description": "tokens ou custo. A moeda do custo está pendente (D8).",
+          "type": "string",
+          "enum": ["tokens", "custo"]
+        },
+        "limite": {
+          "description": "Limite do período na unidade escolhida. Valor padrão pendente de calibração (D8).",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "periodo": {
+          "description": "Período do orçamento. O relatório não define se é diário ou mensal.",
+          "type": "string",
+          "enum": ["diario", "mensal"]
+        },
+        "alerta_pct": {
+          "description": "Percentual de consumo que dispara o alerta ao Administrador. Padrão 80.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 80
+        }
+      }
+    },
+    "max_contexto_tokens": {
+      "description": "Limite de tamanho do contexto enviado a qualquer provedor (Req 35.1).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "idioma": {
+      "description": "Código de idioma. O padrão é pt-BR (Req 28.7).",
+      "type": "string",
+      "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+      "default": "pt-BR"
+    },
+    "texto_padrao": {
+      "description": "Texto_Padrao do Subagente_IA, usado quando nenhum perfil da Cadeia_Fallback responde (Req 33.7, D13).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "allOf": [{ "$ref": "#/$defs/sem_chave_em_claro" }]
+    }
+  }
+}

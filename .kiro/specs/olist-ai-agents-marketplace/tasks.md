@@ -72,7 +72,7 @@ Legenda:
     - Revisão: engenheiro-dados, engenheiro-ia, dev-backend
     - Depende de: 1.5
     - _Requirements: 26.3, 20.1_
-  - [ ] 2.3 JSON Schema da Configuracao_Agente, da Configuracao_Global e do Perfil_LLM
+  - [x] 2.3 JSON Schema da Configuracao_Agente, da Configuracao_Global e do Perfil_LLM
     - Incluir os campos obrigatórios, `llm.fallback`, `orcamento_llm`, `classificacao_dado`, `segredo_ref` e os Parametros_Calibraveis de Mercado e Reativação.
     - Arquivos: `contratos/configuracao/*.json`
     - Dono: arquiteto-python

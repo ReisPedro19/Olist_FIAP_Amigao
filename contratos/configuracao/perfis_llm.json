@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/configuracao/perfis_llm.json",
+  "title": "Arquivo config/perfis_llm.yaml",
+  "description": "Arquivo com a lista de Perfis_LLM (Req 28.2, 31.4). Regra cruzada fora do JSON Schema: os ids dos perfis são únicos.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["perfis"],
+  "properties": {
+    "versao_esquema": {
+      "description": "Versão do esquema do arquivo.",
+      "const": 1
+    },
+    "perfis": {
+      "description": "Perfis_LLM disponíveis. Cada agente e cada Subagente_IA escolhe o seu pelo id (Req 31.5).",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "perfil_llm.json" }
+    }
+  },
+  "examples": [
+    {
+      "versao_esquema": 1,
+      "perfis": [
+        { "id": "simulado-padrao", "provedor": "simulado", "local": true },
+        {
+          "id": "openai-gpt",
+          "provedor": "openai",
+          "modelo": "modelo-a-definir",
+          "endpoint": "https://api.openai.com/v1",
+          "segredo_ref": "OPENAI_API_KEY",
+          "local": false,
+          "parametros": { "temperatura": 0.2, "max_tokens": 400 }
+        },
+        {
+          "id": "ollama-local",
+          "provedor": "ollama",
+          "modelo": "modelo-a-definir",
+          "endpoint": "http://localhost:11434",
+          "segredo_ref": null,
+          "local": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+{ "agente": "amigao", "tipo": "agente", "subagentes": { "s6_explicador": { "tipo": "subagente_ia" } } }

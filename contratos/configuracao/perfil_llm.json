@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/configuracao/perfil_llm.json",
+  "title": "Perfil_LLM",
+  "description": "Um Perfil_LLM: provedor, modelo, endpoint, referência de segredo e parâmetros (Req 31.4). O perfil guarda só o NOME do segredo em segredo_ref, nunca o valor (Req 32.2). Não existe campo que aceite chave de API, e additionalProperties=false recusa qualquer campo extra (por exemplo api_key).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "provedor", "local"],
+  "properties": {
+    "id": {
+      "description": "Identificador do perfil, referenciado por llm.perfil e llm.fallback.",
+      "$ref": "comum.json#/$defs/identificador"
+    },
+    "provedor": {
+      "description": "Provedor_LLM. Valor fora da lista é rejeitado com o motivo provedor_nao_suportado (Req 31.2, 31.7).",
+      "type": "string",
+      "enum": ["openai", "anthropic", "gemini", "azure_openai", "bedrock", "ollama", "openai_compativel", "simulado"],
+      "x-motivo-rejeicao": "provedor_nao_suportado"
+    },
+    "modelo": {
+      "description": "Nome do modelo. Sem espaços e sem os sinais < e >, o que recusa o marcador <definir>: os modelos de cada provedor ainda dependem de calibração (D8). Não vale para o provedor simulado.",
+      "type": "string",
+      "pattern": "^[^<>\\s]{1,128}$",
+      "allOf": [{ "$ref": "comum.json#/$defs/sem_chave_em_claro" }]
+    },
+    "endpoint": {
+      "description": "URL base do provedor, sem credenciais, sem query string e sem padrão de token no caminho. Com local=false exige https. Com local=true só aceita loopback (localhost, 127.0.0.0/8 ou [::1]). O esquema só confere o texto: o Serviço de Configuração revalida o endpoint (por exemplo, resolução de DNS e IPs privados) antes de ativar o perfil.",
+      "$ref": "comum.json#/$defs/url_sem_credencial",
+      "allOf": [{ "$ref": "comum.json#/$defs/sem_chave_em_claro" }]
+    },
+    "segredo_ref": {
+      "description": "NOME do segredo no Cofre_Segredos ou na variável de ambiente do servidor (Req 32.1, 32.2). Obrigatório e não nulo para openai, anthropic, gemini, azure_openai e bedrock. Null ou ausente só nos perfis sem credencial (ollama, openai_compativel local, simulado). Segredo ausente em tempo de execução marca o perfil como indisponivel (Req 32.6).",
+      "oneOf": [
+        { "$ref": "comum.json#/$defs/nome_segredo" },
+        { "type": "null" }
+      ]
+    },
+    "local": {
+      "description": "Verdadeiro para Perfil_Local: executa na infraestrutura da Olist, sem enviar dados a terceiros. Só perfis locais atendem fluxos dado_sensivel (Req 35.5). Provedores de nuvem não podem se declarar locais.",
+      "type": "boolean"
+    },
+    "parametros": {
+      "description": "Parâmetros padrão do perfil (Req 31.4). Os valores dependem de calibração (D8). A Configuracao_Agente os sobrepõe em llm.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "temperatura": { "type": "number", "minimum": 0, "maximum": 2 },
+        "max_tokens": { "type": "integer", "minimum": 1 },
+        "preco_mil_tokens": {
+          "description": "Preço por mil tokens, usado no custo estimado de v_metricas_llm (tokens × preço por mil tokens do perfil, Req 34.7). O nome e a estrutura do campo são premissa desta tarefa, pois o design só cita o conceito.",
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "description": "Provedores de nuvem nunca são locais. Isso impede que a flag local contorne a regra de dado_sensivel (Req 35.5, 35.6).",
+      "if": {
+        "properties": { "provedor": { "enum": ["openai", "anthropic", "gemini", "azure_openai", "bedrock"] } },
+        "required": ["provedor"]
+      },
+      "then": {
+        "required": ["segredo_ref"],
+        "properties": {
+          "local": { "const": false },
+          "segredo_ref": {
+            "description": "Provedor de nuvem exige credencial, sempre por referência (Req 32.1, 32.2). Não aceita null.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "description": "Perfil não local: o endpoint, quando presente, usa https (Req 32.1).",
+      "if": {
+        "properties": { "local": { "const": false } },
+        "required": ["local"]
+      },
+      "then": {
+        "properties": { "endpoint": { "pattern": "^https://" } }
+      }
+    },
+    {
+      "description": "Perfil local: o endpoint, quando presente, só pode apontar para loopback. Sem isso, openai_compativel com local=true e endpoint externo contornaria a regra de dado_sensivel (Req 35.5, 35.6, Property 41). O Serviço de Configuração revalida.",
+      "if": {
+        "properties": { "local": { "const": true } },
+        "required": ["local"]
+      },
+      "then": {
+        "properties": {
+          "endpoint": {
+            "pattern": "^https?://(localhost|127\\.(25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})\\.(25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})\\.(25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})|\\[::1\\])(:[0-9]{1,5})?(/|$)"
+          }
+        }
+      }
+    },
+    {
+      "description": "O Modo_Simulado nunca abre conexão de rede (Req 36.1): é local, sem segredo, endpoint nem modelo.",
+      "if": {
+        "properties": { "provedor": { "const": "simulado" } },
+        "required": ["provedor"]
+      },
+      "then": {
+        "properties": {
+          "local": { "const": true },
+          "segredo_ref": { "type": "null" },
+          "endpoint": false,
+          "modelo": false
+        }
+      },
+      "else": { "required": ["modelo"] }
+    },
+    {
+      "description": "Provedores que não têm endpoint padrão exigem o endpoint.",
+      "if": {
+        "properties": { "provedor": { "enum": ["ollama", "openai_compativel", "azure_openai"] } },
+        "required": ["provedor"]
+      },
+      "then": { "required": ["endpoint"] }
+    }
+  ],
+  "examples": [
+    {
+      "id": "simulado-padrao",
+      "provedor": "simulado",
+      "local": true
+    },
+    {
+      "id": "openai-gpt",
+      "provedor": "openai",
+      "modelo": "modelo-a-definir",
+      "endpoint": "https://api.openai.com/v1",
+      "segredo_ref": "OPENAI_API_KEY",
+      "local": false,
+      "parametros": { "temperatura": 0.2, "max_tokens": 400 }
+    },
+    {
+      "id": "ollama-local",
+      "provedor": "ollama",
+      "modelo": "modelo-a-definir",
+      "endpoint": "http://localhost:11434",
+      "segredo_ref": null,
+      "local": true
+    }
+  ]
+}

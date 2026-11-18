@@ -1,0 +1,52 @@
+# contratos/configuracao
+
+JSON Schemas (draft 2020-12) da configuração declarativa. Dono: arquiteto-python. Tarefa 2.3 (Req 28.3, 28.4, 31.4, 32.2, 33.1, 34.2).
+
+| Arquivo | Valida |
+|---|---|
+| `configuracao_global.json` | `config/global.yaml`. Exige todos os campos obrigatórios (Req 29.1). |
+| `configuracao_agente.json` | `config/agentes/<agente>.yaml`. Campos opcionais (herança, Req 29.3). `#/$defs/efetiva` valida a configuração já resolvida. |
+| `perfil_llm.json` | Um Perfil_LLM. |
+| `perfis_llm.json` | `config/perfis_llm.yaml` (lista de `perfil_llm.json`). |
+| `comum.json` | `$defs` reutilizados. Não valida documentos. |
+
+Os `$id` seguem `https://olist-amigao.example/contratos/configuracao/<arquivo>.json`. O domínio é um identificador lógico (`.example`, reservado pela RFC 2606), não uma URL a baixar, e os `$ref` entre arquivos são relativos a ele. Nenhum validador deve ir à rede. Para carregar sem rede, registre os cinco arquivos no `referencing.Registry` pelo `$id` (ver `jsonschema` 4.x).
+
+## Regras que o JSON Schema não expressa
+
+O Serviço de Configuração (tarefa 9.x) aplica estas regras depois do esquema. A coluna Motivo traz o código de rejeição do design.
+
+| Regra | Motivo | Req. |
+|---|---|---|
+| `llm.perfil` e cada item de `llm.fallback` existem em `perfis_llm`, sem repetir o perfil ativo | (a definir pelo dev-backend) | 33.1 |
+| Fluxo com `classificacao_dado: dado_sensivel` só aceita perfil e fallback com `local: true`. O esquema do perfil impede que provedor de nuvem se declare local | `perfil_externo_nao_permitido` | 35.5, 35.6 |
+| `timeout_total_ms >= timeout_ms` | (a definir) | 33.3 |
+| Amigão: soma de `timeout_total_ms` da cadeia do S6 mais `tempo_estimado_sql_regra_ms` <= 3000 ms | `orcamento_latencia_excedido` | 33.4, 33.5 |
+| Ids de `perfis` únicos | (a definir) | 31.4 |
+| Varredura de todos os valores do arquivo por padrão de chave de API (o esquema cobre só os campos de texto livre e de referência) | `segredo_em_configuracao` | 32.3 |
+| Falha de `minimum` em `limites.amostra_minima` | `limiar_invalido` | 29.6 |
+| Provedor fora do `enum` | `provedor_nao_suportado` | 31.7 |
+| Chave presente em `llm`, `prompt`, `guardrails` etc. de subagente SQL ou REGRA | `llm_nao_permitido` | 29.5 |
+| Segredo referenciado ausente no Cofre_Segredos | perfil `indisponivel` | 32.6 |
+| Teste de conexão falho | ativação impedida | 34.6 |
+
+## Regras de segurança já aplicadas no esquema do Perfil_LLM
+
+Estas regras valem no `perfil_llm.json` (Req 32.1, 32.2, 35.5, 35.6). O Serviço de Configuração as revalida ao ativar o perfil, porque o esquema só confere o texto.
+
+| Regra | Efeito |
+|---|---|
+| `segredo_ref` obrigatório e não nulo para `openai`, `anthropic`, `gemini`, `azure_openai` e `bedrock` | Perfil de nuvem sem referência de segredo é rejeitado. |
+| `local: false` | `endpoint`, quando presente, começa com `https://`. |
+| `local: true` | `endpoint`, quando presente, só pode ser `localhost`, `127.0.0.0/8` ou `[::1]`. Impede `openai_compativel` com `local: true` apontando para host externo e contornando `dado_sensivel` (Property 41). |
+| `sem_chave_em_claro` | Cobre `sk-`, AWS, Google, GitHub, Slack, `Bearer <token>`, JWT (`eyJ...`), chave Azure de 32 hexadecimais e PEM. Aplicado a `modelo`, `endpoint` e `texto_padrao`. Chave sem prefixo reconhecível não é detectada por regex sem falso positivo. |
+
+Limite conhecido: o esquema não resolve DNS. Um nome que aponte para IP externo e um IP privado fora do loopback ficam a cargo do Serviço de Configuração.
+
+## Chaves de `subagentes`
+
+A chave de cada subagente é o nome em snake_case do enum `subagente` de `contratos/resultado_etapa.json` (ex.: `explicador_amigao`, `benchmark_preco`). Cada agente aceita só os seus subagentes: Amigão (S1 a S6), Reviews_Alertas (S1 a S7), Mercado (S1 a S4) e Reativação (S1 a S6). Ao mudar o enum de `resultado_etapa.json`, atualize `$defs/nome_subagente` e os `allOf` por agente em `configuracao_agente.json`.
+
+## Exemplos inválidos
+
+`contratos/_exemplos_invalidos/perfil_llm__*.json` e `configuracao_agente__*.json` provam as regras acima: nuvem sem `segredo_ref` ou com `null`, endpoint `http` fora de loopback, `local: true` com endpoint externo, token no caminho do endpoint, chave de subagente fora do enum e subagente de outro agente.

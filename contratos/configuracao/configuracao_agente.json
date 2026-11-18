@@ -1,0 +1,319 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/configuracao/configuracao_agente.json",
+  "title": "Configuracao_Agente",
+  "description": "Arquivo config/agentes/<agente>.yaml, um por agente (Amigão, Reviews_Alertas, Modulo_Mercado, Modulo_Reativacao), com os Subagentes aninhados em `subagentes` (Req 28.1, 28.2). Campo ausente herda do nível acima (Req 29.3), então este esquema só exige `agente` e `tipo`. Para validar a configuração efetiva já resolvida, com todos os campos obrigatórios de 28.3 e 28.4, use `configuracao_agente.json#/$defs/efetiva`. Regras cruzadas que o JSON Schema não expressa estão em contratos/configuracao/README.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["agente", "tipo"],
+  "properties": {
+    "versao_esquema": { "const": 1 },
+    "agente": {
+      "description": "Id do agente. Para tipo=agente: amigao, reviews_alertas, mercado ou reativacao.",
+      "$ref": "comum.json#/$defs/identificador"
+    },
+    "tipo": {
+      "description": "agente | subagente_ia | subagente_sql | subagente_regra. Subagente SQL ou REGRA nunca usa LLM (Req 29.4, 29.5).",
+      "type": "string",
+      "enum": ["agente", "subagente_ia", "subagente_sql", "subagente_regra"]
+    },
+    "habilitado": { "type": "boolean" },
+    "idioma": { "$ref": "comum.json#/$defs/idioma" },
+    "llm": { "$ref": "comum.json#/$defs/llm" },
+    "prompt": { "$ref": "comum.json#/$defs/prompt" },
+    "limites": { "$ref": "comum.json#/$defs/limites" },
+    "guardrails": { "$ref": "comum.json#/$defs/guardrails" },
+    "orcamento_llm": { "$ref": "comum.json#/$defs/orcamento_llm" },
+    "max_contexto_tokens": { "$ref": "comum.json#/$defs/max_contexto_tokens" },
+    "texto_padrao": { "$ref": "comum.json#/$defs/texto_padrao" },
+    "subagentes": {
+      "description": "Subagentes do agente, por id (ex.: explicador_amigao). A chave é o nome do subagente em snake_case, o mesmo enum de `subagente` em contratos/resultado_etapa.json, restrito aos subagentes de cada agente (ver allOf por `agente`). Cada Subagente_IA pode ter Perfil_LLM próprio (Req 28.1, 31.5).",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/nome_subagente" },
+      "additionalProperties": { "$ref": "#/$defs/subagente" }
+    },
+    "ranking": {
+      "description": "Parametros_Calibraveis do Modulo_Mercado, revisados no PDCA mensal (Req 16.14, 22.12). Só vale para agente=mercado.",
+      "$ref": "#/$defs/ranking"
+    },
+    "frequencia_mensal_max": {
+      "description": "Parametro_Calibravel do Modulo_Reativacao: máximo de mensagens de reativação por Cliente_Unico por mês civil. Padrão 1 (Req 19.13, 19.14). Só vale para agente=reativacao.",
+      "type": "integer",
+      "minimum": 1,
+      "default": 1
+    },
+    "grupo_controle": {
+      "description": "Parametros_Calibraveis do Grupo_Controle da Reativação (Req 22.9, 22.10). Só vale para agente=reativacao.",
+      "$ref": "#/$defs/grupo_controle"
+    },
+    "parametros_amigao": {
+      "description": "Parâmetros do Amigão lidos da Configuracao_Agente (R-xx do FE e Req 33.4). A posição no YAML é premissa desta tarefa. Só vale para agente=amigao.",
+      "$ref": "#/$defs/parametros_amigao"
+    },
+    "padrao_recorrente": {
+      "description": "Limiares da regra de padrão recorrente (R-10, F-D3). Valores padrão provisórios. Só vale para agente=amigao e agente=reviews_alertas.",
+      "$ref": "#/$defs/padrao_recorrente"
+    }
+  },
+  "allOf": [
+    {
+      "description": "Subagente SQL ou REGRA não usa LLM: não pode ter perfil, prompt, guardrails, orçamento, texto padrão nem subagentes (Req 29.4, 29.5, motivo llm_nao_permitido).",
+      "if": {
+        "properties": { "tipo": { "enum": ["subagente_sql", "subagente_regra"] } },
+        "required": ["tipo"]
+      },
+      "then": {
+        "properties": {
+          "llm": false,
+          "prompt": false,
+          "guardrails": false,
+          "orcamento_llm": false,
+          "max_contexto_tokens": false,
+          "texto_padrao": false,
+          "subagentes": false
+        }
+      }
+    },
+    {
+      "description": "Arquivo de tipo=agente só aceita os quatro agentes do projeto.",
+      "if": { "properties": { "tipo": { "const": "agente" } }, "required": ["tipo"] },
+      "then": { "properties": { "agente": { "enum": ["amigao", "reviews_alertas", "mercado", "reativacao"] } } }
+    },
+    {
+      "description": "Mercado: só aceita o bloco ranking entre os parâmetros específicos.",
+      "if": { "properties": { "agente": { "const": "mercado" } }, "required": ["agente"] },
+      "then": {
+        "properties": { "frequencia_mensal_max": false, "grupo_controle": false, "parametros_amigao": false, "padrao_recorrente": false }
+      }
+    },
+    {
+      "description": "Reativação: só aceita frequencia_mensal_max e grupo_controle entre os parâmetros específicos.",
+      "if": { "properties": { "agente": { "const": "reativacao" } }, "required": ["agente"] },
+      "then": {
+        "properties": { "ranking": false, "parametros_amigao": false, "padrao_recorrente": false }
+      }
+    },
+    {
+      "description": "Amigão: aceita parametros_amigao e padrao_recorrente (limiar de análises de risco alto).",
+      "if": { "properties": { "agente": { "const": "amigao" } }, "required": ["agente"] },
+      "then": {
+        "properties": {
+          "ranking": false,
+          "frequencia_mensal_max": false,
+          "grupo_controle": false,
+          "padrao_recorrente": {
+            "properties": { "limiar_casos": false, "limiar_taxa_atraso": false }
+          }
+        }
+      }
+    },
+    {
+      "description": "Reviews_Alertas: aceita padrao_recorrente (casos e taxa de atraso).",
+      "if": { "properties": { "agente": { "const": "reviews_alertas" } }, "required": ["agente"] },
+      "then": {
+        "properties": {
+          "ranking": false,
+          "frequencia_mensal_max": false,
+          "grupo_controle": false,
+          "parametros_amigao": false,
+          "padrao_recorrente": {
+            "properties": { "limiar_analises_risco_alto": false }
+          }
+        }
+      }
+    },
+    {
+      "description": "Chaves de subagentes do Amigão (S1 a S6).",
+      "if": { "properties": { "agente": { "const": "amigao" } }, "required": ["agente"] },
+      "then": { "properties": { "subagentes": { "propertyNames": { "enum": ["normalizador", "benchmark_preco", "estimador_frete", "risco_logistico", "regras_confianca", "explicador_amigao"] } } } }
+    },
+    {
+      "description": "Chaves de subagentes do Reviews_Alertas (S1 a S7).",
+      "if": { "properties": { "agente": { "const": "reviews_alertas" } }, "required": ["agente"] },
+      "then": { "properties": { "subagentes": { "propertyNames": { "enum": ["detector_atraso", "mascarador_pii", "classificador", "roteador_risco", "decisor_escalonamento", "redator_review", "validador_review"] } } } }
+    },
+    {
+      "description": "Chaves de subagentes do Modulo_Mercado (S1 a S4).",
+      "if": { "properties": { "agente": { "const": "mercado" } }, "required": ["agente"] },
+      "then": { "properties": { "subagentes": { "propertyNames": { "enum": ["atualidade", "perfil_assinante", "concorrencia_ranking", "explicador_mercado"] } } } }
+    },
+    {
+      "description": "Chaves de subagentes do Modulo_Reativacao (S1 a S6).",
+      "if": { "properties": { "agente": { "const": "reativacao" } }, "required": ["agente"] },
+      "then": { "properties": { "subagentes": { "propertyNames": { "enum": ["elegibilidade", "segmentacao", "agendador", "oferta", "redator_mensagem", "validador_mensagem"] } } } }
+    }
+  ],
+  "$defs": {
+    "nome_subagente": {
+      "description": "Nome de subagente em snake_case, igual ao enum `subagente` de contratos/resultado_etapa.json (23 valores). Mantenha os dois em sincronia.",
+      "enum": ["normalizador", "benchmark_preco", "estimador_frete", "risco_logistico", "regras_confianca", "explicador_amigao", "detector_atraso", "mascarador_pii", "classificador", "roteador_risco", "decisor_escalonamento", "redator_review", "validador_review", "atualidade", "perfil_assinante", "concorrencia_ranking", "explicador_mercado", "elegibilidade", "segmentacao", "agendador", "oferta", "redator_mensagem", "validador_mensagem"]
+    },
+    "subagente": {
+      "description": "Configuração de um Subagente dentro de `subagentes`. Subagente SQL ou REGRA não aceita campos de LLM (Req 29.4, 29.5).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tipo"],
+      "properties": {
+        "tipo": { "type": "string", "enum": ["subagente_ia", "subagente_sql", "subagente_regra"] },
+        "habilitado": { "type": "boolean" },
+        "llm": { "$ref": "comum.json#/$defs/llm" },
+        "prompt": { "$ref": "comum.json#/$defs/prompt" },
+        "limites": { "$ref": "comum.json#/$defs/limites" },
+        "guardrails": { "$ref": "comum.json#/$defs/guardrails" },
+        "orcamento_llm": { "$ref": "comum.json#/$defs/orcamento_llm" },
+        "texto_padrao": { "$ref": "comum.json#/$defs/texto_padrao" }
+      },
+      "if": {
+        "properties": { "tipo": { "enum": ["subagente_sql", "subagente_regra"] } }
+      },
+      "then": {
+        "properties": { "llm": false, "prompt": false, "guardrails": false, "orcamento_llm": false, "texto_padrao": false }
+      }
+    },
+    "ranking": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "limiar_concentracao": {
+          "description": "Pares com concentracao_top10pct abaixo do limiar são baixa_concentracao. Padrão 0,675, vindo da linha de base do relatório (Req 16.11).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.675
+        },
+        "corte_por_categoria": {
+          "description": "Máximo de oportunidades da mesma Categoria_Canonica no ranking. Padrão 2 (Req 16.12). O máximo 5 vem do tamanho do ranking (Req 16.6).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "default": 2
+        },
+        "exposicao_minima": {
+          "description": "Mínimo de pares baixa_concentracao no ranking, quando houver elegíveis. Padrão 1 (Req 16.13). O máximo 5 vem do tamanho do ranking (Req 16.6).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "default": 1
+        }
+      }
+    },
+    "grupo_controle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "proporcao_controle": {
+          "description": "Proporção dos clientes elegíveis alocada ao Grupo_Controle. Padrão 0,10 (Req 22.9, D16).",
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1,
+          "default": 0.1
+        },
+        "segredo_experimento_ref": {
+          "description": "NOME do segredo usado como sal da alocação determinística, para manter cada Cliente_Unico no mesmo grupo durante a medição (Req 22.10). Nunca o valor.",
+          "$ref": "comum.json#/$defs/nome_segredo"
+        }
+      }
+    },
+    "parametros_amigao": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fator_cubagem": {
+          "description": "Divisor do peso cubado no S3 Estimador_Frete. Padrão 6000. Vem da configuração, não do formulário (FE design, S1).",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 6000
+        },
+        "tempo_estimado_sql_regra_ms": {
+          "description": "Tempo estimado dos subagentes SQL e REGRA no orçamento de latência: soma dos timeout_total_ms do S6 mais este valor deve ser no máximo 3000 ms (Req 9, 33.4, 33.5). Padrão 1000.",
+          "type": "integer",
+          "minimum": 0,
+          "default": 1000
+        }
+      }
+    },
+    "padrao_recorrente": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "janela_dias": {
+          "description": "Janela, em dias antes da Data_Referencia. Padrão 30 (R-10).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 30
+        },
+        "limiar_analises_risco_alto": {
+          "description": "Amigão: análises com agregado.classe=alta para o mesmo (seller, categoria). Padrão 3, <definir> (F-D3).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 3
+        },
+        "limiar_casos": {
+          "description": "Reviews_Alertas: casos de atraso para a mesma dimensão. Padrão 5, <definir> (F-D3).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 5
+        },
+        "limiar_taxa_atraso": {
+          "description": "Reviews_Alertas: taxa de atraso sobre os pedidos da dimensão. Padrão 0,20, <definir> (F-D3).",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 0.2
+        }
+      }
+    },
+    "efetiva": {
+      "description": "Configuração efetiva de um agente, já resolvida com a Configuracao_Global. Exige os campos obrigatórios de 28.3 e 28.4. O Serviço de Configuração valida o resultado da resolução contra este $def (Req 28.5, 29.8).",
+      "allOf": [
+        { "$ref": "#" },
+        {
+          "required": ["habilitado", "idioma", "llm", "prompt", "limites", "guardrails"],
+          "properties": {
+            "llm": { "required": ["perfil", "temperatura", "max_tokens", "timeout_ms", "retentativas"] },
+            "prompt": { "required": ["id", "versao"] },
+            "limites": { "required": ["amostra_minima", "max_frases"] },
+            "guardrails": { "required": ["pii", "termos_proibidos", "emojis", "limite_frases"] }
+          }
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "versao_esquema": 1,
+      "agente": "amigao",
+      "tipo": "agente",
+      "limites": { "amostra_minima": 30, "max_frases": 3 },
+      "parametros_amigao": { "fator_cubagem": 6000, "tempo_estimado_sql_regra_ms": 1000 },
+      "padrao_recorrente": { "janela_dias": 30, "limiar_analises_risco_alto": 3 },
+      "subagentes": {
+        "explicador_amigao": {
+          "tipo": "subagente_ia",
+          "llm": { "perfil": "openai-gpt", "timeout_ms": 800, "timeout_total_ms": 1200 },
+          "prompt": { "id": "explicador_amigao", "versao": 3 },
+          "texto_padrao": "Faixa, frete e risco calculados. Resumo em texto padrão, sem IA."
+        },
+        "benchmark_preco": { "tipo": "subagente_sql" }
+      }
+    },
+    {
+      "agente": "reviews_alertas",
+      "tipo": "agente",
+      "orcamento_llm": { "unidade": "tokens", "limite": 100000, "periodo": "mensal", "alerta_pct": 80 },
+      "llm": { "classificacao_dado": "dado_sensivel", "perfil": "ollama-local" },
+      "padrao_recorrente": { "janela_dias": 30, "limiar_casos": 5, "limiar_taxa_atraso": 0.2 }
+    },
+    {
+      "agente": "mercado",
+      "tipo": "agente",
+      "ranking": { "limiar_concentracao": 0.675, "corte_por_categoria": 2, "exposicao_minima": 1 }
+    },
+    {
+      "agente": "reativacao",
+      "tipo": "agente",
+      "frequencia_mensal_max": 1,
+      "grupo_controle": { "proporcao_controle": 0.1, "segredo_experimento_ref": "REATIVACAO_SALT" }
+    }
+  ]
+}
