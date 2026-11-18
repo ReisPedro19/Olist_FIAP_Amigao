@@ -1,11 +1,11 @@
 # ADR-004: Autenticação simulada e papéis (decisão D2)
-- Status: **Proposto**
+- Status: **Aceito** (gate 1.5, usuário, 2026-11-17)
 - Data: 2026-11-16
 - Autor: arquiteto-python
 - Revisão: seguranca-lgpd, dev-backend, dev-frontend
 - Tarefa: 1.4 do `tasks.md` da spec principal (issue #5)
 - Requisitos: Req 2.5, 2.6, 2.9, 22.2, 22.13, 23.5, 37.10, 38.7, 44.9, 44.11
-- Aceite: gate 1.5 (o status só muda para "Aceito" depois da resposta do usuário às perguntas do fim deste documento)
+- Aceite: gate 1.5 (aceito em 2026-11-17 no gate 1.5 (issue #6))
 - Premissa de stack: ADR-001 (Python, FastAPI, pydantic, pydantic-settings), ainda em status Proposto. Se o ADR-001 mudar, a decisão de fundo deste ADR continua valendo, e só os nomes das classes mudam.
 
 ## Contexto
@@ -186,3 +186,15 @@ Responda a cada item para o `scrum-master` registrar no gate 1.5:
 5. Qual é o **mecanismo real esperado** (SSO da Olist, OIDC de outro provedor, usuário e senha)? Sem resposta, a premissa é OIDC com Authorization Code e PKCE, definido com a Olist antes do piloto.
 6. O piloto em sandbox pode usar a autenticação simulada, ou a Olist exige autenticação real já nele? Sem resposta, a premissa é que o sandbox, sem clientes reais, aceita a simulada.
 7. Você aceita o código novo `NAO_AUTENTICADO` (401) ao lado do `ACESSO_NEGADO` (403) no contrato de erros?
+
+## Respostas do aceite (gate 1.5, 2026-11-17)
+
+Decisão do usuário no gate 1.5 (issue #6): "Siga as recomendações". Todas as perguntas acima seguem a recomendação do ADR-004. Registro por pergunta:
+
+1. Opção A aceita: persona e Administrador simulados por cabeçalho `X-Demo-Usuario`, resolvidos no servidor (recomendação adotada).
+2. O modo simulado só roda em `demo` e `sandbox`. A aplicação recusa subir com `simulado` em `piloto` ou `expansao` (recomendação adotada).
+3. Administrador simulado único (`admin-demo`) (recomendação adotada).
+4. O Administrador lê dados de qualquer seller, mas não aprova mensagens nem ações em nome do seller, exceto encerrar caso escalado (F-D5) (recomendação adotada).
+5. Mecanismo real esperado: OIDC com Authorization Code e PKCE, definido com a Olist antes do piloto (premissa adotada).
+6. O piloto em sandbox pode usar a autenticação simulada (premissa adotada).
+7. Código `NAO_AUTENTICADO` (401) aceito ao lado de `ACESSO_NEGADO` (403) (recomendação adotada).
