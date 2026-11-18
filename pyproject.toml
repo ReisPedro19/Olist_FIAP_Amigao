@@ -16,7 +16,9 @@ dependencies = [
 [dependency-groups]
 test = [
     "hypothesis>=6.100",
+    "openapi-spec-validator>=0.7",
     "pytest>=8",
+    "referencing>=0.35",
 ]
 dev = [
     { include-group = "test" },
