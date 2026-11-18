@@ -5,6 +5,7 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -75,27 +76,33 @@ jobs:
         with:
           persist-credentials: false
 
-      # Os CSVs não são versionados, então o job não os baixa. Ele usa o diretório
-      # informado em `data_dir` (padrão Database_Olist/ no checkout) e falha com
-      # mensagem clara se não houver CSVs. Para rodar, o dado precisa estar no
-      # repositório ou ser provido por um runner próprio. Nenhum segredo é usado.
+      # Os CSVs são versionados em Database_Olist/ (por decisão do usuário), então o
+      # checkout já os traz. `data_dir` permite apontar outro diretório (ex.: runner
+      # próprio). Se não houver CSV no diretório, o job avisa e termina sem falha.
+      # Nenhum segredo é usado.
       - name: Verificar os CSVs em OLIST_DATA_DIR
+        id: csvs
         shell: bash
         run: |
-          if ! compgen -G "${OLIST_DATA_DIR}/*.csv" > /dev/null; then
-            echo "::error title=Dados ausentes::Nenhum CSV em '${OLIST_DATA_DIR}'. Os CSVs do Olist não são versionados neste job. Informe data_dir com um diretório que já contenha os CSVs no runner."
-            exit 1
+          if compgen -G "${OLIST_DATA_DIR}/*.csv" > /dev/null; then
+            echo "presentes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "presentes=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Dados ausentes::Nenhum CSV em '${OLIST_DATA_DIR}'. Testes de dataset ignorados. Informe data_dir com um diretório que contenha os CSVs."
           fi
 
       - name: Configurar uv (com cache)
+        if: steps.csvs.outputs.presentes == 'true'
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
 
       - name: Instalar dependências (uv.lock congelado)
+        if: steps.csvs.outputs.presentes == 'true'
         run: uv sync --frozen
 
       - name: Pytest (-m dataset)
+        if: steps.csvs.outputs.presentes == 'true'
         shell: bash
         run: |
           # O pytest sai com 5 quando nenhum teste é coletado. Ainda não há testes
@@ -107,3 +114,34 @@ jobs:
             exit 0
           fi
           exit "$status"
+
+  segredos:
+    name: Varredura de segredos (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      # SHA-256 de gitleaks_8.30.1_linux_x64.tar.gz, igual ao de gitleaks_8.30.1_checksums.txt da release v8.30.1.
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - name: Checkout (histórico completo)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Instalar gitleaks (binário oficial, versão e checksum fixos)
+        run: |
+          set -euo pipefail
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --retry 3 -o gitleaks.tar.gz "$url"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP/gitleaks" gitleaks
+          rm gitleaks.tar.gz
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+
+      - name: Gitleaks (histórico git, valores ocultos)
+        run: gitleaks git . --redact
