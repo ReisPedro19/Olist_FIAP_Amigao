@@ -1,0 +1,11 @@
+{
+  "tipo": "cupom",
+  "categoria_sugerida": null,
+  "coocorrencia_n": 0,
+  "cupom": {
+    "valor_pct": 10,
+    "piso": 5,
+    "teto": 150
+  },
+  "motivo": null
+}

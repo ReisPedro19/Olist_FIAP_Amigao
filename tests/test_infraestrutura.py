@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
+import os
 import socket
+import subprocess
+import sys
 from datetime import date
 
 import duckdb
@@ -17,13 +21,40 @@ from tests.geradores.ufs import UFS, ufs
 from tests.relogio import DATA_REFERENCIA_PADRAO, RelogioInjetado
 
 
-def test_socket_bloqueado() -> None:
+def test_rede_externa_bloqueada() -> None:
     with pytest.raises(RedeBloqueadaError):
-        socket.create_connection(("127.0.0.1", 9))
+        socket.create_connection(("203.0.113.1", 80))  # TEST-NET-3
     with pytest.raises(RedeBloqueadaError):
         socket.getaddrinfo("example.com", 80)
     with pytest.raises(RedeBloqueadaError), socket.socket() as s:
-        s.connect(("127.0.0.1", 9))
+        s.connect(("203.0.113.1", 80))
+    with pytest.raises(RedeBloqueadaError), socket.socket() as s:
+        s.connect_ex(("203.0.113.1", 80))
+
+
+def test_loopback_e_af_unix_permitidos() -> None:
+    a, b = socket.socketpair()
+    with a, b:
+        a.sendall(b"ok")
+        assert b.recv(2) == b"ok"
+    servidor = socket.socket()
+    with servidor:
+        servidor.bind(("127.0.0.1", 0))
+        servidor.listen(1)
+        with socket.create_connection(servidor.getsockname()) as cliente:
+            conexao, _ = servidor.accept()
+            with conexao:
+                cliente.sendall(b"x")
+                assert conexao.recv(1) == b"x"
+    assert socket.getaddrinfo("localhost", 80)
+
+
+def test_asyncio_run_funciona() -> None:
+    async def soma() -> int:
+        await asyncio.sleep(0)
+        return 1 + 1
+
+    assert asyncio.run(soma()) == 2
 
 
 def test_relogio_injetado(relogio: RelogioInjetado, data_referencia: date) -> None:
@@ -34,8 +65,34 @@ def test_relogio_injetado(relogio: RelogioInjetado, data_referencia: date) -> No
     assert relogio.hoje() == date(2018, 8, 30)
 
 
-def test_profile_ci_tem_ao_menos_100_exemplos() -> None:
+def test_profile_ativo_tem_ao_menos_100_exemplos() -> None:
     assert settings().max_examples >= MIN_EXEMPLOS
+
+
+@pytest.mark.parametrize("perfil", ["ci", "padrao", "exaustivo"])
+def test_todo_profile_tem_ao_menos_100_exemplos(perfil: str) -> None:
+    assert settings.get_profile(perfil).max_examples >= MIN_EXEMPLOS
+
+
+def test_hypothesis_profile_e_respeitada() -> None:
+    perfil = os.environ.get("HYPOTHESIS_PROFILE")
+    if perfil:
+        assert settings().max_examples == settings.get_profile(perfil).max_examples
+    env = {**os.environ, "HYPOTHESIS_PROFILE": "exaustivo"}
+    saida = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import olist.perfis_hypothesis; from hypothesis import settings;"
+            " print(settings().max_examples)",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert int(saida.stdout.strip()) == settings.get_profile("exaustivo").max_examples
+    assert settings.get_profile("exaustivo").max_examples > MIN_EXEMPLOS
 
 
 def test_duckdb_pequeno(duckdb_pequeno: duckdb.DuckDBPyConnection) -> None:
@@ -103,3 +160,19 @@ def test_geradores_deterministicos() -> None:
     assert _amostra(datas_referencia) == _amostra(datas_referencia)
     assert _amostra(textos_com_pii()) == _amostra(textos_com_pii())
     assert _amostra(ufs) == _amostra(ufs)
+
+
+def test_duckdb_pequeno_escrita_nao_vaza_entre_testes_a(
+    duckdb_pequeno: duckdb.DuckDBPyConnection,
+) -> None:
+    duckdb_pequeno.execute("CREATE TABLE escrita_vazada (x INTEGER)")
+    duckdb_pequeno.execute("DELETE FROM olist_orders_dataset")
+
+
+def test_duckdb_pequeno_escrita_nao_vaza_entre_testes_b(
+    duckdb_pequeno: duckdb.DuckDBPyConnection,
+) -> None:
+    tabelas = {r[0] for r in duckdb_pequeno.execute("SHOW TABLES").fetchall()}
+    assert "escrita_vazada" not in tabelas
+    contagem = duckdb_pequeno.execute("SELECT count(*) FROM olist_orders_dataset").fetchone()
+    assert contagem == (3,)

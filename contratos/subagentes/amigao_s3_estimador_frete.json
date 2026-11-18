@@ -17,7 +17,7 @@
     },
     "frete_sobre_preco_pct": {
       "type": "number",
-      "description": "(frete_medio ÷ preço pretendido) × 100. Zero quando o preço é zero.",
+      "description": "(frete_medio ÷ preço pretendido) × 100, em percentual (sufixo `_pct`, escala 0 a 100 para frete até o valor do preço). Sem `maximum`, porque o frete pode superar o preço. Zero quando o preço é zero.",
       "minimum": 0
     },
     "desvio_mediana_categoria": {

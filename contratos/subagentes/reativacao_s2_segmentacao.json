@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/subagentes/reativacao_s2_segmentacao.json",
   "title": "Reativação S2 Segmentacao: saída",
-  "description": "Saída da Segmentacao (Subagente_SQL, Req 18.9 a 18.11). Nenhum cálculo lê review_score (Req 18.13). `janela_aberta`, `bloqueio` e `proximo_disparo` do design principal passaram a ser saída do S3 (R-11).",
+  "description": "Saída da Segmentacao (Subagente_SQL, Req 18.9 a 18.11). Nenhum cálculo lê review_score (Req 18.13). Não devolve janela aberta, bloqueio nem próximo disparo: isso é do S3 (R-11, Req 18.12).",
   "type": "object",
   "properties": {
     "cluster_rfm": {
@@ -11,7 +11,7 @@
     },
     "score_propensao": {
       "type": "number",
-      "description": "Score de propensão pela taxa de recompra da coorte, de 0 a 1. Zero sem coorte histórica.",
+      "description": "Score de propensão pela taxa de recompra da coorte, proporção de 0 a 1 (sem sufixo `_pct`). Zero sem coorte histórica.",
       "maximum": 1,
       "minimum": 0
     },
@@ -22,20 +22,20 @@
     "janela": {
       "type": "object",
       "properties": {
-        "abre_em_dias": {
+        "inicio_dias": {
           "type": "integer",
           "minimum": 0,
-          "description": "Dias após a última compra em que a Janela_Tipica abre."
+          "description": "Dias após a última compra em que a Janela_Tipica abre (percentil 25). Mesmo nome do Card, sem mapper."
         },
-        "encerra_em_dias": {
+        "fim_dias": {
           "type": "integer",
           "minimum": 0,
-          "description": "Dias após a última compra em que a Janela_Tipica encerra."
+          "description": "Dias após a última compra em que a Janela_Tipica encerra (percentil 75). Mesmo nome do Card, sem mapper."
         }
       },
       "required": [
-        "abre_em_dias",
-        "encerra_em_dias"
+        "inicio_dias",
+        "fim_dias"
       ],
       "additionalProperties": false,
       "description": "Janela_Tipica da categoria (percentis 25 e 75 dos dias até a segunda compra)."
@@ -54,8 +54,8 @@
       "score_propensao": 0.18,
       "cohort_insuficiente": false,
       "janela": {
-        "abre_em_dias": 14,
-        "encerra_em_dias": 26
+        "inicio_dias": 14,
+        "fim_dias": 26
       }
     }
   ]

@@ -10,7 +10,7 @@ JSON Schemas (draft 2020-12) da configuração declarativa. Dono: arquiteto-pyth
 | `perfis_llm.json` | `config/perfis_llm.yaml` (lista de `perfil_llm.json`). |
 | `comum.json` | `$defs` reutilizados. Não valida documentos. |
 
-Os `$id` apontam para o caminho do arquivo em `main` no GitHub, e os `$ref` entre arquivos são relativos a eles. Para carregar sem rede, registre os cinco arquivos no `referencing.Registry` pelo `$id` (ver `jsonschema` 4.x).
+Os `$id` seguem `https://olist-amigao.example/contratos/configuracao/<arquivo>.json`. O domínio é um identificador lógico (`.example`, reservado pela RFC 2606), não uma URL a baixar, e os `$ref` entre arquivos são relativos a ele. Nenhum validador deve ir à rede. Para carregar sem rede, registre os cinco arquivos no `referencing.Registry` pelo `$id` (ver `jsonschema` 4.x).
 
 ## Regras que o JSON Schema não expressa
 
@@ -29,3 +29,24 @@ O Serviço de Configuração (tarefa 9.x) aplica estas regras depois do esquema.
 | Chave presente em `llm`, `prompt`, `guardrails` etc. de subagente SQL ou REGRA | `llm_nao_permitido` | 29.5 |
 | Segredo referenciado ausente no Cofre_Segredos | perfil `indisponivel` | 32.6 |
 | Teste de conexão falho | ativação impedida | 34.6 |
+
+## Regras de segurança já aplicadas no esquema do Perfil_LLM
+
+Estas regras valem no `perfil_llm.json` (Req 32.1, 32.2, 35.5, 35.6). O Serviço de Configuração as revalida ao ativar o perfil, porque o esquema só confere o texto.
+
+| Regra | Efeito |
+|---|---|
+| `segredo_ref` obrigatório e não nulo para `openai`, `anthropic`, `gemini`, `azure_openai` e `bedrock` | Perfil de nuvem sem referência de segredo é rejeitado. |
+| `local: false` | `endpoint`, quando presente, começa com `https://`. |
+| `local: true` | `endpoint`, quando presente, só pode ser `localhost`, `127.0.0.0/8` ou `[::1]`. Impede `openai_compativel` com `local: true` apontando para host externo e contornando `dado_sensivel` (Property 41). |
+| `sem_chave_em_claro` | Cobre `sk-`, AWS, Google, GitHub, Slack, `Bearer <token>`, JWT (`eyJ...`), chave Azure de 32 hexadecimais e PEM. Aplicado a `modelo`, `endpoint` e `texto_padrao`. Chave sem prefixo reconhecível não é detectada por regex sem falso positivo. |
+
+Limite conhecido: o esquema não resolve DNS. Um nome que aponte para IP externo e um IP privado fora do loopback ficam a cargo do Serviço de Configuração.
+
+## Chaves de `subagentes`
+
+A chave de cada subagente é o nome em snake_case do enum `subagente` de `contratos/resultado_etapa.json` (ex.: `explicador_amigao`, `benchmark_preco`). Cada agente aceita só os seus subagentes: Amigão (S1 a S6), Reviews_Alertas (S1 a S7), Mercado (S1 a S4) e Reativação (S1 a S6). Ao mudar o enum de `resultado_etapa.json`, atualize `$defs/nome_subagente` e os `allOf` por agente em `configuracao_agente.json`.
+
+## Exemplos inválidos
+
+`contratos/_exemplos_invalidos/perfil_llm__*.json` e `configuracao_agente__*.json` provam as regras acima: nuvem sem `segredo_ref` ou com `null`, endpoint `http` fora de loopback, `local: true` com endpoint externo, token no caminho do endpoint, chave de subagente fora do enum e subagente de outro agente.

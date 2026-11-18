@@ -14,28 +14,28 @@ Legenda:
 ## Sprint 0: Fundação
 
 - [ ] 1. Sprint 0: Decisões de arquitetura e gate de início
-  - [ ] 1.1 ADR-001: stack do back-end (D1)
+  - [x] 1.1 ADR-001: stack do back-end (D1)
     - Comparar Python (FastAPI, DuckDB, Hypothesis) e TypeScript (Node, fast-check) em corretude, simplicidade, ecossistema de dados e custo, e recomendar uma opção.
     - Arquivos: `docs/adr/001-stack-backend.md`
     - Dono: arquiteto-python
     - Revisão: dev-backend, engenheiro-dados, engenheiro-ia
     - Depende de: —
     - _Requirements: 24.2, 24.3, 24.7_
-  - [ ] 1.2 ADR-002: framework de front-end (D3) e biblioteca de ícones
+  - [x] 1.2 ADR-002: framework de front-end (D3) e biblioteca de ícones
     - Comparar JS puro modular, React, Vue e Streamlit frente a FE Req 19 (desempenho), Req 45.9 (troca do `api.js`) e ao protótipo existente.
     - Arquivos: `docs/adr/002-frontend.md`
     - Dono: arquiteto-python
     - Revisão: dev-frontend, designer-ux-a11y
     - Depende de: —
     - _Requirements: 37.1, 45.1_
-  - [ ] 1.3 ADR-003: estrutura do repositório, camadas e regra "quem chama quem"
+  - [x] 1.3 ADR-003: estrutura do repositório, camadas e regra "quem chama quem"
     - Definir o layout `src/`, os pacotes por camada (api, nucleo, agentes, llm, dados, observabilidade), a estrutura de cinco etapas por agente e as fronteiras de acesso.
     - Arquivos: `docs/adr/003-estrutura-repositorio.md`
     - Dono: arquiteto-python
     - Revisão: devops, dev-backend
     - Depende de: 1.1
     - _Requirements: 1.6, 2.8, 24.2, 24.3_
-  - [ ] 1.4 ADR-004: autenticação simulada e papéis (D2)
+  - [x] 1.4 ADR-004: autenticação simulada e papéis (D2)
     - Definir como a Persona_Seller e o papel de Administrador são simulados na demonstração e qual interface permite trocar por SSO ou OIDC depois.
     - Arquivos: `docs/adr/004-autenticacao-papeis.md`
     - Dono: arquiteto-python
@@ -88,27 +88,27 @@ Legenda:
     - _Requirements: 46.1, 46.2, 46.3, 46.9, 46.10, 46.11_
 
 - [ ] 3. Sprint 0: Esqueleto do repositório e ferramentas
-  - [ ] 3.1 `pyproject.toml` com uv, ruff, mypy, pytest e Hypothesis
+  - [x] 3.1 `pyproject.toml` com uv, ruff, mypy, pytest e Hypothesis
     - Configurar Python 3.11+, os grupos `dev` e `test`, os markers `dataset` e `integracao` e o profile Hypothesis `ci` com `max_examples` de pelo menos 100.
     - Arquivos: `pyproject.toml`, `uv.lock`
     - Dono: devops
     - Revisão: arquiteto-python
     - Depende de: 1.5
     - _Requirements: 36.6_
-  - [ ] 3.2 `.gitignore`, `.env.example`, `README.md` e pasta `config/`
+  - [x] 3.2 `.gitignore`, `.env.example`, `README.md` e pasta `config/`
     - Criar o esqueleto de `config/` (global, agentes, perfis_llm, sinteticos) e configurar o caminho dos CSVs por `OLIST_DATA_DIR`, sem versionar dados nem segredos.
     - Arquivos: `.gitignore`, `.env.example`, `README.md`, `config/`
     - Dono: devops
     - Revisão: seguranca-lgpd
     - Depende de: 3.1
     - _Requirements: 32.1, 28.2_
-  - [ ] 3.3 pre-commit com ruff, mypy e detecção de segredos
+  - [x] 3.3 pre-commit com ruff, mypy e detecção de segredos
     - Arquivos: `.pre-commit-config.yaml`
     - Dono: devops
     - Revisão: seguranca-lgpd
     - Depende de: 3.1
     - _Requirements: 32.4_
-  - [ ] 3.4 CI no GitHub Actions
+  - [x] 3.4 CI no GitHub Actions
     - Criar o job rápido (lint, tipos e testes em Modo_Simulado) e o job manual de testes `dataset`.
     - Arquivos: `.github/workflows/ci.yml`
     - Dono: devops
@@ -129,6 +129,13 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 2.1, 2.2, 2.3, 2.4, 3.5
     - _Requirements: 26.3, 46.10_
+  - [ ] 3.7 Teste de arquitetura das camadas do ADR-003
+    - Verificar, com o módulo `ast` da biblioteca padrão e sem dependência nova, que os imports de cada pacote em `src/olist/` respeitam a matriz "quem chama quem" do ADR-003, e falhar com o arquivo, a linha e o import proibido.
+    - Arquivos: `tests/arquitetura/test_camadas.py`
+    - Dono: qa-testes
+    - Revisão: arquiteto-python
+    - Depende de: 1.3, 3.5
+    - _Requirements: 36.6_
 
 ## Sprint 1: Dados e protótipo simulado
 
@@ -549,7 +556,7 @@ Legenda:
     - Depende de: 13.2, 10.2
     - _Requirements: 9.1, 9.3, 9.5, 26.1, 2.8, 1.11, 40.11, 40.12_
   - [ ] 13.4 Ações do Amigão e independência do Preco_Alvo em relação aos sinais
-    - Implementar `aplicar_faixa` com confirmação, `ajustar_preco` e `ignorar_recomendacao` com log. Garantir que `log_de_jornada` e `padrao_recorrente` não alterem o Preco_Alvo.
+    - Implementar `aplicar_preco_sugerido` com confirmação e `cancelar_preco_sugerido` (só no modal de confirmação, sem mudar estado nem `versao_card`), `ajustar_preco` e `ignorar_recomendacao` com log. Garantir que `log_de_jornada` e `padrao_recorrente` não alterem o Preco_Alvo.
     - Arquivos: `src/olist/agentes/amigao/acoes.py`
     - Dono: dev-backend
     - Revisão: qa-testes

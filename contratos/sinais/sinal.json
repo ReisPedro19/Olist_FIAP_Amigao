@@ -21,7 +21,7 @@
     {
       "tipo": "risco_logistico_alto",
       "origem": "amigao",
-      "destino": "reviews_alertas",
+      "destino": "detector_atraso",
       "payload": {
         "seller_id": "seller_001",
         "categoria_canonica": "cama_mesa_banho",
@@ -59,7 +59,7 @@
       "origem": "reviews_alertas",
       "destino": "reativacao",
       "payload": {
-        "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+        "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
         "motivo": "termo_critico",
         "caso_id": "caso-0001"
       },

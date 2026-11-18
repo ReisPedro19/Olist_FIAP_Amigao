@@ -39,7 +39,7 @@
         "amostra_insuficiente",
         null
       ],
-      "description": "Motivo da inaptidão. Nulo quando apto."
+      "description": "Motivo da inaptidão. Nulo quando apto. `sem_data_referencia` (Data_Referencia nula) é aceito: o Orquestrador trata como dados insuficientes, sem falha de etapa (Req 26.4, 42.8)."
     }
   },
   "required": [

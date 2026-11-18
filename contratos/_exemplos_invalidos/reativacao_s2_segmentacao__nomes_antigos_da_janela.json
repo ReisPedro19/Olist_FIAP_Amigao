@@ -1,0 +1,9 @@
+{
+  "cluster_rfm": "em_risco",
+  "score_propensao": 0.18,
+  "cohort_insuficiente": false,
+  "janela": {
+    "abre_em_dias": 14,
+    "encerra_em_dias": 26
+  }
+}

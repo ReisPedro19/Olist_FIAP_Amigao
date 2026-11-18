@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/ReisPedro19/Olist_FIAP_Amigao/main/contratos/configuracao/comum.json",
+  "$id": "https://olist-amigao.example/contratos/configuracao/comum.json",
   "title": "Definições comuns da configuração",
   "description": "Blocos reutilizados pelos esquemas da Configuracao_Global, da Configuracao_Agente e do Perfil_LLM (Req 28.3, 28.4, 31.4, 32.2, 33.1, 34.2). Este arquivo só contém $defs e não valida documentos por si.",
   "$defs": {
@@ -18,9 +18,9 @@
       }
     },
     "sem_chave_em_claro": {
-      "description": "Recusa texto que casa com padrões conhecidos de chave de API ou chave privada (Req 32.3). Lista provisória, sob revisão de seguranca-lgpd. O Serviço de Configuração ainda varre todos os valores do arquivo, e não só os campos que usam esta definição.",
+      "description": "Recusa texto que casa com padrões conhecidos de chave de API, token ou chave privada (Req 32.3): sk-, AWS, Google, GitHub, Slack, cabeçalho Bearer com token, JWT (eyJ...), chave Azure (32 caracteres hexadecimais isolados) e PEM. Lista provisória, sob revisão de seguranca-lgpd. Chaves sem prefixo reconhecível (por exemplo, chave Azure em base64 ou token opaco) não são detectadas por regex sem falso positivo. O Serviço de Configuração ainda varre todos os valores do arquivo, e não só os campos que usam esta definição.",
       "not": {
-        "pattern": "(sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
+        "pattern": "(sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|[Bb]earer\\s+[A-Za-z0-9._~+/=-]{16,}|eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}|(^|[^0-9A-Fa-f])[0-9A-Fa-f]{32}($|[^0-9A-Fa-f]))"
       }
     },
     "url_sem_credencial": {

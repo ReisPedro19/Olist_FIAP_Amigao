@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/subagentes/mercado_s3_concorrencia_ranking.json",
   "title": "Mercado S3 Concorrencia_Ranking: saída",
-  "description": "Saída da Concorrencia_Ranking (SQL/REGRA, Req 16.4 a 16.14; esquema da R-11). Até 5 oportunidades, já com controle de viés de concentração. A fórmula do score é configurável (decisão em aberto).",
+  "description": "Saída da Concorrencia_Ranking (SQL/REGRA, Req 16.4 a 16.14; esquema da R-11). Até 5 oportunidades, já com controle de viés de concentração. A fórmula do score é configurável (decisão em aberto). Nomes iguais aos do corpo `mercado_oportunidade` do Card; `baixa_concentracao` e `amostra_baixa` não existem no Card e não entram aqui.",
   "type": "object",
   "properties": {
     "candidatos_avaliados": {
@@ -100,6 +100,11 @@
     "oportunidade": {
       "type": "object",
       "properties": {
+        "oportunidade_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identificador determinístico da oportunidade: `op_` seguido dos 16 primeiros hexadecimais do SHA-256 de `seller_id|data_referencia|categoria|uf` (separador `|`, UTF-8, sem relógio). Nova Data_Referencia gera outro id e outro Card, sem reviver `ignorada` (Req 26.9)."
+        },
         "categoria": {
           "type": "string",
           "description": "Categoria_Canonica."
@@ -113,25 +118,16 @@
           "description": "Score da oportunidade, duas casas decimais.",
           "minimum": 0
         },
-        "n_amostra": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "Pedidos na amostra de 90 dias."
-        },
         "concorrentes": {
           "type": "integer",
           "minimum": 0,
           "description": "Sellers ativos distintos."
         },
-        "concentracao_top10pct": {
+        "concentracao_top10": {
           "type": "number",
-          "description": "Concentração da receita do top 10% de sellers, de 0 a 1.",
+          "description": "Concentração da receita do top 10% de sellers. Proporção de 0 a 1 (sem sufixo `_pct`). Mesmo nome do Card.",
           "maximum": 1,
           "minimum": 0
-        },
-        "baixa_concentracao": {
-          "type": "boolean",
-          "description": "Verdadeiro quando a concentração está abaixo do limiar configurado."
         },
         "preco_p25": {
           "type": "number",
@@ -157,44 +153,38 @@
           "$ref": "../comum.json#/$defs/nivel",
           "description": "Confiança pelo n_amostra."
         },
-        "amostra_baixa": {
-          "const": false,
-          "description": "Sempre falso: oportunidade com amostra baixa fica fora do ranking (Req 16.5)."
-        },
         "origem": {
           "type": "object",
           "properties": {
             "data_referencia": {
               "$ref": "../comum.json#/$defs/data_referencia"
             },
-            "n": {
+            "n_amostra": {
               "type": "integer",
               "minimum": 0,
-              "description": "n da amostra."
+              "description": "Pedidos na amostra de 90 dias. Mesmo nome do Card."
             }
           },
           "required": [
             "data_referencia",
-            "n"
+            "n_amostra"
           ],
           "additionalProperties": false,
           "description": "Origem do dado (Req 17.3)."
         }
       },
       "required": [
+        "oportunidade_id",
         "categoria",
         "uf",
         "score",
-        "n_amostra",
         "concorrentes",
-        "concentracao_top10pct",
-        "baixa_concentracao",
+        "concentracao_top10",
         "preco_p25",
         "preco_p75",
         "frete_medio",
         "prazo_medio",
         "confianca",
-        "amostra_baixa",
         "origem"
       ],
       "additionalProperties": false,
@@ -207,22 +197,20 @@
       "atingiram_piso": 14,
       "oportunidades": [
         {
+          "oportunidade_id": "op_fe42301c694ee769",
           "categoria": "cama_mesa_banho",
           "uf": "RJ",
           "score": 7.42,
-          "n_amostra": 280,
           "concorrentes": 35,
-          "concentracao_top10pct": 0.52,
-          "baixa_concentracao": true,
+          "concentracao_top10": 0.52,
           "preco_p25": 60.0,
           "preco_p75": 110.0,
           "frete_medio": 19.2,
           "prazo_medio": 13.1,
           "confianca": "alta",
-          "amostra_baixa": false,
           "origem": {
             "data_referencia": "2018-08-20",
-            "n": 280
+            "n_amostra": 280
           }
         }
       ],

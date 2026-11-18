@@ -54,16 +54,16 @@ Premissas desta revisão (não decidem itens em aberto):
 
 - Validade do sinal `risco_logistico_alto`: 90 dias a partir da Data_Referencia, `<definir>` (F-D4).
 - Encerramento de caso escalado: fora do Painel do seller. Na demonstração, o Administrador marca como resolvido (F-D5).
-- O nome da ação de aplicar o preço sugerido diverge entre os documentos: o design de front-end usa `aplicar_faixa` e este documento usa `aplicar_preco_sugerido`, que segue o texto do critério 40.5. Este documento mantém `aplicar_preco_sugerido` até o `arquiteto-python` fixar o nome no Esquema_Card 1.1 (tarefa 2.1).
+- O nome da ação de aplicar o preço sugerido é `aplicar_preco_sugerido`, que segue o texto do critério 40.5. Decisão do product-owner (commit deea013): o nome antigo do design de front-end foi descartado e o Esquema_Card 1.1 usa `aplicar_preco_sugerido`.
 - O critério 40.13 pede o registro do cancelamento de "aplicar preço sugerido". Este documento cria o tipo de ação `cancelar_preco_sugerido`, que só gera log e não muda o estado do Card. O nome também fica para confirmação na tarefa 2.1.
 - O critério 20.13 cita "UF de destino" entre os campos reaproveitados do cadastro guiado, e a Property 55 exige a UF do vendedor igual ao seller_state. O `rascunho_cadastro` passa a levar os dois campos: `uf_vendedor` (preenche o formulário) e `uf_destino_oportunidade` (só informativo).
 
 Registro da tarefa 1.6 (issue #7):
 
-- A Matriz de rastreabilidade tem duas colunas de camada. "Camada" segue a classificação BE, FE, API, TR e NF de `requirements.md` ("Classificação por camada"). "Camada de código (ADR-003, proposto)" lista os pacotes `api`, `nucleo`, `agentes`, `llm`, `dados` e `observabilidade` de `src/olist/`. A premissa é que o ADR-003 está no status **Proposto**, dependente do ADR-001 e do gate 1.5. Se o aceite mudar o layout, só a segunda coluna é revista.
+- A Matriz de rastreabilidade tem duas colunas de camada. "Camada" segue a classificação BE, FE, API, TR e NF de `requirements.md` ("Classificação por camada"). "Camada de código (ADR-003)" lista os pacotes `api`, `nucleo`, `agentes`, `llm`, `dados` e `observabilidade` de `src/olist/`. O ADR-003 está **Aceito** (gate 1.5, 2026-11-17, issue #6), junto com os ADR-001, ADR-002 e ADR-004. Se uma emenda mudar o layout, só a segunda coluna é revista.
 - Os critérios acrescentados na reorganização dos requisitos (1.8 a 1.11, 2.9, 2.10, 9.8, 9.9, 15.5 a 15.7, 17.10, 17.11, 19.16, 19.17, 20.13, 22.13 a 22.15, 29.9 a 29.12, 30.9, 33.10, 34.8 a 34.10, 36.7, 37.11, 38.9, 40.11 a 40.13, 41.10 a 41.13, 42.8, 43.9, 43.10, 44.11, 44.12, 45.9 e 46.12 a 46.14) aparecem na Matriz com o teste que os verifica. Todos têm texto definido em `requirements.md`. Nenhum ficou sem definição.
 - Pendência: os critérios 46.12 a 46.14 não têm Property própria, só testes de exemplo e de contrato. A tarefa de testes do `qa-testes` decide se a Property F8 (botões iguais a `acoes_permitidas`) basta ou se falta uma propriedade para "Painel não calcula número de negócio".
-- Pendência: o nome da ação `aplicar_preco_sugerido` contra `aplicar_faixa` (ver premissas acima) continua para a tarefa 2.1.
+- Resolvido: o nome da ação é `aplicar_preco_sugerido` (decisão do product-owner, commit deea013). Nenhuma pendência de nome.
 - Mudança de conteúdo de requisitos: nenhuma. Este arquivo é o único design alterado, e o PR é o mecanismo de revisão do diff.
 
 ### Contexto do workspace
@@ -82,9 +82,9 @@ Registro da tarefa 1.6 (issue #7):
 | Streaming | Server-Sent Events (SSE) | Fluxo unidirecional servidor para cliente basta para o chat. Mais simples que WebSocket. |
 | Contrato da API | OpenAPI 3.1 + JSON Schema dos Cards | Legível por máquina (Requisito 46.10). |
 | Configuração | YAML com validação por JSON Schema | Legível por humanos e validável. JSON é aceito também. |
-| Front-end | HTML/CSS/JS puros no protótipo. Framework final em aberto | Segue o protótipo. Ver decisões em aberto. |
+| Front-end | JS puro modular, sem build, no protótipo e no Painel (ADR-002) | Segue o protótipo. Decisão D3 tomada. |
 
-As decisões de stack do back-end e de autenticação estão na seção "Decisões em aberto".
+As decisões de stack do back-end (ADR-001), de front-end (ADR-002) e de autenticação (ADR-004) estão aceitas e registradas na seção "Decisões em aberto" (D1, D3 e D2).
 
 ## Architecture
 
@@ -342,7 +342,7 @@ Chaves e efeitos dos sinais (R-09):
 | `atendimento_recentemente_aberto` | cliente_pseudo | Reativação exclui o cliente e bloqueia cupom | Lista de excluídos com motivo e origem "Reviews + Alertas" |
 | `padrao_recorrente` | dimensão e valor (seller, UF ou categoria) | Entra na Fila de Análise Humana. Não aciona agente | Aba "Análise humana" em Log/Auditoria, para o Administrador |
 
-A chave de cliente em todos os sinais é o `cliente_pseudo`, o mesmo hash de `customer_unique_id`, então a Reativação compara clientes sem receber PII. O sinal de risco usa (seller, categoria, UF de origem) porque o cadastro do Amigão não tem `order_id` nem `product_id`.
+A chave de cliente em todos os sinais é o `cliente_pseudo`, o pseudônimo de `customer_unique_id` (`cp1_` mais 32 hex de HMAC-SHA256 com `PSEUDONIMO_CHAVE`), então a Reativação compara clientes sem receber PII. O sinal de risco usa (seller, categoria, UF de origem) porque o cadastro do Amigão não tem `order_id` nem `product_id`.
 
 Payloads (R-10). Todos levam também o envelope do Barramento (`tipo`, `origem`, `destino`, `data_referencia`, `versao_config`) e `correlacao`:
 
@@ -356,7 +356,7 @@ Payloads (R-10). Todos levam também o envelope do Barramento (`tipo`, `origem`,
   "evento": "atraso|iminente|avaliacao_baixa|escalado|resolvido",
   "severidade": "leve|baixa|media|alta", "caso_id": "string" }
 // atendimento_recentemente_aberto
-{ "cliente_pseudo": "hex", "motivo": "risco_alto|termo_critico|tom_severo|atendimento_aberto|duvida",
+{ "cliente_pseudo": "cp1_<hex32>", "motivo": "risco_alto|termo_critico|tom_severo|atendimento_aberto|duvida",
   "caso_id": "string" }
 // padrao_recorrente
 { "origem": "amigao|reviews_alertas", "dimensao": "seller|uf|categoria",
@@ -515,7 +515,7 @@ A soma é 2.350 ms, com 650 ms de folga para rede e renderização dentro dos 3 
   "aviso": "p95_amostra_baixa|sem_estimativa|null",
   "data_referencia": "YYYY-MM-DD" }
 // S2 saída
-{ "cliente_pseudo": "hex", "texto": "string", "pedido": {},
+{ "cliente_pseudo": "cp1_<hex32>", "texto": "string", "pedido": {},
   "historico": {"n_pedidos": 0, "n_reclamacoes": 0},
   "canal_preferido": "string", "tem_reclamacao_anterior": false }
 // S3 saída (ou classificação por regra no modo proativo, R-05)
@@ -547,7 +547,7 @@ Abertura de caso e modos (R-05, R-06, R-07):
 | S3 | Contexto mascarado | Classificação com `origem = "ia"` | Modo reativo |
 | S4, S5 | Classificação e contexto | `score`, `risco_alto`, `escalar`, motivo | Somente regras |
 | S6 | Caso não escalado | Rascunho com `versao` | Template de `sinteticos_template` |
-| S7 | Rascunho | aprovado, reescrito ou descartado | Também revalida toda edição do seller (R-13, 41.13) |
+| S7 | Rascunho | aprovado ou descartado | Também revalida toda edição do seller (R-13, 41.13) |
 
 Regras principais (Requisitos 10 a 15):
 
@@ -691,7 +691,7 @@ Esquemas de saída de S3, S4 e S5 (R-11):
 
 ```json
 // S3 Agendador
-{ "cliente_pseudo": "hex", "janela_aberta": true,
+{ "cliente_pseudo": "cp1_<hex32>", "janela_aberta": true, "k": 1,
   "proximo_disparo": "YYYY-MM-DD|null", "bloqueado_ate": "YYYY-MM-DD|null",
   "motivo": "janela_fechada|reclamacao_em_aberto|ja_enviado_no_mes|null" }
 // S4 Oferta
@@ -723,13 +723,11 @@ Grupo_Controle (22.6, 22.7, 22.9 a 22.11):
 
 ```json
 // S1 saída
-{ "cliente_pseudo": "hex", "elegivel": true, "motivo_exclusao": "string|null",
+{ "cliente_pseudo": "cp1_<hex32>", "elegivel": true, "motivo_exclusao": "string|null",
   "categoria_principal": "string|null" }
 // S2 saída
 { "cluster_rfm": "string", "score_propensao": 0.0, "cohort_insuficiente": false,
-  "janela": {"abre_em_dias": 0, "encerra_em_dias": 0, "k": 1}, "janela_aberta": false,
-  "bloqueio": "reclamacao_em_aberto|ja_enviado_no_mes|null",
-  "proximo_disparo": "YYYY-MM-DD|null" }
+  "janela": {"abre_em_dias": 0, "encerra_em_dias": 0} }
 // S6 saída
 { "valida": true, "motivo": "excede_300|acima_do_teto|pii|url_nao_autorizada|null",
   "mensagem": "string", "caracteres": 0 }
@@ -879,11 +877,12 @@ Na demonstração, variáveis de ambiente do servidor. Credenciais só vêm do C
 
 ### API_Painel
 
-Base `/v1`. Erros e Cards seguem os esquemas abaixo.
+Base `/v1`. Erros e Cards seguem os esquemas abaixo. A identidade e o papel vêm do ADR-004: em `demo` e `sandbox`, o cabeçalho `X-Demo-Usuario` identifica o usuário. Sem identidade válida, a resposta é 401 `NAO_AUTENTICADO`.
 
 | Método e caminho | Função | Req. |
 |---|---|---|
-| GET `/v1/sellers` | Lista Personas | 37.3 |
+| GET `/v1/sessao` | Identidade, papel e `seller_id` da sessão (ADR-004) | 37.3, 44.9 |
+| GET `/v1/sellers` | Lista Personas. Sem identidade só com `OLIST_AUTH_MODO=simulado`: lista curada de até 20 Personas sem PII. Devolve 404 com `OLIST_AUTH_MODO=oidc` (emenda do ADR-004 pendente de aprovação do usuário) | 37.3, 37.11 |
 | GET `/v1/contexto?seller_id=` | Data_Referencia, perfil ativo, modo simulado | 37.3 |
 | POST `/v1/agentes/{agente}/chat` | Chat com resposta SSE | 39, 46.2 |
 | POST `/v1/agentes/amigao/analises` | Gera Card_Amigao | 40 |
@@ -896,8 +895,8 @@ Base `/v1`. Erros e Cards seguem os esquemas abaixo.
 | GET `/v1/reviews/casos/{id}` | Detalhe do caso com card ou motivo de escalonamento | 41.4, 41.8 |
 | GET `/v1/reativacao/mensagens/{cliente_pseudo}` | Mensagem sugerida e validação | 43.3 |
 | GET `/v1/log` | Log/Auditoria | 22.8 |
-| GET `/v1/metricas?agente=&periodo=` | Confiança, precisão, adoção, escalonamento, métricas de LLM | 22.3, 34.7 |
-| GET `/v1/indicadores?periodo=` | KPIs de negócio e por agente | 25 |
+| GET `/v1/metricas?agente=&periodo=` | Confiança, precisão, adoção, escalonamento, métricas de LLM. Só Administrador | 22.3, 34.7 |
+| GET `/v1/indicadores?periodo=` | KPIs de negócio e por agente. Só Administrador | 25 |
 | GET e POST `/v1/admin/pdca` | Checkpoints PDCA mensais | 22.4, 23.2, 25.7 |
 | GET `/v1/admin/orcamento-llm` | Consumo e alerta de 80% | 34.4 |
 | GET e PUT `/v1/admin/agentes/{id}/config` | Configuração, validação | 44 |
@@ -963,7 +962,7 @@ Erro padronizado (46.8):
   "correlacao": "c-123", "detalhes": [{"campo": "temperatura", "motivo": "fora_do_intervalo"}] }
 ```
 
-Códigos usados: `CONFIG_INVALIDA`, `LLM_NAO_PERMITIDO`, `ACESSO_NEGADO`, `CARD_INVALIDO`, `AGENTE_DESABILITADO`, `DADOS_INSUFICIENTES`, `PERFIL_INDISPONIVEL`, `ERRO_INTERNO`, `CONFLITO_VERSAO`, `ACAO_NAO_PERMITIDA`, `VALIDACAO_TEXTO`. Compatibilidade garantida dentro da mesma versão principal (`/v1`) (46.9).
+Códigos usados (os 14 de `contratos/erro.json`): `CONFIG_INVALIDA`, `LLM_NAO_PERMITIDO`, `ACESSO_NEGADO`, `NAO_AUTENTICADO`, `CARD_INVALIDO`, `AGENTE_DESABILITADO`, `DADOS_INSUFICIENTES`, `PERFIL_INDISPONIVEL`, `ERRO_INTERNO`, `CONFLITO_VERSAO`, `ACAO_NAO_PERMITIDA`, `VALIDACAO_TEXTO`, `REQUISICAO_INVALIDA` e `RECURSO_NAO_ENCONTRADO`. Compatibilidade garantida dentro da mesma versão principal (`/v1`) (46.9).
 
 Rastreabilidade da API_Painel: a tabela cobre conversa, Cards, ações, configuração e perfis (46.1). O chat responde por SSE com `chat.delta` e evento final `chat.fim` (39.3, 46.2). Os eventos `caso.novo`, `card.atualizado`, `fallback.ocorrido`, `config.versao_mudou` e `erro` cobrem 46.3. Cada Card segue o Esquema_Card do seu tipo (46.4, 46.5), Card inválido é descartado com `CARD_INVALIDO` (46.6), e erros seguem o formato padronizado (46.8). O contrato é publicado em `/v1/openapi.json` (46.10). O Modo_Simulado troca só o adaptador do Gateway_LLM, então operações e esquemas são os mesmos (46.11). Nenhuma resposta contém valores de segredo (32.5). Todo Card traz `perfil_usado`, `fallback` e `texto_padrao` (33.10) e todos os valores exibidos já calculados e validados (46.13). `POST /v1/agentes/amigao/analises` devolve o Card do Amigão com Preco_Alvo ou motivo de nulidade (40.11) ou, quando S1 reprova, o status, o `motivo_invalido` e `erros[{campo, motivo}]` (40.12). As ações de confirmar e cancelar "aplicar preço sugerido" e as ações dos casos, inclusive `escalar` com encaminhamento ao atendimento humano, são registradas pelo `POST /v1/acoes` (40.13, 41.11).
 
@@ -1072,7 +1071,7 @@ Novos casos chegam pelo evento SSE `caso.novo` (10.8). Estado vazio: "Nenhum cas
 
 #### Tela Log/Auditoria
 
-Abas Eventos (`GET /v1/log`, reconstituição por correlação, 22.8), Métricas por agente (`GET /v1/metricas`, 22.3, 34.7), Indicadores (`GET /v1/indicadores`, 25) e PDCA (`GET /v1/admin/pdca`, 22.4). A aba Eventos mostra os registros com PII mascarada e filtros por agente, período e tipo de evento (22.15). A aba Análise humana mostra a Fila de Análise Humana e registra a decisão (`GET /v1/analise-humana`, `POST /v1/analise-humana/{id}/decisao`, R-10, 20.7). As abas PDCA e Análise humana só aparecem para Administrador.
+Abas Eventos (`GET /v1/log`, reconstituição por correlação, 22.8), Métricas por agente (`GET /v1/metricas`, 22.3, 34.7), Indicadores (`GET /v1/indicadores`, 25) e PDCA (`GET /v1/admin/pdca`, 22.4). A aba Eventos mostra os registros com PII mascarada e filtros por agente, período e tipo de evento (22.15). A aba Análise humana mostra a Fila de Análise Humana e registra a decisão (`GET /v1/analise-humana`, `POST /v1/analise-humana/{id}/decisao`, R-10, 20.7). As abas Métricas por agente, Indicadores, PDCA e Análise humana só aparecem para Administrador. O seller vê só a aba Eventos, filtrada pelo próprio `seller_id`.
 
 ### Console_Admin
 
@@ -1080,7 +1079,7 @@ Edição de Configuracao_Agente, escolha de Perfil_LLM e Cadeia_Fallback, cadast
 
 | Elemento | Comportamento | Endpoint | Req. |
 |---|---|---|---|
-| Editor de configuração | Formulário gerado do JSON Schema por agente e Subagente_IA, com modo YAML | `GET` e `PUT /v1/admin/agentes/{id}/config` | 44.1 |
+| Editor de configuração | Formulário gerado do JSON Schema por agente e Subagente_IA | `GET` e `PUT /v1/admin/agentes/{id}/config` | 44.1 |
 | Perfil e Cadeia_Fallback | Seletor de perfil e lista ordenável de fallback por agente e Subagente_IA | `PUT /v1/admin/agentes/{id}/config` | 44.2 |
 | Perfis_LLM | Cadastro, edição e botão "Testar conexão" com sucesso ou falha, latência e motivo. Perfil com teste falho não pode ser ativado | `/v1/admin/perfis-llm`, `POST .../testar` | 44.3, 34.5, 34.6 |
 | Habilitar e desabilitar | Interruptor por agente | `PUT /v1/admin/agentes/{id}/config` (`habilitado`) | 44.4, 29.7 |
@@ -1289,9 +1288,6 @@ ranking: {limiar_concentracao: 0.675, corte_por_categoria: 2, exposicao_minima: 
 # config/agentes/reativacao.yaml  (Parametros_Calibraveis, revisados no PDCA mensal)
 frequencia_mensal_max: 1                                                              # 19.13, 19.14
 grupo_controle: {proporcao_controle: 0.10, segredo_experimento_ref: REATIVACAO_SALT}  # 22.9, 22.10
-# config/agentes/amigao.yaml  (valores provisórios, <definir>)
-padrao_recorrente: {janela_dias: 30, limiar_analises_risco_alto: 3}                    # R-10, F-D3
-sinais: {validade_risco_logistico_alto_dias: 90}                                       # F-D4
 # config/agentes/reviews_alertas.yaml  (valores provisórios, <definir>)
 padrao_recorrente: {janela_dias: 30, limiar_casos: 5, limiar_taxa: 0.20}               # R-10, F-D3
 ```
@@ -1301,6 +1297,8 @@ padrao_recorrente: {janela_dias: 30, limiar_casos: 5, limiar_taxa: 0.20}        
 agente: amigao
 tipo: agente            # agente | subagente_ia | subagente_sql | subagente_regra
 limites: {amostra_minima: 30, max_frases: 3}
+padrao_recorrente: {janela_dias: 30, limiar_analises_risco_alto: 3}   # R-10, F-D3 (provisório, <definir>)
+sinais: {validade_risco_logistico_alto_dias: 90}                      # F-D4 (provisório, <definir>)
 subagentes:
   s6_explicador:
     tipo: subagente_ia
@@ -1406,7 +1404,7 @@ Corpo do Card do Reviews + Alertas (`tipo = review_caso`):
 { "caso_id": "string", "modo": "proativo|reativo",
   "tipo": "atraso|iminente|avaliacao|mensagem",
   "status": "aberto|em_tratamento|escalado|resolvido",
-  "cliente_pseudo": "hex", "order_id": "string",
+  "cliente_pseudo": "cp1_<hex32>", "order_id": "string",
   "mensagem_cliente": "texto mascarado ou vazio",
   "classificacao": {"motivo": "string", "sentimento": "string", "severidade": "string",
                     "confianca_clf": 0.0, "origem": "regra|ia"},
@@ -1434,7 +1432,7 @@ Corpo do Card do Mercado (`tipo = mercado_oportunidade`):
 Corpo do Card da Reativação (`tipo = reativacao_mensagem`):
 
 ```json
-{ "mensagem_id": "string", "cliente_pseudo": "hex",
+{ "mensagem_id": "string", "cliente_pseudo": "cp1_<hex32>",
   "status": "sugerida|aprovada|rejeitada|contato_confirmado|indisponivel",
   "segmento": {"cluster_rfm": "string", "categoria_principal": "string",
                "score_propensao": 0.0, "janela": {"inicio_dias": 0, "fim_dias": 0}},
@@ -1895,7 +1893,7 @@ Testes de propriedade se aplicam à lógica pura da Plataforma: normalização, 
 
 ### Bibliotecas e configuração
 
-- Back-end: Hypothesis (se Python) ou fast-check (se TypeScript), conforme a decisão de stack. Não implementar geração de propriedades do zero.
+- Back-end: Hypothesis (Python, ADR-001). Não implementar geração de propriedades do zero.
 - Front-end: fast-check para as funções puras do Painel (contador de frases e de caracteres, formatação de Cards).
 - Cada teste de propriedade executa no mínimo 100 iterações.
 - Cada propriedade é implementada por um único teste de propriedade.
@@ -1974,9 +1972,9 @@ Legenda dos testes não-PBT: Ex = teste de exemplo, Int = integração, Fum = fu
 
 Legenda da coluna Camada, igual à seção "Classificação por camada" de `requirements.md`: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navegavel); API = contrato da API_Painel; TR = transversal; NF = não funcional. Os critérios acrescentados na reorganização dos requisitos aparecem com a camada entre parênteses. PF = Property do design de front-end (F1 a F8).
 
-Legenda da coluna Camada de código: pacotes de `src/olist/` do ADR-003 (`docs/adr/003-estrutura-repositorio.md`): `api`, `nucleo`, `agentes`, `llm`, `dados` e `observabilidade`. Premissa desta tarefa: o ADR-003 está **Proposto** (depende do aceite do ADR-001 e do gate 1.5). Se o usuário o recusar ou o alterar, esta coluna deve ser revista. "Painel" indica o front-end em `Prototipo/` (ADR-002, também Proposto), fora de `src/olist/`. "todas" indica requisito transversal. Quando um requisito toca mais de uma camada, a primeira listada é a dona principal.
+Legenda da coluna Camada de código: pacotes de `src/olist/` do ADR-003 (`docs/adr/003-estrutura-repositorio.md`): `api`, `nucleo`, `agentes`, `llm`, `dados` e `observabilidade`. O ADR-003 está **Aceito** (gate 1.5, 2026-11-17, issue #6). Se uma emenda o alterar, esta coluna deve ser revista. "Painel" indica o front-end em `Prototipo/` (ADR-002, também Aceito), fora de `src/olist/`. "todas" indica requisito transversal. Quando um requisito toca mais de uma camada, a primeira listada é a dona principal.
 
-| Req. | Camada | Camada de código (ADR-003, proposto) | Componentes e seções | Propriedades | Testes não-PBT (critérios) |
+| Req. | Camada | Camada de código (ADR-003) | Componentes e seções | Propriedades | Testes não-PBT (critérios) |
 |---|---|---|---|---|---|
 | 1 | TR (misto FE/BE). Novos: 1.8 e 1.11 (BE), 1.9 e 1.10 (FE) | nucleo, api, Painel | Orquestrador, Painel, API_Painel | P1 (1.2 a 1.5), P45 (1.8) | Fum 1.1 (Painel mostra os três agentes). Man 1.6 (revisão: Orquestrador só tem tabela de roteamento). Int 1.7 (saída chega ao Painel por resposta e SSE). Ctr 1.8 (Card entregue validado pelo Esquema_Card). Ex 1.9 (Card na área do agente pelo campo `agente`). Ex 1.10 (Painel envia `cadastro_aberto` e `cadastro_editado`). Int 1.11 (API repassa o evento ao Orquestrador) |
 | 2 | TR. Novos: 2.9 (BE), 2.10 (FE) | todas (llm, agentes, api, Painel) | Princípios, Gateway_LLM, Guardrails, estrutura de cinco etapas, contrato de ações | P2 (2.3), P14 (2.4), P56 (2.5, 2.9) | Man 2.1 e Ex 2.1 (números do Card iguais à saída SQL com LLM simulado que devolve outros números). Ex 2.2 (tarefa fora da lista rejeitada). Ex 2.6 (nenhum fluxo conclui sem ação humana). Ex 2.7 (rascunho versionado, `gerar_rascunho` e saída descartada no log). Man 2.8 (revisão de arquitetura). Ex 2.9 (aprovação gravada no log antes da liberação). Ex 2.10 (controle "Aprovar" em resposta de caso e mensagem de reativação) |
@@ -2029,9 +2027,9 @@ Legenda da coluna Camada de código: pacotes de `src/olist/` do ADR-003 (`docs/a
 
 | # | Tema | Opções | Recomendação provisória |
 |---|---|---|---|
-| D1 | Stack do back-end | Python (FastAPI, DuckDB, Hypothesis) ou TypeScript (Node, fast-check) | Python com FastAPI e DuckDB: ecossistema forte para dados e SQL analítico, suporte a SSE e geração de OpenAPI nativa. Decidir após validar o protótipo (alinhado às premissas). |
-| D2 | Autenticação e autorização | SSO da Olist, usuário e senha, token OIDC | Na demonstração, Persona_Seller escolhida no cabeçalho e papel de Administrador simulado. Definir o mecanismo real com a Olist. |
-| D3 | Framework de front-end | JS puro, React, Vue, Streamlit | Manter JS puro no protótipo e decidir o framework após a validação. |
+| D1 | Stack do back-end | Python (FastAPI, DuckDB, Hypothesis) ou TypeScript (Node, fast-check) | **Decidida:** Python com FastAPI, DuckDB e Hypothesis, conforme o ADR-001 (Aceito no gate 1.5, 2026-11-17, issue #6). |
+| D2 | Autenticação e autorização | SSO da Olist, usuário e senha, token OIDC | **Decidida para a demonstração:** autenticação simulada e papéis, conforme o ADR-004 (Aceito no gate 1.5, 2026-11-17, issue #6). O mecanismo real (OIDC) continua a definir com a Olist. |
+| D3 | Framework de front-end | JS puro, React, Vue, Streamlit | **Decidida:** JS puro modular, sem build, conforme o ADR-002 (Aceito no gate 1.5, 2026-11-17, issue #6). |
 | D4 | Fórmula do score_comb do Mercado | A definir com a Olist | Função configurável isolada, com testes de ordenação e desempate. |
 | D5 | Valores de Alçada (piso, teto) e cupons disponíveis | A definir com a Olist | Dados_Sinteticos configuráveis em `sinteticos_cupom` (19.15). A frequência mensal já tem padrão 1 (19.13). |
 | D6 | Termos críticos e proibidos, templates aprovados | Fornecidos pela Olist | Dados_Sinteticos até a entrega. |

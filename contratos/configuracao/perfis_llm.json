@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/ReisPedro19/Olist_FIAP_Amigao/main/contratos/configuracao/perfis_llm.json",
+  "$id": "https://olist-amigao.example/contratos/configuracao/perfis_llm.json",
   "title": "Arquivo config/perfis_llm.yaml",
   "description": "Arquivo com a lista de Perfis_LLM (Req 28.2, 31.4). Regra cruzada fora do JSON Schema: os ids dos perfis são únicos.",
   "type": "object",

@@ -3,7 +3,7 @@
   "origem": "reviews_alertas",
   "destino": "reativacao",
   "payload": {
-    "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+    "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
     "motivo": "termo_critico",
     "caso_id": "caso-0001",
     "customer_unique_id": "abc",

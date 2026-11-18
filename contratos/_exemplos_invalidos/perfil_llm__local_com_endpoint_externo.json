@@ -1,0 +1,1 @@
+{ "id": "compat-falso-local", "provedor": "openai_compativel", "modelo": "modelo-a-definir", "endpoint": "https://llm.exemplo.com/v1", "segredo_ref": null, "local": true }

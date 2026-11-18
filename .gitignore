@@ -1,0 +1,44 @@
+# Segredos e ambiente local (Req 32.1): só o .env.example é versionado
+.env
+.env.*
+!.env.example
+
+# Ambientes virtuais e caches de ferramentas
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Banco analítico e dados gerados (Req 28.2: nada gerado é versionado).
+# Database_Olist/ (CSVs de entrada) é versionado por decisão do usuário.
+*.duckdb
+*.duckdb.wal
+*.wal
+/data/
+logs/
+*.log
+
+# Front-end (quando houver testes com Node)
+node_modules/
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Material secreto (defesa em profundidade; a barreira principal é o gitleaks)
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+.kiro/settings/

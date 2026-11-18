@@ -2,60 +2,23 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/subagentes/reviews_alertas_s3_classificador.json",
   "title": "Reviews + Alertas S3 Classificador: saída",
-  "description": "Saída do Classificador (Subagente_IA, Req 12). Não tem campos de resposta, escalonamento ou promessa (Req 12.8). O esquema não limita `confianca_clf` quando `contraditorio` é verdadeiro: o validador de S3 é quem rebaixa para 0,59 (Req 12.7).",
+  "description": "Saída do Classificador (Subagente_IA, Req 12). É a `$defs/classificacao` de `comum.json` com `origem = ia`. Não tem campos de resposta, escalonamento ou promessa (Req 12.8). O esquema não limita `confianca_clf` quando `contraditorio` é verdadeiro: o validador de S3 é quem rebaixa para 0,59 (Req 12.7). No modo proativo a etapa é pulada e a classificação por regra aparece no S4.",
   "type": "object",
-  "properties": {
-    "motivo": {
-      "enum": [
-        "atraso",
-        "embalagem",
-        "produto",
-        "frete",
-        "atendimento",
-        "outros"
-      ],
-      "description": "Motivo da avaliação ou mensagem."
+  "allOf": [
+    {
+      "$ref": "../comum.json#/$defs/classificacao"
     },
-    "sentimento": {
-      "enum": [
-        "positivo",
-        "neutro",
-        "negativo"
-      ],
-      "description": "Sentimento do cliente."
-    },
-    "severidade": {
-      "enum": [
-        "baixa",
-        "media",
-        "alta"
-      ],
-      "description": "Severidade."
-    },
-    "confianca_clf": {
-      "type": "number",
-      "description": "Confiança da classificação, de 0,0 a 1,0.",
-      "maximum": 1,
-      "minimum": 0
-    },
-    "contraditorio": {
-      "type": "boolean",
-      "description": "Verdadeiro quando o texto é contraditório."
-    },
-    "observacao_curta": {
-      "type": "string",
-      "description": "Observação de uma frase. Registra a nota quando o texto é contraditório."
+    {
+      "properties": {
+        "origem": {
+          "const": "ia"
+        }
+      },
+      "required": [
+        "origem"
+      ]
     }
-  },
-  "required": [
-    "motivo",
-    "sentimento",
-    "severidade",
-    "confianca_clf",
-    "contraditorio",
-    "observacao_curta"
   ],
-  "additionalProperties": false,
   "examples": [
     {
       "motivo": "atraso",
@@ -63,7 +26,8 @@
       "severidade": "media",
       "confianca_clf": 0.82,
       "contraditorio": false,
-      "observacao_curta": "Cliente reclama de entrega fora do prazo."
+      "observacao_curta": "Cliente reclama de entrega fora do prazo.",
+      "origem": "ia"
     }
   ]
 }

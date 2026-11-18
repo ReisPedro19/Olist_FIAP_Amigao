@@ -1,0 +1,20 @@
+# Configuracao_Global (Req 28.2, 29.1). Valores provisórios: os parâmetros numéricos são premissa D8 (<definir>), a calibrar.
+# Donos: dev-backend (esquema e serviço) e engenheiro-ia (campos de llm e guardrails).
+# Valida contra contratos/configuracao/configuracao_global.json.
+versao_esquema: 1
+habilitado: true
+idioma: pt-BR
+llm:
+  perfil: simulado-padrao
+  fallback: []                 # premissa: só existe o perfil simulado-padrao; ids reais entram com os perfis de provedor
+  temperatura: 0.2             # premissa D8
+  max_tokens: 400              # premissa D8
+  timeout_ms: 1500             # premissa D8
+  timeout_total_ms: 2000       # premissa D8 (2000 + 1000 de SQL e REGRA <= 3000 ms, Req 33.4)
+  retentativas: 1              # premissa D8
+  classificacao_dado: normal
+prompt: {id: padrao, versao: 1}
+limites: {amostra_minima: 30, max_frases: 3}   # max_frases: premissa D8
+guardrails: {pii: true, termos_proibidos: true, emojis: false, limite_frases: true}
+orcamento_llm: {unidade: tokens, limite: 200000, periodo: mensal, alerta_pct: 80}   # premissa D8
+max_contexto_tokens: 1500      # premissa D8

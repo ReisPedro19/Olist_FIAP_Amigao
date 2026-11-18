@@ -43,7 +43,8 @@
         "type": "string",
         "description": "Motivo curto."
       },
-      "description": "Motivos de confiança baixa, curtos (Req 7.6)."
+      "description": "Motivos de confiança baixa, curtos, no máximo 3. Quando há mais, o risco alto entra primeiro (Req 7.6, 7.7).",
+      "maxItems": 3
     },
     "preco_alvo": {
       "oneOf": [

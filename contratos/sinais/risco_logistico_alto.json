@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/sinais/risco_logistico_alto.json",
   "title": "Sinal risco_logistico_alto",
-  "description": "Emitido pelo Amigão quando o agregado do Risco_Logistico é `alta`; informa o Reviews_Alertas (Req 20.2). Guardado como contexto, não muda a regra de marcação do S1 e não altera o Preco_Alvo. Chave: (seller, categoria, UF de origem). Identifica cliente só por `cliente_pseudo` (R-09). Sem campos de PII.",
+  "description": "Emitido pelo Amigão quando o agregado do Risco_Logistico é `alta`; informa o Detector_Atraso do Reviews_Alertas (Req 20.2). Guardado como contexto, não muda a regra de marcação do S1 e não altera o Preco_Alvo. Chave: (seller, categoria, UF de origem). Identifica cliente só por `cliente_pseudo` (R-09). Sem campos de PII.",
   "type": "object",
   "properties": {
     "tipo": {
@@ -14,8 +14,10 @@
       "description": "Origem fixa: Amigão."
     },
     "destino": {
-      "type": "string",
-      "description": "Destino do sinal (componente ou agente receptor)."
+      "enum": [
+        "detector_atraso"
+      ],
+      "description": "Destino do sinal, em minúsculas, conforme a tabela dos quatro sinais do design principal: Detector_Atraso (S1 do Reviews + Alertas). Outro valor é rejeitado e a divergência é registrada pelo Barramento (Req 20.1)."
     },
     "payload": {
       "$ref": "#/$defs/payload"
@@ -80,7 +82,7 @@
         },
         "valido_ate": {
           "$ref": "../comum.json#/$defs/data_referencia",
-          "description": "Fim da validade do sinal (Data_Referencia + 90 dias, valor provisório)."
+          "description": "Fim da validade do sinal: Data_Referencia + validade configurável em dias (F-D4). Provisório: 90 dias (premissa, levar ao usuário). Nunca usa a data atual (Req 20.1)."
         }
       },
       "required": [
@@ -101,7 +103,7 @@
     {
       "tipo": "risco_logistico_alto",
       "origem": "amigao",
-      "destino": "reviews_alertas",
+      "destino": "detector_atraso",
       "payload": {
         "seller_id": "seller_001",
         "categoria_canonica": "cama_mesa_banho",

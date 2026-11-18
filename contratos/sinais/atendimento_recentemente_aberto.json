@@ -14,8 +14,10 @@
       "description": "Origem fixa: Reviews_Alertas."
     },
     "destino": {
-      "type": "string",
-      "description": "Destino do sinal (componente ou agente receptor)."
+      "enum": [
+        "reativacao"
+      ],
+      "description": "Destino do sinal, em minúsculas, conforme a tabela dos quatro sinais do design principal: Modulo_Reativacao. Outro valor é rejeitado e a divergência é registrada pelo Barramento (Req 20.1)."
     },
     "payload": {
       "$ref": "#/$defs/payload"
@@ -79,7 +81,7 @@
       "origem": "reviews_alertas",
       "destino": "reativacao",
       "payload": {
-        "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+        "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
         "motivo": "termo_critico",
         "caso_id": "caso-0001"
       },

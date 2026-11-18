@@ -32,19 +32,21 @@
           "properties": {
             "valor_pct": {
               "type": "number",
-              "description": "Valor do cupom em percentual.",
+              "description": "Valor do cupom em percentual, de 0 a 100 (sufixo `_pct`).",
               "maximum": 100,
               "minimum": 0
             },
             "piso": {
               "type": "number",
-              "description": "Piso da Alçada.",
-              "minimum": 0
+              "description": "Piso da Alçada, na mesma unidade de `valor_pct` (percentual de 0 a 100).",
+              "minimum": 0,
+              "maximum": 100
             },
             "teto": {
               "type": "number",
-              "description": "Teto da Alçada.",
-              "minimum": 0
+              "description": "Teto da Alçada, na mesma unidade de `valor_pct` (percentual de 0 a 100).",
+              "minimum": 0,
+              "maximum": 100
             }
           },
           "required": [
