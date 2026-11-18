@@ -122,7 +122,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 3.1
     - _Requirements: 36.6, 9.3, 26.9_
-  - [ ] 3.6 Teste de fumaça dos contratos
+  - [x] 3.6 Teste de fumaça dos contratos
     - Verificar que todos os JSON Schemas compilam e validam seus exemplos e que o OpenAPI é válido.
     - Arquivos: `tests/fumaca/test_contratos.py`
     - Dono: qa-testes
