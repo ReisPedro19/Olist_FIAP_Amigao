@@ -28,7 +28,7 @@ Legenda:
     - Revisão: dev-frontend, designer-ux-a11y
     - Depende de: —
     - _Requirements: 37.1, 45.1_
-  - [ ] 1.3 ADR-003: estrutura do repositório, camadas e regra "quem chama quem"
+  - [x] 1.3 ADR-003: estrutura do repositório, camadas e regra "quem chama quem"
     - Definir o layout `src/`, os pacotes por camada (api, nucleo, agentes, llm, dados, observabilidade), a estrutura de cinco etapas por agente e as fronteiras de acesso.
     - Arquivos: `docs/adr/003-estrutura-repositorio.md`
     - Dono: arquiteto-python
