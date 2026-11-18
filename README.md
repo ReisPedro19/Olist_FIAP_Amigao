@@ -16,6 +16,7 @@ Plataforma de agentes de IA para sellers da Olist: Amigão (cadastro e precifica
 git clone https://github.com/ReisPedro19/Olist_FIAP_Amigao.git
 cd Olist_FIAP_Amigao
 uv sync
+uv run pre-commit install
 Copy-Item .env.example .env
 ```
 
@@ -51,9 +52,12 @@ uv run ruff check
 uv run ruff format --check
 uv run mypy
 uv run pytest -m "not dataset and not integracao"
+uv run pre-commit run --all-files
 ```
 
 Os testes marcados `dataset` leem os CSVs reais e são lentos. Rode-os à parte com `uv run pytest -m dataset`. Os testes de propriedade usam o profile Hypothesis `ci` (mínimo de 100 exemplos), escolhido por `HYPOTHESIS_PROFILE` ou automaticamente quando `CI` está definida.
+
+O `pre-commit` está no grupo `dev` (o `uv sync` o instala). O hook do gitleaks examina só o que está no stage (`--staged`). Para varrer todo o histórico, use `gitleaks git .`. A primeira execução do hook compila o gitleaks com Go e precisa de rede.
 
 ## Protótipo
 

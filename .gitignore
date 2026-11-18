@@ -22,7 +22,7 @@ build/
 *.duckdb
 *.duckdb.wal
 *.wal
-data/
+/data/
 logs/
 *.log
 
@@ -34,3 +34,11 @@ node_modules/
 Thumbs.db
 .idea/
 .vscode/
+
+# Material secreto (defesa em profundidade; a barreira principal é o gitleaks)
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+.kiro/settings/
