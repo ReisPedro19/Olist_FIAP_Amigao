@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reviews_alertas_s2_mascarador_pii.json",
+  "title": "Reviews + Alertas S2 Mascarador_PII: saída",
+  "description": "Saída do Mascarador_PII (Subagente_Regra, Req 11). Único contexto que pode seguir ao Gateway_LLM. Os campos PII da Req 11.9, quando presentes em `pedido`, só aceitam \"<mascarado>\" ou texto vazio.",
+  "type": "object",
+  "properties": {
+    "cliente_pseudo": {
+      "$ref": "../comum.json#/$defs/cliente_pseudo"
+    },
+    "texto": {
+      "type": "string",
+      "description": "Texto do cliente já mascarado. Vazio quando o comentário é nulo ou vazio (Req 11.11)."
+    },
+    "pedido": {
+      "type": "object",
+      "description": "Contexto estruturado do pedido (campos a definir, ver pendências do PR). Os campos PII da Req 11.9 só aceitam \"<mascarado>\" ou vazio.",
+      "properties": {
+        "customer_id": {
+          "enum": [
+            "<mascarado>",
+            ""
+          ],
+          "description": "Campo PII: sempre mascarado ou vazio."
+        },
+        "customer_unique_id": {
+          "enum": [
+            "<mascarado>",
+            ""
+          ],
+          "description": "Campo PII: sempre mascarado ou vazio."
+        },
+        "customer_zip_code_prefix": {
+          "enum": [
+            "<mascarado>",
+            ""
+          ],
+          "description": "Campo PII: sempre mascarado ou vazio."
+        },
+        "customer_city": {
+          "enum": [
+            "<mascarado>",
+            ""
+          ],
+          "description": "Campo PII: sempre mascarado ou vazio."
+        },
+        "review_comment_title": {
+          "enum": [
+            "<mascarado>",
+            ""
+          ],
+          "description": "Campo PII: sempre mascarado ou vazio."
+        },
+        "review_comment_message": {
+          "enum": [
+            "<mascarado>",
+            ""
+          ],
+          "description": "Campo PII: sempre mascarado ou vazio."
+        }
+      }
+    },
+    "historico": {
+      "type": "object",
+      "properties": {
+        "n_pedidos": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Pedidos anteriores do cliente (agregado)."
+        },
+        "n_reclamacoes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Reclamações anteriores do cliente (agregado)."
+        }
+      },
+      "required": [
+        "n_pedidos",
+        "n_reclamacoes"
+      ],
+      "additionalProperties": false,
+      "description": "Histórico apenas com agregados, sem lista nominal (Req 11.3)."
+    },
+    "canal_preferido": {
+      "type": "string",
+      "description": "Canal preferido, vindo de `sinteticos_canal`."
+    },
+    "tem_reclamacao_anterior": {
+      "type": "boolean",
+      "description": "Verdadeiro quando há reclamação anterior em aberto."
+    }
+  },
+  "required": [
+    "cliente_pseudo",
+    "texto",
+    "pedido",
+    "historico",
+    "canal_preferido",
+    "tem_reclamacao_anterior"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+      "texto": "Meu pedido ainda não chegou e ninguém responde.",
+      "pedido": {
+        "order_id": "e481f51cbdc54678b7cc49136f2d6af7",
+        "order_status": "shipped",
+        "customer_id": "<mascarado>",
+        "customer_city": "<mascarado>"
+      },
+      "historico": {
+        "n_pedidos": 2,
+        "n_reclamacoes": 0
+      },
+      "canal_preferido": "chat",
+      "tem_reclamacao_anterior": false
+    }
+  ]
+}

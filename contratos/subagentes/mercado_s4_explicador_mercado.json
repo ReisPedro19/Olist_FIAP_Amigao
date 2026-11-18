@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/mercado_s4_explicador_mercado.json",
+  "title": "Mercado S4 Explicador_Mercado: saída",
+  "description": "Saída do Explicador_Mercado (Subagente_IA, Req 17; esquema da R-11), uma por oportunidade. Sem promessa de receita, sem emojis, sem campos de preço ou cadastro.",
+  "type": "object",
+  "properties": {
+    "oportunidade_id": {
+      "$ref": "../comum.json#/$defs/identificador"
+    },
+    "titulo": {
+      "type": "string",
+      "description": "Título curto."
+    },
+    "dado_chave": {
+      "type": "string",
+      "description": "Dado-chave em uma linha."
+    },
+    "frases": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Frase em pt-BR."
+      },
+      "description": "Até 3 frases.",
+      "maxItems": 3
+    },
+    "bullets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Bullet."
+      },
+      "description": "Até 3 bullets.",
+      "maxItems": 3
+    },
+    "proximo_passo": {
+      "type": "string",
+      "description": "Próximo passo sugerido ao assinante."
+    }
+  },
+  "required": [
+    "oportunidade_id",
+    "titulo",
+    "dado_chave",
+    "frases",
+    "bullets",
+    "proximo_passo"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "oportunidade_id": "op-cama_mesa_banho-RJ-2018-08-20",
+      "titulo": "Cama, mesa e banho no RJ",
+      "dado_chave": "35 concorrentes e baixa concentração de receita.",
+      "frases": [
+        "A categoria tem baixa concentração entre os sellers."
+      ],
+      "bullets": [
+        "Avalie seguir a oportunidade."
+      ],
+      "proximo_passo": "Seguir para abrir o cadastro guiado."
+    }
+  ]
+}

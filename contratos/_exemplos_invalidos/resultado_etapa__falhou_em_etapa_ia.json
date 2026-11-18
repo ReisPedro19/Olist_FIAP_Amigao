@@ -1,0 +1,9 @@
+{
+  "etapa": "S2",
+  "subagente": "benchmark_preco",
+  "tipo": "ia",
+  "status": "falhou",
+  "duracao_ms": 120,
+  "motivo": "erro",
+  "saida": {}
+}

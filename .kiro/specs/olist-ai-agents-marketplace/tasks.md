@@ -65,9 +65,9 @@ Legenda:
     - Revisão: dev-backend, dev-frontend
     - Depende de: 1.5, 1.6
     - _Requirements: 46.4, 46.5, 46.8, 26.7, 26.10, 33.10_
-  - [ ] 2.2 JSON Schemas do envelope de execução, do resultado de etapa, das saídas de subagentes e dos payloads de sinais
+  - [x] 2.2 JSON Schemas do envelope de execução, do resultado de etapa, das saídas de subagentes e dos payloads de sinais
     - Escrever um esquema por subagente (S1 a S7 de cada agente, incluindo os de R-11) e os payloads dos 4 sinais com chave `cliente_pseudo` (R-09, R-10).
-    - Arquivos: `contratos/subagentes/*.json`, `contratos/sinais/*.json`, `contratos/envelope.json`
+    - Arquivos: `contratos/subagentes/*.json`, `contratos/sinais/*.json`, `contratos/envelope.json`, `contratos/resultado_etapa.json`, `contratos/comum.json`, `contratos/_exemplos_invalidos/*.json`
     - Dono: arquiteto-python
     - Revisão: engenheiro-dados, engenheiro-ia, dev-backend
     - Depende de: 1.5

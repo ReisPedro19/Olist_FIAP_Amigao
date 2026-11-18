@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/resultado_etapa.json",
+  "title": "Resultado de etapa",
+  "description": "Resultado de uma etapa de pipeline. A Trilha_Pipeline do Card é a lista destes objetos sem o campo `saida` (R-03). `saida` deve ser validada pelo esquema do subagente correspondente em `subagentes/`.",
+  "type": "object",
+  "properties": {
+    "etapa": {
+      "type": "string",
+      "pattern": "^S[1-7]$",
+      "description": "Número da etapa no pipeline do agente (S1 a S7)."
+    },
+    "subagente": {
+      "enum": [
+        "normalizador",
+        "benchmark_preco",
+        "estimador_frete",
+        "risco_logistico",
+        "regras_confianca",
+        "explicador_amigao",
+        "detector_atraso",
+        "mascarador_pii",
+        "classificador",
+        "roteador_risco",
+        "decisor_escalonamento",
+        "redator_review",
+        "validador_review",
+        "atualidade",
+        "perfil_assinante",
+        "concorrencia_ranking",
+        "explicador_mercado",
+        "elegibilidade",
+        "segmentacao",
+        "agendador",
+        "oferta",
+        "redator_mensagem",
+        "validador_mensagem"
+      ],
+      "description": "Nome do subagente em snake_case, igual ao sufixo do arquivo do esquema."
+    },
+    "tipo": {
+      "enum": [
+        "sql",
+        "regra",
+        "ia"
+      ],
+      "description": "Natureza do subagente."
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "pulado",
+        "falhou",
+        "degradado"
+      ],
+      "description": "ok: saída válida. pulado: regra do pipeline dispensou a etapa. degradado: só IA, Texto_Padrao após esgotar Cadeia_Fallback ou Orcamento_LLM. falhou: só SQL ou REGRA, o pipeline para e nenhum Card é emitido."
+    },
+    "duracao_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Duração da etapa em milissegundos."
+    },
+    "motivo": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Motivo do status. Obrigatório quando `pulado`."
+    },
+    "saida": {
+      "type": "object",
+      "description": "Saída da etapa. Vazia quando a etapa foi pulada ou falhou."
+    }
+  },
+  "required": [
+    "etapa",
+    "subagente",
+    "tipo",
+    "status",
+    "duracao_ms",
+    "motivo",
+    "saida"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "pulado"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "falhou"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "tipo": {
+            "enum": [
+              "sql",
+              "regra"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "degradado"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "tipo": {
+            "const": "ia"
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "etapa": "S2",
+      "subagente": "benchmark_preco",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 120,
+      "motivo": null,
+      "saida": {}
+    },
+    {
+      "etapa": "S3",
+      "subagente": "classificador",
+      "tipo": "ia",
+      "status": "pulado",
+      "duracao_ms": 0,
+      "motivo": "modo proativo sem texto do cliente",
+      "saida": {}
+    }
+  ]
+}

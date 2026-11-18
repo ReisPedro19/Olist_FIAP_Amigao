@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/sinais/risco_logistico_alto.json",
+  "title": "Sinal risco_logistico_alto",
+  "description": "Emitido pelo Amigão quando o agregado do Risco_Logistico é `alta`; informa o Reviews_Alertas (Req 20.2). Guardado como contexto, não muda a regra de marcação do S1 e não altera o Preco_Alvo. Chave: (seller, categoria, UF de origem). Identifica cliente só por `cliente_pseudo` (R-09). Sem campos de PII.",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "const": "risco_logistico_alto",
+      "description": "Tipo do sinal."
+    },
+    "origem": {
+      "const": "amigao",
+      "description": "Origem fixa: Amigão."
+    },
+    "destino": {
+      "type": "string",
+      "description": "Destino do sinal (componente ou agente receptor)."
+    },
+    "payload": {
+      "$ref": "#/$defs/payload"
+    },
+    "data_referencia": {
+      "$ref": "../comum.json#/$defs/data_referencia"
+    },
+    "versao_config": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Versao_Configuracao vigente na emissão."
+    },
+    "correlacao": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "description": "Correlação da execução que emitiu o sinal."
+    }
+  },
+  "required": [
+    "tipo",
+    "origem",
+    "destino",
+    "payload",
+    "data_referencia",
+    "versao_config",
+    "correlacao"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "payload": {
+      "type": "object",
+      "properties": {
+        "seller_id": {
+          "$ref": "../comum.json#/$defs/identificador"
+        },
+        "categoria_canonica": {
+          "type": "string",
+          "description": "Categoria_Canonica do cadastro."
+        },
+        "uf_origem": {
+          "$ref": "../comum.json#/$defs/uf"
+        },
+        "classe": {
+          "const": "alta",
+          "description": "Classe de risco do agregado."
+        },
+        "confianca_rota": {
+          "$ref": "../comum.json#/$defs/nivel",
+          "description": "Confiança da rota do agregado."
+        },
+        "destinos_alto_risco": {
+          "type": "array",
+          "items": {
+            "$ref": "../comum.json#/$defs/uf"
+          },
+          "description": "UFs de destino com risco alto.",
+          "uniqueItems": true
+        },
+        "id_formulario": {
+          "type": "string",
+          "description": "Identificador do formulário de cadastro (UUID).",
+          "format": "uuid"
+        },
+        "valido_ate": {
+          "$ref": "../comum.json#/$defs/data_referencia",
+          "description": "Fim da validade do sinal (Data_Referencia + 90 dias, valor provisório)."
+        }
+      },
+      "required": [
+        "seller_id",
+        "categoria_canonica",
+        "uf_origem",
+        "classe",
+        "confianca_rota",
+        "destinos_alto_risco",
+        "id_formulario",
+        "valido_ate"
+      ],
+      "additionalProperties": false,
+      "description": "Payload do sinal risco_logistico_alto."
+    }
+  },
+  "examples": [
+    {
+      "tipo": "risco_logistico_alto",
+      "origem": "amigao",
+      "destino": "reviews_alertas",
+      "payload": {
+        "seller_id": "seller_001",
+        "categoria_canonica": "cama_mesa_banho",
+        "uf_origem": "SP",
+        "classe": "alta",
+        "confianca_rota": "media",
+        "destinos_alto_risco": [
+          "AM"
+        ],
+        "id_formulario": "3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f607",
+        "valido_ate": "2018-11-18"
+      },
+      "data_referencia": "2018-08-20",
+      "versao_config": 12,
+      "correlacao": "c-7f3a"
+    }
+  ]
+}

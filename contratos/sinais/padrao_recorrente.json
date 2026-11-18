@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/sinais/padrao_recorrente.json",
+  "title": "Sinal padrao_recorrente",
+  "description": "Emitido pelo Amigão ou pelo Reviews_Alertas quando a varredura diária detecta padrão recorrente de falha logística (Req 20.6). Vai à Fila de Análise Humana e não aciona agente (Req 20.7, R-10). Identifica cliente só por `cliente_pseudo` (R-09). Sem campos de PII.",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "const": "padrao_recorrente",
+      "description": "Tipo do sinal."
+    },
+    "origem": {
+      "enum": [
+        "amigao",
+        "reviews_alertas"
+      ],
+      "description": "Origem: Amigão ou Reviews_Alertas."
+    },
+    "destino": {
+      "type": "string",
+      "description": "Destino do sinal (componente ou agente receptor)."
+    },
+    "payload": {
+      "$ref": "#/$defs/payload"
+    },
+    "data_referencia": {
+      "$ref": "../comum.json#/$defs/data_referencia"
+    },
+    "versao_config": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Versao_Configuracao vigente na emissão."
+    },
+    "correlacao": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "description": "Correlação da execução que emitiu o sinal."
+    }
+  },
+  "required": [
+    "tipo",
+    "origem",
+    "destino",
+    "payload",
+    "data_referencia",
+    "versao_config",
+    "correlacao"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "payload": {
+      "type": "object",
+      "properties": {
+        "origem": {
+          "enum": [
+            "amigao",
+            "reviews_alertas"
+          ],
+          "description": "Agente que detectou o padrão."
+        },
+        "dimensao": {
+          "enum": [
+            "seller",
+            "uf",
+            "categoria"
+          ],
+          "description": "Dimensão do padrão."
+        },
+        "valor": {
+          "type": "string",
+          "description": "Valor da dimensão (seller_id, UF ou categoria)."
+        },
+        "contagem": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Ocorrências na janela."
+        },
+        "janela_dias": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Janela em dias antes da Data_Referencia."
+        },
+        "limiar": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Limiar configurado que foi atingido."
+        },
+        "evidencias": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "caso_id ou id_formulario."
+          },
+          "description": "Identificadores das evidências."
+        }
+      },
+      "required": [
+        "origem",
+        "dimensao",
+        "valor",
+        "contagem",
+        "janela_dias",
+        "limiar",
+        "evidencias"
+      ],
+      "additionalProperties": false,
+      "description": "Payload do sinal padrao_recorrente."
+    }
+  },
+  "examples": [
+    {
+      "tipo": "padrao_recorrente",
+      "origem": "reviews_alertas",
+      "destino": "humano",
+      "payload": {
+        "origem": "reviews_alertas",
+        "dimensao": "uf",
+        "valor": "AM",
+        "contagem": 6,
+        "janela_dias": 30,
+        "limiar": 5,
+        "evidencias": [
+          "caso-0001",
+          "caso-0002"
+        ]
+      },
+      "data_referencia": "2018-08-20",
+      "versao_config": 12,
+      "correlacao": "c-7f3a"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reativacao_s5_redator_mensagem.json",
+  "title": "Reativação S5 Redator_Mensagem: saída",
+  "description": "Saída do Redator_Mensagem (Subagente_IA, Req 19.6 e 19.7; esquema da R-11). Preenche variáveis de um template aprovado. O limite de 300 caracteres é verificado por S6, por isso não é imposto aqui.",
+  "type": "object",
+  "properties": {
+    "template_id": {
+      "$ref": "../comum.json#/$defs/identificador"
+    },
+    "variaveis": {
+      "type": "object",
+      "description": "Variáveis do template (por exemplo categoria e cupom).",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "mensagem": {
+      "type": "string",
+      "description": "Mensagem proposta, em pt-BR, sem emojis."
+    },
+    "faltantes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "Variável obrigatória ausente, no formato <falta_X>.",
+        "pattern": "^<falta_[A-Za-z0-9_]+>$"
+      },
+      "description": "Variáveis obrigatórias ausentes (Req 19.7).",
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "template_id",
+    "variaveis",
+    "mensagem",
+    "faltantes"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "template_id": "reativacao_v1",
+      "variaveis": {
+        "categoria": "utilidades domésticas",
+        "cupom": "10%"
+      },
+      "mensagem": "Olá! Que tal conhecer nossas utilidades domésticas? Use o cupom de 10%.",
+      "faltantes": []
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reativacao_s1_elegibilidade.json",
+  "title": "Reativação S1 Elegibilidade: saída",
+  "description": "Saída da Elegibilidade (REGRA/SQL, Req 18.1 a 18.8). A primeira regra que casa define o motivo, na ordem da precedência do design. Cliente identificado só por `cliente_pseudo`.",
+  "type": "object",
+  "properties": {
+    "cliente_pseudo": {
+      "$ref": "../comum.json#/$defs/cliente_pseudo"
+    },
+    "elegivel": {
+      "type": "boolean",
+      "description": "Verdadeiro quando o cliente é elegível."
+    },
+    "motivo_exclusao": {
+      "enum": [
+        "ja_comprou_mais_de_uma_vez",
+        "sem_opt_in",
+        "opt_in_expirado",
+        "reclamacao_em_aberto",
+        "categoria_sem_janela",
+        "atendimento_recentemente_aberto",
+        null
+      ],
+      "description": "Motivo de exclusão. Nulo quando elegível."
+    },
+    "categoria_principal": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Categoria de maior gasto nos últimos 12 meses."
+    }
+  },
+  "required": [
+    "cliente_pseudo",
+    "elegivel",
+    "motivo_exclusao",
+    "categoria_principal"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "elegivel": {
+            "const": true
+          }
+        },
+        "required": [
+          "elegivel"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo_exclusao": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "motivo_exclusao"
+        ]
+      },
+      "else": {
+        "properties": {
+          "motivo_exclusao": {
+            "not": {
+              "type": "null"
+            }
+          }
+        },
+        "required": [
+          "motivo_exclusao"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+      "elegivel": true,
+      "motivo_exclusao": null,
+      "categoria_principal": "cama_mesa_banho"
+    },
+    {
+      "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+      "elegivel": false,
+      "motivo_exclusao": "sem_opt_in",
+      "categoria_principal": null
+    }
+  ]
+}

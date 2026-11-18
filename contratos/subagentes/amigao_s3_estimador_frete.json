@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/amigao_s3_estimador_frete.json",
+  "title": "Amigão S3 Estimador_Frete: saída",
+  "description": "Saída do Estimador_Frete (Subagente_SQL, Req 5). Não tem campo de região de destino (Req 5.8). Cache de 24 h com relógio injetado.",
+  "type": "object",
+  "properties": {
+    "frete_medio": {
+      "type": "number",
+      "description": "Frete médio da amostra.",
+      "minimum": 0
+    },
+    "frete_p75": {
+      "type": "number",
+      "description": "Percentil 75 do frete.",
+      "minimum": 0
+    },
+    "frete_sobre_preco_pct": {
+      "type": "number",
+      "description": "(frete_medio ÷ preço pretendido) × 100. Zero quando o preço é zero.",
+      "minimum": 0
+    },
+    "desvio_mediana_categoria": {
+      "type": "number",
+      "description": "frete_medio menos a mediana do freight_value da categoria na janela. Pode ser negativo."
+    },
+    "sinal_pesa": {
+      "type": "boolean",
+      "description": "Verdadeiro quando o frete pesa sobre o preço (limiar da Req 5.4)."
+    },
+    "amostra_baixa": {
+      "type": "boolean",
+      "description": "Verdadeiro quando n está abaixo do piso de amostra."
+    },
+    "n": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Tamanho da amostra."
+    },
+    "data_referencia": {
+      "$ref": "../comum.json#/$defs/data_referencia"
+    }
+  },
+  "required": [
+    "frete_medio",
+    "frete_p75",
+    "frete_sobre_preco_pct",
+    "desvio_mediana_categoria",
+    "sinal_pesa",
+    "amostra_baixa",
+    "n",
+    "data_referencia"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "frete_medio": 18.4,
+      "frete_p75": 22.1,
+      "frete_sobre_preco_pct": 20.5,
+      "desvio_mediana_categoria": 1.3,
+      "sinal_pesa": true,
+      "amostra_baixa": false,
+      "n": 210,
+      "data_referencia": "2018-08-20"
+    }
+  ]
+}

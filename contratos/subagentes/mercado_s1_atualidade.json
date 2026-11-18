@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/mercado_s1_atualidade.json",
+  "title": "Mercado S1 Atualidade: saída",
+  "description": "Saída da Atualidade (Subagente_SQL, Req 16.1; esquema da R-11). Verifica dados, referência e amostra antes da análise.",
+  "type": "object",
+  "properties": {
+    "apto": {
+      "type": "boolean",
+      "description": "Verdadeiro quando a análise pode prosseguir."
+    },
+    "data_referencia": {
+      "oneOf": [
+        {
+          "$ref": "../comum.json#/$defs/data_referencia"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Data_Referencia usada. Nula quando não configurada."
+    },
+    "ultima_carga_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Identificador da carga mais recente. Nulo quando não há carga registrada."
+    },
+    "candidatos_com_amostra": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Pares (categoria, UF) com amostra no piso."
+    },
+    "motivo": {
+      "enum": [
+        "sem_data_referencia",
+        "sem_carga",
+        "amostra_insuficiente",
+        null
+      ],
+      "description": "Motivo da inaptidão. Nulo quando apto."
+    }
+  },
+  "required": [
+    "apto",
+    "data_referencia",
+    "ultima_carga_id",
+    "candidatos_com_amostra",
+    "motivo"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "apto": {
+            "const": true
+          }
+        },
+        "required": [
+          "apto"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "motivo"
+        ]
+      },
+      "else": {
+        "properties": {
+          "motivo": {
+            "not": {
+              "type": "null"
+            }
+          }
+        },
+        "required": [
+          "motivo"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "apto": true,
+      "data_referencia": "2018-08-20",
+      "ultima_carga_id": "carga-2018-08-20",
+      "candidatos_com_amostra": 14,
+      "motivo": null
+    },
+    {
+      "apto": false,
+      "data_referencia": null,
+      "ultima_carga_id": null,
+      "candidatos_com_amostra": 0,
+      "motivo": "sem_data_referencia"
+    }
+  ]
+}

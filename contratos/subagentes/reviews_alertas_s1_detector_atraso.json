@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reviews_alertas_s1_detector_atraso.json",
+  "title": "Reviews + Alertas S1 Detector_Atraso: saída",
+  "description": "Saída do Detector_Atraso (SQL/REGRA, Req 10), uma por pedido marcado. `dias_diff` é em dias de calendário. Pedido no prazo ou descartado não gera saída.",
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "$ref": "../comum.json#/$defs/identificador"
+    },
+    "estado": {
+      "enum": [
+        "atrasado",
+        "iminente"
+      ],
+      "description": "Estado do pedido."
+    },
+    "dias_diff": {
+      "type": "integer",
+      "description": "Data_Referencia (ou entrega) menos order_estimated_delivery_date, em dias. Atrasado: ≥ 1. Iminente: de -1 (inclusive) a 1 (exclusive)."
+    },
+    "severidade_provisoria": {
+      "enum": [
+        "leve",
+        "media",
+        "alta"
+      ],
+      "description": "Severidade provisória."
+    },
+    "prazo_previsto_dias": {
+      "type": "number",
+      "description": "order_estimated_delivery_date menos order_purchase_timestamp, em dias.",
+      "minimum": 0
+    },
+    "p95_prazo_rota_dias": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "p95 do prazo real da rota. Nulo abaixo do piso de amostra.",
+      "minimum": 0
+    },
+    "n_rota": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Pedidos da rota na janela de 12 meses."
+    },
+    "aviso": {
+      "enum": [
+        "p95_amostra_baixa",
+        "sem_estimativa",
+        null
+      ],
+      "description": "Aviso do cálculo do p95."
+    },
+    "data_referencia": {
+      "$ref": "../comum.json#/$defs/data_referencia"
+    }
+  },
+  "required": [
+    "order_id",
+    "estado",
+    "dias_diff",
+    "severidade_provisoria",
+    "prazo_previsto_dias",
+    "p95_prazo_rota_dias",
+    "n_rota",
+    "aviso",
+    "data_referencia"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "estado": {
+            "const": "iminente"
+          }
+        },
+        "required": [
+          "estado"
+        ]
+      },
+      "then": {
+        "properties": {
+          "dias_diff": {
+            "minimum": -1,
+            "exclusiveMaximum": 1
+          },
+          "p95_prazo_rota_dias": {
+            "type": "number"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "dias_diff": {
+            "minimum": 1
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "order_id": "e481f51cbdc54678b7cc49136f2d6af7",
+      "estado": "atrasado",
+      "dias_diff": 5,
+      "severidade_provisoria": "media",
+      "prazo_previsto_dias": 15,
+      "p95_prazo_rota_dias": 22.0,
+      "n_rota": 410,
+      "aviso": null,
+      "data_referencia": "2018-08-20"
+    },
+    {
+      "order_id": "53cdb2fc8bc7dce0b6741e2150273451",
+      "estado": "iminente",
+      "dias_diff": 0,
+      "severidade_provisoria": "leve",
+      "prazo_previsto_dias": 14,
+      "p95_prazo_rota_dias": 19.0,
+      "n_rota": 120,
+      "aviso": null,
+      "data_referencia": "2018-08-20"
+    }
+  ]
+}

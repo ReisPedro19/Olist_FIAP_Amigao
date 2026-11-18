@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reativacao_s2_segmentacao.json",
+  "title": "Reativação S2 Segmentacao: saída",
+  "description": "Saída da Segmentacao (Subagente_SQL, Req 18.9 a 18.11). Nenhum cálculo lê review_score (Req 18.13). `janela_aberta`, `bloqueio` e `proximo_disparo` do design principal passaram a ser saída do S3 (R-11).",
+  "type": "object",
+  "properties": {
+    "cluster_rfm": {
+      "type": "string",
+      "description": "Cluster RFM do cliente (valores a definir, ver pendências do PR)."
+    },
+    "score_propensao": {
+      "type": "number",
+      "description": "Score de propensão pela taxa de recompra da coorte, de 0 a 1. Zero sem coorte histórica.",
+      "maximum": 1,
+      "minimum": 0
+    },
+    "cohort_insuficiente": {
+      "type": "boolean",
+      "description": "Verdadeiro quando a coorte tem menos que o piso de amostra."
+    },
+    "janela": {
+      "type": "object",
+      "properties": {
+        "abre_em_dias": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Dias após a última compra em que a Janela_Tipica abre."
+        },
+        "encerra_em_dias": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Dias após a última compra em que a Janela_Tipica encerra."
+        }
+      },
+      "required": [
+        "abre_em_dias",
+        "encerra_em_dias"
+      ],
+      "additionalProperties": false,
+      "description": "Janela_Tipica da categoria (percentis 25 e 75 dos dias até a segunda compra)."
+    }
+  },
+  "required": [
+    "cluster_rfm",
+    "score_propensao",
+    "cohort_insuficiente",
+    "janela"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "cluster_rfm": "em_risco",
+      "score_propensao": 0.18,
+      "cohort_insuficiente": false,
+      "janela": {
+        "abre_em_dias": 14,
+        "encerra_em_dias": 26
+      }
+    }
+  ]
+}

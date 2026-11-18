@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reativacao_s6_validador_mensagem.json",
+  "title": "Reativação S6 Validador_Mensagem: saída",
+  "description": "Saída do Validador_Mensagem (Subagente_Regra, Req 19.8 e 19.9). Também revalida toda edição do seller (R-13). Mensagem inválida não é exibida para aprovação.",
+  "type": "object",
+  "properties": {
+    "valida": {
+      "type": "boolean",
+      "description": "Verdadeiro quando a mensagem passa em todas as verificações."
+    },
+    "motivo": {
+      "enum": [
+        "excede_300",
+        "acima_do_teto",
+        "pii",
+        "url_nao_autorizada",
+        null
+      ],
+      "description": "Motivo da reprovação. Nulo quando válida."
+    },
+    "mensagem": {
+      "type": "string",
+      "description": "Mensagem avaliada."
+    },
+    "caracteres": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Quantidade de caracteres da mensagem."
+    }
+  },
+  "required": [
+    "valida",
+    "motivo",
+    "mensagem",
+    "caracteres"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "valida": {
+            "const": true
+          }
+        },
+        "required": [
+          "valida"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "motivo"
+        ]
+      },
+      "else": {
+        "properties": {
+          "motivo": {
+            "not": {
+              "type": "null"
+            }
+          }
+        },
+        "required": [
+          "motivo"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "valida": true,
+      "motivo": null,
+      "mensagem": "Olá! Que tal conhecer nossas utilidades domésticas?",
+      "caracteres": 52
+    }
+  ]
+}

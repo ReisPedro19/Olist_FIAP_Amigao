@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/reativacao_s4_oferta.json",
+  "title": "Reativação S4 Oferta: saída",
+  "description": "Saída da Oferta (SQL/REGRA, Req 19.1 a 19.5; esquema da R-11). Cross-sell com coocorrência no piso, ou cupom dentro da Alçada vinda de `sinteticos_cupom`. Oferta `indisponivel` não permite aprovar.",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "enum": [
+        "cross_sell",
+        "cupom",
+        "indisponivel"
+      ],
+      "description": "Tipo de oferta."
+    },
+    "categoria_sugerida": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Categoria do cross-sell. Nula fora de cross-sell."
+    },
+    "coocorrencia_n": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Amostra de coocorrência do cross-sell."
+    },
+    "cupom": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "valor_pct": {
+              "type": "number",
+              "description": "Valor do cupom em percentual.",
+              "maximum": 100,
+              "minimum": 0
+            },
+            "piso": {
+              "type": "number",
+              "description": "Piso da Alçada.",
+              "minimum": 0
+            },
+            "teto": {
+              "type": "number",
+              "description": "Teto da Alçada.",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "valor_pct",
+            "piso",
+            "teto"
+          ],
+          "additionalProperties": false,
+          "description": "Cupom dentro da Alçada."
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Cupom proposto. Nulo sem cupom."
+    },
+    "motivo": {
+      "enum": [
+        "acima_do_teto",
+        "cupom_zerado",
+        "ja_enviado_no_mes",
+        null
+      ],
+      "description": "Motivo da indisponibilidade. Nulo quando há oferta."
+    }
+  },
+  "required": [
+    "tipo",
+    "categoria_sugerida",
+    "coocorrencia_n",
+    "cupom",
+    "motivo"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "indisponivel"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo": {
+            "not": {
+              "type": "null"
+            }
+          }
+        },
+        "required": [
+          "motivo"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "cross_sell"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "categoria_sugerida": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "cupom"
+          }
+        },
+        "required": [
+          "tipo"
+        ]
+      },
+      "then": {
+        "properties": {
+          "cupom": {
+            "not": {
+              "type": "null"
+            }
+          }
+        },
+        "required": [
+          "cupom"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "tipo": "cross_sell",
+      "categoria_sugerida": "utilidades_domesticas",
+      "coocorrencia_n": 48,
+      "cupom": null,
+      "motivo": null
+    },
+    {
+      "tipo": "cupom",
+      "categoria_sugerida": null,
+      "coocorrencia_n": 0,
+      "cupom": {
+        "valor_pct": 10,
+        "piso": 5,
+        "teto": 15
+      },
+      "motivo": null
+    },
+    {
+      "tipo": "indisponivel",
+      "categoria_sugerida": null,
+      "coocorrencia_n": 0,
+      "cupom": null,
+      "motivo": "cupom_zerado"
+    }
+  ]
+}

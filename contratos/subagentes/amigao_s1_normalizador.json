@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/subagentes/amigao_s1_normalizador.json",
+  "title": "Amigão S1 Normalizador: saída",
+  "description": "Saída do Normalizador (Subagente_Regra, Req 3). Inclui `erros` por campo (R-02). `invalido` e `categoria_nao_mapeada` interrompem a cadeia e vão direto ao Montador.",
+  "type": "object",
+  "properties": {
+    "status": {
+      "enum": [
+        "valido",
+        "com_avisos",
+        "invalido",
+        "categoria_nao_mapeada"
+      ],
+      "description": "Resultado da normalização."
+    },
+    "motivo_invalido": {
+      "enum": [
+        "preco_nao_positivo",
+        "uf_invalida",
+        null
+      ],
+      "description": "Motivo da invalidez. Nulo quando o status não é `invalido`."
+    },
+    "erros": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "campo": {
+            "type": "string",
+            "description": "Nome do campo do formulário com erro."
+          },
+          "motivo": {
+            "type": "string",
+            "description": "Motivo do erro nesse campo."
+          }
+        },
+        "required": [
+          "campo",
+          "motivo"
+        ],
+        "additionalProperties": false,
+        "description": "Erro associado a um campo (R-02)."
+      },
+      "description": "Erros por campo, exibidos junto ao campo na tela (Req 40.3)."
+    },
+    "categoria_canonica": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Categoria_Canonica mapeada. Nula quando a categoria não tem mapeamento."
+    },
+    "preco_brl": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Preço em BRL com duas casas decimais.",
+      "pattern": "^-?\\d+\\.\\d{2}$"
+    },
+    "peso_g": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Peso em gramas.",
+      "minimum": 0
+    },
+    "dimensoes_cm": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Altura em cm.",
+          "minimum": 0
+        },
+        "l": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Largura em cm.",
+          "minimum": 0
+        },
+        "c": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Comprimento em cm.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "a",
+        "l",
+        "c"
+      ],
+      "additionalProperties": false,
+      "description": "Dimensões em centímetros."
+    },
+    "volume_cm3": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "(altura × largura × comprimento) ÷ fator de cubagem. Nulo quando indefinido.",
+      "minimum": 0
+    },
+    "avisos": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "cubagem_indefinida",
+          "dimensao_ausente"
+        ],
+        "description": "Aviso de normalização."
+      },
+      "description": "Avisos que não impedem o prosseguimento.",
+      "uniqueItems": true
+    },
+    "original": {
+      "type": "object",
+      "description": "Cadastro original recebido, sem alteração."
+    }
+  },
+  "required": [
+    "status",
+    "motivo_invalido",
+    "erros",
+    "categoria_canonica",
+    "preco_brl",
+    "peso_g",
+    "dimensoes_cm",
+    "volume_cm3",
+    "avisos",
+    "original"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "invalido"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo_invalido": {
+            "enum": [
+              "preco_nao_positivo",
+              "uf_invalida"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "categoria_nao_mapeada"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "categoria_canonica": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "categoria_canonica"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "valido",
+              "com_avisos"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "categoria_canonica": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "status": "com_avisos",
+      "motivo_invalido": null,
+      "erros": [],
+      "categoria_canonica": "cama_mesa_banho",
+      "preco_brl": "89.90",
+      "peso_g": 1200,
+      "dimensoes_cm": {
+        "a": 10,
+        "l": 20,
+        "c": 30
+      },
+      "volume_cm3": 1000,
+      "avisos": [
+        "cubagem_indefinida"
+      ],
+      "original": {
+        "categoria": "Cama, mesa e banho",
+        "preco": 89.9
+      }
+    },
+    {
+      "status": "invalido",
+      "motivo_invalido": "preco_nao_positivo",
+      "erros": [
+        {
+          "campo": "preco",
+          "motivo": "preco_nao_positivo"
+        }
+      ],
+      "categoria_canonica": "cama_mesa_banho",
+      "preco_brl": "0.00",
+      "peso_g": 1200,
+      "dimensoes_cm": {
+        "a": 10,
+        "l": 20,
+        "c": 30
+      },
+      "volume_cm3": null,
+      "avisos": [],
+      "original": {
+        "preco": 0
+      }
+    }
+  ]
+}
