@@ -49,7 +49,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 1.1, 1.2, 1.3, 1.4
     - _Requirements: 24.7_
-  - [ ] 1.6 Atualizar o design principal com R-01 a R-22, o Esquema_Card 1.1 e a coluna "camada"
+  - [x] 1.6 Atualizar o design principal com R-01 a R-22, o Esquema_Card 1.1 e a coluna "camada"
     - Incorporar os ajustes do design de front-end, adicionar a coluna "camada" na Matriz de rastreabilidade e incluir os critérios novos (1.8 a 1.11, 2.9, 2.10 etc.). Mostrar o diff ao usuário antes de gravar.
     - Arquivos: `.kiro/specs/olist-ai-agents-marketplace/design.md`
     - Dono: product-owner
@@ -129,6 +129,13 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 2.1, 2.2, 2.3, 2.4, 3.5
     - _Requirements: 26.3, 46.10_
+  - [ ] 3.7 Teste de arquitetura das camadas do ADR-003
+    - Verificar, com o módulo `ast` da biblioteca padrão e sem dependência nova, que os imports de cada pacote em `src/olist/` respeitam a matriz "quem chama quem" do ADR-003, e falhar com o arquivo, a linha e o import proibido.
+    - Arquivos: `tests/arquitetura/test_camadas.py`
+    - Dono: qa-testes
+    - Revisão: arquiteto-python
+    - Depende de: 1.3, 3.5
+    - _Requirements: 36.6_
 
 ## Sprint 1: Dados e protótipo simulado
 
@@ -549,7 +556,7 @@ Legenda:
     - Depende de: 13.2, 10.2
     - _Requirements: 9.1, 9.3, 9.5, 26.1, 2.8, 1.11, 40.11, 40.12_
   - [ ] 13.4 Ações do Amigão e independência do Preco_Alvo em relação aos sinais
-    - Implementar `aplicar_faixa` com confirmação, `ajustar_preco` e `ignorar_recomendacao` com log. Garantir que `log_de_jornada` e `padrao_recorrente` não alterem o Preco_Alvo.
+    - Implementar `aplicar_preco_sugerido` com confirmação e `cancelar_preco_sugerido` (só no modal de confirmação, sem mudar estado nem `versao_card`), `ajustar_preco` e `ignorar_recomendacao` com log. Garantir que `log_de_jornada` e `padrao_recorrente` não alterem o Preco_Alvo.
     - Arquivos: `src/olist/agentes/amigao/acoes.py`
     - Dono: dev-backend
     - Revisão: qa-testes

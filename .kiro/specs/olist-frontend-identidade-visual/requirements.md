@@ -161,7 +161,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 1. THE Painel SHALL usar Botao_Pilula em três variantes: primário (fundo na Cor_Marca e texto branco), secundário (fundo branco, borda e texto na Cor_Marca) e terciário (somente texto na Cor_Marca).
 2. THE Painel SHALL usar a variante destrutiva, com Cor_Status de erro, somente em ações de rejeitar, excluir e rollback.
 3. THE Painel SHALL exibir no máximo uma ação primária por Card, modal ou formulário.
-4. THE Painel SHALL redigir os rótulos de botões e links em letras minúsculas, exceto nomes próprios e siglas, iniciados por verbo e com até 4 palavras, como "aplicar faixa", "aprovar resposta" e "ver detalhes".
+4. THE Painel SHALL redigir os rótulos de botões e links em letras minúsculas, exceto nomes próprios e siglas, iniciados por verbo e com até 4 palavras, como "aplicar preço sugerido", "aprovar resposta" e "ver detalhes".
 5. THE Painel SHALL definir para cada botão os estados padrão, hover, foco, pressionado, desabilitado e carregando.
 6. WHILE um botão aciona uma operação em andamento, THE Painel SHALL exibir um indicador de carregamento no botão, manter a largura do botão e impedir novo acionamento.
 7. THE Painel SHALL garantir área de toque mínima de 44 × 44 px em botões, links isolados e controles interativos.
@@ -235,7 +235,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 1. THE Painel SHALL exibir modais com raio de 20 px, sombra média, título, texto, ação primária e ação de cancelar.
 2. WHEN um modal é aberto, THE Painel SHALL mover o foco para o modal, manter o foco dentro dele e devolvê-lo ao elemento de origem ao fechar.
 3. WHEN o usuário pressiona Esc ou aciona "cancelar", THE Painel SHALL fechar o modal sem executar a ação.
-4. THE Painel SHALL usar modal de confirmação para aplicar faixa de preço, aprovar mensagem, escalar caso e rollback de configuração.
+4. THE Painel SHALL usar modal de confirmação para aplicar preço sugerido, aprovar mensagem, escalar caso e rollback de configuração.
 5. WHEN uma ação é concluída, THE Painel SHALL exibir uma notificação temporária com o resultado, anunciada por região dinâmica, por no mínimo 5 segundos.
 6. WHERE a ação concluída é reversível, THE Painel SHALL oferecer na notificação a opção "desfazer".
 7. WHEN o ponteiro ou o foco está sobre a notificação, THE Painel SHALL pausar o tempo de fechamento automático.
