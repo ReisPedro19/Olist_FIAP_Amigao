@@ -66,11 +66,13 @@ class Papel(StrEnum):
     SELLER = "seller"
     ADMINISTRADOR = "administrador"
 
+
 @dataclass(frozen=True)
 class Principal:
     usuario_id: str
     papel: Papel
-    seller_id: str | None      # preenchido só para o papel seller
+    seller_id: str | None  # preenchido só para o papel seller
+
 
 class Autenticador(Protocol):
     def autenticar(self, request: Request) -> Principal:
