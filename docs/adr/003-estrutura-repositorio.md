@@ -1,13 +1,13 @@
 # ADR-003: Estrutura do repositório, camadas e regra "quem chama quem"
-- Status: **Proposto**
+- Status: **Aceito** (gate 1.5, usuário, 2026-11-17)
 - Data: 2026-11-16
 - Autor: arquiteto-python
 - Revisão: devops, dev-backend
 - Tarefa: 1.3 do `tasks.md` da spec principal (issue #4)
 - Requisitos: Req 1.6, 2.8, 24.2, 24.3
-- Depende de: ADR-001 (stack do back-end, **Proposto**). Este ADR só vale se o ADR-001 for aceito. Ele assume a stack recomendada provisória: Python 3.11+, FastAPI, pydantic, DuckDB, uv, pytest, Hypothesis, ruff e mypy.
-- Relacionado: ADR-002 (front-end em JS puro, Painel em `Prototipo/`, **Proposto**)
-- Aceite: gate 1.5 (o status só muda para "Aceito" depois da resposta do usuário às perguntas do fim deste documento)
+- Depende de: ADR-001 (stack do back-end, **Aceito**). Este ADR só vale se o ADR-001 for aceito. Ele assume a stack recomendada provisória: Python 3.11+, FastAPI, pydantic, DuckDB, uv, pytest, Hypothesis, ruff e mypy.
+- Relacionado: ADR-002 (front-end em JS puro, Painel em `Prototipo/`, **Aceito**)
+- Aceite: gate 1.5 (aceito em 2026-11-17 no gate 1.5 (issue #6))
 
 ## Contexto
 O ADR-001 escolhe a stack, mas não diz onde fica cada coisa nem quem pode importar quem. O `tasks.md` já cita caminhos de arquivo em `src/olist/` e `tests/`, e os agentes `dev-backend`, `engenheiro-dados` e `engenheiro-ia` vão escrever em paralelo. Sem uma regra de dependência, o código tende a ficar com ciclos (por exemplo, agente chamando a API) e com regra de negócio no lugar errado.
@@ -213,3 +213,14 @@ Responda a cada item para o `scrum-master` registrar no gate 1.5:
 4. Você quer **manter o Painel e o Prototipo_Navegavel em `Prototipo/`**, como o design, o `tasks.md` e o ADR-002 assumem, ou mover para outra pasta (por exemplo `painel/`)? A recomendação é manter. Mudar exige atualizar os caminhos em dois `tasks.md` e na DoD.
 5. O Mascarador_PII fica em `agentes/comum/` (recomendado, mais simples), ou você prefere movê-lo para uma camada abaixo do `llm` para que o Gateway_LLM também recuse texto com PII?
 6. Os contratos (JSON Schemas e OpenAPI) ficam em `contratos/` na raiz, como o `tasks.md` já prevê (recomendado, o front-end e a API leem os mesmos arquivos), ou dentro de `src/olist/`?
+
+## Respostas do aceite (gate 1.5, 2026-11-17)
+
+Decisão do usuário no gate 1.5 (issue #6): "Siga as recomendações". Todas as perguntas acima seguem a recomendação do ADR-003. Registro por pergunta:
+
+1. ADR-001 aceito (Python, FastAPI, DuckDB, uv).
+2. Pacote único `src/olist/` com as seis camadas (`api`, `nucleo`, `agentes`, `llm`, `dados`, `observabilidade`) (recomendação adotada).
+3. Matriz "quem chama quem" e teste de arquitetura na CI fazem parte da Definition of Done (recomendação adotada).
+4. Painel e Prototipo_Navegavel ficam em `Prototipo/` (recomendação adotada).
+5. Mascarador_PII fica em `agentes/comum/`. A defesa extra no gateway fica fora por ora (recomendação adotada).
+6. Contratos (JSON Schemas e OpenAPI) ficam em `contratos/` na raiz (recomendação adotada).
