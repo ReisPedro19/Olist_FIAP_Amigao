@@ -1,0 +1,26 @@
+# Instalacao: uv run pre-commit install
+# Execucao em todos os arquivos: uv run pre-commit run --all-files
+# Versoes (tags verificadas com git ls-remote): ruff-pre-commit v0.17.5, gitleaks v8.30.1.
+# Manter o rev do ruff igual a versao do ruff no uv.lock.
+minimum_pre_commit_version: "3.7.0"
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.5
+    hooks:
+      - id: ruff-check
+        args: [--fix, --exit-non-zero-on-fix]
+      - id: ruff-format
+  # Deteccao de segredos (Req 32.4). Varre as mudancas em stage.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  # mypy roda no ambiente do projeto (uv), com o plugin pydantic e os stubs do uv.lock.
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: uv run --frozen mypy
+        language: system
+        types: [python]
+        pass_filenames: false

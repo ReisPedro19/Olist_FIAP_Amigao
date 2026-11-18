@@ -102,7 +102,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 3.1
     - _Requirements: 32.1, 28.2_
-  - [ ] 3.3 pre-commit com ruff, mypy e detecção de segredos
+  - [x] 3.3 pre-commit com ruff, mypy e detecção de segredos
     - Arquivos: `.pre-commit-config.yaml`
     - Dono: devops
     - Revisão: seguranca-lgpd
