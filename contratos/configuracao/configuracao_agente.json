@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/ReisPedro19/Olist_FIAP_Amigao/main/contratos/configuracao/configuracao_agente.json",
+  "$id": "https://olist-amigao.example/contratos/configuracao/configuracao_agente.json",
   "title": "Configuracao_Agente",
   "description": "Arquivo config/agentes/<agente>.yaml, um por agente (Amigão, Reviews_Alertas, Modulo_Mercado, Modulo_Reativacao), com os Subagentes aninhados em `subagentes` (Req 28.1, 28.2). Campo ausente herda do nível acima (Req 29.3), então este esquema só exige `agente` e `tipo`. Para validar a configuração efetiva já resolvida, com todos os campos obrigatórios de 28.3 e 28.4, use `configuracao_agente.json#/$defs/efetiva`. Regras cruzadas que o JSON Schema não expressa estão em contratos/configuracao/README.md.",
   "type": "object",
@@ -27,9 +27,9 @@
     "max_contexto_tokens": { "$ref": "comum.json#/$defs/max_contexto_tokens" },
     "texto_padrao": { "$ref": "comum.json#/$defs/texto_padrao" },
     "subagentes": {
-      "description": "Subagentes do agente, por id (ex.: s6_explicador). Cada Subagente_IA pode ter Perfil_LLM próprio (Req 28.1, 31.5).",
+      "description": "Subagentes do agente, por id (ex.: explicador_amigao). A chave é o nome do subagente em snake_case, o mesmo enum de `subagente` em contratos/resultado_etapa.json, restrito aos subagentes de cada agente (ver allOf por `agente`). Cada Subagente_IA pode ter Perfil_LLM próprio (Req 28.1, 31.5).",
       "type": "object",
-      "propertyNames": { "$ref": "comum.json#/$defs/identificador" },
+      "propertyNames": { "$ref": "#/$defs/nome_subagente" },
       "additionalProperties": { "$ref": "#/$defs/subagente" }
     },
     "ranking": {
@@ -121,9 +121,33 @@
           }
         }
       }
+    },
+    {
+      "description": "Chaves de subagentes do Amigão (S1 a S6).",
+      "if": { "properties": { "agente": { "const": "amigao" } }, "required": ["agente"] },
+      "then": { "properties": { "subagentes": { "propertyNames": { "enum": ["normalizador", "benchmark_preco", "estimador_frete", "risco_logistico", "regras_confianca", "explicador_amigao"] } } } }
+    },
+    {
+      "description": "Chaves de subagentes do Reviews_Alertas (S1 a S7).",
+      "if": { "properties": { "agente": { "const": "reviews_alertas" } }, "required": ["agente"] },
+      "then": { "properties": { "subagentes": { "propertyNames": { "enum": ["detector_atraso", "mascarador_pii", "classificador", "roteador_risco", "decisor_escalonamento", "redator_review", "validador_review"] } } } }
+    },
+    {
+      "description": "Chaves de subagentes do Modulo_Mercado (S1 a S4).",
+      "if": { "properties": { "agente": { "const": "mercado" } }, "required": ["agente"] },
+      "then": { "properties": { "subagentes": { "propertyNames": { "enum": ["atualidade", "perfil_assinante", "concorrencia_ranking", "explicador_mercado"] } } } }
+    },
+    {
+      "description": "Chaves de subagentes do Modulo_Reativacao (S1 a S6).",
+      "if": { "properties": { "agente": { "const": "reativacao" } }, "required": ["agente"] },
+      "then": { "properties": { "subagentes": { "propertyNames": { "enum": ["elegibilidade", "segmentacao", "agendador", "oferta", "redator_mensagem", "validador_mensagem"] } } } }
     }
   ],
   "$defs": {
+    "nome_subagente": {
+      "description": "Nome de subagente em snake_case, igual ao enum `subagente` de contratos/resultado_etapa.json (23 valores). Mantenha os dois em sincronia.",
+      "enum": ["normalizador", "benchmark_preco", "estimador_frete", "risco_logistico", "regras_confianca", "explicador_amigao", "detector_atraso", "mascarador_pii", "classificador", "roteador_risco", "decisor_escalonamento", "redator_review", "validador_review", "atualidade", "perfil_assinante", "concorrencia_ranking", "explicador_mercado", "elegibilidade", "segmentacao", "agendador", "oferta", "redator_mensagem", "validador_mensagem"]
+    },
     "subagente": {
       "description": "Configuração de um Subagente dentro de `subagentes`. Subagente SQL ou REGRA não aceita campos de LLM (Req 29.4, 29.5).",
       "type": "object",
@@ -264,13 +288,13 @@
       "parametros_amigao": { "fator_cubagem": 6000, "tempo_estimado_sql_regra_ms": 1000 },
       "padrao_recorrente": { "janela_dias": 30, "limiar_analises_risco_alto": 3 },
       "subagentes": {
-        "s6_explicador": {
+        "explicador_amigao": {
           "tipo": "subagente_ia",
           "llm": { "perfil": "openai-gpt", "timeout_ms": 800, "timeout_total_ms": 1200 },
           "prompt": { "id": "explicador_amigao", "versao": 3 },
           "texto_padrao": "Faixa, frete e risco calculados. Resumo em texto padrão, sem IA."
         },
-        "s2_benchmark": { "tipo": "subagente_sql" }
+        "benchmark_preco": { "tipo": "subagente_sql" }
       }
     },
     {

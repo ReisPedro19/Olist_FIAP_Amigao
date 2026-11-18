@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/ReisPedro19/Olist_FIAP_Amigao/main/contratos/configuracao/configuracao_global.json",
+  "$id": "https://olist-amigao.example/contratos/configuracao/configuracao_global.json",
   "title": "Configuracao_Global",
   "description": "Arquivo config/global.yaml. Traz o valor padrão de todos os campos obrigatórios da Configuracao_Agente (Req 29.1). A herança segue Configuracao_Global, agente, Subagente (Req 29.2, 29.3). Os valores numéricos de exemplo dependem de calibração (D8).",
   "type": "object",

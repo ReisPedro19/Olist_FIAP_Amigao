@@ -1,0 +1,1 @@
+{ "id": "openai-gpt", "provedor": "openai", "modelo": "modelo-a-definir", "endpoint": "https://api.openai.com/v1", "local": false }

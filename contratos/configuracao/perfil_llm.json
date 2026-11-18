@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/ReisPedro19/Olist_FIAP_Amigao/main/contratos/configuracao/perfil_llm.json",
+  "$id": "https://olist-amigao.example/contratos/configuracao/perfil_llm.json",
   "title": "Perfil_LLM",
   "description": "Um Perfil_LLM: provedor, modelo, endpoint, referência de segredo e parâmetros (Req 31.4). O perfil guarda só o NOME do segredo em segredo_ref, nunca o valor (Req 32.2). Não existe campo que aceite chave de API, e additionalProperties=false recusa qualquer campo extra (por exemplo api_key).",
   "type": "object",
@@ -24,11 +24,12 @@
       "allOf": [{ "$ref": "comum.json#/$defs/sem_chave_em_claro" }]
     },
     "endpoint": {
-      "description": "URL base do provedor, sem credenciais.",
-      "$ref": "comum.json#/$defs/url_sem_credencial"
+      "description": "URL base do provedor, sem credenciais, sem query string e sem padrão de token no caminho. Com local=false exige https. Com local=true só aceita loopback (localhost, 127.0.0.0/8 ou [::1]). O esquema só confere o texto: o Serviço de Configuração revalida o endpoint (por exemplo, resolução de DNS e IPs privados) antes de ativar o perfil.",
+      "$ref": "comum.json#/$defs/url_sem_credencial",
+      "allOf": [{ "$ref": "comum.json#/$defs/sem_chave_em_claro" }]
     },
     "segredo_ref": {
-      "description": "NOME do segredo no Cofre_Segredos ou na variável de ambiente do servidor (Req 32.1, 32.2). Null para perfis sem credencial (Ollama local, simulado). Segredo ausente em tempo de execução marca o perfil como indisponivel (Req 32.6).",
+      "description": "NOME do segredo no Cofre_Segredos ou na variável de ambiente do servidor (Req 32.1, 32.2). Obrigatório e não nulo para openai, anthropic, gemini, azure_openai e bedrock. Null ou ausente só nos perfis sem credencial (ollama, openai_compativel local, simulado). Segredo ausente em tempo de execução marca o perfil como indisponivel (Req 32.6).",
       "oneOf": [
         { "$ref": "comum.json#/$defs/nome_segredo" },
         { "type": "null" }
@@ -60,7 +61,40 @@
         "properties": { "provedor": { "enum": ["openai", "anthropic", "gemini", "azure_openai", "bedrock"] } },
         "required": ["provedor"]
       },
-      "then": { "properties": { "local": { "const": false } } }
+      "then": {
+        "required": ["segredo_ref"],
+        "properties": {
+          "local": { "const": false },
+          "segredo_ref": {
+            "description": "Provedor de nuvem exige credencial, sempre por referência (Req 32.1, 32.2). Não aceita null.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "description": "Perfil não local: o endpoint, quando presente, usa https (Req 32.1).",
+      "if": {
+        "properties": { "local": { "const": false } },
+        "required": ["local"]
+      },
+      "then": {
+        "properties": { "endpoint": { "pattern": "^https://" } }
+      }
+    },
+    {
+      "description": "Perfil local: o endpoint, quando presente, só pode apontar para loopback. Sem isso, openai_compativel com local=true e endpoint externo contornaria a regra de dado_sensivel (Req 35.5, 35.6, Property 41). O Serviço de Configuração revalida.",
+      "if": {
+        "properties": { "local": { "const": true } },
+        "required": ["local"]
+      },
+      "then": {
+        "properties": {
+          "endpoint": {
+            "pattern": "^https?://(localhost|127\\.(25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})\\.(25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})\\.(25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})|\\[::1\\])(:[0-9]{1,5})?(/|$)"
+          }
+        }
+      }
     },
     {
       "description": "O Modo_Simulado nunca abre conexão de rede (Req 36.1): é local, sem segredo, endpoint nem modelo.",

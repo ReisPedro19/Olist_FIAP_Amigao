@@ -1,0 +1,1 @@
+{ "agente": "amigao", "tipo": "agente", "subagentes": { "detector_atraso": { "tipo": "subagente_regra" } } }
