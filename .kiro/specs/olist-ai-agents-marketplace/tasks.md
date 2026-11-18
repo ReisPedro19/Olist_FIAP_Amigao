@@ -79,7 +79,7 @@ Legenda:
     - Revisão: dev-backend, engenheiro-ia, seguranca-lgpd
     - Depende de: 1.5
     - _Requirements: 28.3, 28.4, 31.4, 32.2, 33.1, 34.2_
-  - [ ] 2.4 OpenAPI 3.1 inicial da API_Painel `/v1`
+  - [x] 2.4 OpenAPI 3.1 inicial da API_Painel `/v1`
     - Descrever todos os endpoints do design principal e das adições do design de front-end, os eventos SSE e as respostas de erro (incluindo 409 e 422), referenciando os esquemas de 2.1.
     - Arquivos: `contratos/openapi.yaml`
     - Dono: arquiteto-python
