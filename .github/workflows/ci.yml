@@ -1,0 +1,147 @@
+name: CI
+
+# Req 36.6: a suíte rápida roda em Modo_Simulado, sem credenciais e sem rede.
+# Nenhum job usa secrets. As actions estão fixadas por SHA de commit (tag entre comentários).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      dataset:
+        description: "Rodar também os testes -m dataset (lentos; exigem os CSVs em data_dir)"
+        type: boolean
+        default: false
+      data_dir:
+        description: "Diretório dos CSVs do Olist no runner (vira OLIST_DATA_DIR)"
+        type: string
+        default: Database_Olist
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_PYTHON: "3.12"
+  UV_FROZEN: "1"
+  HYPOTHESIS_PROFILE: ci
+
+jobs:
+  rapido:
+    name: Lint, tipos e testes rápidos
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configurar uv (com cache)
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências (uv.lock congelado)
+        run: uv sync --frozen
+
+      - name: Ruff (lint)
+        run: uv run ruff check .
+
+      - name: Ruff (formato)
+        run: uv run ruff format --check .
+
+      - name: Mypy
+        run: uv run mypy
+
+      # Exclui só `dataset` (lento, precisa dos CSVs). `integracao` não usa rede
+      # nem credenciais e fica na suíte rápida.
+      - name: Pytest (suíte rápida em Modo_Simulado)
+        run: uv run pytest -m "not dataset"
+
+  dataset:
+    name: Testes de dataset (manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.dataset
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OLIST_DATA_DIR: ${{ inputs.data_dir }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Os CSVs são versionados em Database_Olist/ (por decisão do usuário), então o
+      # checkout já os traz. `data_dir` permite apontar outro diretório (ex.: runner
+      # próprio). Se não houver CSV no diretório, o job avisa e termina sem falha.
+      # Nenhum segredo é usado.
+      - name: Verificar os CSVs em OLIST_DATA_DIR
+        id: csvs
+        shell: bash
+        run: |
+          if compgen -G "${OLIST_DATA_DIR}/*.csv" > /dev/null; then
+            echo "presentes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "presentes=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Dados ausentes::Nenhum CSV em '${OLIST_DATA_DIR}'. Testes de dataset ignorados. Informe data_dir com um diretório que contenha os CSVs."
+          fi
+
+      - name: Configurar uv (com cache)
+        if: steps.csvs.outputs.presentes == 'true'
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências (uv.lock congelado)
+        if: steps.csvs.outputs.presentes == 'true'
+        run: uv sync --frozen
+
+      - name: Pytest (-m dataset)
+        if: steps.csvs.outputs.presentes == 'true'
+        shell: bash
+        run: |
+          # O pytest sai com 5 quando nenhum teste é coletado. Ainda não há testes
+          # `dataset`; tratamos isso como aviso e mantemos qualquer outra falha.
+          status=0
+          uv run pytest -m dataset || status=$?
+          if [ "$status" -eq 5 ]; then
+            echo "::warning title=Sem testes dataset::Nenhum teste marcado com 'dataset' foi coletado."
+            exit 0
+          fi
+          exit "$status"
+
+  segredos:
+    name: Varredura de segredos (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      # SHA-256 de gitleaks_8.30.1_linux_x64.tar.gz, igual ao de gitleaks_8.30.1_checksums.txt da release v8.30.1.
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - name: Checkout (histórico completo)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Instalar gitleaks (binário oficial, versão e checksum fixos)
+        run: |
+          set -euo pipefail
+          url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --retry 3 -o gitleaks.tar.gz "$url"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP/gitleaks" gitleaks
+          rm gitleaks.tar.gz
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+
+      - name: Gitleaks (histórico git, valores ocultos)
+        run: gitleaks git . --redact

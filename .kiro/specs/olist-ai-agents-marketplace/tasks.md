@@ -108,7 +108,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 3.1
     - _Requirements: 32.4_
-  - [ ] 3.4 CI no GitHub Actions
+  - [x] 3.4 CI no GitHub Actions
     - Criar o job rápido (lint, tipos e testes em Modo_Simulado) e o job manual de testes `dataset`.
     - Arquivos: `.github/workflows/ci.yml`
     - Dono: devops
