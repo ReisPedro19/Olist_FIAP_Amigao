@@ -1,12 +1,12 @@
 # ADR-002: Framework de front-end (D3) e biblioteca de ícones
 
-- **Status:** Proposto
+- **Status:** Aceito (gate 1.5, usuário, 2026-11-17)
 - **Data:** 2026-11-16
 - **Decisões em aberto tratadas:** D3, framework de front-end (spec principal, design, "Decisões em aberto"); biblioteca de ícones (spec de front-end, tasks.md, "Decisões em aberto")
 - **Tarefa:** principal 1.2 (issue #3)
 - **Autor:** arquiteto-python
 - **Revisão pedida:** dev-frontend, designer-ux-a11y
-- **Relacionado:** ADR-001, stack do back-end (PR #183, Proposto, recomenda Python com FastAPI)
+- **Relacionado:** ADR-001, stack do back-end (PR #183, Aceito, recomenda Python com FastAPI)
 
 ## Contexto
 
@@ -188,3 +188,13 @@ Trabalho que este ADR gera para os donos, sem alteração neste PR:
 3. Você aceita Node.js como ferramenta só de desenvolvimento (fast-check, axe e Playwright), sem Node em produção? Se sim, qual versão fixar? A proposta é a LTS atual, a confirmar pelo `devops`.
 4. O Painel final continua em `Prototipo/`, como os backlogs supõem (tarefa 23.3), ou deve mudar de pasta? Essa resposta entra no ADR-003.
 5. Você concorda com o critério de reabertura: rever o framework só se a medição de desempenho da fe 5.3 falhar ou se o estado de tela crescer além do mapa de Cards?
+
+## Respostas do aceite (gate 1.5, 2026-11-17)
+
+Decisão do usuário no gate 1.5 (issue #6): "Siga as recomendações". Todas as perguntas acima seguem a recomendação do ADR-002. Registro por pergunta:
+
+1. JS puro com ES modules e sem build para o protótipo e para o Painel final. O protótipo validado é o próprio Painel (recomendação adotada).
+2. Lucide (ISC) como única biblioteca de ícones, com SVGs em `Prototipo/icons/` e sprite local, sem CDN (recomendação adotada).
+3. Node.js só como ferramenta de desenvolvimento (fast-check, axe, Playwright), sem Node em produção. Versão: LTS atual, a fixar e confirmar pelo `devops` (recomendação adotada).
+4. O Painel final continua em `Prototipo/` (recomendação adotada).
+5. Critério de reabertura aceito: rever o framework só se a medição de desempenho (FE Req 5.3) falhar ou se o estado de tela crescer além do mapa de Cards (recomendação adotada).
