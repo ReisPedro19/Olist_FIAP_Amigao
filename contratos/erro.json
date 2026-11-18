@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/erro.json",
   "title": "Erro padronizado da API_Painel",
-  "description": "Corpo de toda resposta de erro da API_Painel `/v1` (Req 46.8): `{codigo, mensagem, correlacao, detalhes}`. A mensagem é em pt-BR e nunca traz segredo, token, PII nem rastro de pilha. Códigos mapeados para HTTP quando o design fixa o status: NAO_AUTENTICADO 401 (ADR-004, proposto), ACESSO_NEGADO 403, CONFLITO_VERSAO 409, ACAO_NAO_PERMITIDA 422, VALIDACAO_TEXTO 422, ERRO_INTERNO 500. Os demais status ficam para o OpenAPI (tarefa 2.4). Sem ator humano em `POST /v1/acoes`, o código é ACESSO_NEGADO (Req 23.5). Compatibilidade garantida dentro de `/v1` (Req 46.9): código novo só entra com versão nova do contrato.",
+  "description": "Corpo de toda resposta de erro da API_Painel `/v1` (Req 46.8): `{codigo, mensagem, correlacao, detalhes}`. A mensagem é em pt-BR e nunca traz segredo, token, PII nem rastro de pilha. Códigos mapeados para HTTP quando o design fixa o status: NAO_AUTENTICADO 401 (ADR-004, proposto), ACESSO_NEGADO 403, CONFLITO_VERSAO 409, ACAO_NAO_PERMITIDA 422, VALIDACAO_TEXTO 422, ERRO_INTERNO 500. Os demais status foram fixados no OpenAPI (tarefa 2.4, `contratos/openapi.yaml`): REQUISICAO_INVALIDA 400, RECURSO_NAO_ENCONTRADO 404, AGENTE_DESABILITADO 409, CONFIG_INVALIDA, LLM_NAO_PERMITIDO, PERFIL_INDISPONIVEL e DADOS_INSUFICIENTES 422, CARD_INVALIDO 500. Sem ator humano em `POST /v1/acoes`, o código é ACESSO_NEGADO (Req 23.5). Compatibilidade garantida dentro de `/v1` (Req 46.9): código novo só entra com versão nova do contrato.",
   "type": "object",
   "properties": {
     "codigo": {
@@ -18,9 +18,11 @@
         "ERRO_INTERNO",
         "CONFLITO_VERSAO",
         "ACAO_NAO_PERMITIDA",
-        "VALIDACAO_TEXTO"
+        "VALIDACAO_TEXTO",
+        "REQUISICAO_INVALIDA",
+        "RECURSO_NAO_ENCONTRADO"
       ],
-      "description": "Código estável do erro. CONFIG_INVALIDA: configuração reprovada, com campo e motivo (Req 28.6, 44.12). LLM_NAO_PERMITIDO: LLM em subagente SQL ou REGRA, ou tarefa fora da lista (Req 29.5, 2.2). ACESSO_NEGADO: papel sem permissão ou ação sem ator humano (Req 44.9, 23.5). NAO_AUTENTICADO: sem identidade válida (ADR-004). CARD_INVALIDO: Card fora do Esquema_Card, descartado (Req 46.6). AGENTE_DESABILITADO: agente desabilitado na configuração (Req 29.7). DADOS_INSUFICIENTES: amostra abaixo do mínimo (Req 26.4). PERFIL_INDISPONIVEL: Perfil_LLM sem segredo ou sem conexão (Req 32.6). ERRO_INTERNO: falha de etapa SQL ou REGRA ou erro não previsto, sem estimativa (R-21). CONFLITO_VERSAO: `versao_card` desatualizada (R-15). ACAO_NAO_PERMITIDA: ação fora de `acoes_permitidas` (R-18). VALIDACAO_TEXTO: texto editado reprovado por S6 ou S7 (R-13)."
+      "description": "Código estável do erro. CONFIG_INVALIDA: configuração reprovada, com campo e motivo (Req 28.6, 44.12). LLM_NAO_PERMITIDO: LLM em subagente SQL ou REGRA, ou tarefa fora da lista (Req 29.5, 2.2). ACESSO_NEGADO: papel sem permissão ou ação sem ator humano (Req 44.9, 23.5). NAO_AUTENTICADO: sem identidade válida (ADR-004). CARD_INVALIDO: Card fora do Esquema_Card, descartado (Req 46.6). AGENTE_DESABILITADO: agente desabilitado na configuração (Req 29.7). DADOS_INSUFICIENTES: amostra abaixo do mínimo (Req 26.4). PERFIL_INDISPONIVEL: Perfil_LLM sem segredo ou sem conexão (Req 32.6). ERRO_INTERNO: falha de etapa SQL ou REGRA ou erro não previsto, sem estimativa (R-21). CONFLITO_VERSAO: `versao_card` desatualizada (R-15). ACAO_NAO_PERMITIDA: ação fora de `acoes_permitidas` (R-18). VALIDACAO_TEXTO: texto editado reprovado por S6 ou S7 (R-13). REQUISICAO_INVALIDA: corpo ausente, JSON malformado, campo com tipo errado ou parâmetro fora do domínio (tarefa 2.4). RECURSO_NAO_ENCONTRADO: Card, caso, mensagem, agente, perfil, versão ou item inexistente (tarefa 2.4)."
     },
     "mensagem": {
       "type": "string",
