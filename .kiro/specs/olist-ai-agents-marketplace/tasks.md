@@ -13,7 +13,7 @@ Legenda:
 
 ## Sprint 0: Fundação
 
-- [ ] 1. Sprint 0: Decisões de arquitetura e gate de início
+- [x] 1. Sprint 0: Decisões de arquitetura e gate de início
   - [x] 1.1 ADR-001: stack do back-end (D1)
     - Comparar Python (FastAPI, DuckDB, Hypothesis) e TypeScript (Node, fast-check) em corretude, simplicidade, ecossistema de dados e custo, e recomendar uma opção.
     - Arquivos: `docs/adr/001-stack-backend.md`
@@ -42,7 +42,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: —
     - _Requirements: 37.10, 44.9_
-  - [ ] 1.5 GATE: aceite dos ADRs 001 a 004 pelo usuário
+  - [x] 1.5 GATE: aceite dos ADRs 001 a 004 pelo usuário
     - Apresentar os ADRs ao usuário, registrar a decisão e mudar o status dos ADRs para "Aceito". As tarefas a partir da 2.1 dependem deste gate.
     - Arquivos: `docs/adr/*.md`
     - Dono: scrum-master
@@ -57,7 +57,7 @@ Legenda:
     - Depende de: —
     - _Requirements: 46.4, 46.5_
 
-- [ ] 2. Sprint 0: Contratos
+- [x] 2. Sprint 0: Contratos
   - [x] 2.1 JSON Schema do Esquema_Card 1.1, dos corpos por tipo e do erro padronizado
     - Escrever os esquemas dos campos comuns, de `amigao`, `review_caso`, `mercado_oportunidade` e `reativacao_mensagem`, de `trilha`, `sinais_contexto`, `acoes_permitidas` e do erro `{codigo, mensagem, correlacao, detalhes}`.
     - Arquivos: `contratos/esquema_card/*.json`, `contratos/erro.json`
