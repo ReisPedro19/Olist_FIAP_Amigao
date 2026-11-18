@@ -1,0 +1,94 @@
+[project]
+name = "olist-marketplace-ia"
+version = "0.1.0"
+description = "Olist Intelligent Marketplace, Fase 2: agentes de IA (Amigão, Reviews e Alertas, Olist Plus)."
+requires-python = ">=3.11"
+dependencies = [
+    "duckdb>=2.0",
+    "fastapi>=0.115",
+    "jsonschema>=4.23",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "pyyaml>=6.0",
+    "uvicorn>=0.30",
+]
+
+[dependency-groups]
+test = [
+    "hypothesis>=6.100",
+    "pytest>=8",
+]
+dev = [
+    { include-group = "test" },
+    "mypy>=1.10",
+    "pre-commit>=3.7",
+    "ruff>=0.5",
+    "types-jsonschema>=4.23",
+    "types-pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.uv.build-backend]
+module-name = "olist"
+module-root = "src"
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011"]
+
+# ---------------------------------------------------------------- mypy
+# Base moderada para todo o pacote; regras estritas nos pacotes de domínio.
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+packages = ["olist"]
+plugins = ["pydantic.mypy"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = [
+    "olist.nucleo.*",
+    "olist.agentes.*",
+    "olist.llm.*",
+    "olist.dados.*",
+    "olist.observabilidade.*",
+]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_any_generics = true
+disallow_subclassing_any = true
+warn_return_any = true
+no_implicit_reexport = true
+strict_equality = true
+extra_checks = true
+
+# --------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+# O plugin registra os profiles do Hypothesis sem depender de tests/conftest.py
+# (que é da tarefa 3.5). Escolha do profile: variável HYPOTHESIS_PROFILE.
+addopts = "-ra --strict-markers -p olist.perfis_hypothesis"
+markers = [
+    "dataset: usa os CSVs reais de OLIST_DATA_DIR (lento; fora da suíte rápida)",
+    "integracao: integração entre componentes, sem rede nem credenciais",
+]
