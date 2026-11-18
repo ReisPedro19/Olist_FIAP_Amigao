@@ -17,7 +17,7 @@ O site [olist.com](https://olist.com/) é usado só como referência visual (cor
 
 | Código | Nome na interface | Id técnico | Escopo | Modos | Card | Decisão humana |
 |---|---|---|---|---|---|---|
-| A2 | Amigão | `amigao` | Cadastro e precificação | Sob demanda (formulário) | `amigao` | aplicar faixa, ajustar preço, ignorar |
+| A2 | Amigão | `amigao` | Cadastro e precificação | Sob demanda (formulário) | `amigao` | aplicar preço sugerido, ajustar preço, ignorar |
 | A3 | Reviews + Alertas | `reviews_alertas` | Reputação | Proativo (atrasos) e reativo (avaliações e mensagens) | `review_caso` | aprovar, editar, rejeitar, escalar |
 | A4 · M1 | Olist Plus · Mercado | `mercado` | Inteligência de mercado por categoria e UF | Sob demanda, base atualizada, semanal | `mercado_oportunidade` | seguir, ignorar, registrar interesse |
 | A4 · M2 | Olist Plus · Reativação | `reativacao` | Segunda compra | Evento de entrega e varredura diária | `reativacao_mensagem` | aprovar, editar, rejeitar, confirmar contato |
@@ -122,7 +122,7 @@ A base é histórica (2016 a 2018). Os eventos de negócio são reproduzidos a p
 | `pedido_entregue` | Agendador | Pedidos com `order_delivered_customer_date` no dia da Data_Referencia | `{order_id, cliente_pseudo}` | Reativação |
 | `agendador_diario` | Agendador | Uma vez por Data_Referencia processada | `{data_referencia}` | Reativação |
 
-Toda mudança de Data_Referencia no Console_Admin reprocessa os eventos do dia e emite `card.atualizado` para as telas abertas.
+A Data_Referencia é um parâmetro de configuração (Requirement 27.9 da spec principal) e não é editável no Console_Admin. Toda mudança de Data_Referencia aplicada por Recarga_Quente reprocessa os eventos do dia e emite `card.atualizado` para as telas abertas.
 
 ## Contrato comum das etapas
 
@@ -179,7 +179,7 @@ flowchart LR
   S6 --> M[Montador de Card]
   CI --> M
   M --> P[Painel: Card amigao]
-  P -->|aplicar faixa, ajustar, ignorar| A[Servico de Acoes]
+  P -->|aplicar preco sugerido, ajustar, ignorar| A[Servico de Acoes]
   S4 -.->|classe alta| SIG[[risco_logistico_alto]]
 ```
 
@@ -237,7 +237,7 @@ O formulário não tem UF de destino. Por isso S4 calcula as 27 rotas a partir d
   "risco": { "classe": "string", "confianca_rota": "string", "destinos_alto_risco": [] },
   "confianca": { "confianca_agente": "string", "motivos": [] },
   "texto": { "frases": [], "bullets": [] },
-  "decisao": { "acao": "aplicar_faixa|ajustar_preco|ignorar_recomendacao|null", "preco_final": "0.00|null" } }
+  "decisao": { "acao": "aplicar_preco_sugerido|ajustar_preco|ignorar_recomendacao|null", "preco_final": "0.00|null" } }
 ```
 
 Saídas laterais: quando `agregado.classe = "alta"`, o Amigão publica `risco_logistico_alto` sem esperar resposta. A publicação não atrasa o Card.
@@ -598,7 +598,7 @@ sequenceDiagram
   "texto_padrao": false,
   "modo_simulado": false,
   "estado": "string",
-  "acoes_permitidas": ["aplicar_faixa", "feedback_util"],
+  "acoes_permitidas": ["aplicar_preco_sugerido", "feedback_util"],
   "trilha": [{ "etapa": "S2", "subagente": "benchmark_preco", "tipo": "sql",
                "status": "ok", "duracao_ms": 120, "motivo": null }],
   "sinais_contexto": [{ "tipo": "risco_logistico_alto", "origem": "amigao", "resumo": "string" }],
@@ -612,7 +612,7 @@ O Painel não calcula regra de negócio. Ele mostra exatamente as ações de `ac
 
 | Tipo de Card | Estado | `acoes_permitidas` (além de `feedback_util` e `feedback_nao_util`) |
 |---|---|---|
-| amigao | analisado, com faixa | aplicar_faixa, ajustar_preco, ignorar_recomendacao |
+| amigao | analisado, com faixa | aplicar_preco_sugerido, ajustar_preco, ignorar_recomendacao |
 | amigao | analisado, dados insuficientes | ajustar_preco, ignorar_recomendacao |
 | amigao | invalido ou decidido | nenhuma |
 | review_caso | aberto ou em_tratamento, com rascunho, contato liberado | aprovar, editar, rejeitar, escalar |
@@ -822,7 +822,7 @@ Identidade visual dos agentes (ícone fixo e cor de acento usada só em ícone e
 
 ### Property F1: Trilha completa
 
-Para qualquer execução de pipeline que emite Card, a `trilha` contém uma entrada para cada etapa do pipeline do agente, na ordem definida, com status em {ok, pulado, falhou, degradado}, e toda etapa `pulado` tem motivo.
+Para qualquer execução de pipeline que emite Card, a `trilha` contém uma entrada para cada etapa do pipeline do agente, na ordem definida, com status em {ok, pulado, degradado}, e toda etapa `pulado` tem motivo. O status `falhou` existe só no `resultado_etapa` interno e no Log_Estruturado: falha de etapa SQL ou REGRA não emite Card (R-21).
 
 **Validates: Requirements 23.1, 23.2**
 
@@ -864,7 +864,7 @@ Para qualquer resposta de chat, toda frase emitida em `chat.delta` passou pela v
 
 ### Property F8: Painel não exibe ação fora da lista
 
-Para qualquer Card recebido, o conjunto de botões de ação renderizados é igual a `acoes_permitidas`.
+Para qualquer Card recebido, o conjunto de botões de ação renderizados no Card é igual a `acoes_permitidas`. A ação `cancelar_preco_sugerido` não faz parte de `acoes_permitidas`: ela aparece só no modal de confirmação aberto por `aplicar_preco_sugerido` e fica fora da comparação.
 
 **Validates: Requirements 25.1**
 
