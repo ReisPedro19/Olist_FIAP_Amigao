@@ -1,12 +1,12 @@
 # ADR-001: Stack do back-end (decisão D1)
 
-- Status: **Proposto**
+- Status: **Aceito** (gate 1.5, usuário, 2026-11-17)
 - Data: 2026-11-16
 - Autor: arquiteto-python
 - Revisão: dev-backend, engenheiro-dados, engenheiro-ia
 - Tarefa: 1.1 do `tasks.md` da spec principal (issue #2)
 - Requisitos: Req 24.2, 24.3, 24.7
-- Aceite: gate 1.5 (o status só muda para "Aceito" depois da resposta do usuário às perguntas do fim deste documento)
+- Aceite: gate 1.5 (aceito em 2026-11-17 no gate 1.5 (issue #6))
 
 ## Contexto
 
@@ -142,3 +142,15 @@ Responda a cada item para o `scrum-master` registrar no gate 1.5:
 5. Você aceita **DuckDB 2.x** como piso, com volta para 1.x só se a Carga_CSV encontrar incompatibilidade?
 6. Você confirma que **pandas, polars, SQLAlchemy e frameworks de agentes ficam fora** até que um requisito os peça?
 7. A Olist exige alguma linguagem, runtime ou forma de integração específica (Req 24.3)? Sem resposta, a premissa é integração por API HTTP e arquivos, sem restrição de linguagem.
+
+## Respostas do aceite (gate 1.5, 2026-11-17)
+
+Decisão do usuário no gate 1.5 (issue #6): "Siga as recomendações". Todas as perguntas acima seguem a recomendação do ADR-001. Registro por pergunta:
+
+1. Python aceito como stack do back-end (recomendação adotada).
+2. Piso `requires-python = ">=3.11"`, com desenvolvimento e CI em 3.12 (recomendação adotada).
+3. uv aceito, com `uv.lock` versionado (recomendação adotada).
+4. FastAPI com uvicorn em processo único na demonstração e no piloto em sandbox (recomendação adotada).
+5. DuckDB 2.x como piso, com volta para 1.x só se a Carga_CSV encontrar incompatibilidade (recomendação adotada).
+6. pandas, polars, SQLAlchemy e frameworks de agentes ficam fora até que um requisito os peça (recomendação adotada).
+7. Sem exigência da Olist conhecida (Req 24.3). Vale a premissa: integração por API HTTP e arquivos, sem restrição de linguagem.
