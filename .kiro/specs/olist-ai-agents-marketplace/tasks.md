@@ -35,7 +35,7 @@ Legenda:
     - Revisão: devops, dev-backend
     - Depende de: 1.1
     - _Requirements: 1.6, 2.8, 24.2, 24.3_
-  - [ ] 1.4 ADR-004: autenticação simulada e papéis (D2)
+  - [x] 1.4 ADR-004: autenticação simulada e papéis (D2)
     - Definir como a Persona_Seller e o papel de Administrador são simulados na demonstração e qual interface permite trocar por SSO ou OIDC depois.
     - Arquivos: `docs/adr/004-autenticacao-papeis.md`
     - Dono: arquiteto-python
