@@ -14,8 +14,10 @@
       "description": "Origem fixa: Reviews_Alertas."
     },
     "destino": {
-      "type": "string",
-      "description": "Destino do sinal (componente ou agente receptor)."
+      "enum": [
+        "amigao"
+      ],
+      "description": "Destino do sinal, em minúsculas, conforme a tabela dos quatro sinais do design principal: Amigão. Outro valor é rejeitado e a divergência é registrada pelo Barramento (Req 20.1)."
     },
     "payload": {
       "$ref": "#/$defs/payload"

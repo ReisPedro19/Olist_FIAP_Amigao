@@ -4,6 +4,6 @@
   "tipo": "ia",
   "status": "falhou",
   "duracao_ms": 120,
-  "motivo": "erro",
+  "motivo": "falha_na_etapa",
   "saida": {}
 }

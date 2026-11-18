@@ -61,11 +61,25 @@
       "description": "Duração da etapa em milissegundos."
     },
     "motivo": {
-      "type": [
-        "string",
-        "null"
+      "enum": [
+        "modo_proativo_sem_texto_do_cliente",
+        "cadeia_fallback_esgotada",
+        "tempo_total_excedido",
+        "orcamento_llm_esgotado",
+        "agente_desabilitado",
+        "dados_insuficientes",
+        "sem_data_referencia",
+        "sem_carga",
+        "amostra_insuficiente",
+        "cliente_nao_elegivel",
+        "contato_bloqueado",
+        "janela_fechada",
+        "oferta_indisponivel",
+        "caso_escalado_sem_rascunho",
+        "falha_na_etapa",
+        null
       ],
-      "description": "Motivo do status. Obrigatório quando `pulado`."
+      "description": "Código do motivo do status, de lista fechada. Nulo quando `ok`. Obrigatório quando `pulado`, `degradado` ou `falhou`. `degradado` só aceita `cadeia_fallback_esgotada`, `tempo_total_excedido` ou `orcamento_llm_esgotado`. O Painel traduz o código com microcopy pt-BR (FE Req 23.2)."
     },
     "saida": {
       "type": "object",
@@ -97,10 +111,28 @@
       "then": {
         "properties": {
           "motivo": {
-            "type": "string",
-            "minLength": 1
+            "enum": [
+              "modo_proativo_sem_texto_do_cliente",
+              "cadeia_fallback_esgotada",
+              "tempo_total_excedido",
+              "orcamento_llm_esgotado",
+              "agente_desabilitado",
+              "dados_insuficientes",
+              "sem_data_referencia",
+              "sem_carga",
+              "amostra_insuficiente",
+              "cliente_nao_elegivel",
+              "contato_bloqueado",
+              "janela_fechada",
+              "oferta_indisponivel",
+              "caso_escalado_sem_rascunho",
+              "falha_na_etapa"
+            ]
           }
-        }
+        },
+        "required": [
+          "motivo"
+        ]
       }
     },
     {
@@ -121,8 +153,30 @@
               "sql",
               "regra"
             ]
+          },
+          "motivo": {
+            "enum": [
+              "modo_proativo_sem_texto_do_cliente",
+              "cadeia_fallback_esgotada",
+              "tempo_total_excedido",
+              "orcamento_llm_esgotado",
+              "agente_desabilitado",
+              "dados_insuficientes",
+              "sem_data_referencia",
+              "sem_carga",
+              "amostra_insuficiente",
+              "cliente_nao_elegivel",
+              "contato_bloqueado",
+              "janela_fechada",
+              "oferta_indisponivel",
+              "caso_escalado_sem_rascunho",
+              "falha_na_etapa"
+            ]
           }
-        }
+        },
+        "required": [
+          "motivo"
+        ]
       }
     },
     {
@@ -140,6 +194,35 @@
         "properties": {
           "tipo": {
             "const": "ia"
+          },
+          "motivo": {
+            "enum": [
+              "cadeia_fallback_esgotada",
+              "tempo_total_excedido",
+              "orcamento_llm_esgotado"
+            ]
+          }
+        },
+        "required": [
+          "motivo"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo": {
+            "type": "null"
           }
         }
       }
@@ -161,7 +244,7 @@
       "tipo": "ia",
       "status": "pulado",
       "duracao_ms": 0,
-      "motivo": "modo proativo sem texto do cliente",
+      "motivo": "modo_proativo_sem_texto_do_cliente",
       "saida": {}
     }
   ]

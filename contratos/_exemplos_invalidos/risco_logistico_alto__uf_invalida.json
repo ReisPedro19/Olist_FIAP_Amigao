@@ -1,7 +1,7 @@
 {
   "tipo": "risco_logistico_alto",
   "origem": "amigao",
-  "destino": "reviews_alertas",
+  "destino": "detector_atraso",
   "payload": {
     "seller_id": "seller_001",
     "categoria_canonica": "cama_mesa_banho",

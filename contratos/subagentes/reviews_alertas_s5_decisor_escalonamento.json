@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/subagentes/reviews_alertas_s5_decisor_escalonamento.json",
   "title": "Reviews + Alertas S5 Decisor_Escalonamento: saída",
-  "description": "Saída do Decisor_Escalonamento (Subagente_Regra, Req 13). Em caso de dúvida, escala (Req 13.9). O design nomeia o campo `motivo` no JSON e `motivo_escalonamento` na tabela; este esquema usa `motivo`.",
+  "description": "Saída do Decisor_Escalonamento (Subagente_Regra, Req 13). Em caso de dúvida, escala (Req 13.9). O campo se chama `motivo`, igual ao Card (Req 13.5, 41.12).",
   "type": "object",
   "properties": {
     "escalar": {

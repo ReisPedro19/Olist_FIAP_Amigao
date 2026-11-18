@@ -1,0 +1,9 @@
+{
+  "motivo": "atraso",
+  "sentimento": "negativo",
+  "severidade": "media",
+  "confianca_clf": 1,
+  "contraditorio": false,
+  "observacao_curta": "Cliente reclama de entrega fora do prazo.",
+  "origem": "regra_proativa"
+}

@@ -14,8 +14,9 @@
       "properties": {
         "prob_atraso_ponderada": {
           "type": "number",
-          "description": "Probabilidade de atraso ponderada pela participação das UFs.",
-          "minimum": 0
+          "description": "Probabilidade de atraso ponderada pela participação das UFs. Proporção de 0 a 1 (sem sufixo `_pct`).",
+          "minimum": 0,
+          "maximum": 1
         },
         "classe": {
           "$ref": "../comum.json#/$defs/nivel",
@@ -60,8 +61,9 @@
           },
           "prob_atraso": {
             "type": "number",
-            "description": "Probabilidade de atraso (atraso operacional, dias_diff ≥ 1) nos 12 meses antes da Data_Referencia.",
-            "minimum": 0
+            "description": "Probabilidade de atraso (atraso operacional, dias_diff ≥ 1) nos 12 meses antes da Data_Referencia. Proporção de 0 a 1 (sem sufixo `_pct`).",
+            "minimum": 0,
+            "maximum": 1
           },
           "classe": {
             "$ref": "../comum.json#/$defs/nivel",
