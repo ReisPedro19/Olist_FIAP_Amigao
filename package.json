@@ -1,0 +1,12 @@
+{
+  "name": "olist-intelligent-marketplace-frontend",
+  "private": true,
+  "type": "module",
+  "description": "Ferramentas de desenvolvimento do Painel (ADR-002). Sem dependências de runtime: o Painel é JS puro com ES modules e sem build.",
+  "scripts": {
+    "test": "node --test \"tests/frontend/**/*.test.js\""
+  },
+  "devDependencies": {
+    "fast-check": "^4.0.0"
+  }
+}

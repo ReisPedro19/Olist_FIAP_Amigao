@@ -128,7 +128,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 1.2
     - _Requirements: 18.1, 18.2, 18.3, 18.4_
-  - [ ] 2.11 Funções de formatação pt-BR
+  - [x] 2.11 Funções de formatação pt-BR
     - Formatar moeda, percentual e data e interpretar números com vírgula decimal, como funções puras.
     - Arquivos: `Prototipo/lib/formatacao.js`
     - Dono: dev-frontend
