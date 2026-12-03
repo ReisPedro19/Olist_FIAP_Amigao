@@ -219,7 +219,7 @@ Legenda:
     - Revisão: seguranca-lgpd, product-owner
     - Depende de: 4.6
     - _Requirements: 24.9, 27.14, 11.4, 19.15, 13.6, 14.5_
-  - [ ] 4.8 Testes de propriedade da Carga_CSV: Properties 30, 31, 32 e 33
+  - [x] 4.8 Testes de propriedade da Carga_CSV: Properties 30, 31, 32 e 33
     - Arquivos: `tests/propriedades/test_carga_csv.py`
     - Dono: qa-testes
     - Revisão: engenheiro-dados
