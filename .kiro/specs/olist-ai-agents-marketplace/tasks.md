@@ -158,7 +158,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 1.5
     - _Requirements: 47.1, 47.3, 47.4, 47.8, 47.9, 47.10, 47.11_
-  - [ ] 3.9 Modelo de ameaças STRIDE da Plataforma
+  - [x] 3.9 Modelo de ameaças STRIDE da Plataforma
     - Cobrir prompt injection, abuso da API, adulteração do Log_Estruturado, segredo em configuração e re-identificação por `cliente_pseudo`, com controles e testes que verificam cada ameaça.
     - Arquivos: `docs/governanca/ameacas.md`
     - Dono: seguranca-lgpd
