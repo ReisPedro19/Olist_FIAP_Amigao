@@ -121,7 +121,7 @@ Legenda:
     - Revisão: arquiteto-python, designer-ux-a11y
     - Depende de: 2.4, 2.8, principal 2.1
     - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7_
-  - [ ] 2.10 Movimento e animação
+  - [x] 2.10 Movimento e animação
     - Usar durações de 150 a 300 ms, sem laços automáticos nem paralaxe, com `prefers-reduced-motion` e nada que pisque mais de 3 vezes por segundo.
     - Arquivos: `Prototipo/theme/movimento.css`
     - Dono: dev-frontend
