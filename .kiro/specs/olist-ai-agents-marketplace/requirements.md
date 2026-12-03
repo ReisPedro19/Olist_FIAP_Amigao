@@ -1005,7 +1005,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 6. THE Orquestrador SHALL processar os eventos de uma mesma Data_Referencia na ordem fixa: prazo_vencido, avaliacao_registrada, mensagem_recebida, pedido_entregue, agendador_diario e relatorio_semanal. Assim, o bloqueio de contato do Reviews_Alertas já existe quando o Modulo_Reativacao executa.
 7. THE Decisor_Escalonamento SHALL aplicar a definição de dúvida do critério 13.9.
 8. THE API_Painel SHALL entregar à tela Início os destaques já ordenados por nível: caso escalado, caso de severidade "alta", mensagem de reativação a aprovar com janela aberta e oportunidade nova.
-9. THE Plataforma SHALL abster-se de oferecer qualquer operação classificada como N3: enviar mensagem ao cliente, aplicar preço, aprovar em lote e alterar estoque.
+9. THE Plataforma SHALL abster-se de executar sem ação humana qualquer operação classificada como N3: enviar mensagem ao cliente, aplicar preço ao cadastro, aprovar em lote e alterar estoque. Ações humanas explícitas, como "aplicar preço sugerido" com confirmação do seller (critério 9.2), continuam permitidas.
 10. THE Plataforma SHALL registrar no Log_Estruturado, junto de cada decisão de nível N1, a regra aplicada e os valores que a determinaram.
 11. WHEN há conflito entre decisões de agentes diferentes sobre o mesmo cliente, THE Plataforma SHALL manter cada agente isolado, sem arbitragem entre eles, e o bloqueio de contato do Reviews_Alertas SHALL prevalecer sobre a Reativação por meio da política de contato (critérios 18.7 e 20.5).
 

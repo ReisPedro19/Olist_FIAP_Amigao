@@ -1183,7 +1183,7 @@ Esta seção torna explícitos os critérios de decisão dos agentes. Os limiare
 | N0, cálculo | Calcula e classifica de forma determinística | Preco_Alvo, risco, severidade, elegibilidade, `score_comb` | Determinístico, testado por propriedade, versionado |
 | N1, efeito interno | Muda estado interno sem tocar o cliente | Sinal entre agentes, escalonamento, opt-out preventivo, Grupo_Controle | Regra fechada, log com regra e valores (48.10), revisão no PDCA |
 | N2, sugestão | Prepara conteúdo para um humano | Rascunho de resposta, mensagem de reativação, texto do Amigão, oportunidade explicada | Guardrails, Selo_IA, aprovação explícita do seller |
-| N3, proibido | Nunca faz | Enviar ao cliente, aplicar preço, aprovar em lote, alterar estoque | Não existe caminho no código. O teste de arquitetura (tarefa 3.7) falha se surgir |
+| N3, proibido ao agente | Nunca faz sem ação humana | Enviar ao cliente, aplicar preço ao cadastro, aprovar em lote, alterar estoque | Não existe caminho automático no código. O teste de arquitetura (tarefa 3.7) falha se surgir. A ação humana explícita (ex.: "aplicar preço sugerido" com confirmação, 9.2) continua permitida |
 
 #### Matriz_Decisao por agente (48.1)
 
@@ -1215,7 +1215,7 @@ Reviews + Alertas:
 | Encaminhar ao Jurídico | S5 | REGRA | Reclamação grave escalada | n/a | n/a | N1 |
 | Rascunho de resposta | S6 | IA | Template aprovado, `dado_sensivel` | até 2 e 4 frases | `limites.max_frases` | N2 |
 | Aprovar ou reprovar o rascunho | S7 | REGRA | Checks de PII, termos, frases | n/a | n/a | N0 |
-| Enviar a resposta | Seller | humano | Fora da Plataforma | n/a | n/a | N3 |
+| Enviar a resposta | Seller | humano | Fora da Plataforma | n/a | n/a | humano (N3 para o agente) |
 
 Mercado:
 
@@ -1239,7 +1239,7 @@ Reativação:
 | Oferta: cross-sell ou cupom | S4 | SQL/REGRA | n >= 30, maior n, desempate por gasto médio, cupom = piso | 30 | `reativacao.oferta` | N0 |
 | Mensagem | S5 | IA | Template aprovado, até 300 caracteres | 300 | `limites` | N2 |
 | Validar a mensagem | S6 | REGRA | Limite, Alçada, PII, URL | n/a | n/a | N0 |
-| Contato com o cliente | Seller | humano | Fora da Plataforma | n/a | n/a | N3 |
+| Contato com o cliente | Seller | humano | Fora da Plataforma | n/a | n/a | humano (N3 para o agente) |
 
 Orquestrador e Barramento:
 
