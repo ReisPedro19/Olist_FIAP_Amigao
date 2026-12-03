@@ -144,7 +144,7 @@ Legenda:
     - _Requirements: 46.4, 46.9, 48.3, 10.3, 12.9, 21.4, 21.8, 42.5, 47.3, 47.4, 47.6, 47.7, 47.8, 47.10_
 
 - [ ] 3. Sprint 1: Governança e arquitetura (continuação do grupo 3)
-  - [ ] 3.7 Teste de arquitetura das camadas do ADR-003
+  - [x] 3.7 Teste de arquitetura das camadas do ADR-003
     - Verificar, com o módulo `ast` da biblioteca padrão e sem dependência nova, que os imports de cada pacote em `src/olist/` respeitam a matriz "quem chama quem" do ADR-003, e falhar com o arquivo, a linha e o import proibido. Verificar também que não existe caminho de código para as operações de nível N3 do critério 48.9 (envio ao cliente, aplicação de preço, aprovação em lote e alteração de estoque).
     - Arquivos: `tests/arquitetura/test_camadas.py`
     - Dono: qa-testes
