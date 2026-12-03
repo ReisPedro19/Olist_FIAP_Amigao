@@ -20,7 +20,7 @@ Mínimos aplicados (FE Req 2.8):
 
 ## Resultado
 
-- 70 combinações de uso: todas passam.
+- 73 combinações de uso: todas passam.
 - 7 combinações proibidas: todas reprovam, o que confirma as regras de uso de cor (FE Req 2.4 e 2.5).
 - Os números abaixo vêm da saída real do script.
 
@@ -121,6 +121,9 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 | S10 | Erro sobre seção alternada | `cor-erro` #a4210f | `cor-fundo-neutro` #f9f8f4 | texto | 7,05:1 | 4,50:1 | passa | 10.6 |
 | S11 | Sucesso sobre seção alternada | `cor-sucesso` #127a3d | `cor-fundo-neutro` #f9f8f4 | texto | 5,10:1 | 4,50:1 | passa | 2.6 |
 | S12 | Atenção sobre seção alternada | `cor-atencao` #8a5a00 | `cor-fundo-neutro` #f9f8f4 | texto | 5,58:1 | 4,50:1 | passa | 2.6 |
+| S13 | Erro sobre fundo da área de conteúdo | `cor-erro` #a4210f | `cor-fundo-app` #f4f6fa | texto | 6,92:1 | 4,50:1 | passa | 10.6 |
+| S14 | Sucesso sobre fundo da área de conteúdo | `cor-sucesso` #127a3d | `cor-fundo-app` #f4f6fa | texto | 5,01:1 | 4,50:1 | passa | 2.6 |
+| S15 | Atenção sobre fundo da área de conteúdo | `cor-atencao` #8a5a00 | `cor-fundo-app` #f4f6fa | texto | 5,48:1 | 4,50:1 | passa | 2.6 |
 | C01 | Borda de campo, chip e botão secundário contra o Card | `cor-borda-campo` #7a869f | `cor-branco` #ffffff | componente | 3,66:1 | 3,00:1 | passa | 10.2 |
 | C02 | Borda de campo contra o fundo da área de conteúdo | `cor-borda-campo` #7a869f | `cor-fundo-app` #f4f6fa | componente | 3,38:1 | 3,00:1 | passa | 10.2 |
 | C03 | Borda de campo contra a seção alternada | `cor-borda-campo` #7a869f | `cor-fundo-neutro` #f9f8f4 | componente | 3,44:1 | 3,00:1 | passa | 10.2 |

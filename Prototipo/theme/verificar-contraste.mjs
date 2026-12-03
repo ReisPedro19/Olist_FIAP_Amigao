@@ -104,6 +104,9 @@ export const USOS = [
   ["S10", "Erro sobre seção alternada", "cor-erro", "cor-fundo-neutro", T, "10.6"],
   ["S11", "Sucesso sobre seção alternada", "cor-sucesso", "cor-fundo-neutro", T, "2.6"],
   ["S12", "Atenção sobre seção alternada", "cor-atencao", "cor-fundo-neutro", T, "2.6"],
+  ["S13", "Erro sobre fundo da área de conteúdo", "cor-erro", "cor-fundo-app", T, "10.6"],
+  ["S14", "Sucesso sobre fundo da área de conteúdo", "cor-sucesso", "cor-fundo-app", T, "2.6"],
+  ["S15", "Atenção sobre fundo da área de conteúdo", "cor-atencao", "cor-fundo-app", T, "2.6"],
   // Componentes gráficos (3:1)
   ["C01", "Borda de campo, chip e botão secundário contra o Card", "cor-borda-campo", "cor-branco", C, "10.2"],
   ["C02", "Borda de campo contra o fundo da área de conteúdo", "cor-borda-campo", "cor-fundo-app", C, "10.2"],

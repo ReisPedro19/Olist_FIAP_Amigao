@@ -29,7 +29,7 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 1.1
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 21.2, 21.3_
-  - [ ] 1.3 Regras de uso de cor por contexto
+  - [x] 1.3 Regras de uso de cor por contexto
     - Documentar e aplicar no CSS base o uso de marinho, marca, destaque, promocional e Cores_Status, sempre com um segundo elemento além da cor.
     - Arquivos: `Prototipo/theme/base.css`, `Prototipo/theme/uso-de-cor.md`
     - Dono: designer-ux-a11y

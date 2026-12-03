@@ -1,18 +1,15 @@
 /*
  * Estilos do protótipo. Cores, fontes, espaços, raios, sombras e durações vêm só de
- * theme/tokens.css (FE Req 1.3, 21.2). Carregue tokens.css antes deste arquivo.
+ * theme/tokens.css (FE Req 1.3, 21.2). Carregue tokens.css e base.css antes deste arquivo.
  * Os componentes definitivos ficam em Prototipo/components/ (tarefas fe 2.x).
  */
 *{box-sizing:border-box}
-body{margin:0;font-family:var(--fonte-texto);background:var(--cor-fundo-app);color:var(--cor-texto);font-size:var(--texto-corpo);line-height:var(--altura-linha-corpo)}
 .skip{position:absolute;left:-999px}.skip:focus{left:var(--esp-2);top:var(--esp-2);background:var(--cor-branco);color:var(--cor-marinho);padding:var(--esp-2);z-index:9}
 .app{display:flex;min-height:100vh}
 .sidebar{width:240px;background:var(--cor-marinho);color:var(--cor-branco);padding:var(--esp-4) var(--esp-3);display:flex;flex-direction:column;gap:var(--esp-2);flex-shrink:0}
 .brand{font-family:var(--fonte-titulo);font-weight:var(--peso-forte);font-size:1.25rem;padding:var(--esp-1) var(--esp-2) var(--esp-3);line-height:var(--altura-linha-titulo)}.brand span{display:block;font-size:var(--texto-meta);font-weight:var(--peso-normal);color:var(--cor-texto-sobre-escuro)}
 .nav-item{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:var(--alvo-minimo);text-align:left;background:none;border:0;color:var(--cor-texto-sobre-escuro);padding:var(--esp-2) var(--esp-3);border-radius:var(--raio-sm);font:inherit;cursor:pointer;transition:background-color var(--duracao-curta)}
 .nav-item:hover{background:var(--cor-hover-barra);color:var(--cor-branco)}.nav-item.active{background:var(--cor-marca);color:var(--cor-branco)}
-:focus-visible{outline:var(--foco-largura) solid var(--cor-foco);outline-offset:var(--foco-afastamento)}
-.sidebar :focus-visible,.toast :focus-visible{outline-color:var(--cor-foco-sobre-escuro)}
 .count{background:var(--cor-destaque);color:var(--cor-marinho);border-radius:var(--raio-pilula);font-size:var(--texto-meta);font-weight:var(--peso-forte);padding:0 var(--esp-2)}
 .proto-note{margin-top:auto;font-size:var(--texto-meta);color:var(--cor-texto-sobre-escuro)}
 .content{flex:1;min-width:0}
