@@ -174,7 +174,7 @@ Legenda:
     - _Requirements: 48.1, 48.2, 48.4, 48.5, 48.6, 48.7, 48.8, 48.9, 48.11_
 
 - [ ] 4. Sprint 1: Carga_CSV e qualidade dos dados
-  - [ ] 4.1 Validar a presença dos 8 arquivos e das colunas esperadas
+  - [x] 4.1 Validar a presença dos 8 arquivos e das colunas esperadas
     - Interromper a carga e informar o arquivo e as colunas faltantes.
     - Arquivos: `src/olist/dados/carga_csv.py`
     - Dono: engenheiro-dados
