@@ -35,7 +35,7 @@ Requisitos que pesam na escolha:
 | FE 21.3 | Painel e protótipo usam o mesmo `tokens.css` |
 | Design principal, testes | fast-check nas funções puras do Painel e axe nas telas |
 
-Restrições: projeto acadêmico, time pequeno de agentes, ambiente Windows, back-end em Python (ADR-001, proposto). Pelo YAGNI do acordo de trabalho, nada de dependência que nenhum requisito peça.
+Restrições: projeto acadêmico, time pequeno de agentes, ambiente Windows, back-end em Python (ADR-001, aceito). Pelo YAGNI do acordo de trabalho, nada de dependência que nenhum requisito peça.
 
 ## Opções consideradas
 
@@ -138,7 +138,7 @@ flowchart LR
     V --> S[state.js]
     C --> API[api.js]
     API -- "data-api=simulada" --> SIM[api-simulada.js]
-    API -- "data-api=real" --> REAL[api-real.js<br/>fetch + EventSource]
+    API -- "data-api=real" --> REAL[api-real.js<br/>fetch + stream, ver emenda de 2026-12-02]
     C -.-> ICO[icons/sprite.svg]
     C -.-> TOK[theme/tokens.css]
   end
@@ -198,3 +198,7 @@ Decisão do usuário no gate 1.5 (issue #6): "Siga as recomendações". Todas as
 3. Node.js só como ferramenta de desenvolvimento (fast-check, axe, Playwright), sem Node em produção. Versão: LTS atual, a fixar e confirmar pelo `devops` (recomendação adotada).
 4. O Painel final continua em `Prototipo/` (recomendação adotada).
 5. Critério de reabertura aceito: rever o framework só se a medição de desempenho (FE Req 5.3) falhar ou se o estado de tela crescer além do mapa de Cards (recomendação adotada).
+
+## Emenda de 2026-12-02: cliente SSE com `fetch` e stream
+
+Este ADR cita `EventSource` nativo para o SSE (tabela "SSE e `state.js`" e diagrama de `api-real.js`). O ADR-004 já definiu que o `EventSource` do navegador não envia cabeçalhos próprios, e a API exige o cabeçalho de identidade em `demo` e `sandbox`. Por isso o cliente SSE do Painel usa `fetch` com leitura de stream (`ReadableStream`) em `/v1/stream/eventos` e no streaming do chat, com a mesma interpretação dos eventos (`card.atualizado`, `caso.novo`, `chat.delta`, `chat.fim`). A decisão de framework (JS puro modular, sem build) e a de ícones (Lucide em sprite local) não mudam. A tarefa 23.3 da spec principal segue esta emenda. Registrada na revisão do feedback da Fase 2 (item B5).

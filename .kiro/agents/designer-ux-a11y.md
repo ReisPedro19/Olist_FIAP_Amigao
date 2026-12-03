@@ -35,14 +35,14 @@ Leia `.kiro/steering/time-agil.md`. Antes de cada tarefa, leia:
 - **Microcopy e tom de voz**:
   - pt-BR, tratando o leitor por "você", frases de até 20 palavras, sem emojis;
   - sem jargão: "faixa de preço" em vez de p25 e p75;
-  - rótulos de ação em minúsculas, começando por verbo e com até 4 palavras ("aplicar faixa", "ver detalhes");
+  - rótulos de ação em minúsculas, começando por verbo e com até 4 palavras ("aplicar preço sugerido", "ver detalhes");
   - nada de nomes de produto do site da Olist (Lis, ERP, PDV, Envios).
 - **Ícones dos agentes**:
   - Amigão: etiqueta de preço;
   - Reviews + Alertas: balão com alerta;
   - Mercado: gráfico de barras;
   - Reativação: seta circular.
-  - Use uma biblioteca de ícones SVG com licença livre e proponha a escolha ao usuário (decisão em aberto).
+  - Use Lucide em sprite local (ADR-002).
 - **Revisão de acessibilidade WCAG 2.1 AA** de cada tela entregue:
   - axe sem violações críticas ou graves (FE Req 20.7);
   - roteiro de teclado, zoom de 200% e espaçamento de texto (FE Req 20.5);

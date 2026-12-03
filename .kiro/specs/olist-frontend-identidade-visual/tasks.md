@@ -51,7 +51,7 @@ Legenda:
     - Depende de: —
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7_
   - [ ] 1.6 Biblioteca de ícones e identidade dos agentes
-    - Propor uma biblioteca de ícones de traço com licença livre (decisão em aberto), definir o ícone e a cor de acento de cada agente e as regras de ícone decorativo e rotulado.
+    - Usar a biblioteca de ícones decidida no ADR-002 (Lucide, em sprite SVG local), definir o ícone e a cor de acento de cada agente e as regras de ícone decorativo e rotulado.
     - Arquivos: `Prototipo/icons/`, `Prototipo/theme/agentes.css`
     - Dono: designer-ux-a11y
     - Revisão: dev-frontend
@@ -87,7 +87,7 @@ Legenda:
     - Depende de: 1.6, 2.5, 2.12
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 22.4_
   - [ ] 2.5 Selos e chips
-    - Cobrir confiança, severidade, Selo_IA, "Modo simulado", "texto padrão, sem IA", "fallback: <perfil>" e o chip de filtro com `aria-pressed`.
+    - Cobrir confiança, severidade com 3 valores (baixa, media e alta; "leve" não existe mais), Selo_IA, "Modo simulado", "texto padrão, sem IA", "fallback: <perfil>" e o chip de filtro com `aria-pressed`.
     - Arquivos: `Prototipo/components/selo.js`, `Prototipo/components/chip.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
@@ -150,6 +150,7 @@ Legenda:
     - Depende de: 2.11
     - _Requirements: 3.8, 10.8_
   - [ ] 2.14 Teste de propriedade do componente `acoes`: Property F8
+    - Incluir `registrar_pedido_opt_out` entre as ações geradas, sem contar o diálogo de confirmação dele na comparação.
     - Arquivos: `tests/frontend/acoes.property.test.js`
     - Dono: qa-testes
     - Revisão: dev-frontend
@@ -164,7 +165,7 @@ Legenda:
     - Depende de: 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.12
     - _Requirements: 21.4_
   - [ ] 3.2 Tela Início
-    - Montar a saudação, até 4 Blocos_Indicador, as Secoes_Agente com prévia, até 3 Destaques_Agente por severidade, o estado vazio "Nada pendente por aqui" e o fundo alternado. Usar dados simulados até a principal 21.3.
+    - Montar a saudação, até 4 Blocos_Indicador, as Secoes_Agente com prévia, até 3 Destaques_Agente na ordem de níveis recebida da API (caso escalado, severidade alta, mensagem a aprovar, oportunidade nova, sem reordenar no Painel), o estado vazio "Nada pendente por aqui" e o fundo alternado. Usar dados simulados até a principal 21.3.
     - Arquivos: `Prototipo/views/inicio.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y, product-owner
@@ -234,6 +235,27 @@ Legenda:
     - Revisão: dev-backend, dev-frontend
     - Depende de: principal 20.4, 4.3
     - _Requirements: 24.1, 24.2, 24.3_
+  - [ ] 4.9 "Por que esta decisão" (`decisoes`) e aviso de dado sensível no Card (Sprint 3)
+    - Mostrar, junto à trilha, a ação "por que esta decisão" com a lista recebida em `decisoes` (regra, valor, limiar e resultado, só em texto formatado, sem cálculo no Painel) e o aviso "dado sensível: processado só em modelo local ou simulado" quando o Card indicar `dado_sensivel`. Usar dados simulados no `api.js` até a principal 10.2.
+    - Arquivos: `Prototipo/components/decisoes.js`, `Prototipo/components/card.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y, seguranca-lgpd
+    - Depende de: 2.4, 4.2, principal 2.5
+    - _Requirements: 23.6, 23.7_
+  - [ ] 4.10 Ação "registrar pedido de opt-out do cliente" com confirmação (Sprint 4 no Reviews e Sprint 6 na Reativação)
+    - Exibir a ação como botão secundário quando estiver em `acoes_permitidas`, pedir confirmação com a explicação de que a Plataforma deixará de sugerir contato ao cliente e enviar com `id_acao` novo, sem tratar `opt_out` como ação pública.
+    - Arquivos: `Prototipo/components/acoes.js`, `Prototipo/views/reviews.js`, `Prototipo/views/reativacao.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y, seguranca-lgpd
+    - Depende de: 2.8, 2.9, principal 2.5, principal 16.5
+    - _Requirements: 25.8_
+  - [ ] 4.11 Testes de exemplo de `decisoes`, aviso de dado sensível e opt-out (Sprint 6)
+    - Verificar que o Painel exibe exatamente os valores recebidos em `decisoes` sem recalcular, que o aviso aparece só com `dado_sensivel` verdadeiro e que a ação de opt-out pede confirmação e envia um `id_acao` reutilizado em nova tentativa.
+    - Arquivos: `tests/frontend/decisoes.test.js`, `tests/frontend/opt-out.test.js`
+    - Dono: qa-testes
+    - Revisão: dev-frontend
+    - Depende de: 4.9, 4.10
+    - _Requirements: 23.6, 23.7, 25.8_
 
 ## Sprint 7: Acessibilidade, desempenho e consistência
 
@@ -307,9 +329,9 @@ Legenda:
 | 20 Acessibilidade visual complementar | 2.1, 5.1, 5.2, 5.4 |
 | 21 Consistência entre protótipo e Painel | 1.2, 3.1, 3.3, 5.6 |
 | 22 Nomes e identidade dos agentes | 1.6, 2.4, 3.3, 5.5 |
-| 23 Trilha do pipeline | 4.1, 4.2, 4.5, 4.7 |
+| 23 Trilha do pipeline | 4.1, 4.2, 4.5, 4.7, 4.9, 4.11 |
 | 24 Interações entre agentes | 4.3, 4.4, 4.6, 4.8 |
-| 25 Ações e ciclo de vida | 2.9, 2.14, 4.5 |
+| 25 Ações e ciclo de vida | 2.9, 2.14, 4.5, 4.10, 4.11 |
 
 ### Property → tarefa
 
@@ -329,7 +351,8 @@ Legenda:
 | Decisão | Padrão provisório usado no backlog | Tarefas afetadas |
 |---|---|---|
 | D3 Framework de front-end (spec principal) | JS puro com ES modules | todas as tarefas de `Prototipo/` |
-| Biblioteca de ícones | Proposta na 1.6, a aprovar pelo usuário | 1.6, 2.1, 2.4 |
+| Biblioteca de ícones | Decidida no ADR-002: Lucide em sprite SVG local | 1.6, 2.1, 2.4 |
+| Campos aditivos `decisoes` e `dado_sensivel` do Card, e nome da ação `registrar_pedido_opt_out` | Simulados no `api.js` até a principal 2.5 fixar o contrato | 4.9, 4.10, 4.11 |
 | F-D7 Tokens oficiais, fonte Soleil e logotipo | Tokens extraídos do olist.com, Plus Jakarta Sans e nome em texto | 1.2, 1.4, 2.2 |
-| F-D1 a F-D6 | Ver a spec principal | 4.3, 4.5, 4.6 |
+| F-D1 a F-D6 | Ver a spec principal. F-D4 agora distingue `risco_logistico_alto` (90 dias) de `atendimento_recentemente_aberto` (30 dias, provisório) | 4.3, 4.5, 4.6 |
 | Hospedagem (FE Req 19) | Medição local em perfil 4G simulado | 5.3 |
