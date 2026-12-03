@@ -181,7 +181,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 3.1
     - _Requirements: 27.1, 27.2, 24.1_
-  - [ ] 4.2 Ler os arquivos em blocos e converter os tipos
+  - [x] 4.2 Ler os arquivos em blocos e converter os tipos
     - Datas viram TIMESTAMP, valores viram DECIMAL(12,2), vazio vira NULL e falha de conversão vai ao relatório. Manter a grafia `lenght` e ler o geolocation em blocos.
     - Arquivos: `src/olist/dados/carga_csv.py`, `src/olist/dados/tipos.py`
     - Dono: engenheiro-dados
