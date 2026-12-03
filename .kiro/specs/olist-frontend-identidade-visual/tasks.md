@@ -15,7 +15,7 @@ Legenda:
 ## Sprint 1: Tema_Olist, componentes base e protótipo
 
 - [ ] 1. Sprint 1: Tema_Olist
-  - [ ] 1.1 Auditoria de contraste e definição das Cores_Status
+  - [x] 1.1 Auditoria de contraste e definição das Cores_Status
     - Calcular a razão de contraste de cada combinação de cor usada e ajustar os tokens que não passam. Registrar a tabela de contraste no catálogo.
     - Arquivos: `Prototipo/theme/contraste.md`
     - Dono: designer-ux-a11y
