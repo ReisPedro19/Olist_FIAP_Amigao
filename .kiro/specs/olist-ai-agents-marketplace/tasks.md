@@ -194,7 +194,7 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: 4.2
     - _Requirements: 27.6, 27.8, 6.9_
-  - [ ] 4.4 Categoria_Canonica, tabela de sinonímia e tradução opcional
+  - [x] 4.4 Categoria_Canonica, tabela de sinonímia e tradução opcional
     - Arquivos: `src/olist/dados/categoria_canonica.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner

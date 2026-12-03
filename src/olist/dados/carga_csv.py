@@ -25,6 +25,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
 
+from olist.dados.categoria_canonica import (
+    ConstrutorCategorias,
+    ErroTraducao,
+    TabelaCategorias,
+    formatar_categorias,
+    ler_traducao,
+    localizar_traducao,
+)
 from olist.dados.qualidade import ResultadoQualidade, VerificadorQualidade, formatar_qualidade
 from olist.dados.tipos import COLUNAS_TIPADAS, ErroConversao, Tipo, Valor, converter
 
@@ -147,6 +155,8 @@ class RelatorioQualidade:
     falhas: list[FalhaConversao] = field(default_factory=list)
     #: órfãos, pedidos inconsistentes e datas nulas (Req 27.6, 27.8, 6.9)
     qualidade: ResultadoQualidade | None = None
+    #: sinonímia da Categoria_Canonica e produtos sem categoria (Req 27.10, 27.11)
+    categorias: TabelaCategorias | None = None
 
     def resumo(self, tabela: str) -> ResumoTabela:
         if tabela not in self.tabelas:
@@ -212,20 +222,31 @@ def ler_blocos(
             yield bloco
 
 
-def carregar(origem: Path, tamanho_bloco: int = TAMANHO_BLOCO_PADRAO) -> RelatorioQualidade:
+def carregar(
+    origem: Path,
+    tamanho_bloco: int = TAMANHO_BLOCO_PADRAO,
+    arquivo_traducao: Path | None = None,
+) -> RelatorioQualidade:
     """Valida e lê os 8 arquivos de ``origem`` em blocos, convertendo os tipos.
 
     Levanta ``ErroValidacaoCarga`` antes de ler qualquer linha se faltar arquivo ou coluna.
+    O arquivo de tradução das categorias é opcional (Req 27.11): vale ``arquivo_traducao`` ou,
+    se omitido, o ``product_category_name_translation.csv`` de ``origem``, quando existir.
     Devolve o relatório com as contagens. Os blocos são descartados aqui; a gravação no
     banco é da tarefa 4.6.
     """
     caminhos = validar_arquivos(origem)
     relatorio = RelatorioQualidade()
     verificador = VerificadorQualidade()
+    construtor = ConstrutorCategorias()
     for tabela, caminho in caminhos.items():
         for bloco in ler_blocos(caminho, tabela, relatorio, tamanho_bloco):
             verificador.observar(tabela, bloco)
+            if tabela == "products":
+                construtor.observar(bloco)
     relatorio.qualidade = verificador.resultado()
+    traducao = ler_traducao(arquivo_traducao or localizar_traducao(origem))
+    relatorio.categorias = construtor.resultado(traducao)
     return relatorio
 
 
@@ -243,6 +264,8 @@ def formatar_relatorio(relatorio: RelatorioQualidade) -> str:
         linhas.append(f"Falhas de conversão (valores gravados como NULL): {len(relatorio.falhas)}")
     if relatorio.qualidade is not None:
         linhas.extend(formatar_qualidade(relatorio.qualidade))
+    if relatorio.categorias is not None:
+        linhas.extend(formatar_categorias(relatorio.categorias))
     return "\n".join(linhas)
 
 
@@ -253,13 +276,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--origem", type=Path, default=Path("Database_Olist"))
     parser.add_argument("--bloco", type=int, default=TAMANHO_BLOCO_PADRAO, help="linhas por bloco")
+    parser.add_argument(
+        "--traducao",
+        type=Path,
+        default=None,
+        help="CSV de tradução das categorias (padrão: o da pasta de origem, se existir)",
+    )
     args = parser.parse_args(argv)
     for fluxo in (sys.stdout, sys.stderr):
         if isinstance(fluxo, io.TextIOWrapper):  # saída em UTF-8 também no PowerShell
             fluxo.reconfigure(encoding="utf-8")
     try:
-        relatorio = carregar(args.origem, args.bloco)
-    except ErroValidacaoCarga as e:
+        relatorio = carregar(args.origem, args.bloco, args.traducao)
+    except (ErroValidacaoCarga, ErroTraducao) as e:
         print(e, file=sys.stderr)
         return 1
     print(formatar_relatorio(relatorio))
