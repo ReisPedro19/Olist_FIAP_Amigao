@@ -206,7 +206,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 4.2
     - _Requirements: 27.9, 10.7, 26.9_
-  - [ ] 4.6 Gravação idempotente e Relatorio_Qualidade
+  - [x] 4.6 Gravação idempotente e Relatorio_Qualidade
     - Arquivos: `src/olist/dados/carga_csv.py`, `src/olist/dados/qualidade.py`
     - Dono: engenheiro-dados
     - Revisão: qa-testes

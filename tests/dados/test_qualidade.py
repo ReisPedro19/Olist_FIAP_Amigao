@@ -218,3 +218,52 @@ def test_texto_do_relatorio_traz_orfaos_e_inconsistentes(tmp_path: Path) -> None
     assert "orders.customer_id -> customers.customer_id: 1 (ex.: cX)" in texto
     assert "Pedidos inconsistentes (entrega antes da compra): 1" in texto
     assert "Pedidos fora do cálculo de risco por data nula: 0" in texto
+
+
+# --- duplicidades de chave (Req 27.7) -----------------------------------------------------
+
+
+def test_duplicidades_contam_as_repeticoes_por_arquivo() -> None:
+    v = VerificadorQualidade()
+    v.observar("customers", [_linha("customers", customer_id="c1")] * 3)  # 2 repetições
+    v.observar("orders", [_pedido("o1"), _pedido("o2")])
+    v.observar(
+        "order_items",
+        [
+            _linha("order_items", order_id="o1", order_item_id=1),
+            _linha("order_items", order_id="o1", order_item_id=2),  # item diferente: ok
+            _linha("order_items", order_id="o1", order_item_id=1),  # repetido
+        ],
+    )
+    v.observar(
+        "order_reviews",
+        [
+            _linha("order_reviews", review_id="r1", order_id="o1"),
+            _linha("order_reviews", review_id="r1", order_id="o2"),  # mesmo review_id, outro pedido
+        ],
+    )
+    d = v.resultado().duplicidades
+    assert d["customers"] == 2
+    assert d["orders"] == 0
+    assert d["order_items"] == 1
+    assert d["order_reviews"] == 0
+    assert d["products"] == 0  # tabela sem linhas observadas
+
+
+def test_duplicidade_atravessa_blocos() -> None:
+    v = VerificadorQualidade()
+    v.observar("sellers", [_linha("sellers", seller_id="s1")])
+    v.observar("sellers", [_linha("sellers", seller_id="s1"), _linha("sellers", seller_id="s2")])
+    assert v.resultado().duplicidades["sellers"] == 1
+
+
+def test_chave_com_nulo_nao_conta_como_repeticao() -> None:
+    v = VerificadorQualidade()
+    v.observar("customers", [_linha("customers", customer_id=None)] * 2)
+    assert v.resultado().duplicidades["customers"] == 0
+
+
+def test_geolocation_nao_tem_chave() -> None:
+    v = VerificadorQualidade()
+    v.observar("geolocation", [_linha("geolocation", geolocation_zip_code_prefix="01001")] * 2)
+    assert v.resultado().duplicidades["geolocation"] is None

@@ -1,11 +1,13 @@
 """Qualidade dos dados da Carga_CSV (Req 27.6, 27.8, 6.9).
 
-Três verificações, todas puras e sem relógio:
+Quatro verificações, todas puras e sem relógio:
 
 - integridade referencial (Req 27.6): conta as linhas órfãs de cada relação entre
   orders, customers, order_items, products, sellers, order_payments e order_reviews;
 - pedidos inconsistentes (Req 27.8): ``order_delivered_customer_date`` anterior a
   ``order_purchase_timestamp``. O pedido é marcado e fica fora dos cálculos de prazo;
+- duplicidades de chave por arquivo (Req 27.7): linhas cuja chave já apareceu antes no mesmo
+  arquivo. A linha duplicada continua na tabela; só é contada no Relatorio_Qualidade;
 - datas nulas (Req 6.9): pedido sem ``order_delivered_customer_date`` ou sem
   ``order_estimated_delivery_date`` fica fora do cálculo de ``prob_atraso`` e é contabilizado.
 
@@ -18,7 +20,7 @@ quando todos os pais já foram vistos. Este módulo não importa ``carga_csv``; 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Final
@@ -56,6 +58,21 @@ RELACOES: Final[tuple[Relacao, ...]] = (
 )
 
 
+#: tabela -> colunas da chave (Req 27.7). O geolocation não tem chave: o arquivo repete o
+#: mesmo CEP de propósito (um ponto por coordenada), então não há duplicidade a medir.
+#: Em order_reviews a chave é (review_id, order_id), porque o review_id se repete entre pedidos.
+CHAVES: Final[Mapping[str, tuple[str, ...]]] = {
+    "customers": ("customer_id",),
+    "geolocation": (),
+    "order_items": ("order_id", "order_item_id"),
+    "order_payments": ("order_id", "payment_sequential"),
+    "order_reviews": ("review_id", "order_id"),
+    "orders": ("order_id",),
+    "products": ("product_id",),
+    "sellers": ("seller_id",),
+}
+
+
 def pedido_inconsistente(compra: datetime | None, entrega: datetime | None) -> bool:
     """Entrega anterior à compra (Req 27.8). Com data nula, não há como afirmar: False."""
     return compra is not None and entrega is not None and entrega < compra
@@ -85,6 +102,8 @@ class ResultadoQualidade:
     pedidos_sem_entrega: int  # order_delivered_customer_date nula (Req 6.9)
     pedidos_sem_estimativa: int  # order_estimated_delivery_date nula (Req 6.9)
     pedidos_excluidos_do_risco: int  # um ou outro, sem contar duas vezes (Req 6.9)
+    #: tabela -> linhas com chave repetida (Req 27.7). ``None`` quando a tabela não tem chave.
+    duplicidades: Mapping[str, int | None] = field(default_factory=dict)
 
     @property
     def total_orfaos(self) -> int:
@@ -105,6 +124,8 @@ class VerificadorQualidade:
     _sem_entrega: int = field(default=0, init=False)
     _sem_estimativa: int = field(default=0, init=False)
     _excluidos: int = field(default=0, init=False)
+    _chaves_vistas: dict[str, set[tuple[Valor, ...]]] = field(default_factory=dict, init=False)
+    _duplicadas: dict[str, int] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
         for r in RELACOES:
@@ -121,8 +142,24 @@ class VerificadorQualidade:
             if r.filha == tabela:
                 i = _indice(tabela, r.coluna_filha)
                 contagem.update(str(linha[i]) for linha in bloco if linha[i] is not None)
+        if CHAVES.get(tabela):
+            self._observar_chaves(tabela, bloco)
         if tabela == "orders":
             self._observar_pedidos(bloco)
+
+    def _observar_chaves(self, tabela: str, bloco: Sequence[Linha]) -> None:
+        indices = [_indice(tabela, c) for c in CHAVES[tabela]]
+        vistas = self._chaves_vistas.setdefault(tabela, set())
+        duplicadas = self._duplicadas.get(tabela, 0)
+        for linha in bloco:
+            chave = tuple(linha[i] for i in indices)
+            if None in chave:  # chave incompleta não conta como repetição
+                continue
+            if chave in vistas:
+                duplicadas += 1
+            else:
+                vistas.add(chave)
+        self._duplicadas[tabela] = duplicadas
 
     def _observar_pedidos(self, bloco: Sequence[Linha]) -> None:
         i_id = _indice("orders", "order_id")
@@ -160,12 +197,18 @@ class VerificadorQualidade:
             pedidos_sem_entrega=self._sem_entrega,
             pedidos_sem_estimativa=self._sem_estimativa,
             pedidos_excluidos_do_risco=self._excluidos,
+            duplicidades={
+                t: (self._duplicadas.get(t, 0) if chave else None) for t, chave in CHAVES.items()
+            },
         )
 
 
 def formatar_qualidade(resultado: ResultadoQualidade) -> list[str]:
     """Linhas em pt-BR para o texto do Relatorio_Qualidade."""
-    linhas = ["Integridade referencial (linhas órfãs):"]
+    linhas = ["Duplicidades de chave (linhas com chave repetida):"]
+    for tabela, n in resultado.duplicidades.items():
+        linhas.append(f"  {tabela}: {'sem chave' if n is None else n}")
+    linhas.append("Integridade referencial (linhas órfãs):")
     for o in resultado.orfaos:
         exemplo = f" (ex.: {', '.join(o.exemplos[:3])})" if o.exemplos else ""
         linhas.append(f"  {o.relacao.nome}: {o.linhas}{exemplo}")

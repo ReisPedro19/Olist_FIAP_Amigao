@@ -1,4 +1,4 @@
-"""Carga_CSV: validação, leitura em blocos e conversão de tipos (Req 27.1 a 27.5, 24.1, 24.8).
+"""Carga_CSV: validação, leitura, conversão e gravação (Req 27.1 a 27.7, 27.12, 24.1, 24.8).
 
 Validação (Req 27.2): a carga só começa se os oito arquivos existem e têm todas as colunas
 esperadas. Se algo faltar, ``validar_arquivos`` levanta ``ErroValidacaoCarga`` com todos os
@@ -8,7 +8,14 @@ Leitura (Req 24.8, 27.3 a 27.5): ``ler_blocos`` lê o CSV em blocos de linhas, s
 arquivo inteiro (o geolocation tem cerca de 58 MB), converte os tipos com ``olist.dados.tipos``
 e anota no ``RelatorioQualidade`` as linhas lidas, aceitas e rejeitadas, os nulos por campo e
 cada falha de conversão. Falha de conversão grava NULL e a linha continua aceita. Linha com
-número de campos diferente do cabeçalho é rejeitada. A gravação no banco é da tarefa 4.6.
+número de campos diferente do cabeçalho é rejeitada.
+
+Gravação (Req 27.1, 27.12): com ``banco`` informado, ``carregar`` grava no DuckDB, em uma única
+transação, as 8 tabelas originais (nomes de coluna originais), a ``categoria_canonica`` e as
+tabelas do Relatorio_Qualidade. Cada tabela é descartada e recriada, e as linhas entram na
+ordem do arquivo. Rodar de novo sobre os mesmos arquivos deixa o mesmo conteúdo, e uma falha no
+meio da carga desfaz tudo e mantém o banco anterior. O conteúdo não guarda hora de execução.
+``impressao_digital`` resume o conteúdo gravado e serve para comparar duas cargas.
 
 Os nomes de coluna são os originais do Dataset_Olist, inclusive a grafia
 ``lenght`` de ``product_name_lenght`` e ``product_description_lenght`` (Req 3.13).
@@ -18,13 +25,18 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import io
+import json
 import sys
 from collections.abc import Iterator, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Final
+
+import duckdb
 
 from olist.dados.categoria_canonica import (
     ConstrutorCategorias,
@@ -157,7 +169,12 @@ class ResumoTabela:
 
 @dataclass
 class RelatorioQualidade:
-    """Estrutura parcial do Relatorio_Qualidade. As tarefas 4.4 a 4.6 acrescentam o resto."""
+    """Relatorio_Qualidade da carga (Req 27.5 a 27.10).
+
+    Reúne as contagens por tabela, as falhas de conversão, a integridade (órfãos,
+    duplicidades, pedidos inconsistentes e datas nulas), a Categoria_Canonica e a
+    Data_Referencia.
+    """
 
     tabelas: dict[str, ResumoTabela] = field(default_factory=dict)
     falhas: list[FalhaConversao] = field(default_factory=list)
@@ -232,11 +249,175 @@ def ler_blocos(
             yield bloco
 
 
+# ---------------------------------------------------------------------------
+# Gravação no DuckDB (tarefa 4.6)
+# ---------------------------------------------------------------------------
+
+#: tabelas do Relatorio_Qualidade e da Categoria_Canonica, com o DDL (design, "Data Models").
+#: ``nulos_por_campo`` e ``exemplos`` são texto JSON com chaves ordenadas.
+DDL_DERIVADAS: Final[Mapping[str, str]] = {
+    "categoria_canonica": (
+        "categoria_canonica VARCHAR, product_category_name VARCHAR, "
+        "traducao_en VARCHAR, origem VARCHAR"
+    ),
+    "qualidade_relatorio": (
+        "arquivo VARCHAR, linhas_lidas BIGINT, aceitas BIGINT, rejeitadas BIGINT, "
+        "nulos_por_campo VARCHAR, duplicidades BIGINT, orfaos BIGINT, inconsistentes BIGINT"
+    ),
+    "qualidade_falha_conversao": (
+        "arquivo VARCHAR, linha_arquivo BIGINT, coluna VARCHAR, valor VARCHAR, tipo VARCHAR"
+    ),
+    "qualidade_orfao": (
+        "relacao VARCHAR, tabela_filha VARCHAR, coluna_filha VARCHAR, tabela_pai VARCHAR, "
+        "coluna_pai VARCHAR, linhas BIGINT, valores_distintos BIGINT, exemplos VARCHAR"
+    ),
+    "qualidade_pedido_inconsistente": "order_id VARCHAR",
+    "qualidade_carga": (
+        "data_referencia DATE, origem_data_referencia VARCHAR, "
+        "produtos_categoria_nula BIGINT, pedidos_sem_entrega BIGINT, "
+        "pedidos_sem_estimativa BIGINT, pedidos_excluidos_do_risco BIGINT, "
+        "traducao_fornecida BOOLEAN"
+    ),
+}
+
+#: todas as tabelas que a carga recria, em ordem fixa.
+TABELAS_GRAVADAS: Final[tuple[str, ...]] = (*ARQUIVOS, *DDL_DERIVADAS)
+
+
+def _ddl_original(tabela: str) -> str:
+    colunas = ", ".join(f'"{nome}" {tipo.sql}' for nome, tipo in COLUNAS_TIPADAS[tabela])
+    return colunas
+
+
+def _recriar(con: duckdb.DuckDBPyConnection, tabela: str, colunas: str) -> None:
+    """Descarta e recria a tabela. Os nomes vêm das constantes deste módulo, nunca da entrada."""
+    con.execute(f'DROP TABLE IF EXISTS "{tabela}"')
+    con.execute(f'CREATE TABLE "{tabela}" ({colunas})')
+
+
+def _inserir(
+    con: duckdb.DuckDBPyConnection, tabela: str, linhas: Sequence[tuple[object, ...]]
+) -> None:
+    if linhas:
+        appender = con.appender(tabela)
+        appender.append_rows(list(linhas))
+        appender.flush()
+
+
+def _json(valor: object) -> str:
+    return json.dumps(valor, sort_keys=True, ensure_ascii=False)
+
+
+def _gravar_relatorio(con: duckdb.DuckDBPyConnection, relatorio: RelatorioQualidade) -> None:
+    """Grava a categoria_canonica e o Relatorio_Qualidade (Req 27.7, 27.10)."""
+    q, cat = relatorio.qualidade, relatorio.categorias
+    if q is None or cat is None:
+        raise ValueError("relatório incompleto: faltam a qualidade ou as categorias")
+    for tabela, colunas in DDL_DERIVADAS.items():
+        _recriar(con, tabela, colunas)
+    _inserir(
+        con,
+        "categoria_canonica",
+        [
+            (e.categoria_canonica, e.product_category_name, e.traducao_en, e.origem)
+            for e in cat.entradas
+        ],
+    )
+    orfaos_por_tabela: dict[str, int] = {}
+    for o in q.orfaos:
+        orfaos_por_tabela[o.relacao.filha] = orfaos_por_tabela.get(o.relacao.filha, 0) + o.linhas
+    _inserir(
+        con,
+        "qualidade_relatorio",
+        [
+            (
+                ARQUIVOS[tabela],
+                r.linhas_lidas,
+                r.linhas_aceitas,
+                r.linhas_rejeitadas,
+                _json(r.nulos_por_coluna),
+                q.duplicidades.get(tabela),
+                orfaos_por_tabela.get(tabela, 0),
+                len(q.pedidos_inconsistentes) if tabela == "orders" else 0,
+            )
+            for tabela, r in relatorio.tabelas.items()
+        ],
+    )
+    _inserir(
+        con,
+        "qualidade_falha_conversao",
+        [
+            (ARQUIVOS[f.tabela], f.linha_arquivo, f.coluna, f.valor, f.tipo.sql)
+            for f in relatorio.falhas
+        ],
+    )
+    _inserir(
+        con,
+        "qualidade_orfao",
+        [
+            (
+                o.relacao.nome,
+                o.relacao.filha,
+                o.relacao.coluna_filha,
+                o.relacao.pai,
+                o.relacao.coluna_pai,
+                o.linhas,
+                o.valores_distintos,
+                _json(list(o.exemplos)),
+            )
+            for o in q.orfaos
+        ],
+    )
+    _inserir(con, "qualidade_pedido_inconsistente", [(i,) for i in q.pedidos_inconsistentes])
+    dr = relatorio.data_referencia
+    _inserir(
+        con,
+        "qualidade_carga",
+        [
+            (
+                None if dr is None else dr.valor,
+                None if dr is None else dr.origem,
+                cat.produtos_categoria_nula,
+                q.pedidos_sem_entrega,
+                q.pedidos_sem_estimativa,
+                q.pedidos_excluidos_do_risco,
+                cat.traducao_fornecida,
+            )
+        ],
+    )
+
+
+def impressao_digital(con: duckdb.DuckDBPyConnection) -> str:
+    """Resumo SHA-256 do conteúdo das tabelas gravadas (contagem e soma de hashes das linhas).
+
+    Não depende da ordem física das linhas. Duas cargas dos mesmos arquivos geram a mesma
+    impressão digital (Req 27.12).
+    """
+    resumo = hashlib.sha256()
+    for tabela in TABELAS_GRAVADAS:
+        linha = con.execute(
+            f'SELECT count(*), coalesce(sum(hash(t)::HUGEINT), 0) FROM "{tabela}" AS t'
+        ).fetchone()
+        assert linha is not None
+        resumo.update(f"{tabela}|{linha[0]}|{linha[1]}\n".encode())
+    return resumo.hexdigest()
+
+
+def impressao_digital_arquivo(banco: Path) -> str:
+    """``impressao_digital`` de um arquivo DuckDB, aberto só para leitura."""
+    con = duckdb.connect(str(banco), read_only=True)
+    try:
+        return impressao_digital(con)
+    finally:
+        con.close()
+
+
 def carregar(
     origem: Path,
     tamanho_bloco: int = TAMANHO_BLOCO_PADRAO,
     arquivo_traducao: Path | None = None,
     data_referencia: date | str | None = None,
+    banco: Path | None = None,
 ) -> RelatorioQualidade:
     """Valida e lê os 8 arquivos de ``origem`` em blocos, convertendo os tipos.
 
@@ -245,25 +426,62 @@ def carregar(
     se omitido, o ``product_category_name_translation.csv`` de ``origem``, quando existir.
     ``data_referencia`` é o parâmetro de configuração (Req 27.9). Sem ele, vale a data máxima
     de ``order_purchase_timestamp``. Um parâmetro inválido interrompe a carga antes da leitura.
-    Devolve o relatório com as contagens. Os blocos são descartados aqui; a gravação no
-    banco é da tarefa 4.6.
+    Com ``banco``, grava o resultado no DuckDB de forma idempotente e atômica (Req 27.12).
+    Devolve o Relatorio_Qualidade.
     """
     if isinstance(data_referencia, str):
         data_referencia = parse_data_referencia(data_referencia)
     caminhos = validar_arquivos(origem)
+    traducao = ler_traducao(arquivo_traducao or localizar_traducao(origem))
+    con: duckdb.DuckDBPyConnection | None = None
+    if banco is not None:
+        banco.parent.mkdir(parents=True, exist_ok=True)
+        con = duckdb.connect(str(banco))
+    try:
+        if con is not None:
+            con.execute("BEGIN TRANSACTION")
+        relatorio = _ler_e_gravar(caminhos, tamanho_bloco, traducao, data_referencia, con)
+        if con is not None:
+            _gravar_relatorio(con, relatorio)
+            con.execute("COMMIT")
+    except BaseException:
+        if con is not None:
+            with suppress(duckdb.Error):
+                con.execute("ROLLBACK")
+        raise
+    finally:
+        if con is not None:
+            con.close()
+    return relatorio
+
+
+def _ler_e_gravar(
+    caminhos: Mapping[str, Path],
+    tamanho_bloco: int,
+    traducao: Mapping[str, str],
+    data_referencia: date | None,
+    con: duckdb.DuckDBPyConnection | None,
+) -> RelatorioQualidade:
     relatorio = RelatorioQualidade()
     maxima = MaximaCompra()
     verificador = VerificadorQualidade()
     construtor = ConstrutorCategorias()
     for tabela, caminho in caminhos.items():
+        appender = None
+        if con is not None:
+            _recriar(con, tabela, _ddl_original(tabela))
+            appender = con.appender(tabela)
         for bloco in ler_blocos(caminho, tabela, relatorio, tamanho_bloco):
             verificador.observar(tabela, bloco)
             if tabela == "products":
                 construtor.observar(bloco)
             elif tabela == "orders":
                 maxima.observar(bloco)
+            if appender is not None:
+                appender.append_rows(bloco)
+        if appender is not None:
+            appender.flush()
     relatorio.qualidade = verificador.resultado()
-    traducao = ler_traducao(arquivo_traducao or localizar_traducao(origem))
     relatorio.categorias = construtor.resultado(traducao)
     relatorio.data_referencia = resolver_data_referencia(data_referencia, maxima.valor)
     return relatorio
@@ -287,6 +505,14 @@ def formatar_relatorio(relatorio: RelatorioQualidade) -> str:
     else:
         regra = "parâmetro" if dr.origem == "parametro" else "máximo de order_purchase_timestamp"
         linhas.append(f"Data_Referencia: {dr} ({regra})")
+    nulos = [
+        f"  {r.tabela}.{coluna}: {n}"
+        for r in relatorio.tabelas.values()
+        for coluna, n in r.nulos_por_coluna.items()
+        if n
+    ]
+    linhas.append("Nulos por campo (só colunas com ao menos um nulo):")
+    linhas.extend(nulos or ["  nenhum"])
     if relatorio.qualidade is not None:
         linhas.extend(formatar_qualidade(relatorio.qualidade))
     if relatorio.categorias is not None:
@@ -297,7 +523,10 @@ def formatar_relatorio(relatorio: RelatorioQualidade) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m olist.dados.carga_csv",
-        description="Valida e lê os 8 CSVs do Dataset_Olist e mostra as contagens por tabela.",
+        description=(
+            "Valida e lê os 8 CSVs do Dataset_Olist, mostra o Relatorio_Qualidade e, com "
+            "--banco, grava no DuckDB."
+        ),
     )
     parser.add_argument("--origem", type=Path, default=Path("Database_Olist"))
     parser.add_argument("--bloco", type=int, default=TAMANHO_BLOCO_PADRAO, help="linhas por bloco")
@@ -313,16 +542,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         metavar="AAAA-MM-DD",
         help="Data_Referencia (padrão: máximo de order_purchase_timestamp)",
     )
+    parser.add_argument(
+        "--banco",
+        type=Path,
+        default=None,
+        help="arquivo DuckDB onde gravar (padrão: só lê e mostra o relatório)",
+    )
     args = parser.parse_args(argv)
     for fluxo in (sys.stdout, sys.stderr):
         if isinstance(fluxo, io.TextIOWrapper):  # saída em UTF-8 também no PowerShell
             fluxo.reconfigure(encoding="utf-8")
     try:
-        relatorio = carregar(args.origem, args.bloco, args.traducao, args.data_referencia)
+        relatorio = carregar(
+            args.origem, args.bloco, args.traducao, args.data_referencia, args.banco
+        )
     except (ErroValidacaoCarga, ErroTraducao, ErroDataReferencia) as e:
         print(e, file=sys.stderr)
         return 1
     print(formatar_relatorio(relatorio))
+    if args.banco is not None:
+        print(f"Banco gravado: {args.banco}")
+        print(f"Impressão digital do conteúdo: {impressao_digital_arquivo(args.banco)}")
     return 0
 
 
