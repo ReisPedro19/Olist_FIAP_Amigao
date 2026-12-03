@@ -22,7 +22,7 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: principal 1.5
     - _Requirements: 2.6, 2.8, 2.9_
-  - [ ] 1.2 Arquivo único `theme/tokens.css`
+  - [x] 1.2 Arquivo único `theme/tokens.css`
     - Definir cores, tipografia, espaçamento, raios, sombras e durações, com `prefers-reduced-motion` e a nota de que os tokens dependem de confirmação da Olist (F-D7). Substituir os tokens antigos de `Prototipo/styles.css`.
     - Arquivos: `Prototipo/theme/tokens.css`, `Prototipo/styles.css`
     - Dono: designer-ux-a11y

@@ -1,0 +1,118 @@
+/*
+ * Tokens_Design do Tema_Olist. Arquivo único, reutilizado pelo protótipo e pelo Painel
+ * (FE Req 1.1, 1.3, 21.3). Nenhum componente usa cor, fonte, espaço, raio, sombra ou
+ * duração literal: todos referenciam as propriedades abaixo.
+ *
+ * PREMISSA (F-D7): os valores de marca (marinho, marca, marca escura, destaque,
+ * promocional, fundo neutro, texto secundário e borda) foram extraídos do HTML público de
+ * olist.com em 13/11/2026. A Olist ainda não confirmou os tokens oficiais. Os tokens
+ * marcados "derivado" não são cores da Olist: foram criados na auditoria de contraste
+ * (theme/contraste.md, FE Req 2.9) para que uma combinação passe no mínimo da WCAG.
+ *
+ * Ao mudar uma cor, rode: node Prototipo/theme/verificar-contraste.mjs
+ * O script confere este arquivo contra a lista de combinações de uso.
+ *
+ * Os Pontos_Quebra (360, 768, 1024 e 1440 px) não cabem em propriedades customizadas,
+ * porque @media não aceita var(). Eles ficam documentados em theme/layout.css (fe 2.3).
+ */
+
+:root {
+  /* ---- Cor: marca (extraída de olist.com, F-D7) ---- */
+  --cor-marinho: #001647;
+  --cor-marca: #0a4ee4;
+  --cor-marca-escura: #0c29d0;
+  --cor-destaque: #8dd7d7;
+  --cor-promocional: #f0a028;
+  --cor-fundo-neutro: #f9f8f4;
+  --cor-texto-secundario: #4d5c7e;
+  --cor-borda: #e5e8ed;
+  --cor-branco: #ffffff;
+
+  /* ---- Cor: superfícies e texto (design, seção "Design visual") ---- */
+  --cor-fundo-app: #f4f6fa;
+  --cor-texto: #001647;
+
+  /* ---- Cores_Status: cada estado tem texto/ícone e fundo (auditadas em contraste.md) ---- */
+  --cor-sucesso: #127a3d;
+  --cor-sucesso-fundo: #e3f5ea;
+  --cor-atencao: #8a5a00;
+  --cor-atencao-fundo: #fff3d6;
+  --cor-erro: #a4210f;
+  --cor-erro-fundo: #fde8e4;
+  --cor-info: #0a4ee4;
+  --cor-info-fundo: #e8eefc;
+
+  /* Selo_IA: fora das Cores_Status, para a IA nunca parecer um estado */
+  --cor-ia: #5b2aa8;
+  --cor-ia-fundo: #efe6ff;
+
+  /* ---- Cor: derivados da auditoria de contraste (não oficiais da Olist) ---- */
+  --cor-borda-campo: #7a869f; /* campos, chips e botão secundário: 3,66:1 sobre branco */
+  --cor-texto-sobre-escuro: #d5def5; /* item inativo da barra lateral */
+  --cor-hover-barra: #52659d; /* hover de item na barra lateral: 3,07:1 contra o marinho */
+  --cor-destaque-escura: #0f766e; /* acento de Mercado sobre fundo claro */
+  --cor-erro-escura: #84190a; /* hover e pressionado do botão destrutivo */
+  --cor-desabilitado-texto: #5f6c89;
+  --cor-desabilitado-fundo: #e5e8ed;
+  --cor-marca-clara: #7fa4ff; /* acento do Amigão sobre marinho */
+  --cor-atencao-clara: #f2c36b; /* acento de Reviews + Alertas sobre marinho */
+
+  /* ---- Cor: foco (FE Req 7.8) ---- */
+  --cor-foco: var(--cor-marca);
+  --cor-foco-sobre-escuro: var(--cor-destaque);
+  --foco-largura: 3px;
+  --foco-afastamento: 2px;
+
+  /* ---- Tipografia (FE Req 3). Soleil só entra na frente da pilha com licença da Olist. ---- */
+  --fonte-titulo: "Plus Jakarta Sans", "Poppins", Roboto, system-ui, sans-serif;
+  --fonte-texto: "Plus Jakarta Sans", "Poppins", Roboto, system-ui, sans-serif;
+  /* Tamanhos em rem: 1 rem = 16 px no padrão do navegador, e acompanham a preferência do usuário. */
+  --texto-corpo: 1rem; /* 16 px */
+  --texto-apoio: 0.875rem; /* 14 px */
+  --texto-meta: 0.75rem; /* 12 px, mínimo permitido */
+  --titulo-pagina: clamp(1.75rem, 1.2rem + 2vw, 2.5rem); /* 28 a 40 px */
+  --titulo-secao: clamp(1.25rem, 1.1rem + 0.7vw, 1.5rem); /* 20 a 24 px */
+  --titulo-card: 1.125rem; /* 18 px */
+  --texto-indicador: clamp(2rem, 1.5rem + 2vw, 2.5rem); /* 32 a 40 px (FE Req 6.3) */
+  --altura-linha-corpo: 1.5;
+  --altura-linha-titulo: 1.2;
+  --peso-normal: 400;
+  --peso-forte: 700;
+  --numeros-tabulares: tabular-nums;
+
+  /* ---- Espaço, em múltiplos de 4 px (FE Req 1.5) ---- */
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-6: 24px;
+  --esp-8: 32px;
+  --esp-12: 48px;
+  --esp-16: 64px;
+
+  /* ---- Raios (FE Req 1.6) ---- */
+  --raio-xs: 4px; /* indicadores pequenos */
+  --raio-sm: 8px; /* campos e controles */
+  --raio-md: 16px; /* Cards */
+  --raio-lg: 20px; /* painéis e modais */
+  --raio-pilula: 100px; /* Botao_Pilula e chips */
+
+  /* ---- Sombras: nenhuma, leve e média (FE Req 1.7) ---- */
+  --sombra-nenhuma: none;
+  --sombra-leve: 0 1px 3px rgb(0 22 71 / 8%);
+  --sombra-media: 0 8px 24px rgb(0 22 71 / 14%);
+
+  /* ---- Movimento (FE Req 18.1). Zerado com prefers-reduced-motion. ---- */
+  --duracao-curta: 150ms;
+  --duracao-media: 250ms;
+
+  /* ---- Alvos de toque (FE Req 7.7, 10.2) ---- */
+  --alvo-minimo: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duracao-curta: 0ms;
+    --duracao-media: 0ms;
+  }
+}
