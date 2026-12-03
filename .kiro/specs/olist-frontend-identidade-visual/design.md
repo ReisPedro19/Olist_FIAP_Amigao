@@ -263,7 +263,7 @@ flowchart LR
   S5 -->|escalar| E[Card escalado sem resposta]
   S5 -->|nao escalar| S6[S6 Redator_Review IA]
   S6 --> S7[S7 Validador_Review]
-  S7 -->|aprovado ou reescrito| CN[Card com rascunho]
+  S7 -->|aprovado| CN[Card com rascunho]
   S7 -->|descartado| CS[Card sem rascunho com check]
   E -.-> J[[fila Juridico se grave]]
   E -.-> SG[[atendimento_recentemente_aberto]]
@@ -275,10 +275,10 @@ flowchart LR
 | S1 | `order_ids[]` | Pedidos `atrasado` ou `iminente` | Só no modo proativo |
 | S2 | Caso | `ContextoMascarado` | Lê `v_politica_contato` para `tem_reclamacao_anterior` e Opt_In (R-08) |
 | Classificação por regra | Saída de S1 | `Classificacao` com `origem = "regra"` | Modo proativo, sem texto do cliente: motivo `atraso`, sentimento `neutro`, severidade igual à provisória, `confianca_clf = 1,0`. S3 fica `pulado` (R-05) |
-| S3 | `ContextoMascarado` | `Classificacao` com `origem = "ia"` | Modo reativo |
+| S3 | `ContextoMascarado` | `Classificacao` com `origem = "ia"`, severidade em {baixa, media, alta} e `tom_agressivo` (booleano) | Modo reativo. Fluxo `dado_sensivel`: só Perfil_Local ou Modo_Simulado (spec principal, 11.12). `tom_agressivo` alimenta o S5 e o opt-out preventivo, que exige também termo da lista agressiva (13.7, 23.1) |
 | S4, S5 | `Classificacao` + contexto | `score`, `risco_alto`, `escalar`, motivo | Somente regras |
 | S6 | Caso não escalado | `Rascunho` (resumo até 2 frases, resposta até 4) | Template de `sinteticos_template` |
-| S7 | `Rascunho` | aprovado, reescrito ou descartado | Também revalida toda edição do seller (R-13) |
+| S7 | `Rascunho` | aprovado ou reprovado com check (`vazamento_pii`, `card_ilegivel`, `limite_frases`, `termo_proibido`, `tom_agressivo`) | Não reescreve o texto (spec principal, 14.9). Também revalida toda edição do seller (R-13) |
 
 ```json
 // corpo do Card review_caso
@@ -525,7 +525,7 @@ A chave de cliente em todos os sinais é o `cliente_pseudo`. A Reativação comp
 // log_de_jornada
 { "seller_id": "string", "categoria_canonica": "string", "uf_destino": "RJ",
   "evento": "atraso|iminente|avaliacao_baixa|escalado|resolvido",
-  "severidade": "leve|baixa|media|alta", "caso_id": "string" }
+  "severidade": "baixa|media|alta", "caso_id": "string" }
 // atendimento_recentemente_aberto
 { "cliente_pseudo": "hex", "motivo": "risco_alto|termo_critico|tom_severo|atendimento_aberto|duvida",
   "caso_id": "string" }
@@ -602,11 +602,15 @@ sequenceDiagram
   "trilha": [{ "etapa": "S2", "subagente": "benchmark_preco", "tipo": "sql",
                "status": "ok", "duracao_ms": 120, "motivo": null }],
   "sinais_contexto": [{ "tipo": "risco_logistico_alto", "origem": "amigao", "resumo": "string" }],
+  "decisoes": [{ "regra": "risco_rota", "valor": 0.16, "limiar": 0.15, "resultado": "alta" }],
+  "dado_sensivel": false,
   "corpo": {}
 }
 ```
 
 Campos novos em relação à spec principal: `card_id`, `versao_card`, `seller_id`, `correlacao`, `versao_config`, `estado`, `acoes_permitidas`, `trilha` e `sinais_contexto`. A versão do esquema sobe para 1.1, compatível com 1.0 porque só acrescenta campos.
+
+Campos aditivos da revisão do feedback da Fase 2 (2026-12-02), também compatíveis com 1.1 porque são opcionais e só acrescentam informação: `decisoes` (lista `{regra, valor, limiar, resultado}`, montada no servidor sem LLM, spec principal 48.3) e `dado_sensivel` (booleano, verdadeiro nos Cards do Reviews cujo texto passou por fluxo `dado_sensivel`). O Painel exibe `decisoes` na ação "por que esta decisão", junto à trilha (FE Req 23.6), e o aviso de dado sensível (FE Req 23.7). Ele só formata os valores recebidos. O formato final entra no JSON Schema na tarefa 2.5 da spec principal.
 
 O Painel não calcula regra de negócio. Ele mostra exatamente as ações de `acoes_permitidas`, que o servidor deriva do estado e das regras.
 
@@ -615,15 +619,15 @@ O Painel não calcula regra de negócio. Ele mostra exatamente as ações de `ac
 | amigao | analisado, com faixa | aplicar_preco_sugerido, ajustar_preco, ignorar_recomendacao |
 | amigao | analisado, dados insuficientes | ajustar_preco, ignorar_recomendacao |
 | amigao | invalido ou decidido | nenhuma |
-| review_caso | aberto ou em_tratamento, com rascunho, contato liberado | aprovar, editar, rejeitar, escalar |
-| review_caso | aberto ou em_tratamento, sem rascunho | gerar_rascunho, escalar |
+| review_caso | aberto ou em_tratamento, com rascunho, contato liberado | aprovar, editar, rejeitar, escalar, registrar_pedido_opt_out |
+| review_caso | aberto ou em_tratamento, sem rascunho | gerar_rascunho, escalar, registrar_pedido_opt_out |
 | review_caso | contato bloqueado | editar, rejeitar, escalar |
 | review_caso | escalado ou resolvido | nenhuma |
 | mercado_oportunidade | nova | seguir, ignorar, registrar_interesse |
 | mercado_oportunidade | interesse | seguir, ignorar |
 | mercado_oportunidade | seguida ou ignorada | nenhuma |
-| reativacao_mensagem | sugerida | aprovar, editar, rejeitar |
-| reativacao_mensagem | aprovada | confirmar_reativacao |
+| reativacao_mensagem | sugerida | aprovar, editar, rejeitar, registrar_pedido_opt_out |
+| reativacao_mensagem | aprovada | confirmar_reativacao, registrar_pedido_opt_out |
 | reativacao_mensagem | rejeitada, contato_confirmado ou indisponivel | nenhuma |
 
 ## Contrato de ações revisado (R-15)
@@ -652,7 +656,7 @@ O Painel não calcula regra de negócio. Ele mostra exatamente as ações de `ac
 | Texto editado reprovado por S6 ou S7 | 422 `VALIDACAO_TEXTO` com os checks. O Card mantém a versão anterior |
 | Sem ator humano | 403 `ACESSO_NEGADO` |
 
-Novos tipos de ação: `gerar_rascunho`. Novos códigos de erro: `CONFLITO_VERSAO`, `ACAO_NAO_PERMITIDA`, `VALIDACAO_TEXTO`.
+Novos tipos de ação: `gerar_rascunho` e `registrar_pedido_opt_out` (o seller registra o pedido do cliente recebido fora da Plataforma, spec principal 21.4). O tipo `opt_out` deixou de ser ação pública do Painel: só a regra interna do 23.1 registra opt-out preventivo. O nome final entra no OpenAPI pela tarefa 2.5. Novos códigos de erro: `CONFLITO_VERSAO`, `ACAO_NAO_PERMITIDA`, `VALIDACAO_TEXTO`.
 
 ## Adições à API_Painel
 
@@ -864,9 +868,9 @@ Para qualquer resposta de chat, toda frase emitida em `chat.delta` passou pela v
 
 ### Property F8: Painel não exibe ação fora da lista
 
-Para qualquer Card recebido, o conjunto de botões de ação renderizados no Card é igual a `acoes_permitidas`. A ação `cancelar_preco_sugerido` não faz parte de `acoes_permitidas`: ela aparece só no modal de confirmação aberto por `aplicar_preco_sugerido` e fica fora da comparação.
+Para qualquer Card recebido, o conjunto de botões de ação renderizados no Card é igual a `acoes_permitidas`. A ação `cancelar_preco_sugerido` não faz parte de `acoes_permitidas`: ela aparece só no modal de confirmação aberto por `aplicar_preco_sugerido` e fica fora da comparação. Quando `registrar_pedido_opt_out` está em `acoes_permitidas`, o botão é renderizado como qualquer outra ação, e o diálogo de confirmação dele também fica fora da comparação.
 
-**Validates: Requirements 25.1**
+**Validates: Requirements 25.1, 25.8**
 
 ## Testing Strategy
 
@@ -883,7 +887,7 @@ Para qualquer Card recebido, o conjunto de botões de ação renderizados no Car
 | F-D1 | Critério de abertura de caso para avaliações (R-06) | Nota 1 ou 2, ou qualquer nota com comentário. Confirmar com a Olist |
 | F-D2 | Reativação exige assinatura do Olist Plus? | Sim, os dois módulos do Olist Plus exigem assinatura. Confirmar |
 | F-D3 | Limiares de padrão recorrente (R-10) | 3 análises de risco alto; 5 casos e 20% de atraso em 30 dias |
-| F-D4 | Validade do sinal de risco | 90 dias |
+| F-D4 | Validade dos sinais | `risco_logistico_alto`: 90 dias. `atendimento_recentemente_aberto`: 30 dias (spec principal, 20.14). Os dois são provisórios e sobre a Data_Referencia |
 | F-D5 | Encerramento de caso escalado | Fora do Painel do seller. Na demonstração, o Administrador marca como resolvido |
 | F-D6 | Ponderação do agregado de risco (R-01) | Participação dos pedidos da categoria por UF de destino nos 12 meses antes da Data_Referencia |
 | F-D7 | Tokens oficiais da marca, fonte Soleil e uso do logotipo | Aguardar o guia de marca da Olist |

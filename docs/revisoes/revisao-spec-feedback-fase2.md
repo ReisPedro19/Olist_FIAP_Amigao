@@ -1,5 +1,27 @@
 # Revisão das specs e do backlog a partir do feedback da Fase 2
 
+## Status: aplicado em 2026-12-02
+
+O usuário aprovou a revisão em 2026-12-02 com a frase "implemente todas as melhorias nos requisitos e spec com base nos feedbacks e revisões". Isso aceita as seis decisões da seção 7 com a opção recomendada:
+
+1. Req 47 e Req 48 entram com o texto da seção 6, com critérios extras para G1 a G9 (RIPD em ambiente `piloto`, pseudônimo como dado pessoal, regra de texto de terceiro também no chat, modelo de ameaças).
+2. C1: o texto de avaliação só vai ao LLM depois da remoção de identificadores (e-mail, telefone, CPF, nomes, endereço), e os fluxos Reviews S3 e S6 são `dado_sensivel` (só Perfil_Local ou Modo_Simulado). Isso resolve a D9.
+3. D-R4: severidade com 3 valores (`leve` vira `baixa`).
+4. D-M1: fórmula provisória do `score_comb` (soma ponderada com pesos configuráveis 0,5 para demanda, 0,3 para `1 − concentracao_top10pct` e 0,2 para `1 − concorrentes normalizado`, min-max de 0 a 1 sobre os candidatos elegíveis). A D4 continua aberta para a Olist.
+5. D-R2: opt-out preventivo só com `tom_agressivo = true` do S3 e termo da lista sintética de termos agressivos.
+6. As 11 tarefas da seção 5 foram criadas nos `tasks.md`, mais 3 tarefas de front-end (fe 4.9, 4.10 e 4.11) para exibir `decisoes`, o aviso de dado sensível e a ação de opt-out.
+
+Arquivos alterados:
+
+- `.kiro/specs/olist-ai-agents-marketplace/requirements.md`, `design.md` e `tasks.md`
+- `.kiro/specs/olist-frontend-identidade-visual/requirements.md`, `design.md` e `tasks.md`
+- `docs/adr/002-frontend.md` (emenda sobre `fetch` com stream), `docs/adr/004-autenticacao-papeis.md` (ADR-001 Aceito)
+- `docs/sprints/sprint-0-encerramento.md` (CSVs versionados)
+- `.kiro/agents/designer-ux-a11y.md` (ícones e "aplicar preço sugerido")
+- este documento
+
+Os contratos (`contratos/`, `config/`) não foram tocados. Ficam para a tarefa 2.5. As divergências entre esta revisão e o texto aplicado estão registradas no PR (por exemplo, a D-O2 diz que o sinal `atendimento_recentemente_aberto` vale 30 dias "como o `risco_logistico_alto`", mas o design define 90 dias para o `risco_logistico_alto`. Foram mantidos 30 e 90 dias, como parâmetros distintos).
+
 Data: 2026-12-02. Escopo: `.kiro/specs/olist-ai-agents-marketplace/`, `.kiro/specs/olist-frontend-identidade-visual/`, `docs/adr/`, `docs/decisoes/sprint-0-pendencias-contrato.md`, `contratos/`, `config/` e as 182 issues dos milestones Sprint 0 a Sprint 7.
 
 Este documento propõe mudanças. Nenhum requisito foi alterado: pelo acordo do time, mudança de requisito exige o aceite do usuário (seção 6).

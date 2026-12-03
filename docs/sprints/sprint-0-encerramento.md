@@ -57,7 +57,7 @@ Os PRs empilhados tiveram a base trocada para `main` antes do merge, para o `Clo
 | `/v1/metricas` e `/v1/indicadores` | seguranca-lgpd | Decisão B: só Administrador |
 | Pendências de contrato dos PRs #193, #195 e #196 | product-owner, arquiteto-python | Decididas em [sprint-0-pendencias-contrato.md](../decisoes/sprint-0-pendencias-contrato.md) |
 | README sem `pre-commit install` | devops | Resolvido |
-| Job `dataset` do CI sem CSVs versionados | devops | Job manual, aparece como skipping |
+| Job `dataset` do CI manual (correção de 2026-12-02: os 8 CSVs estão versionados em `Database_Olist/`, então a falta de dados não é o motivo) | devops | O job segue manual e aparece como skipping. Avaliar rodá-lo em todo merge em `main` (revisão do feedback da Fase 2, B7) |
 
 ## Abertos para a Sprint 1
 

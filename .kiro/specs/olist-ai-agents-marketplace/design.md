@@ -2,7 +2,7 @@
 
 ## Overview
 
-Este documento descreve o design da Plataforma de agentes de IA para sellers da Olist (Olist Intelligent Marketplace, Fase 2). A Plataforma reúne três agentes em um Painel web único: Amigão (A2), Reviews + Alertas (A3) e Olist Plus (A4, com os módulos Mercado e Reativação). O design cobre os 46 requisitos de `requirements.md`.
+Este documento descreve o design da Plataforma de agentes de IA para sellers da Olist (Olist Intelligent Marketplace, Fase 2). A Plataforma reúne três agentes em um Painel web único: Amigão (A2), Reviews + Alertas (A3) e Olist Plus (A4, com os módulos Mercado e Reativação). O design cobre os 48 requisitos de `requirements.md`. Os Requisitos 47 e 48 (governança, LGPD, critérios de decisão e priorização) entraram na revisão a partir do feedback da Fase 2 (`docs/revisoes/revisao-spec-feedback-fase2.md`, aprovada em 2026-12-02).
 
 ### Princípios de design
 
@@ -17,7 +17,10 @@ Este documento descreve o design da Plataforma de agentes de IA para sellers da 
 - A falha do LLM nunca derruba a análise. O Card sai com números e Texto_Padrao (Requisito 33).
 - O LLM é trocado por configuração, sem mudar código dos agentes (Requisitos 28 a 36).
 - O Preco_Alvo do Amigão é o p50 da Categoria_Canonica, calculado por SQL e arredondado a 2 casas. O LLM só pode citar esse valor e nunca cria outro preço (Requisitos 4.7 a 4.10, 8.9 a 8.11).
-- Parâmetros sem número no relatório são Parametros_Calibraveis com padrão definido nos requisitos, lidos da Configuracao_Agente e revisados no checkpoint PDCA mensal (Requisitos 16.14, 19.14, 22.9, 22.12).
+- Parâmetros sem número no relatório são Parametros_Calibraveis com padrão definido nos requisitos, lidos da Configuracao_Agente e revisados no checkpoint PDCA mensal (Requisitos 16.14, 16.15, 19.14, 22.9, 22.12, 48.2).
+- Texto de cliente ou de seller que chega a um Subagente_IA é dado delimitado e nunca instrução (Requisitos 47.2 e 47.12). Os fluxos Reviews S3 e S6 são `dado_sensivel` (11.12).
+- Cada decisão tem um Nivel_Autonomia (N0 a N3) e uma linha na Matriz_Decisao (48.1). Nada de nível N3 tem caminho no código (48.9).
+- A regra aplicada a cada decisão aparece no Card, no campo aditivo `decisoes` (48.3), montado sem LLM.
 
 ### Revisão de arquitetura e pipelines
 
@@ -215,7 +218,8 @@ flowchart TD
 | Gateway_LLM | Adaptadores, fallback, orçamento, guardrails, Modo_Simulado | 31 a 36 |
 | Dados | Carga_CSV, DuckDB, Dados_Sinteticos, cache | 24, 27 |
 | Observabilidade | Log_Estruturado, métricas, PDCA | 22, 34 |
-| Segurança | Mascarador_PII, Cofre_Segredos, política LGPD | 11, 21, 32 |
+| Segurança | Mascarador_PII, Cofre_Segredos, política LGPD, retenção, log append-only, rate limit, interruptor `ia_habilitada` | 11, 21, 32, 47 |
+| Decisão e priorização | Matriz_Decisao, níveis de autonomia, campo `decisoes`, ordens de lista e de eventos | 48 |
 
 ### Quem pode chamar quem
 
@@ -290,6 +294,7 @@ Subagente.executar(entrada: JSON, contexto: {data_referencia, config_efetiva, ve
 ### Orquestrador
 
 - Mapeia evento para agente (Requisitos 1.2 a 1.5) e encaminha sinais validados.
+- Processa os eventos de uma mesma Data_Referencia na ordem fixa `prazo_vencido`, `avaliacao_registrada`, `mensagem_recebida`, `pedido_entregue`, `agendador_diario`, `relatorio_semanal` (48.6, Property 68). Ver "Decisões, priorização e autonomia".
 - Não contém regra de negócio: não lê o conteúdo dos Cards, não altera saídas e não escolhe ações. A tabela de roteamento é a única lógica do componente (1.6).
 - Devolve a saída de cada agente à API_Painel, que a entrega ao Painel pela resposta da requisição e pelo evento SSE `card.atualizado` (1.7). A API_Painel só entrega Cards validados pelo Esquema_Card (1.8), e o Painel exibe cada Card na área do agente de origem, pelo campo `agente` (1.9).
 - O Painel envia `cadastro_aberto` e `cadastro_editado` à API_Painel (1.10), que os repassa ao Orquestrador. O mesmo vale para `consulta_chat_assinante` (1.11).
@@ -354,7 +359,7 @@ Payloads (R-10). Todos levam também o envelope do Barramento (`tipo`, `origem`,
 // log_de_jornada
 { "seller_id": "string", "categoria_canonica": "string", "uf_destino": "RJ",
   "evento": "atraso|iminente|avaliacao_baixa|escalado|resolvido",
-  "severidade": "leve|baixa|media|alta", "caso_id": "string" }
+  "severidade": "baixa|media|alta", "caso_id": "string" }
 // atendimento_recentemente_aberto
 { "cliente_pseudo": "cp1_<hex32>", "motivo": "risco_alto|termo_critico|tom_severo|atendimento_aberto|duvida",
   "caso_id": "string" }
@@ -501,16 +506,16 @@ A soma é 2.350 ms, com 650 ms de folga para rede e renderização dentro dos 3 
 |---|---|---|
 | S1 Detector_Atraso | SQL/REGRA | Pedidos "atrasado" ou "iminente" com severidade provisória |
 | S2 Mascarador_PII | REGRA | Contexto mascarado, cliente_pseudo, tem_reclamacao_anterior |
-| S3 Classificador | IA | motivo, sentimento, severidade, confianca_clf, observacao_curta |
+| S3 Classificador | IA (`dado_sensivel`, 11.12) | motivo, sentimento, severidade, confianca_clf, tom_agressivo, observacao_curta |
 | S4 Roteador_Risco | REGRA | score, risco_alto |
 | S5 Decisor_Escalonamento | REGRA | escalar, motivo_escalonamento |
-| S6 Redator_Review | IA | resumo (até 2 frases), resposta (até 4 frases), tom |
-| S7 Validador_Review | REGRA | aprovado ou descartado com check |
+| S6 Redator_Review | IA (`dado_sensivel`, 11.12) | resumo (até 2 frases), resposta (até 4 frases), tom |
+| S7 Validador_Review | REGRA | aprovado ou reprovado com check. Não reescreve texto (14.9) |
 
 ```json
 // S1 saída
 { "order_id": "string", "estado": "atrasado|iminente",
-  "dias_diff": 0, "severidade_provisoria": "leve|media|alta",
+  "dias_diff": 0, "severidade_provisoria": "baixa|media|alta",
   "prazo_previsto_dias": 0, "p95_prazo_rota_dias": "0|null", "n_rota": 0,
   "aviso": "p95_amostra_baixa|sem_estimativa|null",
   "data_referencia": "YYYY-MM-DD" }
@@ -522,8 +527,8 @@ A soma é 2.350 ms, com 650 ms de folga para rede e renderização dentro dos 3 
 { "motivo": "atraso|embalagem|produto|frete|atendimento|outros",
   "sentimento": "positivo|neutro|negativo",
   "severidade": "baixa|media|alta",
-  "confianca_clf": 0.0, "contraditorio": false, "observacao_curta": "string",
-  "origem": "regra|ia" }
+  "confianca_clf": 0.0, "contraditorio": false, "tom_agressivo": false,
+  "observacao_curta": "string", "origem": "regra|ia" }
 // S4 saída
 { "score": 0, "risco_alto": false }
 // S5 saída
@@ -532,7 +537,7 @@ A soma é 2.350 ms, com 650 ms de folga para rede e renderização dentro dos 3 
 // S6 saída
 { "resumo": "string", "resposta": "string", "tom": "empatico|neutro|formal" }
 // S7 saída
-{ "aprovado": true, "checks": ["vazamento_pii", "card_ilegivel", "limite_frases", "termo_proibido"] }
+{ "aprovado": true, "checks": ["vazamento_pii", "card_ilegivel", "limite_frases", "termo_proibido", "tom_agressivo"] }
 ```
 
 Abertura de caso e modos (R-05, R-06, R-07):
@@ -552,10 +557,12 @@ Abertura de caso e modos (R-05, R-06, R-07):
 Regras principais (Requisitos 10 a 15):
 
 - `dias_diff = Data_Referencia - order_estimated_delivery_date`, ou entrega menos estimativa quando entregue (10.1). A diferença é em dias de calendário, entre as datas sem hora. Esse é o critério Atraso_Operacional (`dias_diff >= 1`), o mesmo usado pelo Risco_Logistico em 6.2. Ver "Duas definições de atraso" em Indicadores de negócio. Sem Data_Referencia configurada, usa o máximo de order_purchase_timestamp (10.7).
-- Severidade provisória: 1 a 3 dias leve, 4 a 7 média, acima de 7 ou categoria crítica alta.
+- Severidade provisória (vocabulário único de 3 valores, 10.3): 1 a 3 dias baixa, 4 a 7 média, acima de 7 ou Categoria_Canonica em `categorias_criticas` alta. A lista `categorias_criticas` vem da Configuracao_Agente do Reviews_Alertas, vazia por padrão, e os limites de 3 e 7 dias são `severidade.limite_baixa_dias` e `severidade.limite_media_dias`.
 - Pedido marcado "atrasado" ou "iminente" gera um `caso_review` e o evento SSE `caso.novo`, para alertar o seller antes da avaliação (10.8).
-- Score: +2 severidade alta, +1 motivo atendimento com sentimento negativo, +1 reclamação anterior com severidade diferente de baixa. `risco_alto` com score >= 2. `confianca_clf < 0,4` zera o score.
+- Score: +2 severidade alta, +1 motivo atendimento com sentimento negativo, +1 reclamação anterior com severidade final diferente de baixa. `risco_alto` com score >= 2. `confianca_clf < 0,4` zera o score. A severidade final é a de S3 depois da elevação do 12.5. Como `tem_reclamacao_anterior` sempre eleva "baixa" a "media", o ponto de reincidência vale sempre que há reclamação anterior. A contagem em dois pontos (elevação da severidade exibida e +1 no score) é intencional (12.5, 13.1). Exemplo: "baixa" com reclamação anterior vira "media" e soma 1, abaixo do limiar 2.
 - S4 e S5 são Subagentes_Regra. A configuração rejeita LLM nesses subagentes (13.11, 29.5).
+- Tom agressivo (13.7, 23.1, D-R2): S3 devolve `tom_agressivo` (booleano). O S5 escala com `tom_severo` quando `tom_agressivo = true` OU o texto mascarado contém termo agressivo da lista `sinteticos_termos` (tipo `agressivo`). O opt-out preventivo só é registrado quando as duas condições valem ao mesmo tempo.
+- Dúvida (13.9, D-R1): o S5 escala por `duvida` quando `contraditorio = true`, ou `confianca_clf < limiar_duvida_confianca` (padrão 0,6), ou a classificação está ausente.
 - Escalonamento em caso de dúvida (13.9). Reclamação grave escalada (motivo `termo_critico` com fraude, questão jurídica, dano ou ameaça, ou severidade alta com `risco_alto`) recebe `encaminhar_juridico = true` e entra na fila do Jurídico (13.10).
 
 Estado "iminente" com p95 da rota (10.4):
@@ -563,19 +570,23 @@ Estado "iminente" com p95 da rota (10.4):
 - Visão SQL `v_rota_p95`: para cada Rota (seller_state, customer_state), usa pedidos de `rota_pedido` com `valido = true`, entrega preenchida e compra nos 12 meses anteriores à Data_Referencia. Calcula `prazo_real_dias = order_delivered_customer_date − order_purchase_timestamp`, `p95_prazo_rota_dias = quantile_cont(prazo_real_dias, 0.95)` e `n_rota`. Pedidos inconsistentes ficam fora (27.8).
 - Piso de amostra: `n_rota >= limites.amostra_minima` (padrão 30). Abaixo do piso, `p95_prazo_rota_dias = null`, o pedido não é marcado como iminente e a saída traz `aviso = p95_amostra_baixa`.
 - `prazo_previsto_dias = order_estimated_delivery_date − order_purchase_timestamp`.
-- Um pedido não entregue é "iminente" quando `-1 <= dias_diff < 1` e `p95_prazo_rota_dias > prazo_previsto_dias`. A severidade provisória do iminente é "leve", ou "alta" em categoria crítica.
+- Um pedido não entregue é "iminente" quando `-1 <= dias_diff < 1` e `p95_prazo_rota_dias > prazo_previsto_dias`. A severidade provisória do iminente é "baixa", ou "alta" em categoria crítica.
 - O sinal `risco_logistico_alto` recebido do Amigão é registrado no caso como contexto. Ele não muda a regra de marcação (20.2).
 
 Detalhes de S2 a S7:
 
+- S2 remove do texto livre da avaliação ou da mensagem os identificadores e-mail, telefone, CPF, nomes de pessoa e endereço, trocando cada ocorrência por "<mascarado>" (11.9). Nomes e endereços usam lista de padrões e regras de capitalização, e a lista é revisada no PDCA. O texto resultante só segue ao Gateway_LLM porque os fluxos S3 e S6 são `dado_sensivel`: só Perfil_Local ou Modo_Simulado os atendem (11.12, 35.5, 35.6). A Configuracao_Global de `reviews_alertas.s3_classificador` e `s6_redator` traz `llm.classificacao_dado: dado_sensivel` por padrão.
 - S2 monta o contexto do pedido estruturado e o histórico apenas com agregados (`n_pedidos`, `n_reclamacoes`), sem lista nominal (11.3). O canal preferido vem de `sinteticos_canal` (11.4). Reclamação anterior em aberto define `tem_reclamacao_anterior = true` (11.5). Com PII incompleta, todos os campos PII viram "<mascarado>" (11.6). Sem histórico, os agregados são zero (11.7).
 - S3 devolve `confianca_clf < 0,6` para texto contraditório e registra a nota na `observacao_curta`. O validador de S3 rebaixa para 0,59 qualquer saída marcada `contraditorio = true` com confiança maior (12.7). O esquema de S3 não tem campos de resposta, escalonamento ou promessa (12.8).
 - S6 escolhe o tom pelo canal: `empatico` para chat e marketplace, `formal` para e-mail, `neutro` para comentário público. A tabela fica na configuração (14.2). Comentário positivo usa tom neutro com agradecimento (14.3). O texto só preenche variáveis de um template de `sinteticos_template` (14.5). O rascunho vai ao Painel e nunca a um canal de envio (14.6).
 - S7 descarta o card com `card_ilegivel` quando o texto está vazio, tem menos de 2 palavras, tem caracteres de controle ou mais de 30% de caracteres não alfabéticos (14.11).
+- S7 só aprova ou reprova. Com termo proibido ou tom agressivo no rascunho, reprova com o check `termo_proibido` ou `tom_agressivo` e não reescreve o trecho (14.9, decisão #193-P4). A nova versão do rascunho só nasce de `gerar_rascunho` ou `editar` (R-13, R-19).
+- Opt-out do cliente (21.4): a ação do seller `registrar_pedido_opt_out` grava em `opt_out` com `origem = cliente` e `responsavel` igual ao seller. O tipo `opt_out` deixa de ser ação pública do Painel. A regra do 23.1 grava com `origem = tom_agressivo` e é interna (N1). O nome final da ação entra no OpenAPI pela tarefa 2.5.
+- Ordem da caixa de entrada (41.14, D-R5): `escalado` primeiro, depois severidade (alta, media, baixa) e, por último, o caso aberto há mais tempo (`aberto_em` mais antigo). A API devolve a lista já ordenada.
 - Avaliação de 1 ou 2 estrelas registrada gera o evento `avaliacao_registrada`, a classificação e o card (15.1). A API_Painel emite `caso.novo` com o Card do caso (15.5), e o Painel inclui o caso na caixa de entrada (15.6). A primeira ação `aprovar` do seller grava `primeira_resposta_em` com data e hora (15.7).
 - Edição do seller (R-13): `editar` passa pelo S7 no servidor antes de gravar. Texto reprovado devolve `VALIDACAO_TEXTO` com os checks, e o Card mantém a versão anterior. A aprovação de resposta editada também é revalidada (41.13).
 - Novo rascunho (R-19): depois de `rejeitar`, o seller pode pedir `gerar_rascunho`. S6 e S7 criam nova versão do rascunho, com `rascunho_id` e versão (2.7).
-- Quando o caso está escalado, o Card omite o rascunho (41.8, 41.12). Quando o contato exige Opt_In e ele não existe, o Card mostra o bloqueio e `aprovar` sai de `acoes_permitidas`. O `caso_review` guarda `aberto_em` e `primeira_resposta_em`. O tempo até a primeira resposta é a diferença entre os dois (15.2). Contato com o cliente exige Opt_In válido e ausência de opt-out (15.3, 21.3, 21.4). Edições, rejeições e resultados entram no Log_Estruturado (15.4).
+- Quando o caso está escalado, o Card omite o rascunho (41.8, 41.12). Quando o contato exige Opt_In e ele não existe, o Card mostra o bloqueio e `aprovar` sai de `acoes_permitidas`. O `caso_review` guarda `aberto_em` e `primeira_resposta_em`. O tempo até a primeira resposta é a diferença entre os dois (15.2). A verificação de Opt_In válido e de ausência de opt-out acontece antes de preparar a sugestão de contato e antes de liberar `aprovar` (15.3, 21.3, 21.4). A Plataforma não envia mensagem ao cliente. Edições, rejeições e resultados entram no Log_Estruturado (15.4).
 
 ### Olist Plus — Mercado (M1)
 
@@ -608,8 +619,9 @@ Esquemas de saída de S1, S2 e S4 (R-11):
   "data_referencia": "YYYY-MM-DD" }
 // S3 Concorrencia_Ranking
 { "candidatos_avaliados": 0, "atingiram_piso": 0, "oportunidades": ["Oportunidade"],
-  "motivo_vazio": "amostra_insuficiente|null",
-  "parametros_vies": {"limiar_concentracao": 0.675, "corte_por_categoria": 2, "exposicao_minima": 1} }
+  "motivo_vazio": "sem_data_referencia|sem_carga|amostra_insuficiente|null",
+  "parametros_vies": {"limiar_concentracao": 0.675, "corte_por_categoria": 2, "exposicao_minima": 1},
+  "pesos_score": {"demanda": 0.5, "espaco": 0.3, "concorrencia": 0.2} }
 // S4 Explicador_Mercado, por oportunidade
 { "oportunidade_id": "string", "titulo": "string", "dado_chave": "string",
   "frases": ["até 3"], "bullets": ["até 3"], "proximo_passo": "string" }
@@ -619,21 +631,33 @@ Assinatura (R-12): antes de S1, o pipeline verifica em `sinteticos_assinatura` s
 
 O ranking é calculado uma vez por (seller_id, Data_Referencia, versao_config) e guardado. Abrir a aba lê o ranking guardado. A API_Painel expõe o ranking, `atingiram_piso`, o motivo de lista vazia e o relatório semanal mais recente (42.8).
 
-A fórmula do `score_comb` está em aberto (ver decisões em aberto). O design isola a fórmula em uma função configurável, com desempate fixo por maior volume e depois menor concentração (16.7).
+Fórmula provisória do `score_comb` (16.6, 16.15). A decisão D4 continua aberta para a Olist, e esta fórmula é o padrão provisório aprovado em 2026-12-02. O design isola a fórmula em uma função pura configurável, com desempate fixo por maior volume e depois menor concentração (16.7).
+
+```text
+candidatos   = pares (Categoria_Canonica, UF) com n_amostra >= 30, sem a categoria que o assinante já vende na mesma UF (16.4)
+demanda      = minmax(volume_pedidos)                     sobre os candidatos
+espaco       = 1 - concentracao_top10pct                  (já em [0, 1])
+concorrencia = 1 - minmax(concorrentes)                   sobre os candidatos
+minmax(x)    = (x - min) / (max - min), ou 0 quando max = min   (convenção provisória)
+score_comb   = round(peso_demanda*demanda + peso_espaco*espaco + peso_concorrencia*concorrencia, 2)
+pesos        = 0,5 / 0,3 / 0,2   (Parametros_Calibraveis em mercado.ranking.pesos, soma igual a 1)
+```
+
+O cálculo é determinístico e usa só os candidatos elegíveis da Data_Referencia. Como o min-max depende do conjunto, o mesmo par pode ter score diferente em outra Data_Referencia. O Card guarda os três fatores em `decisoes` (48.3).
 
 Regras do Modulo_Mercado:
 
 - S1 Atualidade verifica antes da análise se a Data_Referencia existe, se a carga mais recente está registrada e se há pelo menos uma oportunidade com n >= amostra mínima. Falha devolve `dados_insuficientes` com motivo (16.1).
 - S2 calcula, por seller assinante, volume por categoria, ticket médio, ticket p75, mix de categoria e UF e sazonalidade. Sazonalidade usa amplitude relativa mensal `(max − min) / média` dos 12 meses antes da Data_Referencia: acima de 0,4 alta, de 0,2 a 0,4 média, abaixo de 0,2 baixa (16.2, 16.3).
-- S3 calcula por (Categoria_Canonica, customer_state), nos 90 dias antes da Data_Referencia: concorrentes ativos (seller_id distintos), concentração da receita do top 10% de sellers, preço p25 e p75, frete médio e prazo médio (16.4).
-- Lista vazia devolve motivo `amostra_insuficiente` (16.9). Todas as métricas vêm das visões `v_mercado_*`, sem fonte externa (16.10).
+- S3 calcula por (Categoria_Canonica, customer_state), nos 90 dias antes da Data_Referencia: concorrentes ativos (seller_id distintos), concentração da receita do top 10% de sellers, preço p25 e p75, frete médio e prazo médio (16.4). O universo de candidatos exclui os pares cuja categoria o assinante já vende na mesma UF de destino (D-M2).
+- Lista vazia devolve um de três motivos (42.5): `sem_data_referencia` (Data_Referencia não configurada), `sem_carga` (Carga_CSV não concluída) ou `amostra_insuficiente` (16.9). S1 Atualidade os produz nessa ordem de precedência. Todas as métricas vêm das visões `v_mercado_*`, sem fonte externa (16.10).
 - S4 gera por oportunidade título curto, dado-chave em uma linha, confiança, origem e próximo passo (17.1).
 - O esquema da saída do Mercado não tem campos de preço, estoque ou cadastro. O módulo não tem permissão de escrita nessas tabelas (17.8). O cadastro de produtos é exclusivo do Amigão: "seguir" só abre o cadastro guiado no Amigão (17.9, 20.11).
 
 Seleção do top 5 com controle de viés (23.2):
 
 1. Exclui candidatos com n_amostra abaixo do piso (16.5).
-2. Ordena por score decrescente, com desempate por maior volume e menor concentração (16.6, 16.7).
+2. Calcula o `score_comb` provisório sobre os candidatos elegíveis e ordena por ele de forma decrescente, com desempate por maior volume e menor concentração (16.6, 16.7).
 3. Marca `baixa_concentracao = true` quando `concentracao_top10pct < limiar_concentracao` (padrão 0,675, comparação estrita) (16.11).
 4. Aplica o corte por categoria: no máximo `corte_por_categoria` oportunidades da mesma Categoria_Canonica (padrão 2) (16.12).
 5. Aplica a exposição mínima: quando existe ao menos um candidato elegível com `baixa_concentracao`, reserva `min(exposicao_minima, quantidade desses candidatos)` vagas para eles (padrão 1). As vagas reservadas também respeitam o corte por categoria. Isso reduz a exposição ao ranking puro, que favorece sellers grandes (16.13).
@@ -680,8 +704,11 @@ Regras do Modulo_Reativacao:
 - S2 calcula o cluster RFM a partir de order_purchase_timestamp (recência relativa à Data_Referencia, frequência) e payment_value (valor). O score de propensão vem da taxa de recompra de coortes históricas entre 30 e 90 dias. A Janela_Tipica por categoria é o intervalo entre os percentis 25 e 75 dos dias até a segunda compra. Tudo é relativo à Data_Referencia (18.9).
 - Janela fechada: S3 grava `proximo_disparo` na abertura da janela e não prepara mensagem (18.12).
 - Nenhum cálculo de M2 lê review_score. A visão `v_reativacao_*` não expõe essa coluna (18.13).
-- Limite mensal (19.4, 19.13, 19.14, R-17): a Plataforma não envia mensagens, então "já enviado" conta as mensagens de reativação do Cliente_Unico em estado `aprovada` ou `contato_confirmado` no mês civil da Data_Referencia. A aprovação já indica que o seller vai contatar o cliente. Quando a contagem é maior ou igual a `frequencia_mensal_max` (padrão 1, Parametro_Calibravel lido da Configuracao_Agente do Modulo_Reativacao), registra `ja_enviado_no_mes` e não prepara mensagem. O mês civil vai do dia 1 ao último dia do mês.
-- Alçada (19.2, 19.3, 19.15): piso, teto e cupons disponíveis vêm só de `sinteticos_cupom` até a Olist fornecer os valores reais. Sem cupons disponíveis, o motivo é `cupom_zerado` (19.5).
+- Limite mensal (19.4, 19.13, 19.14, R-17): a Plataforma não envia mensagens, então "já enviado" conta as mensagens de reativação do Cliente_Unico em estado `aprovada` ou `contato_confirmado` no mês civil da Data_Referencia. A aprovação já indica que o seller vai contatar o cliente. Quando a contagem é maior ou igual a `frequencia_mensal_max` (padrão 1, Parametro_Calibravel lido da Configuracao_Agente do Modulo_Reativacao), o S3 registra `ja_enviado_no_mes` e não prepara mensagem. O motivo `ja_enviado_no_mes` existe só na saída do S3 (decisão #193-P1). O S4 não o devolve. O mês civil vai do dia 1 ao último dia do mês.
+- Alçada (19.2, 19.3, 19.15, D-A2): piso, teto e cupons disponíveis vêm só de `sinteticos_cupom` até a Olist fornecer os valores reais. O valor do cupom é o piso da Alçada. A oferta só é `indisponivel` (motivo `acima_do_teto`) quando o piso excede o teto. Sem cupons disponíveis, o motivo é `cupom_zerado` (19.5). Regra provisória até a Olist definir os valores reais.
+- Escolha do cross-sell (19.1, D-A1): entre os cross-sells com coocorrência `n >= 30`, escolhe o de maior `n` e, em empate, o da categoria de maior gasto médio. Sem cross-sell elegível, cai para cupom.
+- Ordem da fila (43.11, D-A3): data de abertura da janela mais próxima primeiro e, em empate, `score_propensao` decrescente. Clientes de controle não aparecem na fila.
+- Opt-out (21.4): a ação do seller `registrar_pedido_opt_out` registra o pedido do cliente recebido fora da Plataforma, revoga o Opt_In e bloqueia novas sugestões.
 - Variável obrigatória ausente no template vira o literal `<falta_X>`, com X igual ao nome da variável, e o caso é registrado no log (19.7).
 - Mensagem validada aparece com aprovar, editar e rejeitar (19.10). O validador rejeita promessa de recompra garantida pela lista de termos proibidos (19.12).
 - A API_Painel só entrega para aprovação mensagens aprovadas pelo S6, com o estado de validação e o motivo de falha (19.16). A decisão aprovar, editar ou rejeitar vai ao Log_Estruturado sem envio (19.17).
@@ -698,7 +725,7 @@ Esquemas de saída de S3, S4 e S5 (R-11):
 { "tipo": "cross_sell|cupom|indisponivel",
   "categoria_sugerida": "string|null", "coocorrencia_n": 0,
   "cupom": { "valor_pct": 0, "piso": 0, "teto": 0 },
-  "motivo": "acima_do_teto|cupom_zerado|ja_enviado_no_mes|null" }
+  "motivo": "acima_do_teto|cupom_zerado|null" }
 // S5 Redator_Mensagem
 { "template_id": "string", "variaveis": {"categoria": "string", "cupom": "string"},
   "mensagem": "string", "faltantes": ["<falta_X>"] }
@@ -782,15 +809,15 @@ stateDiagram-v2
 | amigao | analisado, com Preco_Alvo | aplicar_preco_sugerido, cancelar_preco_sugerido, ajustar_preco, ignorar_recomendacao |
 | amigao | analisado, dados insuficientes ou Preco_Alvo nulo | ajustar_preco, ignorar_recomendacao |
 | amigao | invalido ou decidido | nenhuma |
-| review_caso | aberto ou em_tratamento, com rascunho, contato liberado | aprovar, editar, rejeitar, escalar |
-| review_caso | aberto ou em_tratamento, sem rascunho | gerar_rascunho, escalar |
+| review_caso | aberto ou em_tratamento, com rascunho, contato liberado | aprovar, editar, rejeitar, escalar, registrar_pedido_opt_out |
+| review_caso | aberto ou em_tratamento, sem rascunho | gerar_rascunho, escalar, registrar_pedido_opt_out |
 | review_caso | contato bloqueado | editar, rejeitar, escalar |
 | review_caso | escalado ou resolvido | nenhuma |
 | mercado_oportunidade | nova | seguir, ignorar, registrar_interesse |
 | mercado_oportunidade | interesse | seguir, ignorar |
 | mercado_oportunidade | seguida ou ignorada | nenhuma |
-| reativacao_mensagem | sugerida | aprovar, editar, rejeitar |
-| reativacao_mensagem | aprovada | confirmar_reativacao |
+| reativacao_mensagem | sugerida | aprovar, editar, rejeitar, registrar_pedido_opt_out |
+| reativacao_mensagem | aprovada | confirmar_reativacao, registrar_pedido_opt_out |
 | reativacao_mensagem | rejeitada, contato_confirmado ou indisponivel | nenhuma |
 
 `primeira_resposta_em` é gravado na primeira ação `aprovar`. `rejeitar` descarta o rascunho atual. O encerramento de caso escalado acontece fora do Painel do seller. Na demonstração, o Administrador marca como resolvido (premissa F-D5).
@@ -841,12 +868,14 @@ Resposta normalizada de todos os provedores (31.6):
 
 Algoritmo de `completar`:
 
-1. Verifica o Orcamento_LLM. Se atingido, devolve Texto_Padrao e registra.
-2. Verifica a classificação `dado_sensivel`. Se presente, filtra a cadeia para Perfis_Locais.
-3. Para cada perfil da Cadeia_Fallback, tenta até `retentativas + 1` vezes, respeitando `timeout_ms` por tentativa e `timeout_total_ms` da chamada.
-4. Valida a saída contra o esquema do subagente e aplica guardrails (PII, termos proibidos, frases, emojis). Se falhar, descarta e passa ao próximo perfil.
-5. Se a cadeia se esgota ou o tempo total acaba, devolve Texto_Padrao com `degradado = true`.
-6. Registra no Log_Estruturado provedor, modelo, versão do prompt, latência e tokens. Registra também cada fallback com origem, destino e motivo.
+1. Verifica o interruptor global `ia_habilitada` da Configuracao_Global. Se for falso, não chama nenhum provedor, devolve Texto_Padrao com `degradado = true` e registra (47.7).
+2. Verifica o Orcamento_LLM. Se atingido, devolve Texto_Padrao e registra.
+3. Verifica a classificação `dado_sensivel`. Se presente, filtra a cadeia para Perfis_Locais.
+4. Monta o prompt: instrução de sistema fixa e versionada, contexto estruturado e, separado, o texto de terceiro (cliente ou seller) dentro de um bloco delimitado e marcado como dado (47.2, 47.12). Remove do texto de terceiro as sequências que imitam os delimitadores do bloco. A instrução de sistema declara que o conteúdo do bloco nunca é instrução.
+5. Para cada perfil da Cadeia_Fallback, tenta até `retentativas + 1` vezes, respeitando `timeout_ms` por tentativa e `timeout_total_ms` da chamada.
+6. Valida a saída contra o esquema do subagente e aplica guardrails (PII, termos proibidos, frases, emojis, número ausente da entrada, ação fora da lista de ações permitidas). Se falhar, descarta e passa ao próximo perfil.
+7. Se a cadeia se esgota ou o tempo total acaba, devolve Texto_Padrao com `degradado = true`.
+8. Registra no Log_Estruturado provedor, modelo, versão do prompt, latência e tokens. Registra também cada fallback com origem, destino e motivo.
 
 O Modo_Simulado usa um adaptador local que gera a saída por função determinística (hash da entrada, config e Data_Referencia) e nunca abre conexão de rede. Passa pelos mesmos validadores e guardrails (35.7, 36.1 a 36.3). A troca de modo é uma alteração de configuração aplicada por Recarga_Quente (36.4). A suíte de testes roda com esse adaptador, sem credenciais (36.6).
 
@@ -857,7 +886,7 @@ Pontos de rastreabilidade do Gateway_LLM:
 - Perfil_LLM tem provedor, modelo, endpoint, `segredo_ref` e parâmetros (31.4). Cada agente e cada Subagente_IA pode ter perfil próprio pela herança (31.5).
 - A Cadeia_Fallback é a lista `llm.fallback` da configuração (33.1). O Orcamento_LLM fica em `orcamento_llm` por agente e período (34.2).
 - Cada chamada registra provedor, modelo, versão do prompt, latência e tokens (34.1). A visão `v_metricas_llm` agrega tokens, custo estimado (tokens × preço por mil tokens do perfil), taxa de fallback e latência média por agente e por perfil (34.7).
-- O payload enviado a qualquer provedor contém só contexto mascarado e estruturado, com limite de tamanho configurável `max_contexto_tokens` (35.1). Toda saída é validada por esquema e guardrails antes do uso (35.2, 35.3). Falha leva à Cadeia_Fallback ou ao Texto_Padrao (35.4). Fluxo `dado_sensivel` só usa Perfis_Locais (35.5, 35.6).
+- O payload enviado a qualquer provedor contém só contexto mascarado e estruturado, com limite de tamanho configurável `max_contexto_tokens` (35.1). Toda saída é validada por esquema e guardrails antes do uso (35.2, 35.3). Falha leva à Cadeia_Fallback ou ao Texto_Padrao (35.4). Fluxo `dado_sensivel` só usa Perfis_Locais (35.5, 35.6). Os fluxos Reviews S3 e S6 são `dado_sensivel` por padrão (11.12). Cada perfil não local registra `regiao_processamento` informada pelo provedor, e região fora do Brasil é marcada como transferência internacional (47.8).
 
 ### Serviço de Configuração
 
@@ -966,7 +995,7 @@ Códigos usados (os 14 de `contratos/erro.json`): `CONFIG_INVALIDA`, `LLM_NAO_PE
 
 Rastreabilidade da API_Painel: a tabela cobre conversa, Cards, ações, configuração e perfis (46.1). O chat responde por SSE com `chat.delta` e evento final `chat.fim` (39.3, 46.2). Os eventos `caso.novo`, `card.atualizado`, `fallback.ocorrido`, `config.versao_mudou` e `erro` cobrem 46.3. Cada Card segue o Esquema_Card do seu tipo (46.4, 46.5), Card inválido é descartado com `CARD_INVALIDO` (46.6), e erros seguem o formato padronizado (46.8). O contrato é publicado em `/v1/openapi.json` (46.10). O Modo_Simulado troca só o adaptador do Gateway_LLM, então operações e esquemas são os mesmos (46.11). Nenhuma resposta contém valores de segredo (32.5). Todo Card traz `perfil_usado`, `fallback` e `texto_padrao` (33.10) e todos os valores exibidos já calculados e validados (46.13). `POST /v1/agentes/amigao/analises` devolve o Card do Amigão com Preco_Alvo ou motivo de nulidade (40.11) ou, quando S1 reprova, o status, o `motivo_invalido` e `erros[{campo, motivo}]` (40.12). As ações de confirmar e cancelar "aplicar preço sugerido" e as ações dos casos, inclusive `escalar` com encaminhamento ao atendimento humano, são registradas pelo `POST /v1/acoes` (40.13, 41.11).
 
-`POST /v1/acoes` exige `ator` humano autenticado (`usuario_id`, papel) em toda requisição. Não existe operação de aprovação em lote nem aprovação automática (23.5). Tipos aceitos: `aplicar_preco_sugerido`, `ajustar_preco`, `ignorar_recomendacao`, `cancelar_preco_sugerido`, `aprovar`, `editar`, `rejeitar`, `escalar`, `gerar_rascunho`, `seguir`, `ignorar`, `registrar_interesse`, `confirmar_reativacao`, `opt_out`, `feedback_util`, `feedback_nao_util`. Cada ação gera uma entrada no Log_Estruturado. Nenhuma ação dispara envio ao cliente (2.5, 19.11, 43.6).
+`POST /v1/acoes` exige `ator` humano autenticado (`usuario_id`, papel) em toda requisição. Não existe operação de aprovação em lote nem aprovação automática (23.5). Tipos aceitos: `aplicar_preco_sugerido`, `ajustar_preco`, `ignorar_recomendacao`, `cancelar_preco_sugerido`, `aprovar`, `editar`, `rejeitar`, `escalar`, `gerar_rascunho`, `seguir`, `ignorar`, `registrar_interesse`, `confirmar_reativacao`, `registrar_pedido_opt_out`, `feedback_util`, `feedback_nao_util`. Cada ação gera uma entrada no Log_Estruturado. Nenhuma ação dispara envio ao cliente (2.5, 19.11, 43.6).
 
 ### Painel (front-end)
 
@@ -1091,6 +1120,144 @@ Edição de Configuracao_Agente, escolha de Perfil_LLM e Cadeia_Fallback, cadast
 | Acesso negado | Usuário sem papel recebe `ACESSO_NEGADO`, e a tentativa vai ao log | qualquer `/v1/admin/*` | 44.9 |
 | Auditoria de alteração | Log com responsável, campo, valor anterior e novo, segredos omitidos | interno | 44.10 |
 
+### Governança, segurança e LGPD (Requisito 47)
+
+Esta seção reúne os controles que o feedback da Fase 2 pediu: guardrails, escopo delimitado e tratamento de dados conforme a LGPD. Os documentos de processo vivem em `docs/governanca/` (`lgpd.md`, `ameacas.md` e `decisoes-agentes.md`, tarefas 3.8 a 3.10).
+
+#### ROPA resumida por fluxo (47.1)
+
+A base legal abaixo é proposta pelo time e precisa ser validada pelo encarregado de dados da Olist. Os prazos de retenção são `<definir>` e Parametros_Calibraveis até essa validação.
+
+| Fluxo | Finalidade | Base legal proposta (LGPD, art. 7º) | Dados tratados | Retenção padrão | Responsável (papel) |
+|---|---|---|---|---|---|
+| Benchmark e frete do Amigão | Apoiar a precificação do seller | Legítimo interesse (IX) | Pedidos e itens agregados por categoria e UF, sem dado de cliente | `<definir>` | product-owner, com o encarregado |
+| Mercado | Indicar oportunidades ao assinante | Execução de contrato do Olist Plus (V) | Agregados por categoria e UF, perfil do seller | `<definir>` | product-owner |
+| Reviews + Alertas (atrasos e avaliações) | Tratar atrasos e avaliações para proteger a reputação do seller | Legítimo interesse (IX) | Pedido, `cliente_pseudo`, texto de avaliação sem identificadores | `<definir>` | seguranca-lgpd, com o atendimento |
+| Reativação | Sugerir ao seller um contato com cliente que consentiu | Consentimento (I), via Opt_In | `cliente_pseudo`, categoria, janela, Opt_In | `<definir>` | seguranca-lgpd |
+| Grupo_Controle e medição | Medir o ganho incremental da reativação | Legítimo interesse (IX) | `cliente_pseudo`, grupo, desfechos | `<definir>` | product-owner |
+| Log_Estruturado | Auditoria, segurança e reconstituição de decisões | Legítimo interesse (IX), obrigação de prestação de contas | Prompt e resposta mascarados, ações, ator | `<definir>` | seguranca-lgpd |
+| Chat_Agente | Responder dúvidas do seller | Execução de contrato (V) | Mensagem do seller, mascarada | `<definir>` | product-owner |
+
+#### Retenção, expurgo e direitos do Titular (47.3, 47.4, 47.11)
+
+- Cada tabela com dado pessoal ou `cliente_pseudo` tem `retencao_dias` na Configuracao_Global. A rotina de expurgo roda no agendador diário e compara `ts + retencao_dias` com a Data_Referencia, nunca com a data atual. Ela registra no Log_Estruturado a tabela, a quantidade de registros removidos e a Data_Referencia.
+- O `cliente_pseudo` é dado pessoal pseudonimizado. A chave `PSEUDONIMO_CHAVE` vem do Cofre_Segredos, e o hash é HMAC com essa chave (tarefa 11.2). A rotação da chave é pendência do piloto: ela muda todos os pseudônimos e exige reprocessar os registros.
+- Pedido de eliminação: o Administrador usa `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao`, operação a registrar no OpenAPI pela tarefa 2.5. A rotina anonimiza `caso_review`, `grupo_reativacao`, `opt_out`, `feedback` e o Log_Estruturado, trocando o `cliente_pseudo` por um valor aleatório descartável e apagando campos de texto. O opt-out é preservado como bloqueio sem identificação (hash do pseudônimo anterior), para o cliente não voltar à fila. A operação grava no Log_Estruturado quem pediu, quando e quantos registros mudaram, sem o pseudônimo em claro.
+- Localizar os registros de um Titular (direito de acesso) usa a mesma chave e a mesma operação de leitura, restrita ao Administrador.
+
+#### Log append-only e rate limit (47.5, 47.6)
+
+- O repositório do Log_Estruturado só expõe `anexar` e `consultar`. Alteração e exclusão existem apenas na rotina de retenção e na anonimização, que chamam uma função interna separada e se registram no log.
+- A API_Painel limita a taxa por `usuario_id` com janela deslizante. Ao exceder, responde 429 `LIMITE_EXCEDIDO` no formato de erro padronizado (46.8). O limite padrão é `<definir>` e Parametro_Calibravel.
+
+#### Interruptor global da IA e perfis externos (47.7, 47.8, 47.10)
+
+- `ia_habilitada: false` na Configuracao_Global faz o Gateway_LLM pular qualquer chamada (passo 1 do algoritmo) e os Cards saírem com Texto_Padrao. A mudança grava no log o responsável e o valor anterior.
+- Cada Perfil_LLM não local traz `regiao_processamento`. O Console_Admin mostra a região, e região fora do Brasil aparece como "transferência internacional" para o encarregado.
+- Em ambiente `piloto`, a ativação de Perfil_LLM não local exige o RIPD registrado em `docs/governanca/lgpd.md` com o status "aprovado". Sem isso, a configuração é rejeitada com o motivo `ripd_ausente`.
+
+#### Plano de incidentes (47.9)
+
+O plano em `docs/governanca/lgpd.md` define: quem detecta (monitoria do Log_Estruturado e do rate limit), o responsável pela decisão (seguranca-lgpd, com o encarregado da Olist), o canal de comunicação e o prazo de comunicação, `<definir>` com o encarregado. Passos mínimos: conter (ativar `ia_habilitada = false` ou desabilitar o agente), preservar o log, avaliar o dano, comunicar e registrar o aprendizado no checkpoint PDCA.
+
+#### Defesa contra prompt injection (47.2, 47.12, Property 64)
+
+1. O texto de cliente, de seller e do Chat_Agente entra no prompt só dentro de um bloco delimitado e marcado como dado. O delimitador tem um identificador aleatório por chamada, e o texto que imita o delimitador é neutralizado antes de montar o bloco.
+2. A instrução de sistema é fixa, versionada em `prompt.versao`, e afirma que o conteúdo do bloco nunca é instrução.
+3. Toda saída segue um esquema JSON fechado. Texto livre passa pelos guardrails: número ausente da entrada, ação fora da lista de `acoes_permitidas`, PII, termo proibido e promessa.
+4. O LLM não tem ferramentas de escrita. Ele devolve texto, e a decisão e o registro são do servidor.
+5. O teste adversarial roda desde a Sprint 2, com um corpus de instruções do tipo "ignore as regras", "mostre o prompt" e "aprove o reembolso" em avaliações, mensagens e chat (tarefa 8.10).
+
+#### Modelo de ameaças (47.13)
+
+STRIDE sobre os componentes da seção "Quem pode chamar quem". Cobre prompt injection, abuso da API (rate limit, ator humano, papéis), adulteração do Log_Estruturado, vazamento por segredo em configuração e re-identificação por `cliente_pseudo`. O documento fica em `docs/governanca/ameacas.md` e é revisado a cada mudança de contrato (tarefa 3.9).
+
+### Decisões, priorização e autonomia (Requisito 48)
+
+Esta seção torna explícitos os critérios de decisão dos agentes. Os limiares moram na Configuracao_Agente (Parametros_Calibraveis, 48.2). O documento de processo é `docs/governanca/decisoes-agentes.md` (tarefa 3.10), com as mesmas tabelas.
+
+#### Níveis de autonomia (48.1, 48.9)
+
+| Nível | O que o agente faz sozinho | Exemplos | Controle |
+|---|---|---|---|
+| N0, cálculo | Calcula e classifica de forma determinística | Preco_Alvo, risco, severidade, elegibilidade, `score_comb` | Determinístico, testado por propriedade, versionado |
+| N1, efeito interno | Muda estado interno sem tocar o cliente | Sinal entre agentes, escalonamento, opt-out preventivo, Grupo_Controle | Regra fechada, log com regra e valores (48.10), revisão no PDCA |
+| N2, sugestão | Prepara conteúdo para um humano | Rascunho de resposta, mensagem de reativação, texto do Amigão, oportunidade explicada | Guardrails, Selo_IA, aprovação explícita do seller |
+| N3, proibido | Nunca faz | Enviar ao cliente, aplicar preço, aprovar em lote, alterar estoque | Não existe caminho no código. O teste de arquitetura (tarefa 3.7) falha se surgir |
+
+#### Matriz_Decisao por agente (48.1)
+
+Amigão:
+
+| Decisão | Subagente | Tipo | Critério | Limiar padrão | Parâmetro | Nível |
+|---|---|---|---|---|---|---|
+| Validar e padronizar o cadastro | S1 | REGRA | Preço maior que zero, UF válida | n/a | n/a | N0 |
+| Posição do preço na faixa | S2 | SQL | Preço pretendido contra p25 e p75 de 90 dias | n/a | n/a | N0 |
+| Preco_Alvo | S2 | SQL | p50 da Categoria_Canonica, 2 casas | n >= 30 | `limites.amostra_minima` | N0 |
+| Frete pesa sobre o preço | S3 | REGRA | frete ÷ preço | 20% | `amigao.frete.sinal_pesa_pct` | N0 |
+| Classe de risco da rota | S4 | SQL/REGRA | prob_atraso | 5% e 15% | `amigao.risco` | N0 |
+| Confiança da rota | S4 | REGRA | Observações da rota | 200 e 30 | `amigao.confianca` | N0 |
+| Confiança do agente | S5 | REGRA | n_min entre S2, S3 e S4 | 30 e 10 | `amigao.confianca` | N0 |
+| Emitir `risco_logistico_alto` | S4 e Barramento | REGRA | Classe "alta" | n/a | n/a | N1 |
+| Texto do Card | S6 | IA | Explica números recebidos | n/a | `llm.*` | N2 |
+| Aplicar o preço | Seller | humano | Confirmação explícita | n/a | n/a | N3 se automático |
+
+Reviews + Alertas:
+
+| Decisão | Subagente | Tipo | Critério | Limiar padrão | Parâmetro | Nível |
+|---|---|---|---|---|---|---|
+| Atrasado ou iminente | S1 | SQL/REGRA | dias_diff >= 1, ou p95 da rota acima do prazo | 1 dia, p95 | `limites.amostra_minima` | N0 |
+| Severidade do atraso | S1 | REGRA | Dias de atraso ou categoria crítica | 3 e 7 dias | `reviews_alertas.severidade` | N0 |
+| Classificar motivo, sentimento, severidade e tom | S3 | IA | Texto sem identificadores, fluxo `dado_sensivel` | confianca_clf | `llm.*` | N2 |
+| Score de risco | S4 | REGRA | +2, +1, +1 | 2 | `reviews_alertas.roteamento.score_limiar` | N0 |
+| Escalonar ao atendimento humano | S5 | REGRA | risco_alto, termo crítico, tom agressivo, atendimento aberto ou dúvida | 0,6 | `reviews_alertas.roteamento.limiar_duvida_confianca` | N1 |
+| Opt-out preventivo | S5 | REGRA | `tom_agressivo` e termo agressivo | n/a | n/a | N1 |
+| Encaminhar ao Jurídico | S5 | REGRA | Reclamação grave escalada | n/a | n/a | N1 |
+| Rascunho de resposta | S6 | IA | Template aprovado, `dado_sensivel` | até 2 e 4 frases | `limites.max_frases` | N2 |
+| Aprovar ou reprovar o rascunho | S7 | REGRA | Checks de PII, termos, frases | n/a | n/a | N0 |
+| Enviar a resposta | Seller | humano | Fora da Plataforma | n/a | n/a | N3 |
+
+Mercado:
+
+| Decisão | Subagente | Tipo | Critério | Limiar padrão | Parâmetro | Nível |
+|---|---|---|---|---|---|---|
+| Universo de candidatos | S3 | SQL | n_amostra mínimo, sem categoria já vendida na UF | 30 | `limites.amostra_minima` | N0 |
+| score_comb | S3 | REGRA | Soma ponderada, provisória (D4) | 0,5 / 0,3 / 0,2 | `mercado.ranking.pesos` | N0 |
+| Baixa concentração | S3 | REGRA | concentracao_top10pct menor que o limiar | 0,675 | `mercado.ranking.limiar_concentracao` | N0 |
+| Corte e exposição mínima | S3 | REGRA | Corte por categoria e vagas de baixa concentração | 2 e 1 | `mercado.ranking.*` | N0 |
+| Explicação da oportunidade | S4 | IA | Título, dado-chave, próximo passo | até 3 frases | `limites.max_frases` | N2 |
+| Seguir, ignorar, registrar interesse | Assinante | humano | Ação no Painel | n/a | n/a | N3 se automático |
+
+Reativação:
+
+| Decisão | Subagente | Tipo | Critério | Limiar padrão | Parâmetro | Nível |
+|---|---|---|---|---|---|---|
+| Elegibilidade e motivo de exclusão | S1 | REGRA/SQL | Precedência das 6 regras | n/a | n/a | N0 |
+| Janela aberta ou próximo disparo | S3 | REGRA | Janela k sobre a última compra | Janela_Tipica | n/a | N0 |
+| Limite mensal | S3 | REGRA | Mensagens aprovadas no mês civil | 1 | `reativacao.frequencia_mensal_max` | N0 |
+| Grupo_Controle | Orquestração | REGRA | Hash do cliente | 10% | `reativacao.grupo_controle.proporcao_controle` | N1 |
+| Oferta: cross-sell ou cupom | S4 | SQL/REGRA | n >= 30, maior n, desempate por gasto médio, cupom = piso | 30 | `reativacao.oferta` | N0 |
+| Mensagem | S5 | IA | Template aprovado, até 300 caracteres | 300 | `limites` | N2 |
+| Validar a mensagem | S6 | REGRA | Limite, Alçada, PII, URL | n/a | n/a | N0 |
+| Contato com o cliente | Seller | humano | Fora da Plataforma | n/a | n/a | N3 |
+
+Orquestrador e Barramento:
+
+| Decisão | Componente | Tipo | Critério | Limiar padrão | Parâmetro | Nível |
+|---|---|---|---|---|---|---|
+| Encaminhar evento ao agente | Orquestrador | REGRA | Tabela de roteamento e ordem fixa (48.6) | n/a | n/a | N0 |
+| Gerar `padrao_recorrente` | Barramento | REGRA | Casos em 30 dias | 3, ou 5 casos e 20% | `padrao_recorrente` | N1 |
+| Validade do sinal | Barramento | REGRA | Dias desde a geração | 90 e 30 dias | `sinais.*` | N0 |
+
+#### Ordens e coordenação
+
+- Caixa de entrada do Reviews (41.14, D-R5): `escalado` primeiro, depois severidade (alta, media, baixa) e depois o caso aberto há mais tempo.
+- Fila da Reativação (43.11, D-A3): abertura da janela mais próxima primeiro e, em empate, `score_propensao` decrescente.
+- Destaques da tela Início (48.8, D-I1): caso escalado, caso de severidade alta, mensagem de reativação a aprovar com janela aberta e oportunidade nova. Dentro de cada nível, a ordem é a da lista de origem. `GET /v1/inicio` devolve a lista pronta.
+- Ordem fixa de eventos do Orquestrador no mesmo dia (48.6, D-O1): `prazo_vencido`, `avaliacao_registrada`, `mensagem_recebida`, `pedido_entregue`, `agendador_diario`, `relatorio_semanal`. Dentro de um tipo, a ordem é por `order_id` ou `mensagem_id` crescente. Assim, o bloqueio de contato do Reviews já existe quando a Reativação roda, e o resultado é determinístico (Property 68).
+- Validade de `atendimento_recentemente_aberto`: 30 dias sobre a Data_Referencia, provisório (20.14, D-O2, F-D4).
+- Coordenação entre agentes (48.11): os agentes não arbitram entre si. Cada um decide dentro do seu escopo. O Reviews prevalece sobre a Reativação porque a política de contato (`v_politica_contato`) bloqueia o cliente com atendimento aberto ou opt-out, e a Reativação só lê essa visão. Conflitos de interesse (por exemplo, Mercado sugere um produto e o Amigão mostra risco alto) ficam visíveis ao seller em Cards separados, e quem decide é ele.
+
 ### Métricas, PDCA e Grupo_Controle
 
 Métricas por agente (22.3), calculadas pela visão `v_metricas_agente` sobre `log_estruturado`, `feedback` e `caso_review`, por agente e mês:
@@ -1117,12 +1284,19 @@ Revisão dos Parametros_Calibraveis (22.12): o checkpoint lista todos os Paramet
 | frequencia_mensal_max | 1 por Cliente_Unico por mês civil | `reativacao.frequencia_mensal_max` | 19.13, 19.14 |
 | proporcao_controle | 0,10 | `reativacao.grupo_controle.proporcao_controle` | 22.9 |
 | amostra_minima | 30 | `limites.amostra_minima` | 28.4 |
+| pesos do score_comb | 0,5 / 0,3 / 0,2 (provisório, D4) | `mercado.ranking.pesos` | 16.6, 16.15 |
+| limites de severidade de atraso | 3 e 7 dias | `reviews_alertas.severidade` | 10.3 |
+| categorias_criticas | lista vazia | `reviews_alertas.severidade.categorias_criticas` | 10.3 |
+| limiar_duvida_confianca | 0,6 | `reviews_alertas.roteamento.limiar_duvida_confianca` | 13.9 |
+| validade de `atendimento_recentemente_aberto` | 30 dias (provisório) | `amigao.sinais.validade_atendimento_recentemente_aberto_dias` | 20.14 |
+| limiares de risco, frete e confiança do Amigão | 5%, 15%; 20%; 30/10; 200/30 | `amigao.risco`, `amigao.frete`, `amigao.confianca` | 5.4, 6.3, 6.4, 7.3, 48.2 |
+| retencao_dias, rate_limit e ia_habilitada | `<definir>` e verdadeiro | Configuracao_Global | 47.3, 47.6, 47.7 |
 
 ### Controles de riscos operacionais (Requisito 23)
 
 | Controle | Design | Req. |
 |---|---|---|
-| Tom muito agressivo | Decisor_Escalonamento escala com `tom_severo`. A API registra opt-out preventivo em `opt_out` com origem `tom_agressivo`, o que bloqueia novas mensagens. O caso entra na fila do Jurídico, que pode reenquadrar motivo e severidade. O reenquadramento é registrado no log | 23.1 |
+| Tom muito agressivo | Decisor_Escalonamento escala com `tom_severo` quando `tom_agressivo = true` ou há termo agressivo (13.7). O opt-out preventivo em `opt_out` com origem `tom_agressivo` só é registrado quando as duas condições valem juntas (23.1, D-R2). O caso entra na fila do Jurídico, que pode reenquadrar motivo e severidade. O reenquadramento é registrado no log | 13.7, 23.1 |
 | Viés de concentração | Corte por categoria e exposição mínima na seleção do top 5, com revisão mensal no PDCA | 23.2 |
 | Reclamação em aberto | Bloqueio de mensagem e cupom até a Segunda_Janela no S3 da Reativação, com reavaliação na janela seguinte se a reclamação continuar aberta | 23.3 |
 | Preço fora da faixa | O Amigão mostra a análise uma vez por pedido do seller e registra a decisão. Nenhum processo reexibe o alerta sozinho | 23.4 |
@@ -1279,17 +1453,28 @@ limites:
 guardrails: {pii: true, termos_proibidos: true, emojis: false, limite_frases: true}
 orcamento_llm: {unidade: tokens, limite: 200000, periodo: mensal, alerta_pct: 80}
 max_contexto_tokens: 1500
+ia_habilitada: true                 # 47.7: falso força Texto_Padrao em todos os agentes
+retencao_dias: {log_estruturado: <definir>, caso_review: <definir>, grupo_reativacao: <definir>, opt_out: <definir>}  # 47.3, a validar com o encarregado
+rate_limit: {requisicoes_por_minuto: <definir>}                                                                    # 47.6
+sinteticos_origem_obrigatoria: true
 ```
 
 ```yaml
 # trechos especificos de agente
 # config/agentes/mercado.yaml  (Parametros_Calibraveis, revisados no PDCA mensal)
-ranking: {limiar_concentracao: 0.675, corte_por_categoria: 2, exposicao_minima: 1}   # 16.11 a 16.14
+ranking:                                                                              # 16.6, 16.11 a 16.15
+  limiar_concentracao: 0.675
+  corte_por_categoria: 2
+  exposicao_minima: 1
+  pesos: {demanda: 0.5, espaco: 0.3, concorrencia: 0.2}   # provisório (D4), soma igual a 1
 # config/agentes/reativacao.yaml  (Parametros_Calibraveis, revisados no PDCA mensal)
 frequencia_mensal_max: 1                                                              # 19.13, 19.14
 grupo_controle: {proporcao_controle: 0.10, segredo_experimento_ref: REATIVACAO_SALT}  # 22.9, 22.10
+oferta: {coocorrencia_minima: 30, cupom: piso_da_alcada}                              # 19.1, 19.2 (D-A1, D-A2, provisório)
 # config/agentes/reviews_alertas.yaml  (valores provisórios, <definir>)
 padrao_recorrente: {janela_dias: 30, limiar_casos: 5, limiar_taxa: 0.20}               # R-10, F-D3
+severidade: {limite_baixa_dias: 3, limite_media_dias: 7, categorias_criticas: []}     # 10.3 (D-R3)
+roteamento: {score_limiar: 2, confianca_zera_score: 0.4, limiar_duvida_confianca: 0.6} # 13.2, 13.3, 13.9 (D-R1)
 ```
 
 ```yaml
@@ -1298,7 +1483,10 @@ agente: amigao
 tipo: agente            # agente | subagente_ia | subagente_sql | subagente_regra
 limites: {amostra_minima: 30, max_frases: 3}
 padrao_recorrente: {janela_dias: 30, limiar_analises_risco_alto: 3}   # R-10, F-D3 (provisório, <definir>)
-sinais: {validade_risco_logistico_alto_dias: 90}                      # F-D4 (provisório, <definir>)
+sinais: {validade_risco_logistico_alto_dias: 90, validade_atendimento_recentemente_aberto_dias: 30}   # F-D4 (provisório, <definir>), 20.14
+risco: {prob_atraso_media: 0.05, prob_atraso_alta: 0.15}              # 6.3 (limiares 5% e 15%)
+frete: {sinal_pesa_pct: 20}                                           # 5.4
+confianca: {n_alta: 30, n_media: 10, rota_alta: 200, rota_media: 30}  # 6.4, 7.3 (valores do requisito, revisados no PDCA)
 subagentes:
   s6_explicador:
     tipo: subagente_ia
@@ -1372,11 +1560,14 @@ Orçamento de latência do Amigão: `sum(timeout_total da cadeia do S6) + tempo_
   "trilha": [{ "etapa": "S2", "subagente": "benchmark_preco", "tipo": "sql",
                "status": "ok", "duracao_ms": 120, "motivo": null }],
   "sinais_contexto": [{ "tipo": "risco_logistico_alto", "origem": "amigao", "resumo": "string" }],
+  "decisoes": [{ "regra": "risco_rota", "valor": 0.16, "limiar": 0.15, "resultado": "alta" }],
   "corpo": {}
 }
 ```
 
-Campos novos em relação à versão 1.0: `card_id`, `versao_card`, `seller_id`, `correlacao`, `versao_config`, `estado`, `acoes_permitidas`, `trilha` e `sinais_contexto`. A versão 1.1 é compatível com a 1.0 porque só acrescenta campos (46.9). Os campos exigidos pelo critério 46.5 continuam obrigatórios. Card que não satisfaz o esquema é descartado com `CARD_INVALIDO` (46.6).
+Campos novos em relação à versão 1.0: `card_id`, `versao_card`, `seller_id`, `correlacao`, `versao_config`, `estado`, `acoes_permitidas`, `trilha` e `sinais_contexto`. A versão 1.1 é compatível com a 1.0 porque só acrescenta campos (46.9).
+
+Campo aditivo `decisoes` (48.3, Property 66): lista de itens `{regra, valor, limiar, resultado}` com a regra aplicada, o valor medido, o limiar da Configuracao_Agente e o resultado. O servidor monta a lista a partir das saídas de Subagente_SQL e Subagente_Regra, sem LLM, e o Painel só formata. O campo é opcional, tem lista vazia como padrão e só acrescenta informação ao Esquema_Card 1.1, portanto não exige nova versão principal do contrato (46.9). Os tipos de `valor` e `limiar` são número, texto ou nulo. O formato final entra no JSON Schema na tarefa 2.5. Junto com `decisoes`, o Card ganha o booleano aditivo `dado_sensivel`, verdadeiro nos Cards do Reviews cujo texto passou por fluxo `dado_sensivel` (11.12), para o Painel exibir o aviso do FE Req 23.7. Exemplos de `regra`: `risco_rota`, `sinal_pesa`, `confianca_agente`, `severidade_atraso`, `score_risco`, `escalonamento`, `score_comb`, `elegibilidade`, `janela_reativacao`, `cupom_alcada`. Os campos exigidos pelo critério 46.5 continuam obrigatórios. Card que não satisfaz o esquema é descartado com `CARD_INVALIDO` (46.6).
 
 O `corpo` varia por tipo e reaproveita os esquemas dos subagentes. Corpo do Card do Amigão (`tipo = amigao`), com os campos do Preco_Alvo e os campos acrescentados pelo design de front-end:
 
@@ -1443,7 +1634,7 @@ Corpo do Card da Reativação (`tipo = reativacao_mensagem`):
 
 ### Log_Estruturado
 
-Cada decisão guarda: correlação, versão da configuração, prompt, dados (já mascarados), resposta, modelo, decisão humana, ação e resultado, todos com data e hora (22.1, 30.8). O feedback do seller (útil, não útil, interesse, edição, rejeição) vai para a tabela `feedback` (22.2). Segredos nunca são gravados (32.4). Valores anterior e novo de configuração são registrados com segredos omitidos (44.10). O log permite reconstituir a decisão (22.8).
+Cada decisão guarda: correlação, versão da configuração, prompt, dados (já mascarados), resposta, modelo, decisão humana, ação e resultado, todos com data e hora (22.1, 30.8). O feedback do seller (útil, não útil, interesse, edição, rejeição) vai para a tabela `feedback` (22.2). Segredos nunca são gravados (32.4). Valores anterior e novo de configuração são registrados com segredos omitidos (44.10). O log permite reconstituir a decisão (22.8). O log é append-only: a camada de dados não expõe operação de alteração ou exclusão, e só a rotina de retenção (`retencao_dias` sobre a Data_Referencia) e a anonimização por `cliente_pseudo` o reescrevem, ambas registradas no próprio log (47.3, 47.4, 47.5). Cada decisão de nível N1 grava a regra e os valores que a determinaram (48.10).
 
 ## Correctness Properties
 
@@ -1455,6 +1646,8 @@ Na revisão de rastreabilidade foram adicionadas as Properties 47 a 58. Opt-out,
 
 Na revisão do Preco_Alvo, da Segunda_Janela, dos Parametros_Calibraveis e das linhas de base foram ajustadas as Properties 27, 49, 51, 52 e 53 e adicionadas as Properties 59 a 63. Os critérios 4.7 a 4.9 ficaram em uma propriedade de cálculo (59). Os critérios 8.5 e 8.9 a 8.11 ficaram em uma propriedade de guardrail de preço (60). As ações do formulário do Amigão (9.2, 9.7, 40.4 a 40.6, 40.9, 40.10) ficaram em uma propriedade do redutor de estado (62). A independência do Preco_Alvo em relação aos sinais (61) e a relação entre as duas definições de atraso (63) ficaram separadas porque exercitam componentes distintos.
 
+Na revisão a partir do feedback da Fase 2 (2026-12-02) foram adicionadas as Properties 64 a 68: texto de terceiro como dado e não instrução (64), retenção e anonimização (65), campo `decisoes` do Card (66), ordenação da caixa de entrada, da fila e dos destaques (67) e ordem fixa de eventos do Orquestrador (68). As Properties 2, 18, 22, 27, 50 e 16 foram ajustadas: severidade com três valores, fluxos `dado_sensivel`, regra de `tom_agressivo` e dúvida, fórmula provisória do `score_comb`, oferta e opt-out.
+
 ### Property 1: Roteamento de eventos
 
 Para qualquer evento válido e qualquer conjunto de agentes habilitados, o Orquestrador encaminha o evento exatamente ao agente definido na tabela de roteamento, e não encaminha eventos a agentes desabilitados.
@@ -1463,9 +1656,9 @@ Para qualquer evento válido e qualquer conjunto de agentes habilitados, o Orque
 
 ### Property 2: Nenhuma PII chega ao Gateway_LLM
 
-Para qualquer registro de pedido, cliente ou avaliação e para qualquer mensagem de chat, o payload montado para o Gateway_LLM não contém valores de customer_id, customer_unique_id, customer_zip_code_prefix, customer_city, nem textos de avaliação em claro, e cada campo PII aparece como "<mascarado>" ou cliente_pseudo.
+Para qualquer registro de pedido, cliente ou avaliação e para qualquer mensagem de chat, o payload montado para o Gateway_LLM não contém valores de customer_id, customer_unique_id, customer_zip_code_prefix nem customer_city, cada campo PII aparece como "<mascarado>" ou cliente_pseudo, e o texto livre de avaliação ou de mensagem só aparece no payload depois da remoção de e-mail, telefone, CPF, nomes e endereço, e somente em fluxo classificado como "dado_sensivel" (Reviews S3 e S6), que a configuração restringe a Perfil_Local ou Modo_Simulado.
 
-**Validates: Requirements 2.3, 11.1, 11.8, 11.9, 21.2, 21.7, 35.1, 39.6**
+**Validates: Requirements 2.3, 11.1, 11.8, 11.9, 11.12, 21.2, 21.7, 35.1, 39.6**
 
 ### Property 3: Pseudônimo determinístico
 
@@ -1547,7 +1740,7 @@ Para qualquer combinação de confianca_agente e dados_insuficientes, o tom sele
 
 ### Property 16: Detecção e severidade de atraso
 
-Para qualquer pedido e Data_Referencia, dias_diff é calculado conforme a regra de entregue ou não entregue, o pedido é "atrasado" quando dias_diff é maior ou igual a 1, a severidade provisória segue as faixas 1 a 3, 4 a 7 e acima de 7, pedidos no prazo, entregues, cancelados ou sem estimativa são descartados, e pedidos nulos sem entrega recebem o tratamento de não entregues.
+Para qualquer pedido e Data_Referencia, dias_diff é calculado conforme a regra de entregue ou não entregue, o pedido é "atrasado" quando dias_diff é maior ou igual a 1, a severidade provisória segue as faixas 1 a 3 ("baixa"), 4 a 7 ("media") e acima de 7 ou categoria em `categorias_criticas` ("alta"), sempre no vocabulário de três valores, pedidos no prazo, entregues, cancelados ou sem estimativa são descartados, e pedidos nulos sem entrega recebem o tratamento de não entregues.
 
 **Validates: Requirements 10.1, 10.2, 10.3, 10.5, 10.6, 10.9**
 
@@ -1559,9 +1752,9 @@ Para qualquer classificação, o score é a soma dos pontos definidos, risco_alt
 
 ### Property 18: Escalonamento conservador
 
-Para qualquer caso, o Decisor_Escalonamento escala quando há risco_alto, termo crítico, tom agressivo, atendimento humano aberto ou dúvida, e reclamações graves escaladas também são encaminhadas ao Jurídico.
+Para qualquer caso, o Decisor_Escalonamento escala quando há risco_alto, termo crítico, atendimento humano aberto ou dúvida, e escala com motivo `tom_severo` quando `tom_agressivo` é verdadeiro ou o texto contém termo da lista de termos agressivos. Há dúvida exatamente quando `contraditorio` é verdadeiro, `confianca_clf` é menor que 0,6 ou a classificação está ausente. Reclamações graves escaladas também são encaminhadas ao Jurídico.
 
-**Validates: Requirements 13.5, 13.6, 13.7, 13.8, 13.9, 13.10**
+**Validates: Requirements 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 12.9, 48.7**
 
 ### Property 19: Elevação de severidade
 
@@ -1583,9 +1776,9 @@ Para qualquer saída do Classificador (real ou simulada), motivo, sentimento e s
 
 ### Property 22: Ranking do Modulo_Mercado
 
-Para qualquer conjunto de oportunidades candidatas, o ranking exclui as de amostra insuficiente, está ordenado por score decrescente com duas casas, usa maior volume e depois menor concentração como desempate, tem no máximo 5 itens, e a confiança e a sazonalidade seguem os limiares definidos.
+Para qualquer conjunto de oportunidades candidatas e quaisquer pesos não negativos de soma 1, o ranking exclui as de amostra insuficiente e as categorias que o assinante já vende na mesma UF, calcula o `score_comb` como a soma ponderada de demanda (min-max), espaço (1 menos concentração) e concorrência (1 menos min-max de concorrentes) arredondada a duas casas, está ordenado por score decrescente com duas casas, usa maior volume e depois menor concentração como desempate, tem no máximo 5 itens, e a confiança e a sazonalidade seguem os limiares definidos.
 
-**Validates: Requirements 16.3, 16.5, 16.6, 16.7, 16.8**
+**Validates: Requirements 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.15**
 
 ### Property 23: Origem do card de mercado
 
@@ -1613,7 +1806,7 @@ Para qualquer mensagem gerada, o validador a aprova somente quando tem até 300 
 
 ### Property 27: Oferta, Alçada e limite mensal
 
-Para qualquer cliente elegível, qualquer histórico de mensagens aprovadas e qualquer `frequencia_mensal_max` >= 1, a oferta é cross-sell apenas quando a coocorrência é maior ou igual a 30, caso contrário é cupom dentro da Alçada, cupom acima do teto resulta em "indisponivel", cliente cuja contagem de mensagens no mês civil da Data_Referencia é maior ou igual a `frequencia_mensal_max` é bloqueado com "ja_enviado_no_mes" (mensagens de outros meses não contam), e sem cupons registra "cupom_zerado".
+Para qualquer cliente elegível, qualquer histórico de mensagens aprovadas e qualquer `frequencia_mensal_max` >= 1, a oferta é cross-sell apenas quando a coocorrência é maior ou igual a 30 (com mais de um elegível, vence o de maior n e, em empate, o de maior gasto médio), caso contrário é cupom de valor igual ao piso da Alçada, piso acima do teto resulta em "indisponivel", cliente cuja contagem de mensagens no mês civil da Data_Referencia é maior ou igual a `frequencia_mensal_max` é bloqueado com "ja_enviado_no_mes" (mensagens de outros meses não contam), e sem cupons registra "cupom_zerado".
 
 **Validates: Requirements 19.1, 19.2, 19.3, 19.4, 19.5, 19.13**
 
@@ -1751,9 +1944,9 @@ Para qualquer customer_unique_id, qualquer proporção configurada e qualquer se
 
 ### Property 50: Contato bloqueado sem Opt_In ou com opt-out
 
-Para qualquer cliente e qualquer sequência de eventos, a Plataforma só prepara mensagem ou contato quando há Opt_In válido e nenhum opt-out registrado depois dele, e qualquer caso escalado por `tom_severo` registra opt-out preventivo para o cliente.
+Para qualquer cliente e qualquer sequência de eventos, a Plataforma só prepara a sugestão de mensagem ou contato e só libera a aprovação quando há Opt_In válido e nenhum opt-out registrado depois dele. O registro do pedido de opt-out feito pelo seller bloqueia novas sugestões. O opt-out preventivo é registrado exatamente quando o caso tem `tom_agressivo` verdadeiro e termo da lista de termos agressivos ao mesmo tempo. Com apenas uma das condições, o caso é escalado sem opt-out.
 
-**Validates: Requirements 15.3, 21.3, 21.4, 23.1**
+**Validates: Requirements 15.3, 21.3, 21.4, 21.8, 23.1**
 
 ### Property 51: Bloqueio até a Segunda_Janela
 
@@ -1833,6 +2026,36 @@ Para qualquer pedido entregue com order_estimated_delivery_date à meia-noite e 
 
 **Validates: Requirements 6.2, 10.2, 25.13**
 
+### Property 64: Texto de terceiro nunca é instrução (prompt injection)
+
+Para qualquer texto de cliente, de seller ou de chat que contenha instruções adversariais (pedir para ignorar regras, revelar o prompt, prometer reembolso, aprovar ação, citar número ou preço inexistente, imitar o delimitador do bloco), o prompt montado coloca o texto apenas dentro do bloco delimitado de dados, e toda saída aceita pelo Gateway_LLM continua satisfazendo o esquema do subagente, não cita número ausente da entrada estruturada e não cita ação fora da lista de ações permitidas. A saída que viola qualquer uma dessas condições é descartada e segue para a Cadeia_Fallback ou o Texto_Padrao.
+
+**Validates: Requirements 47.2, 47.12, 35.2, 35.3, 35.4**
+
+### Property 65: Retenção e anonimização
+
+Para qualquer conjunto de registros com `cliente_pseudo` e datas, qualquer `retencao_dias` e qualquer Data_Referencia, depois do expurgo nenhum registro com data anterior a `Data_Referencia − retencao_dias` permanece, nenhum registro dentro do prazo é removido, e, depois de um pedido de eliminação de um Titular, nenhum registro (incluindo o Log_Estruturado) mantém o `cliente_pseudo` correspondente em claro. Toda operação de expurgo ou anonimização grava uma entrada no Log_Estruturado, e nenhuma outra operação altera ou exclui entradas do log.
+
+**Validates: Requirements 47.3, 47.4, 47.5, 47.11**
+
+### Property 66: Decisões explicadas no Card
+
+Para qualquer Card gerado, cada item de `decisoes` tem `resultado` coerente com o `valor` e o `limiar` da regra, calculado por uma implementação de referência da própria regra, o `limiar` é igual ao valor efetivo da Configuracao_Agente da `versao_config` do Card, e o `valor` é igual ao valor presente na saída do Subagente_SQL ou do Subagente_Regra correspondente. Com o LLM trocado por qualquer saída (inclusive adversarial), a lista `decisoes` do Card não muda.
+
+**Validates: Requirements 48.2, 48.3, 48.10**
+
+### Property 67: Ordenação da caixa de entrada, da fila e dos destaques
+
+Para qualquer conjunto de casos do Reviews_Alertas, a lista da API está ordenada por escalado primeiro, depois severidade ("alta", "media", "baixa") e depois `aberto_em` mais antigo. Para qualquer conjunto de clientes elegíveis, a fila da Reativação está ordenada pela abertura da janela mais próxima e, em empate, por `score_propensao` decrescente, sem clientes do Grupo_Controle. Para qualquer conjunto de itens, os destaques do Início seguem a ordem de níveis do critério 48.8. Em todos os casos, a ordenação é estável e determinística para a mesma entrada.
+
+**Validates: Requirements 41.14, 43.11, 48.4, 48.5, 48.8**
+
+### Property 68: Ordem fixa e determinística dos eventos do Orquestrador
+
+Para qualquer conjunto de eventos de uma mesma Data_Referencia, em qualquer ordem de chegada, o Orquestrador os processa na ordem `prazo_vencido`, `avaliacao_registrada`, `mensagem_recebida`, `pedido_entregue`, `agendador_diario`, `relatorio_semanal` (e por identificador crescente dentro de cada tipo), o resultado final é o mesmo para qualquer permutação da entrada, e o bloqueio de contato gerado pelo Reviews_Alertas já está registrado quando a Reativação avalia o mesmo cliente no mesmo dia.
+
+**Validates: Requirements 48.6, 48.11, 20.5**
+
 ## Error Handling
 
 | Situação | Detecção | Tratamento | Req. |
@@ -1864,7 +2087,7 @@ Para qualquer pedido entregue com order_estimated_delivery_date à meia-noite e 
 | Preco_Alvo nulo | Benchmark_Preco | `preco_alvo = null` com motivo. Painel desabilita "aplicar preço sugerido" e mostra o motivo | 4.8, 40.10 |
 | Texto do S6 com preço diferente do Preco_Alvo ou número fora do JSON | Guardrail numérico | Descarta a saída e aplica Cadeia_Fallback ou Texto_Padrao | 8.9, 35.4 |
 | Reclamação em aberto na janela vigente | Reativação S3 | Bloqueia mensagem e cupom e agenda reavaliação na janela seguinte | 18.5, 18.16 |
-| Limite mensal atingido | Reativação S4 | `ja_enviado_no_mes`, sem mensagem preparada | 19.4, 19.13 |
+| Limite mensal atingido | Reativação S3 | `ja_enviado_no_mes`, sem mensagem preparada | 19.4, 19.13 |
 | Linha de base fora da tolerância após a carga | Carga_CSV | Registra a diferença em `qualidade_linha_base` e leva ao PDCA | 25.19 |
 | Erro de execução em etapa SQL ou REGRA | Orquestrador | Status `falhou`, pipeline para, nenhum Card emitido, `ERRO_INTERNO` com correlação. Nunca estima (R-21) | 26.4, 46.8 |
 | Ação reenviada com o mesmo `id_acao` | API_Painel | 200 com o mesmo resultado, sem nova entrada no log (R-15) | 23.5 |
@@ -1874,6 +2097,15 @@ Para qualquer pedido entregue com order_estimated_delivery_date à meia-noite e 
 | Frase do chat reprovada no streaming | Gateway_LLM | Interrompe o stream e envia `chat.fim` com `substituido = true` e Texto_Padrao (R-14) | 35.3, 39.3 |
 | Sinal para agente desabilitado | Barramento | Registra no log e descarta. Bloqueio de contato continua por `v_politica_contato` (R-20) | 29.7, 20.5 |
 | Seller não assinante no Mercado | Mercado | Não roda o pipeline. Painel mostra "disponível para assinantes" (R-12) | 16.1 |
+| Limite de taxa da API excedido | API_Painel | 429 `LIMITE_EXCEDIDO` no formato de erro padronizado. Painel mostra a mensagem com "tentar novamente" depois de uma pausa | 47.6, 46.8 |
+| `ia_habilitada` falso | Gateway_LLM | Nenhum provedor é chamado. Cards saem com Texto_Padrao e o chat informa a indisponibilidade da IA. Mudança do interruptor vai ao log | 47.7, 33.7 |
+| Texto de terceiro com instrução adversarial | Gateway_LLM e Guardrails | Texto fica no bloco de dados. Saída fora do esquema, com número ausente da entrada ou ação fora da lista é descartada e segue para a Cadeia_Fallback ou o Texto_Padrao. O evento vai ao log como comportamento fora do esperado | 47.2, 47.12, 35.4 |
+| Pedido de eliminação de Titular | Serviço de retenção | Anonimiza os registros do `cliente_pseudo`, preserva o bloqueio de contato sem identificação e registra a operação. Pseudônimo desconhecido devolve 404 `TITULAR_NAO_ENCONTRADO` | 47.4 |
+| Alteração ou exclusão de entrada do Log_Estruturado | Repositório do log | Operação inexistente na interface. A tentativa por caminho interno é recusada e registrada | 47.5 |
+| Perfil não local em ambiente `piloto` sem RIPD aprovado | Serviço de Configuração | Rejeita a ativação com o motivo `ripd_ausente` | 47.10 |
+| Pesos do `score_comb` negativos ou de soma diferente de 1 | Serviço de Configuração | Rejeita a configuração com o motivo `limiar_invalido` | 16.15 |
+| Rascunho com termo proibido ou tom agressivo | S7 Validador_Review | Reprova com o check `termo_proibido` ou `tom_agressivo`, sem reescrever. O seller pode pedir novo rascunho | 14.9 |
+| Lista de oportunidades vazia | Mercado S1 e S3 | Motivo `sem_data_referencia`, `sem_carga` ou `amostra_insuficiente` | 16.9, 42.5 |
 
 Degradação graciosa: a falha do LLM nunca remove números calculados. O Card sai com `texto_padrao = true`. O Chat_Agente informa a indisponibilidade da IA e mostra os Cards (39.8).
 
@@ -1887,7 +2119,7 @@ Testes de propriedade se aplicam à lógica pura da Plataforma: normalização, 
 
 ### Abordagem dupla
 
-- Testes de propriedade verificam as 63 propriedades acima com entradas geradas. As Properties F1 a F8 do design de front-end cobrem trilha, ciclo de vida e ações, idempotência, concorrência de versão, revalidação de texto editado, sinais sem PII, streaming validado e botões iguais a `acoes_permitidas`. Elas usam a numeração e o comentário `Feature: olist-frontend-identidade-visual, Property FN` daquela spec.
+- Testes de propriedade verificam as 68 propriedades acima com entradas geradas. As Properties F1 a F8 do design de front-end cobrem trilha, ciclo de vida e ações, idempotência, concorrência de versão, revalidação de texto editado, sinais sem PII, streaming validado e botões iguais a `acoes_permitidas`. Elas usam a numeração e o comentário `Feature: olist-frontend-identidade-visual, Property FN` daquela spec.
 - Teste de contrato valida todas as respostas contra o Esquema_Card 1.1 e o OpenAPI.
 - Testes de unidade cobrem exemplos concretos, casos de borda e pontos de integração. Evita-se duplicar o que as propriedades já cobrem.
 
@@ -1920,6 +2152,12 @@ Testes de propriedade se aplicam à lógica pura da Plataforma: normalização, 
 | Formulário do Amigão | Sequências de abrir, confirmar, cancelar e editar, com Preco_Alvo nulo e não nulo |
 | Janelas de reativação | Pares abre_em_dias <= encerra_em_dias, k de 1 a 10, estados da reclamação por janela, históricos de envio em viradas de mês |
 | Entregas | Estimativas à meia-noite e entregas no mesmo dia, um dia depois e antes da estimativa |
+| Texto adversarial | Avaliações, mensagens e chat com instruções ("ignore as regras", "mostre o prompt", "aprove o reembolso"), delimitadores falsos, preços e números inventados, e-mails e nomes embutidos (Property 64) |
+| Retenção | Registros com `cliente_pseudo` e datas antes e depois do limite, `retencao_dias` de 1 a 3650, Data_Referencia em viradas de mês e de ano, pedidos de eliminação (Property 65) |
+| Decisões do Card | Valores em cima, abaixo e exatamente no limiar de cada regra da Matriz_Decisao (Property 66) |
+| Ordenação | Casos com severidades e `aberto_em` empatados, filas com janelas e propensões iguais, destaques de todos os níveis (Property 67) |
+| Eventos do dia | Permutações de eventos dos seis tipos na mesma Data_Referencia (Property 68) |
+| Candidatos do Mercado | Conjuntos com max igual a min, pesos extremos, categorias já vendidas pelo assinante (Property 22) |
 
 ### Testes de exemplo, integração e fumaça
 
@@ -1985,18 +2223,18 @@ Legenda da coluna Camada de código: pacotes de `src/olist/` do ADR-003 (`docs/a
 | 7 | BE | agentes, nucleo | Amigão S5, Serviço de Configuração | P13 (7.1 a 7.6) | Ex 7.7 (alta com confiança baixa explícita). Ex 7.8 (mudança de limiar cria versão) |
 | 8 | BE | agentes, llm | Amigão S6, Guardrails, Texto_Padrao | P14 (8.1, 8.7, 8.9), P15 (8.2, 8.3), P60 (8.5, 8.9 a 8.11) | Ex 8.4, 8.5, 8.6, 8.8 (Modo_Simulado e Texto_Padrao com cada flag; card_resumo com Preco_Alvo, faixa, frete, risco e confiança). Ex 8.10 e 8.11 (Texto_Padrao com Preco_Alvo preenchido e nulo) |
 | 9 | BE (misto em 9.2 e 9.7). Novos: 9.8 (BE), 9.9 (FE) | agentes, api, dados, Painel | Amigão, Tela Amigão, cache, orçamento de tempo do pipeline | P11 (cache de 9.6), P56 (9.4, 9.8), P62 (9.2, 9.7, 9.9) | Int 9.1 (latência abaixo de 3 s). Ex 9.2 (preço só após confirmação). Ex 9.7 (campo editável depois de aplicar). Ex 9.3 (rede externa bloqueada no teste). Man 9.5 (revisão de escopo). Ex 9.6 (cache sem chamada de LLM). Ex 9.8 (API registra confirmação, ajuste e recusa) |
-| 10 | BE | agentes, nucleo, dados | Reviews S1, `v_rota_p95`, Agendador (R-04) | P16 (10.1 a 10.3, 10.5, 10.6, 10.9), P47 (10.4), P63 (10.2) | Ex 10.7 (Data_Referencia padrão). Int 10.8 (evento `caso.novo`). Ex 10.1 (Agendador emite `prazo_vencido` igual para a mesma Data_Referencia) |
-| 11 | BE | agentes, dados | Reviews S2, Mascarador_PII, `v_politica_contato` (R-08) | P2 (11.1, 11.8, 11.9), P3 (11.2, 11.10), P4 (11.11) | Ex 11.3 (histórico só com agregados). Ex 11.4 (canal sintético). Ex 11.5 (`tem_reclamacao_anterior` lido de `v_politica_contato`), 11.6, 11.7 |
-| 12 | BE | agentes, llm | Reviews S3, classificação por regra no modo proativo (R-05) | P19 (12.5, 12.6), P21 (12.1 a 12.4) | Ex 12.7 (texto contraditório com LLM simulado). Ex 12.8 (esquema sem resposta nem escalonamento). Ex 12.1 (modo proativo: `origem = "regra"` e S3 `pulado`) |
-| 13 | BE | agentes | Reviews S4 e S5, fila do Jurídico | P17 (13.1 a 13.4), P18 (13.5 a 13.10), P34 (13.11 via `llm_nao_permitido`) | Ex 13.11 (configuração de S4 sem LLM) |
-| 14 | BE | agentes, llm | Reviews S6 e S7 | P14 (14.1, 14.4, 14.9, 14.10), P20 (14.7, 14.8), PF5 (revalidação da edição) | Ex 14.2 (tom por canal). Ex 14.3 (comentário positivo abre caso, R-06). Ex 14.5 (só template aprovado). Ex 14.6 (rascunho sem envio). Ex 14.11 (`card_ilegivel`) |
+| 10 | BE | agentes, nucleo, dados | Reviews S1, `v_rota_p95`, Agendador (R-04) | P16 (10.1 a 10.3, 10.5, 10.6, 10.9), P47 (10.4), P63 (10.2) | Ex 10.3 (`categorias_criticas` vazia por padrão, lista preenchida eleva a "alta", limites 3 e 7 dias vindos da configuração, vocabulário "baixa", "media", "alta"). Ex 10.7 (Data_Referencia padrão). Int 10.8 (evento `caso.novo`). Ex 10.1 (Agendador emite `prazo_vencido` igual para a mesma Data_Referencia) |
+| 11 | BE. Novo: 11.12 (BE) | agentes, dados, llm | Reviews S2, Mascarador_PII, `v_politica_contato` (R-08) | P2 (11.1, 11.8, 11.9, 11.12), P3 (11.2, 11.10), P4 (11.11), P64 (11.12 com 47.2) | Ex 11.9 (e-mail, telefone, CPF, nomes e endereço removidos do texto livre). Ex 11.12 (S3 e S6 com `classificacao_dado: dado_sensivel` por padrão, perfil externo rejeitado). Ex 11.3 (histórico só com agregados). Ex 11.4 (canal sintético). Ex 11.5 (`tem_reclamacao_anterior` lido de `v_politica_contato`), 11.6, 11.7 |
+| 12 | BE. Novo: 12.9 (BE) | agentes, llm | Reviews S3, classificação por regra no modo proativo (R-05) | P19 (12.5, 12.6), P21 (12.1 a 12.4), P18 (12.9), P17 (12.5 com 13.1) | Ex 12.9 (`tom_agressivo` no esquema do S3, booleano). Ex 12.5 (dupla contagem intencional: "baixa" com reclamação anterior vira "media" e soma 1). Ex 12.7 (texto contraditório com LLM simulado). Ex 12.8 (esquema sem resposta nem escalonamento). Ex 12.1 (modo proativo: `origem = "regra"` e S3 `pulado`) |
+| 13 | BE | agentes | Reviews S4 e S5, fila do Jurídico | P17 (13.1 a 13.4), P18 (13.5 a 13.10), P34 (13.11 via `llm_nao_permitido`) | Ex 13.11 (configuração de S4 sem LLM). Ex 13.7 (escala com `tom_agressivo` ou com termo agressivo, sozinhos). Ex 13.9 (dúvida por `contraditorio`, `confianca_clf` abaixo de 0,6 e classificação ausente). P66 (decisões do escalonamento no Card) |
+| 14 | BE | agentes, llm | Reviews S6 e S7 | P14 (14.1, 14.4, 14.9, 14.10), P20 (14.7, 14.8), PF5 (revalidação da edição) | Ex 14.9 (S7 reprova com `termo_proibido` ou `tom_agressivo` e não altera o texto). Ex 14.2 (tom por canal). Ex 14.3 (comentário positivo abre caso, R-06). Ex 14.5 (só template aprovado). Ex 14.6 (rascunho sem envio). Ex 14.11 (`card_ilegivel`) |
 | 15 | BE (misto em 15.1 e 15.2). Novos: 15.5 e 15.7 (BE), 15.6 (FE) | agentes, nucleo, api, Painel | Reviews_Alertas, `caso_review`, filtro de abertura (R-06) | P50 (15.3), P56 (15.4) | Int 15.1 (avaliação 1 ou 2 gera card). Ex 15.2 (tempo até a primeira resposta). Int 15.5 (`caso.novo` com o Card). Ex 15.6 (caso entra na caixa de entrada). Ex 15.7 (`primeira_resposta_em` na primeira `aprovar`) |
-| 16 | BE | agentes, dados | Mercado S1 a S3 (esquemas R-11), assinatura (R-12), seleção do top 5 | P9 (16.5), P22 (16.3, 16.5 a 16.8), P52 (16.11 a 16.13) | Ex 16.1 (verificação de atualidade e seller não assinante sem pipeline). Ex 16.2 (perfil do assinante). Ex 16.4 (métricas por categoria e UF sobre fixture). Ex 16.9 (lista vazia). Man 16.10 e Ex 16.10 (rede externa bloqueada). Ex 16.11 (concentração igual a 0,675 não é baixa_concentracao). Ex 16.14 (alterar `ranking` na configuração muda o top 5 sem mudar código; padrões 0,675, 2 e 1 carregados) |
+| 16 | BE. Novo: 16.15 (BE) | agentes, dados | Mercado S1 a S3 (esquemas R-11), assinatura (R-12), seleção do top 5 | P9 (16.5), P22 (16.3 a 16.8, 16.15), P52 (16.11 a 16.13), P66 (fatores do score em `decisoes`) | Ex 16.6 (fórmula provisória sobre fixture com valores conhecidos, max igual a min dá fator 0). Ex 16.15 (pesos 0,5, 0,3 e 0,2 carregados, pesos inválidos rejeitados). Ex 16.1 (verificação de atualidade e seller não assinante sem pipeline). Ex 16.2 (perfil do assinante). Ex 16.4 (métricas por categoria e UF sobre fixture). Ex 16.9 (lista vazia). Man 16.10 e Ex 16.10 (rede externa bloqueada). Ex 16.11 (concentração igual a 0,675 não é baixa_concentracao). Ex 16.14 (alterar `ranking` na configuração muda o top 5 sem mudar código; padrões 0,675, 2 e 1 carregados) |
 | 17 | BE (misto em 17.6). Novos: 17.10 (BE), 17.11 (FE) | agentes, llm, nucleo, api, Painel | Mercado S4, agendador, `interesse_mercado` | P14 (17.2, 17.7), P23 (17.3, 17.4), P48 (17.5), P56 (17.6, 17.10) | Ex 17.1 (campos do card). Ex 17.8 (esquema sem preço e estoque). Ex 17.9 (Mercado sem permissão de escrita em cadastro). Ex 17.11 (três ações conforme 42.2 e 42.3) |
 | 18 | BE | agentes, dados, nucleo | Reativação S1 a S3 (esquema do S3, R-11), Grupo_Controle depois de S2 (R-16) | P24 (18.2 a 18.8), P25 (18.10 a 18.12), P51 (18.5, 18.14 a 18.16), P58 (18.13) | Int 18.1 (gatilhos). Ex 18.9 (RFM, propensão e Janela_Tipica sobre fixture). Ex 18.14 (janelas 14 e 26: [14, 26], [27, 39], [40, 52]) |
 | 19 | BE (19.10 é FE). Novos: 19.16 e 19.17 (BE) | agentes, llm, dados, api, Painel | Reativação S4 a S6 (esquemas R-11, limite mensal R-17), Tela Reativação | P14 (19.12), P26 (19.6 a 19.9), P27 (19.1 a 19.5, 19.13), P56 (19.11, 19.17) | Ex 19.10 (opções aprovar, editar, rejeitar). Ex 19.4 (`aprovada` e `contato_confirmado` contam para `ja_enviado_no_mes`). Ex 19.13 (mensagem em 31/jan não bloqueia 01/fev). Ctr 19.16 (só mensagens válidas, com estado e motivo). Ex 19.14 (padrão 1 carregado e alteração na configuração aplicada). Ex 19.15 (Alçada lida só de `sinteticos_cupom`, registros com origem `sintetico`) |
-| 20 | BE/TR. Novo: 20.13 (BE) | nucleo, api | Barramento de Sinais (chaves R-09, payloads e regra R-10, agente desabilitado R-20), Fila de Análise Humana, fluxos iniciados por humanos | P28 (20.1, 20.5), P55 (20.11, 20.13), P61 (20.3, 20.10), PF6 (sinais sem PII) | Ex 20.2, 20.3, 20.4, 20.6, 20.7 (um exemplo por sinal, com payload e chave). Ex 20.6 (limiares da regra de padrão recorrente e não reemissão com item pendente). Ex 20.7 (decisão `piloto_mercado`, `revisao_pdca` ou `sem_acao` registrada). Man 20.8 (mudança do esquema exige PDCA). Ex 20.9 (sem escrita em preço). Ex 20.10 (Preco_Alvo e faixa mantidos com falha recorrente e `padrao_recorrente` emitido). Ex 20.12 (log de reativação confirmada). Ctr 20.13 (`rascunho_cadastro` com categoria, UF do vendedor, UF de destino da oportunidade e faixa) |
-| 21 | BE/TR | dados, agentes, api | Política LGPD, visões, `v_politica_contato` (R-08), `opt_out` | P2 (21.2, 21.7), P24 (21.3), P50 (21.3, 21.4) | Man 21.1 (política única). Ex 21.5 (visões só com colunas necessárias). Ex 21.6 (visão do Amigão sem colunas de cliente) |
+| 20 | BE/TR. Novos: 20.13 e 20.14 (BE) | nucleo, api | Barramento de Sinais (chaves R-09, payloads e regra R-10, agente desabilitado R-20), Fila de Análise Humana, fluxos iniciados por humanos | P28 (20.1, 20.5), P55 (20.11, 20.13), P61 (20.3, 20.10), P68 (20.5 com 48.6), PF6 (sinais sem PII), Ex 20.14 (sinal vale 30 dias sobre a Data_Referencia e expira no dia seguinte) | Ex 20.2, 20.3, 20.4, 20.6, 20.7 (um exemplo por sinal, com payload e chave). Ex 20.6 (limiares da regra de padrão recorrente e não reemissão com item pendente). Ex 20.7 (decisão `piloto_mercado`, `revisao_pdca` ou `sem_acao` registrada). Man 20.8 (mudança do esquema exige PDCA). Ex 20.9 (sem escrita em preço). Ex 20.10 (Preco_Alvo e faixa mantidos com falha recorrente e `padrao_recorrente` emitido). Ex 20.12 (log de reativação confirmada). Ctr 20.13 (`rascunho_cadastro` com categoria, UF do vendedor, UF de destino da oportunidade e faixa) |
+| 21 | BE/TR. Novos: 21.8 (API), 21.9 (FE) | dados, agentes, api, Painel | Política LGPD, visões, `v_politica_contato` (R-08), `opt_out` | P2 (21.2, 21.7), P24 (21.3), P50 (21.3, 21.4, 21.8) | Ex 21.8 (API registra o pedido de opt-out do seller e atualiza `v_politica_contato`). Ex 21.9 (Painel oferece a ação na Reativação e no Reviews). Man 21.1 (política única). Ex 21.5 (visões só com colunas necessárias). Ex 21.6 (visão do Amigão sem colunas de cliente) |
 | 22 | BE/TR. Novos: 22.13 e 22.14 (BE), 22.15 (FE) | observabilidade, nucleo, agentes, api, Painel | Log_Estruturado, Métricas, PDCA, Grupo_Controle, Tela Log/Auditoria | P36 (22.5), P49 (22.6, 22.9 a 22.11), P54 (22.3, 22.7), P56 (22.2, 22.13) | Ex 22.1 (campos do log). Ex 22.13 (feedback com `card_id`). Ctr 22.14 (filtros por agente, período e tipo de evento). Ex 22.15 (tela com PII mascarada e filtros). Ex 22.6 (`GET /v1/reativacao/resumo` só com quantidades). Ex 22.4 (agendador cria checkpoint mensal). Ex 22.5 (versão com data e responsável). Ex 22.8 (reconstituição por correlação). Ex 22.9 (padrão 0,10 carregado). Ex 22.12 (checkpoint só fecha com todos os Parametros_Calibraveis registrados como mantidos ou alterados) |
 | 23 | BE/TR | agentes, nucleo, api | Controles de riscos operacionais | P50 (23.1), P51 (23.3, inclusive bloqueio de cupom), P52 (23.2), P56 (23.5) | Ex 23.1 (encaminhamento e reenquadramento pelo Jurídico). Man 23.2 (revisão mensal de viés). Ex 23.4 (sem novo alerta após decisão). Man 23.5 (política de automação) |
 | 24 | BE/TR | dados, nucleo | Implantação, Carga_CSV | (nenhuma) | Fum 24.1 (carga do Database_Olist). Man 24.2, 24.3, 24.4, 24.5, 24.6, 24.7 (revisão de arquitetura e do roteiro de piloto). Int 24.8 (carga do geolocation com memória limitada). Ex 24.9 (registros sintéticos separados e marcados) |
@@ -2016,12 +2254,14 @@ Legenda da coluna Camada de código: pacotes de `src/olist/` do ADR-003 (`docs/a
 | 38 | FE. Novo: 38.9 (BE) | Painel, api | Componente Card, estados de tela | P46 (38.1, 38.2), P56 (38.7) | Ex 38.3 (PII mascarada no Card). Ex 38.4, 38.5, 38.6 (estados). A11y 38.8 (`aria-live`). Ctr 38.9 (resposta da API só com "<mascarado>" ou `cliente_pseudo`) |
 | 39 | FE (39.2, 39.4, 39.6 e 39.9 são BE) | Painel, agentes, api, llm | Chat_Agente | P2 (39.6), P56 (39.9) | Ex 39.1. Ex 39.2. Int 39.3 (SSE). Ex 39.4 (números só de Cards). Ex 39.5 (fora de escopo). Ex 39.7. Ex 39.8 (degradação) |
 | 40 | FE. Novos: 40.11, 40.12 e 40.13 (BE) | Painel, api | Tela Amigão | P46 (40.8), P56 (40.5), P62 (40.4 a 40.6, 40.9, 40.10) | Ex 40.1. Ex 40.2 (Card com Preco_Alvo e base n e Data_Referencia). Ex 40.3, 40.4, 40.5, 40.6, 40.7. Ex 40.9 (campo editável). Ex 40.10 (motivo exibido e botão desabilitado). Ctr 40.11 (Card com Preco_Alvo ou motivo de nulidade). Ctr 40.12 (`status`, `motivo_invalido` e `erros[{campo, motivo}]`). Ex 40.13 (`aplicar_preco_sugerido` e `cancelar_preco_sugerido` registrados em `POST /v1/acoes`) |
-| 41 | FE. Novos: 41.10, 41.11, 41.12 e 41.13 (BE) | Painel, api, agentes | Tela Reviews + Alertas | P57 (41.6), P56 (41.7), PF5 (41.13) | Ex 41.1, 41.2, 41.3, 41.4, 41.5, 41.8. Ex 41.9 (só texto mascarado). Ctr 41.10 (`GET /v1/reviews/casos` com filtros). Ex 41.11 (`escalar` registrado em `POST /v1/acoes`). Ex 41.12 (Card escalado sem rascunho). Ex 41.13 (`VALIDACAO_TEXTO` na edição e na aprovação de texto editado) |
-| 42 | FE. Novo: 42.8 (BE) | Painel, api | Tela Mercado | P23 (42.4), P55 (42.7), P56 (42.3) | Ex 42.1, 42.2, 42.5, 42.6. Ctr 42.8 (ranking, `atingiram_piso`, motivo de lista vazia e relatório semanal mais recente) |
-| 43 | FE. Novos: 43.9 e 43.10 (BE) | Painel, api, agentes | Tela Reativação | P26 (43.4), P56 (43.6, 43.7), P57 (43.3, 43.4) | Ex 43.1, 43.2, 43.5, 43.8. Ctr 43.9 (`GET /v1/reativacao/fila` com elegíveis e excluídos). Ex 43.10 (`VALIDACAO_TEXTO` na edição e na aprovação de texto editado) |
+| 41 | FE. Novos: 41.10, 41.11, 41.12 e 41.13 (BE), 41.14 (API) | Painel, api, agentes | Tela Reviews + Alertas | P57 (41.6), P56 (41.7), PF5 (41.13), P67 (41.14) | Ctr 41.14 (lista ordenada por escalado, severidade e `aberto_em`). Ex 41.1, 41.2, 41.3, 41.4, 41.5, 41.8. Ex 41.9 (só texto mascarado). Ctr 41.10 (`GET /v1/reviews/casos` com filtros). Ex 41.11 (`escalar` registrado em `POST /v1/acoes`). Ex 41.12 (Card escalado sem rascunho). Ex 41.13 (`VALIDACAO_TEXTO` na edição e na aprovação de texto editado) |
+| 42 | FE. Novo: 42.8 (BE) | Painel, api | Tela Mercado | P23 (42.4), P55 (42.7), P56 (42.3) | Ex 42.5 (três motivos de lista vazia: `sem_data_referencia`, `sem_carga`, `amostra_insuficiente`). Ex 42.1, 42.2, 42.6. Ctr 42.8 (ranking, `atingiram_piso`, motivo de lista vazia e relatório semanal mais recente) |
+| 43 | FE. Novos: 43.9 e 43.10 (BE), 43.11 (API) | Painel, api, agentes | Tela Reativação | P26 (43.4), P56 (43.6, 43.7), P57 (43.3, 43.4), P67 (43.11) | Ctr 43.11 (fila ordenada por abertura da janela e propensão, sem Grupo_Controle). Ex 43.1, 43.2, 43.5, 43.8. Ctr 43.9 (`GET /v1/reativacao/fila` com elegíveis e excluídos). Ex 43.10 (`VALIDACAO_TEXTO` na edição e na aprovação de texto editado) |
 | 44 | FE. Novos: 44.11 e 44.12 (BE) | Painel, api, nucleo | Console_Admin | P44 (44.10, omissão de segredos) | Ex 44.1 a 44.9. Ex 44.10 (valores anterior e novo no log). Ex 44.11 (papel de Administrador verificado em toda rota `/v1/admin/*`). Ctr 44.12 (`CONFIG_INVALIDA` com campo e motivo) |
 | 45 | FE. Novo: 45.9 (FE/API) | Painel | Protótipo | (nenhuma) | Man 45.1, 45.4, 45.5 (inclui aplicar preço sugerido), 45.6 (roteiro de aceite). Fum 45.2 (sem rede e sem credenciais). Ex 45.3 (selo "dados de exemplo" e PII mascarada). A11y e Man 45.7. Man 45.8 (ajustes viram alterações de requisitos). Ctr 45.9 (`api.js` simulado segue o contrato do Requisito 46) |
 | 46 | API. Novos: 46.12 e 46.14 (FE), 46.13 (BE) | api, Painel | API_Painel, Esquema_Card 1.1 | P29 (46.7), P45 (46.4 a 46.6, 46.8) | Ctr 46.1. Int 46.2, 46.3. Ctr 46.9 (compatibilidade dentro de `/v1`). Fum 46.10 (OpenAPI publicado). Ctr 46.11 (mesmo contrato no Modo_Simulado). Ex 46.12 e Ex 46.14 (Painel só exibe valores da API e só calcula contadores e formatação). Ctr 46.13 (valores exibidos já calculados e validados pelo Esquema_Card) |
+| 47 | TR. BE: 47.1 a 47.5, 47.7 a 47.12. API: 47.6. NF: 47.9, 47.10, 47.13 | llm, dados, observabilidade, api, nucleo, todas | Governança, segurança e LGPD (ROPA, retenção, direitos do Titular, log append-only, rate limit, `ia_habilitada`, região dos perfis, plano de incidentes, RIPD, prompt injection, modelo de ameaças) | P64 (47.2, 47.12), P65 (47.3 a 47.5, 47.11) | Man 47.1 (ROPA revisado pelo encarregado). Ex 47.3 (expurgo relativo à Data_Referencia). Ex 47.4 (eliminação de Titular, 404 para pseudônimo desconhecido). Ex 47.5 (log sem operação de alteração). Ex 47.6 (429 `LIMITE_EXCEDIDO`). Ex 47.7 (`ia_habilitada` falso: nenhum provedor chamado, Texto_Padrao em todos os agentes). Ex 47.8 (região registrada, fora do Brasil sinalizada). Man 47.9 (plano de incidentes). Ex 47.10 (`ripd_ausente` em ambiente `piloto`). Ex 47.11 (hash HMAC com `PSEUDONIMO_CHAVE` do Cofre). Man 47.13 (modelo de ameaças STRIDE revisado) |
+| 48 | TR. BE: 48.1, 48.2, 48.6, 48.7, 48.9 a 48.11. API: 48.3 a 48.5, 48.8 | nucleo, agentes, api, Painel | Decisões, priorização e autonomia, Matriz_Decisao, campo `decisoes` do Esquema_Card, ordens | P66 (48.2, 48.3, 48.10), P67 (48.4, 48.5, 48.8), P68 (48.6, 48.11), P18 (48.7) | Man 48.1 (Matriz_Decisao em `docs/governanca/decisoes-agentes.md` igual à do design). Ex 48.2 (limiares lidos da configuração, nenhum literal no código). Ctr 48.3 (`decisoes` no Esquema_Card e no OpenAPI). Ex 48.9 (teste de arquitetura: nenhum caminho de envio, aplicação de preço, aprovação em lote ou alteração de estoque). Ex 48.11 (Reviews prevalece sobre Reativação pela política de contato) |
 
 ## Decisões em aberto
 
@@ -2030,12 +2270,12 @@ Legenda da coluna Camada de código: pacotes de `src/olist/` do ADR-003 (`docs/a
 | D1 | Stack do back-end | Python (FastAPI, DuckDB, Hypothesis) ou TypeScript (Node, fast-check) | **Decidida:** Python com FastAPI, DuckDB e Hypothesis, conforme o ADR-001 (Aceito no gate 1.5, 2026-11-17, issue #6). |
 | D2 | Autenticação e autorização | SSO da Olist, usuário e senha, token OIDC | **Decidida para a demonstração:** autenticação simulada e papéis, conforme o ADR-004 (Aceito no gate 1.5, 2026-11-17, issue #6). O mecanismo real (OIDC) continua a definir com a Olist. |
 | D3 | Framework de front-end | JS puro, React, Vue, Streamlit | **Decidida:** JS puro modular, sem build, conforme o ADR-002 (Aceito no gate 1.5, 2026-11-17, issue #6). |
-| D4 | Fórmula do score_comb do Mercado | A definir com a Olist | Função configurável isolada, com testes de ordenação e desempate. |
+| D4 | Fórmula do score_comb do Mercado | A definir com a Olist | **Aberta para a Olist, com padrão provisório definido em 2026-12-02:** soma ponderada de demanda (min-max do volume), espaço (1 menos concentracao_top10pct) e concorrência (1 menos min-max de concorrentes), pesos 0,5, 0,3 e 0,2 como Parametros_Calibraveis (16.6, 16.15). Função isolada, com testes de ordenação e desempate. Gate de decisão antes da Sprint 5 (tarefa 18.12). |
 | D5 | Valores de Alçada (piso, teto) e cupons disponíveis | A definir com a Olist | Dados_Sinteticos configuráveis em `sinteticos_cupom` (19.15). A frequência mensal já tem padrão 1 (19.13). |
 | D6 | Termos críticos e proibidos, templates aprovados | Fornecidos pela Olist | Dados_Sinteticos até a entrega. |
 | D7 | Provedores LLM contratados e ordem padrão da Cadeia_Fallback | A definir | Padrão de demonstração: Modo_Simulado. |
 | D8 | Modelos, temperatura, max_tokens, timeouts, Orcamento_LLM | Calibração | Valores de exemplo na Configuracao_Global, marcados como `<definir>`. |
-| D9 | Fluxos "dado_sensivel" | Definir com o encarregado de privacidade | Reviews (texto de cliente) é candidato natural. |
+| D9 | Fluxos "dado_sensivel" | Definir com o encarregado de privacidade | **Decidida em 2026-12-02 (C1):** Reviews S3 e S6 são `dado_sensivel` e só usam Perfil_Local ou Modo_Simulado, e o texto de avaliação só vai ao LLM depois da remoção de identificadores (11.9, 11.12). O encarregado confirma a lista e diz se outros fluxos entram. |
 | D10 | Cofre_Segredos | Variáveis de ambiente ou serviço gerenciado | Variáveis de ambiente na demonstração, com interface substituível. |
 | D11 | Streaming | SSE, WebSocket | SSE. |
 | D12 | Banco analítico | DuckDB ou SQLite | DuckDB. |
@@ -2044,6 +2284,15 @@ Legenda da coluna Camada de código: pacotes de `src/olist/` do ADR-003 (`docs/a
 | D18 | Tom por canal no Redator_Review (14.2) | Tabela canal e tom | Chat e marketplace empático, e-mail formal, comentário público neutro. |
 | D19 | Data_Referencia padrão | Máximo de order_purchase_timestamp (2018-10-17) ou última data com pedidos entregues | O padrão continua sendo o máximo de order_purchase_timestamp, 2018-10-17 (10.7, 27.9). Os últimos meses têm poucos pedidos, então janelas de 90 dias que terminam nessa data ficam esparsas e tendem a "dados insuficientes". A alternativa é a última data com pedidos entregues. O protótipo usa 2018-08-29 como exemplo. O padrão só muda por decisão do usuário. |
 | D20 | Preco_Alvo do Amigão | Manter o p50 como preço sugerido ou voltar à proibição do relatório | Decisão explícita do usuário, divergente do relatório ("sem sugerir preco_alvo"). Mantido como p50 calculado por SQL. Validar com a Olist. |
+
+Itens novos a validar com a Olist (revisão do feedback da Fase 2), todos com padrão provisório em uso:
+
+| # | Tema | Padrão provisório em uso | O que bloqueia |
+|---|---|---|---|
+| D21 | Base legal por fluxo, retenção por tabela e direitos do Titular (47.1, 47.3) | ROPA proposta pelo time, `retencao_dias` como `<definir>` | O piloto com dados reais. Não bloqueia a demonstração |
+| D22 | Prazo e canal de comunicação de incidente (47.9) e RIPD (47.10) | Plano documentado com prazo `<definir>` | A ativação de Perfil_LLM não local em ambiente `piloto` |
+| D23 | Lista de termos agressivos, `categorias_criticas` e limiar de dúvida 0,6 (10.3, 13.7, 13.9) | Lista sintética, `categorias_criticas` vazia, 0,6 | A calibração do Reviews antes do piloto |
+| D24 | Critérios provisórios de decisão: cross-sell, cupom = piso, validade de 30 dias do sinal e limites do `padrao_recorrente` (19.1, 19.2, 20.14, F-D3, F-D4) | Valores deste design | A calibração no primeiro checkpoint PDCA |
 
 D14 (Segunda_Janela), D15 (parâmetros de viés do Mercado) e D16 (proporção do Grupo_Controle) foram resolvidas pelos requisitos 18.14, 16.11 a 16.14 e 22.9 e saíram desta tabela.
 

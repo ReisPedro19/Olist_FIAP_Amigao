@@ -6,7 +6,7 @@
 - Tarefa: 1.4 do `tasks.md` da spec principal (issue #5)
 - Requisitos: Req 2.5, 2.6, 2.9, 22.2, 22.13, 23.5, 37.10, 38.7, 44.9, 44.11
 - Aceite: gate 1.5 (aceito em 2026-11-17 no gate 1.5 (issue #6))
-- Premissa de stack: ADR-001 (Python, FastAPI, pydantic, pydantic-settings), ainda em status Proposto. Se o ADR-001 mudar, a decisão de fundo deste ADR continua valendo, e só os nomes das classes mudam.
+- Premissa de stack: ADR-001 (Python, FastAPI, pydantic, pydantic-settings), com status Aceito (gate 1.5, 2026-11-17). Se o ADR-001 mudar, a decisão de fundo deste ADR continua valendo, e só os nomes das classes mudam.
 
 ## Contexto
 A decisão D2 do design principal (seção "Decisões em aberto") deixa em aberto a autenticação e a autorização. As opções listadas são SSO da Olist, usuário e senha e token OIDC. O padrão provisório é: na demonstração, a Persona_Seller é escolhida no cabeçalho e o papel de Administrador é simulado. O mecanismo real fica para definir com a Olist.

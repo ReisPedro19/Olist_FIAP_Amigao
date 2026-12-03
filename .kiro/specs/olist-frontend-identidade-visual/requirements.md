@@ -52,6 +52,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 - **Selo_IA**: Indicação visual "IA rascunho: requer aprovação humana", conforme a spec principal.
 - **Trilha_Pipeline**: Lista das etapas executadas para gerar um Card, com subagente, tipo (SQL, REGRA ou IA), status e duração, recebida no campo `trilha` do Card.
 - **Acoes_Permitidas**: Lista de ações que o servidor libera para um Card no estado atual, recebida no campo `acoes_permitidas` do Card.
+- **Decisoes_Card**: Lista de decisões do Card, recebida no campo `decisoes`, com regra aplicada, valor medido, limiar e resultado, calculada no servidor sem LLM (critério 48.3 da spec principal).
 - **Sinal_Contexto**: Nota em um Card que informa um sinal recebido de outro agente, recebida no campo `sinais_contexto` do Card.
 - **Fila_Analise_Humana**: Lista de sinais padrao_recorrente aguardando decisão do Administrador.
 - **Id_Acao**: Identificador único gerado pelo Painel para cada ação do seller, usado para idempotência.
@@ -147,7 +148,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 3. THE Bloco_Indicador SHALL exibir o número em tamanho de no mínimo 32 px na Fonte_Titulo, o rótulo abaixo do número e a origem do dado com Data_Referencia.
 4. THE Painel SHALL exibir na tela Início uma Secao_Agente para cada agente: Amigão, Reviews + Alertas, Mercado e Reativação.
 5. THE Secao_Agente SHALL conter o título do agente, uma descrição de até 2 frases, uma prévia do Card mais recente e um link de ação no formato "conhecer o Amigão", "ver casos" ou equivalente.
-6. THE Painel SHALL exibir na tela Início até três Destaques_Agente com as prioridades do dia, ordenadas por severidade.
+6. THE Painel SHALL exibir na tela Início até três Destaques_Agente com as prioridades do dia, na ordem de níveis recebida da API_Painel (critério 48.8 da spec principal): caso escalado, caso de severidade "alta", mensagem de reativação a aprovar com janela aberta e oportunidade nova. O Painel não reordena nem recalcula a prioridade.
 7. WHEN o seller aciona o link de um Destaque_Agente, THE Painel SHALL abrir a tela do agente correspondente com o item em foco.
 8. IF não há prioridades para a Persona_Seller, THEN THE Painel SHALL exibir um estado vazio com a frase "Nada pendente por aqui" e a Data_Referencia.
 9. THE Painel SHALL alternar o fundo das seções da tela Início entre branco e Cor_Fundo_Neutro para separar os blocos visualmente.
@@ -190,7 +191,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 #### Acceptance Criteria
 
 1. THE Painel SHALL exibir selos de confiança "alta", "media" e "baixa" com Cores_Status e texto, nunca somente com cor.
-2. THE Painel SHALL exibir selos de severidade "leve", "baixa", "media" e "alta" com ícone, texto e Cores_Status.
+2. THE Painel SHALL exibir selos de severidade "baixa", "media" e "alta" com ícone, texto e Cores_Status. O valor "leve" deixou de existir (critério 10.3 da spec principal).
 3. THE Painel SHALL exibir o Selo_IA com ícone próprio, texto "IA rascunho: requer aprovação humana" e cor distinta das Cores_Status.
 4. THE Painel SHALL exibir os indicadores "Modo simulado", "texto padrão, sem IA" e "fallback: <perfil>" como selos informativos no Card.
 5. THE Painel SHALL usar chips com raio de 100 px para filtros e sugestões de pergunta no Chat_Agente.
@@ -380,6 +381,8 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 3. WHEN uma etapa de IA tem status "degradado", THE Painel SHALL exibir na etapa a indicação "texto padrão, sem IA".
 4. THE Painel SHALL exibir a Trilha_Pipeline como lista ordenada acessível por teclado e por tecnologias assistivas.
 5. WHEN o evento chat.fim indica que o texto foi substituído, THE Painel SHALL trocar o texto exibido na resposta pelo texto final recebido e anunciar a troca por região dinâmica.
+6. WHEN um Card traz a lista `decisoes`, THE Painel SHALL exibir junto à trilha, sob a ação "por que esta decisão", cada item com a regra aplicada, o valor medido, o limiar e o resultado, em texto, sem calcular nenhum dos valores (critérios 48.3 e 46.12 da spec principal).
+7. WHEN o Card indica `dado_sensivel` verdadeiro, THE Painel SHALL exibir um aviso informativo "dado sensível: processado só em modelo local ou simulado", com ícone e texto, sem depender só de cor.
 
 ### Requirement 24: Interações entre agentes na interface
 
@@ -408,6 +411,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 5. IF a API_Painel responde CONFLITO_VERSAO, THEN THE Painel SHALL recarregar o Card, manter o texto editado pelo seller quando houver e informar que o Card mudou.
 6. IF a API_Painel responde VALIDACAO_TEXTO, THEN THE Painel SHALL exibir os checks reprovados junto ao campo de texto e manter o texto editado.
 7. WHEN o Painel recebe card.atualizado, THE Painel SHALL substituir o Card somente se a versão recebida for maior que a exibida.
+8. WHERE a ação "registrar pedido de opt-out do cliente" está em Acoes_Permitidas de um Card da Reativação ou do Reviews + Alertas, THE Painel SHALL exibir a ação como botão secundário, pedir confirmação com a explicação de que a Plataforma deixará de sugerir contato a esse cliente e enviar a ação com um Id_Acao novo, para atender ao critério 21.9 da spec principal.
 
 ## Premissas e itens em aberto
 
@@ -418,7 +422,9 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 - A Cor_Promocional (#F0A028) com texto branco não atinge 4,5:1 de contraste. Por isso o Requirement 2 exige texto na Cor_Marinho sobre esse fundo.
 - As Cores_Status (sucesso, atenção, erro, informação) não aparecem de forma clara no Site_Referencia e serão definidas no design, com validação de contraste.
 - O Site_Referencia usa navegação horizontal no topo. O Painel mantém a barra lateral do Requirement 37 da spec principal, por ser uma aplicação de trabalho com várias áreas, e aplica a identidade visual da Olist a ela.
-- A escolha da biblioteca de ícones e do framework de front-end continua pendente e será decidida no design, junto com a spec principal.
+- A biblioteca de ícones e o framework de front-end estão decididos pelo ADR-002 (Lucide em sprite local e JS puro modular, sem build). Esta premissa deixou de ser item em aberto.
+- O campo aditivo `decisoes` do Esquema_Card (critério 48.3 da spec principal) e o indicador `dado_sensivel` entram no contrato pela tarefa 2.5 da spec principal. Até lá, o Prototipo_Navegavel os simula no `api.js`.
+- O nome final da ação "registrar pedido de opt-out do cliente" (`registrar_pedido_opt_out` no design) é fixado no OpenAPI pela tarefa 2.5.
 - O suporte a tema escuro não foi solicitado e fica fora do escopo desta versão.
 - As metas de desempenho do Requirement 19 dependem da infraestrutura de hospedagem, que ainda não foi definida.
 - A conformidade de acessibilidade exige validação manual com leitores de tela, que testes automatizados não cobrem.

@@ -32,17 +32,17 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 | 8 Explicação e card do Amigão (S6) | BE | Back-end e governança de IA | Texto gerado pelo Subagente_IA; exibição em 40.2. |
 | 9 Latência e limites do Amigão | BE (misto em 9.2 e 9.7) | Back-end e front-end | Novos: 9.8 (BE) e 9.9 (FE, remete a 40.4, 40.5 e 40.9). |
 | 10 Detecção de atrasos (Reviews S1) | BE | Back-end | — |
-| 11 Mascaramento de PII (Reviews S2) | BE | Back-end e privacidade | — |
-| 12 Classificação (Reviews S3) | BE | Back-end e governança de IA | — |
+| 11 Mascaramento de PII (Reviews S2) | BE | Back-end e privacidade | Novo: 11.12 (BE, fluxos dado_sensivel). 11.9 alterado (remoção de identificadores do texto). |
+| 12 Classificação (Reviews S3) | BE | Back-end e governança de IA | Novo: 12.9 (BE, tom_agressivo). |
 | 13 Roteamento e escalonamento (Reviews S4 e S5) | BE | Back-end | — |
 | 14 Resumo, resposta e validação (Reviews S6 e S7) | BE | Back-end e governança de IA | Revalidação de resposta editada em 41.13. |
 | 15 Avaliações baixas e consentimento | BE (misto em 15.1 e 15.2) | Back-end e front-end | Novos: 15.5 e 15.7 (BE), 15.6 (FE). |
-| 16 Módulo Mercado: ranking (M1 S1 a S3) | BE | Back-end | — |
+| 16 Módulo Mercado: ranking (M1 S1 a S3) | BE | Back-end | Novo: 16.15 (BE, pesos do score_comb). 16.4 e 16.6 alterados. |
 | 17 Módulo Mercado: explicação e relatório (M1 S4) | BE (misto em 17.6) | Back-end e front-end | Novos: 17.10 (BE) e 17.11 (FE, remete a 42.2). |
 | 18 Módulo Reativação: elegibilidade (M2 S1 a S3) | BE | Back-end | — |
 | 19 Módulo Reativação: oferta e aprovação (M2 S4 a S6) | BE (19.10 é FE) | Back-end e front-end | Novos: 19.16 e 19.17 (BE). Interface em 43.3 a 43.8. |
-| 20 Integração entre agentes por sinais | BE/TR | Back-end e arquitetura | Novo: 20.13 (BE) para 20.11 e 42.7. |
-| 21 LGPD e política única de privacidade | BE/TR | Privacidade | Exibição mascarada em 38.3 e 38.9. |
+| 20 Integração entre agentes por sinais | BE/TR | Back-end e arquitetura | Novos: 20.13 (BE) para 20.11 e 42.7, 20.14 (BE, validade do sinal). |
+| 21 LGPD e política única de privacidade | BE/TR | Privacidade | Exibição mascarada em 38.3 e 38.9. Novos: 21.8 (API) e 21.9 (FE) para o opt-out registrado pelo seller (21.4). |
 | 22 Observabilidade, auditoria e melhoria contínua | BE/TR | Back-end e governança de IA | Novos: 22.13 e 22.14 (BE), 22.15 (FE, tela Log/Auditoria). |
 | 23 Controle de riscos operacionais | BE/TR | Governança de IA | Exibição de 23.4 em 40.2. |
 | 24 Dados, arquitetura e implantação | BE/TR | Arquitetura e back-end | — |
@@ -62,12 +62,14 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 | 38 Transparência, estados e feedback | FE | Front-end | Novo: 38.9 (BE). Registro do feedback em 22.13. |
 | 39 Chat_Agente | FE (39.2, 39.4, 39.6 e 39.9 são BE) | Front-end e back-end | Streaming definido em 46.2. |
 | 40 Interface do Amigão | FE | Front-end | Novos: 40.11, 40.12 e 40.13 (BE). |
-| 41 Interface do Reviews + Alertas | FE | Front-end | Novos: 41.10, 41.11, 41.12 e 41.13 (BE). |
+| 41 Interface do Reviews + Alertas | FE | Front-end | Novos: 41.10, 41.11, 41.12 e 41.13 (BE) e 41.14 (API, ordem da caixa de entrada). |
 | 42 Interface do Olist Plus: Mercado | FE | Front-end | Novo: 42.8 (BE). Registro das ações em 17.10. |
-| 43 Interface do Olist Plus: Reativação | FE | Front-end | Novos: 43.9 e 43.10 (BE). |
+| 43 Interface do Olist Plus: Reativação | FE | Front-end | Novos: 43.9 e 43.10 (BE) e 43.11 (API, ordem da fila). |
 | 44 Console_Admin | FE | Front-end e segurança | Novos: 44.11 e 44.12 (BE). |
 | 45 Protótipo navegável de front-end | FE | Front-end e produto | Novo: 45.9 (FE/API). |
 | 46 Contrato de API entre front-end e back-end | API | Back-end e front-end | Fronteira entre as camadas. Novos: 46.12 e 46.14 (FE), 46.13 (BE). |
+| 47 Governança, segurança e conformidade com a LGPD | TR | Segurança e privacidade | BE: 47.1 a 47.5, 47.7 a 47.12. API: 47.6. NF: 47.9, 47.10 e 47.13 (documentação e processo). |
+| 48 Critérios de decisão, priorização e explicação | TR | Governança de IA, back-end e front-end | BE: 48.1, 48.2, 48.6, 48.7, 48.9 a 48.11. API: 48.3 a 48.5 e 48.8. A exibição fica no spec de front-end. |
 
 ## Glossary
 
@@ -145,6 +147,15 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 - **Esquema_Card**: Esquema JSON validável que descreve a estrutura de cada tipo de Card trocado pela API_Painel.
 - **Prototipo_Navegavel**: Aplicação web interativa de front-end, executada com Modo_Simulado e dados de exemplo derivados do Dataset_Olist, para validação com o usuário antes da implementação.
 - **Selo_IA**: Indicação visual "IA rascunho: requer aprovação humana" exibida em conteúdo gerado por LLM.
+- **Matriz_Decisao**: Tabela por agente com cada decisão, o subagente, o tipo (SQL, REGRA, IA ou humano), o critério, o limiar, o parâmetro de configuração e o Nivel_Autonomia.
+- **Nivel_Autonomia**: Classificação do que o agente faz sozinho: N0 (cálculo e classificação determinísticos), N1 (efeito interno com regra fechada e log), N2 (sugestão que exige aprovação humana) e N3 (proibido, sem caminho no código).
+- **ROPA**: Registro das operações de tratamento de dados pessoais, com finalidade, base legal proposta, dados, retenção e responsável por fluxo.
+- **RIPD**: Relatório de Impacto à Proteção de Dados Pessoais, exigido antes do piloto com Perfil_LLM não local.
+- **Retencao**: Prazo, em dias contados a partir da Data_Referencia, durante o qual um registro com dado pessoal é mantido antes do expurgo (parâmetro retencao_dias).
+- **Titular**: Pessoa a quem os dados pessoais se referem, identificada na Plataforma por cliente_pseudo.
+- **Tom_Agressivo**: Indicador booleano tom_agressivo devolvido pelo Classificador (S3) quando o texto do cliente tem tom agressivo.
+- **Categorias_Criticas**: Lista categorias_criticas da Configuracao_Agente do Reviews_Alertas, vazia por padrão, que eleva a severidade do atraso a "alta".
+- **Score_Comb**: Pontuação provisória das oportunidades do Modulo_Mercado, soma ponderada de demanda, espaço de entrada e concorrência (critério 16.6).
 
 ## Requirements
 
@@ -309,7 +320,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 
 1. WHEN o prazo de um pedido vence, THE Detector_Atraso SHALL calcular dias_diff como a Data_Referencia menos order_estimated_delivery_date, ou como order_delivered_customer_date menos order_estimated_delivery_date quando o pedido já foi entregue.
 2. WHEN dias_diff é maior ou igual a 1, THE Detector_Atraso SHALL marcar o pedido como "atrasado".
-3. THE Detector_Atraso SHALL atribuir severidade provisória "leve" para atraso de 1 a 3 dias, "media" de 4 a 7 dias e "alta" acima de 7 dias ou em categoria crítica.
+3. THE Detector_Atraso SHALL atribuir severidade provisória "baixa" para atraso de 1 a 3 dias, "media" de 4 a 7 dias e "alta" acima de 7 dias ou quando a Categoria_Canonica do pedido consta na lista categorias_criticas da Configuracao_Agente do Reviews_Alertas. A lista categorias_criticas é um Parametro_Calibravel e vem vazia por padrão até a Olist defini-la. Os limites de 3 e 7 dias também são Parametros_Calibraveis. O vocabulário de severidade é único em toda a Plataforma: "baixa", "media" e "alta" (o valor "leve" deixa de existir).
 4. WHEN dias_diff está entre -1 (inclusive) e 1 (exclusive) e o p95 do prazo real da rota excede o prazo previsto, THE Detector_Atraso SHALL marcar o pedido como "iminente".
 5. THE Detector_Atraso SHALL descartar pedidos no prazo e pedidos com order_status "delivered", "canceled" ou "unavailable" sem entrega registrada.
 6. IF order_estimated_delivery_date está ausente, THEN THE Detector_Atraso SHALL descartar o pedido com aviso.
@@ -331,9 +342,10 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 6. IF a PII está incompleta, THEN THE Mascarador_PII SHALL mascarar todos os campos com "<mascarado>".
 7. IF não há histórico, THEN THE Mascarador_PII SHALL retornar agregados zerados.
 8. THE Gateway_LLM SHALL receber somente textos já mascarados.
-9. THE Mascarador_PII SHALL tratar como PII os campos customer_id, customer_unique_id, customer_zip_code_prefix, customer_city, review_comment_title e review_comment_message antes de qualquer envio ao Gateway_LLM.
+9. THE Mascarador_PII SHALL tratar como PII os campos customer_id, customer_unique_id, customer_zip_code_prefix e customer_city e substituí-los por "<mascarado>" ou por cliente_pseudo antes de qualquer envio ao Gateway_LLM. THE Mascarador_PII SHALL remover de review_comment_title e review_comment_message os identificadores e-mail, telefone, CPF, nomes de pessoa e endereço, substituindo cada ocorrência por "<mascarado>", antes de qualquer envio ao Gateway_LLM. O texto livre resultante só pode seguir ao Gateway_LLM nos fluxos do critério 11.12.
 10. THE Mascarador_PII SHALL gerar cliente_pseudo por hash determinístico de customer_unique_id.
 11. IF review_comment_message ou review_comment_title está nulo ou vazio, THEN THE Mascarador_PII SHALL repassar o campo como texto vazio, sem preenchimento artificial.
+12. THE Configuracao_Global SHALL classificar como "dado_sensivel" os fluxos Reviews_Alertas S3 (Classificador) e S6 (Redator_Review), de modo que o texto de avaliação e de mensagem do cliente só seja processado por Perfil_Local ou por Modo_Simulado, conforme os critérios 35.5 e 35.6. Essa classificação resolve a decisão em aberto D9 para esses fluxos.
 
 ### Requirement 12: Classificação de avaliações e mensagens (Reviews S3)
 
@@ -345,10 +357,11 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 2. THE Classificador SHALL atribuir sentimento entre "positivo", "neutro" e "negativo".
 3. THE Classificador SHALL atribuir severidade entre "baixa", "media" e "alta".
 4. THE Classificador SHALL calcular confianca_clf entre 0,0 e 1,0 e compor uma observacao_curta de uma frase.
-5. WHEN tem_reclamacao_anterior é verdadeiro e a severidade é "baixa", THE Classificador SHALL elevar a severidade para "media" sem alterar o motivo.
+5. WHEN tem_reclamacao_anterior é verdadeiro e a severidade é "baixa", THE Classificador SHALL elevar a severidade para "media" sem alterar o motivo. A elevação altera a severidade exibida, e o ponto de reincidência do critério 13.1 é contado à parte no score do Roteador_Risco. Essa contagem em dois pontos é intencional.
 6. IF o comentário está vazio, THEN THE Classificador SHALL retornar motivo "outros", confianca_clf 0,2 e severidade "baixa".
 7. IF o texto é contraditório, THEN THE Classificador SHALL retornar confianca_clf menor que 0,6 e registrar a nota na observacao_curta.
 8. THE Classificador SHALL classificar sem decidir escalonamento, redigir resposta ou prometer qualquer ação ao cliente.
+9. THE Classificador SHALL devolver o campo booleano tom_agressivo, que indica se o texto do cliente tem tom agressivo. A classificação é tarefa de linguagem permitida ao LLM, e a decisão que usa o campo é da regra, conforme os critérios 13.7 e 23.1.
 
 ### Requirement 13: Roteamento de risco e escalonamento (Reviews S4 e S5)
 
@@ -356,15 +369,15 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 
 #### Acceptance Criteria
 
-1. WHEN a classificação é concluída, THE Roteador_Risco SHALL calcular o score somando 2 para severidade "alta", 1 para motivo "atendimento" com sentimento "negativo" e 1 para reclamação anterior com severidade diferente de "baixa".
+1. WHEN a classificação é concluída, THE Roteador_Risco SHALL calcular o score somando 2 para severidade "alta", 1 para motivo "atendimento" com sentimento "negativo" e 1 para reclamação anterior com severidade final diferente de "baixa". A severidade final é a recebida do Classificador depois da elevação do critério 12.5. A reclamação anterior contribui, portanto, com 1 ponto sempre que tem_reclamacao_anterior é verdadeiro, e essa contagem é intencional. Exemplo: um caso de severidade "baixa" com reclamação anterior vira "media", soma 1 ponto e não atinge o limiar 2.
 2. WHEN o score é maior ou igual a 2, THE Roteador_Risco SHALL marcar risco_alto verdadeiro.
 3. IF confianca_clf é menor que 0,4, THEN THE Roteador_Risco SHALL manter o score em 0.
 4. IF a classificação está ausente, THEN THE Roteador_Risco SHALL assumir severidade "baixa" e score 0.
 5. WHEN risco_alto é verdadeiro, THE Decisor_Escalonamento SHALL escalar ao atendimento humano com motivo "risco_alto".
 6. WHEN o comentário contém termo crítico de lista fechada ou envolve fraude, questão jurídica, dano ou ameaça, THE Decisor_Escalonamento SHALL escalar ao atendimento humano.
-7. WHEN o tom do cliente é agressivo, THE Decisor_Escalonamento SHALL escalar ao atendimento humano com motivo "tom_severo".
+7. WHEN o Classificador devolve tom_agressivo verdadeiro, ou o texto mascarado contém termo da lista de termos agressivos dos Dados_Sinteticos, THE Decisor_Escalonamento SHALL escalar ao atendimento humano com motivo "tom_severo". O opt-out preventivo exige as duas condições ao mesmo tempo, conforme o critério 23.1.
 8. IF já existe atendimento humano aberto para o cliente, THEN THE Decisor_Escalonamento SHALL escalar ao atendimento humano.
-9. IF há dúvida sobre a necessidade de escalonar, THEN THE Decisor_Escalonamento SHALL escalar ao atendimento humano.
+9. IF há dúvida sobre a necessidade de escalonar, THEN THE Decisor_Escalonamento SHALL escalar ao atendimento humano. Há dúvida quando o texto é contraditório (critério 12.7), quando confianca_clf é menor que 0,6 ou quando a classificação está ausente. O limiar 0,6 é um Parametro_Calibravel.
 10. WHEN uma reclamação grave é escalada, THE Reviews_Alertas SHALL encaminhá-la também ao Jurídico.
 11. THE Roteador_Risco SHALL aplicar regras fixas, sem uso de LLM.
 
@@ -382,7 +395,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 6. THE Redator_Review SHALL entregar o rascunho ao seller sem enviar mensagem direta ao cliente.
 7. WHEN um rascunho é gerado, THE Validador_Review SHALL detectar vazamento de PII por expressão regular.
 8. IF o Validador_Review detecta vazamento de PII, THEN THE Validador_Review SHALL descartar o card com o check "vazamento_pii".
-9. IF o Validador_Review detecta termo proibido ou tom agressivo, THEN THE Validador_Review SHALL reescrever o trecho de forma neutra ou descartar o card se a reescrita for impossível.
+9. IF o Validador_Review detecta termo proibido ou tom agressivo no rascunho, THEN THE Validador_Review SHALL reprovar o card com o check "termo_proibido" ou "tom_agressivo", sem reescrever o texto. O Validador_Review só aprova ou reprova. O Redator_Review, e não o Validador_Review, gera uma nova versão do rascunho quando o seller pede (R-19).
 10. THE Validador_Review SHALL verificar o limite de 2 frases no resumo e 4 frases na resposta.
 11. IF o card é ilegível, THEN THE Validador_Review SHALL descartá-lo com o check "card_ilegivel".
 
@@ -394,7 +407,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 
 1. WHEN uma avaliação de uma ou duas estrelas é registrada, THE Reviews_Alertas SHALL classificá-la e apresentar o card ao seller.
 2. THE Reviews_Alertas SHALL registrar o tempo até a primeira resposta de cada caso.
-3. WHERE o contato com o cliente é necessário, THE Reviews_Alertas SHALL contatar o cliente somente com Opt_In explícito.
+3. WHERE o contato com o cliente é necessário, THE Reviews_Alertas SHALL verificar o Opt_In explícito do cliente antes de preparar a sugestão de contato e antes de liberar a aprovação do seller. A Plataforma não envia mensagens, e o seller realiza o contato fora dela.
 4. WHEN um caso é tratado, THE Reviews_Alertas SHALL registrar no Log_Estruturado as edições, rejeições e resultados do atendimento.
 5. WHEN uma avaliação de uma ou duas estrelas é classificada, THE API_Painel SHALL emitir o evento "novo caso" com o Card do caso, para atender ao critério 15.1.
 6. WHEN o Painel recebe o evento "novo caso", THE Painel SHALL incluir o caso na caixa de entrada do Requirement 41, para atender ao critério 15.1.
@@ -402,16 +415,16 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 
 ### Requirement 16: Módulo Mercado — perfil, concorrência e ranking (M1 S1 a S3)
 
-**User Story:** Como assinante, quero oportunidades de categoria e UF ordenadas por risco e confiança, para que eu decida o que e onde vender.
+**User Story:** Como assinante, quero oportunidades de categoria e UF ordenadas por demanda, espaço de entrada e concorrência, com a confiança informada em cada uma, para que eu decida o que e onde vender.
 
 #### Acceptance Criteria
 
 1. WHEN um gatilho do Modulo_Mercado ocorre, THE Modulo_Mercado SHALL verificar a atualidade dos dados, a referência utilizada e o tamanho mínimo da amostra antes da análise.
 2. THE Modulo_Mercado SHALL calcular o perfil do assinante com volume histórico por categoria, ticket médio, ticket p75, sazonalidade e mix de categoria e UF.
 3. THE Modulo_Mercado SHALL classificar a sazonalidade como "alta" para amplitude relativa acima de 0,4, "media" entre 0,2 e 0,4 e "baixa" abaixo de 0,2.
-4. THE Modulo_Mercado SHALL calcular, por par Categoria_Canonica e UF de destino (customer_state), concorrentes ativos (seller_id distintos), concentração da receita do top 10%, faixa de preço p25 e p75, frete médio e prazo médio nos 90 dias anteriores à Data_Referencia.
+4. THE Modulo_Mercado SHALL calcular, por par Categoria_Canonica e UF de destino (customer_state), concorrentes ativos (seller_id distintos), concentração da receita do top 10%, faixa de preço p25 e p75, frete médio e prazo médio nos 90 dias anteriores à Data_Referencia. O universo de candidatos é formado pelos pares com n_amostra maior ou igual a 30 (critério 16.5), excluídos os pares cuja Categoria_Canonica o assinante já vende na mesma UF de destino.
 5. IF n_amostra é menor que 30, THEN THE Modulo_Mercado SHALL marcar amostra_baixa e dados_insuficientes e excluir a oportunidade do ranking.
-6. THE Modulo_Mercado SHALL ordenar as oportunidades por score decrescente com duas casas decimais e limitar o resultado a 5.
+6. THE Modulo_Mercado SHALL ordenar as oportunidades por score_comb decrescente com duas casas decimais e limitar o resultado a 5. O score_comb é, em caráter provisório (decisão D4 em aberto com a Olist), a soma ponderada de três fatores calculados sobre os candidatos elegíveis do critério 16.4: demanda, igual ao volume de pedidos do par normalizado por min-max de 0 a 1, com peso 0,5; espaço de entrada, igual a 1 menos concentracao_top10pct, com peso 0,3; e concorrência, igual a 1 menos o número de concorrentes normalizado por min-max de 0 a 1, com peso 0,2. Quando o máximo e o mínimo de um fator coincidem, o fator normalizado vale 0 (convenção provisória). Os pesos são Parametros_Calibraveis (critério 16.15).
 7. THE Modulo_Mercado SHALL desempatar priorizando maior volume e, depois, menor concentração.
 8. THE Modulo_Mercado SHALL classificar a confiança como "alta" para n_amostra maior ou igual a 200, "media" entre 30 e 199 e "baixa" abaixo de 30.
 9. IF a lista de oportunidades está vazia, THEN THE Modulo_Mercado SHALL retornar o motivo "amostra_insuficiente".
@@ -420,6 +433,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 12. THE Modulo_Mercado SHALL incluir no máximo corte_por_categoria oportunidades da mesma Categoria_Canonica no ranking de 5, com valor padrão 2.
 13. WHEN existe ao menos um par elegível classificado como "baixa_concentracao", THE Modulo_Mercado SHALL incluir no ranking de 5 pelo menos exposicao_minima pares classificados como "baixa_concentracao", com valor padrão 1.
 14. THE Modulo_Mercado SHALL ler limiar_concentracao, corte_por_categoria e exposicao_minima da Configuracao_Agente como Parametros_Calibraveis.
+15. THE Modulo_Mercado SHALL ler da Configuracao_Agente os pesos peso_demanda (padrão 0,5), peso_espaco (padrão 0,3) e peso_concorrencia (padrão 0,2) do score_comb como Parametros_Calibraveis, e SHALL rejeitar a configuração com o motivo "limiar_invalido" quando um peso é negativo ou a soma dos pesos difere de 1.
 
 ### Requirement 17: Módulo Mercado — explicação e relatório semanal (M1 S4)
 
@@ -468,9 +482,9 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 
 #### Acceptance Criteria
 
-1. WHEN o cliente é elegível e a janela está aberta, THE Modulo_Reativacao SHALL selecionar uma oferta de cross-sell com amostra de coocorrência maior ou igual a 30.
-2. IF não há cross-sell elegível, THEN THE Modulo_Reativacao SHALL propor um cupom dentro da Alcada definida em Dados_Sinteticos.
-3. IF o cupom excede o teto da Alcada, THEN THE Modulo_Reativacao SHALL marcar a oferta como "indisponivel".
+1. WHEN o cliente é elegível e a janela está aberta, THE Modulo_Reativacao SHALL selecionar uma oferta de cross-sell com amostra de coocorrência maior ou igual a 30. Havendo mais de um cross-sell elegível, THE Modulo_Reativacao SHALL escolher o de maior coocorrência n e, em caso de empate, o da categoria de maior gasto médio.
+2. IF não há cross-sell elegível, THEN THE Modulo_Reativacao SHALL propor um cupom dentro da Alcada definida em Dados_Sinteticos, com valor igual ao piso da Alcada.
+3. IF o piso da Alcada excede o teto da Alcada, THEN THE Modulo_Reativacao SHALL marcar a oferta como "indisponivel".
 4. IF o cliente já recebeu mensagem no mês, THEN THE Modulo_Reativacao SHALL registrar o motivo "ja_enviado_no_mes" e bloquear novo envio.
 5. IF não há cupons disponíveis, THEN THE Modulo_Reativacao SHALL registrar o motivo "cupom_zerado".
 6. THE Modulo_Reativacao SHALL gerar a mensagem a partir de template aprovado, com no máximo 300 caracteres, tom adaptado ao seller e sem emojis, caixa alta ou "!" repetido.
@@ -505,6 +519,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 11. WHEN uma oportunidade aceita no Modulo_Mercado origina um cadastro, THE Plataforma SHALL oferecer ao Amigão um cadastro guiado com os campos reaproveitados.
 12. WHEN uma reativação é confirmada no Modulo_Reativacao, THE Plataforma SHALL registrá-la no log do Reviews_Alertas.
 13. WHEN o seller segue uma oportunidade, THE API_Painel SHALL entregar ao Painel os campos reaproveitados para o cadastro guiado (Categoria_Canonica, UF de destino e faixa de preço p25 e p75), para atender aos critérios 20.11 e 42.7.
+14. THE Plataforma SHALL considerar o sinal atendimento_recentemente_aberto ativo por 30 dias contados a partir da Data_Referencia em que foi gerado, valor que é Parametro_Calibravel provisório (`<definir>`, F-D4). A validade do sinal risco_logistico_alto é outro parâmetro, hoje de 90 dias.
 
 ### Requirement 21: LGPD, consentimento e política única de privacidade
 
@@ -514,11 +529,13 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 
 1. THE Plataforma SHALL aplicar uma única política de LGPD a todos os agentes e sinais.
 2. THE Plataforma SHALL mascarar PII antes de qualquer processamento por LLM.
-3. WHEN uma ação de reativação ou contato com o cliente é preparada, THE Plataforma SHALL verificar o Opt_In válido, obtido de Dados_Sinteticos de consentimento, antes do envio.
-4. IF o cliente pede para deixar de receber contato, THEN THE Plataforma SHALL registrar o opt-out e impedir novas mensagens.
+3. WHEN uma ação de reativação ou contato com o cliente é preparada, THE Plataforma SHALL verificar o Opt_In válido, obtido de Dados_Sinteticos de consentimento, antes de preparar a sugestão e antes de liberar a aprovação do seller. A Plataforma não envia mensagens ao cliente.
+4. WHEN o seller registra no Painel o pedido do cliente de deixar de receber contato, recebido fora da Plataforma, THE Plataforma SHALL registrar o opt-out do cliente, impedir novas sugestões de mensagem a ele e registrar a ação no Log_Estruturado. O opt-out também pode ser registrado pela regra do critério 23.1.
 5. THE Plataforma SHALL manter os dados em um conjunto único da Olist, com visões particionadas por agente.
 6. THE Amigão SHALL mascarar dados pessoais em sua versão atual.
-7. THE Plataforma SHALL manter customer_id, customer_unique_id, customer_zip_code_prefix, customer_city e os textos de avaliação fora de qualquer saída enviada ao Gateway_LLM.
+7. THE Plataforma SHALL manter customer_id, customer_unique_id, customer_zip_code_prefix e customer_city fora de qualquer saída enviada ao Gateway_LLM. THE Plataforma SHALL enviar os textos de avaliação e de mensagem do cliente ao Gateway_LLM somente depois da remoção de identificadores do critério 11.9 e somente nos fluxos "dado_sensivel" do critério 11.12.
+8. WHEN o Painel informa a ação de registrar o pedido de opt-out do cliente, THE API_Painel SHALL registrar o opt-out, gravar a ação no Log_Estruturado e atualizar o bloqueio de contato, para atender ao critério 21.4.
+9. THE Painel SHALL oferecer a ação "registrar pedido de opt-out do cliente" na área Reativação e na área Reviews + Alertas, para atender ao critério 21.4.
 
 ### Requirement 22: Observabilidade, auditoria e melhoria contínua
 
@@ -548,7 +565,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 
 #### Acceptance Criteria
 
-1. WHEN a reclamação do cliente tem tom muito agressivo, THE Reviews_Alertas SHALL escalar ao atendimento humano, registrar o opt-out para evitar insistência e permitir o reenquadramento pelo Jurídico.
+1. WHEN o Classificador devolve tom_agressivo verdadeiro E o texto mascarado contém termo da lista de termos agressivos dos Dados_Sinteticos, THE Reviews_Alertas SHALL escalar ao atendimento humano, registrar o opt-out preventivo para evitar insistência e permitir o reenquadramento pelo Jurídico. Com apenas uma das duas condições, THE Reviews_Alertas SHALL escalar conforme o critério 13.7 e SHALL abster-se de registrar o opt-out.
 2. THE Modulo_Mercado SHALL aplicar ao ranking puro o corte por categoria e a exposição mínima definidos nos critérios 16.11 a 16.13, e a Plataforma SHALL revisar mensalmente o viés de concentração em sellers grandes.
 3. IF o cliente possui reclamação em aberto durante a janela vigente, THEN THE Modulo_Reativacao SHALL bloquear o envio de mensagem e de cupom até a Segunda_Janela, conforme os critérios 18.5, 18.15 e 18.16.
 4. WHEN o seller define preço fora da faixa, THE Amigão SHALL exibir a análise e registrar a decisão do seller, sem insistência automatizada.
@@ -863,6 +880,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 11. WHEN o Painel informa a ação aprovar, editar, rejeitar ou escalar em um caso, THE API_Painel SHALL registrar a ação no Log_Estruturado e, na ação escalar, encaminhar o caso ao atendimento humano, para atender aos critérios 41.5 e 41.7.
 12. WHEN um caso é escalado, THE API_Painel SHALL entregar ao Painel o motivo do escalonamento sem a resposta sugerida, para atender ao critério 41.8.
 13. WHEN o Painel envia a aprovação de uma resposta editada, THE API_Painel SHALL revalidar o texto pelo Validador_Review antes de registrar a aprovação, para atender aos critérios 41.6 e 14.7 a 14.10.
+14. THE API_Painel SHALL ordenar a caixa de entrada por caso escalado primeiro, depois por severidade ("alta", "media", "baixa") e, em caso de empate, pelo caso aberto há mais tempo primeiro.
 
 ### Requirement 42: Interface do Olist Plus — Mercado
 
@@ -874,7 +892,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 2. THE Painel SHALL oferecer em cada oportunidade as ações seguir, ignorar e registrar interesse.
 3. WHEN o seller aciona uma ação em uma oportunidade, THE Painel SHALL registrar a ação no Log_Estruturado.
 4. WHEN o ranking possui menos de 5 oportunidades, THE Painel SHALL exibir a quantidade de oportunidades que atingiram o piso combinado.
-5. IF a lista de oportunidades está vazia, THEN THE Painel SHALL exibir o motivo "amostra_insuficiente".
+5. IF a lista de oportunidades está vazia, THEN THE Painel SHALL exibir o motivo recebido da API_Painel, que é um entre "sem_data_referencia", "sem_carga" e "amostra_insuficiente". A API_Painel SHALL informar "sem_data_referencia" quando a Data_Referencia não está configurada, "sem_carga" quando a Carga_CSV não foi concluída e "amostra_insuficiente" quando nenhum par atinge a Amostra_Minima (critério 16.9).
 6. THE Painel SHALL exibir o relatório semanal mais recente do Modulo_Mercado com a Data_Referencia de geração.
 7. WHEN o seller segue uma oportunidade, THE Painel SHALL oferecer o cadastro guiado do Amigão com os campos reaproveitados.
 8. THE API_Painel SHALL expor o ranking de até 5 oportunidades, a quantidade de oportunidades que atingiram o piso combinado, o motivo de lista vazia e o relatório semanal mais recente com a Data_Referencia de geração, para atender aos critérios 42.1, 42.4, 42.5 e 42.6.
@@ -885,7 +903,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 
 #### Acceptance Criteria
 
-1. THE Painel SHALL exibir na aba Reativação a fila de clientes elegíveis identificados por cliente_pseudo, com cluster RFM, categoria principal, score de propensão e data de abertura da janela.
+1. THE Painel SHALL exibir, na ordem recebida da API_Painel (critério 43.11), na aba Reativação a fila de clientes elegíveis identificados por cliente_pseudo, com cluster RFM, categoria principal, score de propensão e data de abertura da janela.
 2. THE Painel SHALL exibir a lista de clientes excluídos com o motivo de exclusão.
 3. WHEN o seller seleciona um cliente elegível, THE Painel SHALL exibir a mensagem sugerida com o contador de caracteres no formato "n/300".
 4. IF a mensagem editada excede 300 caracteres, THEN THE Painel SHALL bloquear a aprovação e indicar "excede_300".
@@ -895,6 +913,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 8. WHEN a oferta está marcada como "indisponivel", THE Painel SHALL exibir o motivo e ocultar as ações de aprovação.
 9. THE API_Painel SHALL expor a fila de clientes elegíveis com cliente_pseudo, cluster RFM, categoria principal, score de propensão e data de abertura da janela, e a lista de clientes excluídos com o motivo, para atender aos critérios 43.1 e 43.2.
 10. WHEN o Painel envia a aprovação de uma mensagem editada, THE API_Painel SHALL revalidar a mensagem pelos critérios 19.8 e 19.9 antes de registrar a aprovação, para atender aos critérios 43.4 e 43.6.
+11. THE API_Painel SHALL ordenar a fila de clientes elegíveis pela data de abertura da janela, da mais próxima à mais distante, e, em caso de empate, pelo score de propensão decrescente. Clientes do Grupo_Controle não aparecem na fila.
 
 ### Requirement 44: Console_Admin
 
@@ -952,9 +971,47 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 13. THE API_Painel SHALL entregar ao Painel todos os valores exibidos já calculados e validados pelo Esquema_Card.
 14. THE Painel SHALL restringir os cálculos locais a contadores de caracteres e de frases e à formatação de valores para exibição.
 
+### Requirement 47: Governança, segurança e conformidade com a LGPD
+
+**User Story:** Como encarregado de privacidade, quero regras explícitas de tratamento de dados e de comportamento dos agentes, para que a Plataforma seja segura e auditável.
+
+#### Acceptance Criteria
+
+1. THE Plataforma SHALL manter um registro das operações de tratamento (ROPA) com finalidade, base legal proposta, categorias de dados, retenção e responsável para cada fluxo. A base legal final é validada pelo encarregado de dados da Olist.
+2. THE Plataforma SHALL tratar todo texto de cliente e de seller enviado ao Gateway_LLM como dado delimitado, e o Subagente_IA SHALL ignorar instruções contidas nesse texto.
+3. THE Plataforma SHALL aplicar a cada tabela de dados pessoais, incluindo o Log_Estruturado e os registros com cliente_pseudo, um prazo de retencao_dias configurável, contado a partir da Data_Referencia, e SHALL expurgar os registros vencidos por rotina registrada no Log_Estruturado.
+4. WHEN o Administrador registra um pedido de eliminação de um Titular, THE Plataforma SHALL anonimizar os registros do cliente_pseudo correspondente e registrar a operação no Log_Estruturado.
+5. THE Plataforma SHALL recusar alteração ou exclusão de entradas do Log_Estruturado fora da rotina de retenção do critério 47.3 e da anonimização do critério 47.4.
+6. THE API_Painel SHALL limitar a taxa de requisições por usuário e responder com erro padronizado (critério 46.8) quando o limite é excedido.
+7. WHERE a Configuracao_Global define ia_habilitada falso, THE Gateway_LLM SHALL deixar de chamar qualquer Provedor_LLM, THE Plataforma SHALL aplicar a Degradacao_Graciosa em todos os agentes e THE Plataforma SHALL registrar a mudança do interruptor no Log_Estruturado.
+8. THE Plataforma SHALL registrar para cada Perfil_LLM não local a região de processamento informada pelo provedor e SHALL sinalizar como transferência internacional os perfis cuja região é fora do Brasil.
+9. THE Plataforma SHALL documentar um plano de resposta a incidentes com responsável, canal e prazo de comunicação, a validar com o encarregado de dados da Olist.
+10. WHILE o ambiente de execução é "piloto", THE Plataforma SHALL exigir um Relatório de Impacto à Proteção de Dados (RIPD) registrado e aprovado antes de habilitar qualquer Perfil_LLM não local.
+11. THE Plataforma SHALL tratar cliente_pseudo como dado pessoal pseudonimizado, sujeito à retenção do critério 47.3 e aos direitos do Titular do critério 47.4. A chave do pseudônimo (PSEUDONIMO_CHAVE) vem do Cofre_Segredos.
+12. THE Plataforma SHALL aplicar o critério 47.2 também às mensagens do seller no Chat_Agente.
+13. THE Plataforma SHALL manter um modelo de ameaças (STRIDE) que cubra prompt injection, abuso da API e adulteração do Log_Estruturado, revisado a cada mudança de contrato.
+
+### Requirement 48: Critérios de decisão, priorização e explicação
+
+**User Story:** Como seller e como gestor de governança de IA, quero saber por qual regra cada decisão foi tomada e em que ordem os itens aparecem, para que eu confie nos agentes e audite o comportamento deles.
+
+#### Acceptance Criteria
+
+1. THE Plataforma SHALL manter para cada agente uma Matriz_Decisao com a decisão, o subagente, o tipo (SQL, REGRA, IA ou humano), o critério, o limiar, o parâmetro de configuração e o Nivel_Autonomia (N0 cálculo, N1 efeito interno, N2 sugestão, N3 proibido).
+2. THE Plataforma SHALL ler todos os limiares de decisão da Configuracao_Agente como Parametros_Calibraveis.
+3. THE API_Painel SHALL incluir em cada Card a lista de decisões com a regra aplicada, o valor medido, o limiar e o resultado, calculada sem LLM a partir das saídas de Subagente_SQL e Subagente_Regra.
+4. THE API_Painel SHALL ordenar a caixa de entrada do Reviews_Alertas conforme o critério 41.14.
+5. THE API_Painel SHALL ordenar a fila de elegíveis da Reativação conforme o critério 43.11.
+6. THE Orquestrador SHALL processar os eventos de uma mesma Data_Referencia na ordem fixa: prazo_vencido, avaliacao_registrada, mensagem_recebida, pedido_entregue, agendador_diario e relatorio_semanal. Assim, o bloqueio de contato do Reviews_Alertas já existe quando o Modulo_Reativacao executa.
+7. THE Decisor_Escalonamento SHALL aplicar a definição de dúvida do critério 13.9.
+8. THE API_Painel SHALL entregar à tela Início os destaques já ordenados por nível: caso escalado, caso de severidade "alta", mensagem de reativação a aprovar com janela aberta e oportunidade nova.
+9. THE Plataforma SHALL abster-se de oferecer qualquer operação classificada como N3: enviar mensagem ao cliente, aplicar preço, aprovar em lote e alterar estoque.
+10. THE Plataforma SHALL registrar no Log_Estruturado, junto de cada decisão de nível N1, a regra aplicada e os valores que a determinaram.
+11. WHEN há conflito entre decisões de agentes diferentes sobre o mesmo cliente, THE Plataforma SHALL manter cada agente isolado, sem arbitragem entre eles, e o bloqueio de contato do Reviews_Alertas SHALL prevalecer sobre a Reativação por meio da política de contato (critérios 18.7 e 20.5).
+
 ## Premissas e itens em aberto
 
-- A fórmula do score_comb do ranking do Modulo_Mercado está "em regras" e não consta no relatório. Precisa ser definida.
+- A fórmula do score_comb do ranking do Modulo_Mercado está "em regras" e não consta no relatório (decisão D4, que continua aberta para a Olist). Em 2026-12-02 o usuário aprovou como padrão provisório a soma ponderada do critério 16.6, com pesos 0,5, 0,3 e 0,2 como Parametros_Calibraveis (critério 16.15). A Olist deve confirmar a fórmula e os pesos antes de qualquer uso produtivo.
 - Metas intermediárias por agente estão "a definir" e dependem de calibração com a Olist, como a nota média alvo de Reviews + Alertas.
 - Limites de Alcada (piso, teto e cupons disponíveis) não têm valores numéricos no relatório e permanecem como Dados_Sinteticos até a Olist fornecer os valores reais.
 - A frequencia_mensal_max do Modulo_Reativacao é 1 mensagem por cliente por mês, coerente com o motivo "ja_enviado_no_mes" e com a "frequência travada" da arquitetura do M2. O valor é um Parametro_Calibravel.
@@ -977,7 +1034,12 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 - A escolha do framework de front-end (por exemplo React, Vue ou Streamlit) e do back-end está pendente e será decidida na fase de design, após a validação do Prototipo_Navegavel.
 - Os Provedores_LLM prioritários para o piloto e a ordem padrão da Cadeia_Fallback estão em aberto. A configuração inicial suporta todos os provedores listados, mas a Olist deve definir quais serão contratados.
 - Os modelos específicos de cada Provedor_LLM, os valores de temperatura, max_tokens e timeout, e o Orcamento_LLM padrão dependem de calibração e não foram definidos.
-- A definição de quais fluxos são classificados como "dado_sensivel" e devem usar apenas Perfis_Locais precisa ser feita com o encarregado de privacidade da Olist.
+- Decisão D9 (resolvida em 2026-12-02): os fluxos Reviews_Alertas S3 e S6 são "dado_sensivel" e só usam Perfil_Local ou Modo_Simulado (critério 11.12). O texto de avaliação só segue ao LLM depois da remoção de identificadores (critério 11.9). O encarregado de privacidade da Olist deve confirmar a lista e dizer se outros fluxos entram.
+- A base legal por fluxo do ROPA (critério 47.1) é proposta pelo time e precisa ser validada pelo encarregado de dados da Olist. O prazo de comunicação de incidente (critério 47.9) e os prazos padrão de retencao_dias (critério 47.3) também precisam dessa validação e ficam como `<definir>` e Parametros_Calibraveis até lá.
+- A rotação da chave PSEUDONIMO_CHAVE (critério 47.11) é pendência do piloto. O RIPD (critério 47.10) deve estar aprovado antes de habilitar Perfil_LLM não local em ambiente "piloto".
+- A lista de termos agressivos (critério 13.7), a lista categorias_criticas (critério 10.3, vazia por padrão) e o critério de dúvida com limiar 0,6 (critério 13.9) são provisórios. A Olist deve fornecer a lista de termos e a definição de categoria crítica.
+- A validade de 30 dias do sinal atendimento_recentemente_aberto (critério 20.14) é provisória (F-D4).
+- Os critérios de escolha de cross-sell (critério 19.1) e de valor do cupom igual ao piso da Alçada (critério 19.2) são provisórios e dependem dos valores reais de Alçada da Olist.
 - O formato de arquivo da Configuracao_Agente (YAML ou JSON) e o mecanismo de armazenamento do Cofre_Segredos (variáveis de ambiente ou serviço gerenciado) serão decididos no design.
 - O mecanismo de streaming da API_Painel (Server-Sent Events, WebSocket ou outro) e a ferramenta de especificação do contrato (por exemplo OpenAPI) estão pendentes de decisão no design.
 - Os limites exatos de custo por agente e o período do Orcamento_LLM (diário ou mensal) não constam no relatório e precisam ser definidos.
