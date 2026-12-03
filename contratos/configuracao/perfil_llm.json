@@ -39,6 +39,13 @@
       "description": "Verdadeiro para Perfil_Local: executa na infraestrutura da Olist, sem enviar dados a terceiros. Só perfis locais atendem fluxos dado_sensivel (Req 35.5). Provedores de nuvem não podem se declarar locais.",
       "type": "boolean"
     },
+    "regiao_processamento": {
+      "description": "Região de processamento informada pelo provedor (Req 47.8). Obrigatória e não nula em perfil não local. Em perfil local pode ser omitida ou nula. O Console_Admin mostra a região, e região fora do Brasil aparece como transferência internacional (derivada pelo Serviço de Configuração, não gravada aqui). Em ambiente `piloto`, ativar perfil não local exige o RIPD aprovado, senão o motivo é `ripd_ausente` (Req 47.10).",
+      "oneOf": [
+        { "$ref": "comum.json#/$defs/regiao_processamento" },
+        { "type": "null" }
+      ]
+    },
     "parametros": {
       "description": "Parâmetros padrão do perfil (Req 31.4). Os valores dependem de calibração (D8). A Configuracao_Agente os sobrepõe em llm.",
       "type": "object",
@@ -73,13 +80,17 @@
       }
     },
     {
-      "description": "Perfil não local: o endpoint, quando presente, usa https (Req 32.1).",
+      "description": "Perfil não local: o endpoint, quando presente, usa https (Req 32.1), e a região de processamento é obrigatória (Req 47.8).",
       "if": {
         "properties": { "local": { "const": false } },
         "required": ["local"]
       },
       "then": {
-        "properties": { "endpoint": { "pattern": "^https://" } }
+        "required": ["regiao_processamento"],
+        "properties": {
+          "endpoint": { "pattern": "^https://" },
+          "regiao_processamento": { "type": "string" }
+        }
       }
     },
     {
@@ -134,6 +145,7 @@
       "endpoint": "https://api.openai.com/v1",
       "segredo_ref": "OPENAI_API_KEY",
       "local": false,
+      "regiao_processamento": "regiao-a-definir",
       "parametros": { "temperatura": 0.2, "max_tokens": 400 }
     },
     {

@@ -1,0 +1,9 @@
+{
+  "agente": "amigao",
+  "tipo": "agente",
+  "severidade": {
+    "limite_baixa_dias": 3,
+    "limite_media_dias": 7,
+    "categorias_criticas": []
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "versao_esquema": 1,
+  "habilitado": true,
+  "idioma": "pt-BR",
+  "llm": {
+    "perfil": "simulado-padrao",
+    "temperatura": 0.2,
+    "max_tokens": 400,
+    "timeout_ms": 1500,
+    "retentativas": 1
+  },
+  "prompt": {
+    "id": "padrao",
+    "versao": 1
+  },
+  "limites": {
+    "amostra_minima": 30,
+    "max_frases": 3
+  },
+  "guardrails": {
+    "pii": true,
+    "termos_proibidos": true,
+    "emojis": false,
+    "limite_frases": true
+  },
+  "ia_habilitada": false,
+  "retencao_dias": {
+    "log_estruturado": 365,
+    "opt_out": 730
+  },
+  "rate_limit": {
+    "requisicoes_por_minuto": 120,
+    "janela_s": 60
+  }
+}

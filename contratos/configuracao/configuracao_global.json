@@ -37,7 +37,14 @@
       "required": ["pii", "termos_proibidos", "emojis", "limite_frases"]
     },
     "orcamento_llm": { "$ref": "comum.json#/$defs/orcamento_llm" },
-    "max_contexto_tokens": { "$ref": "comum.json#/$defs/max_contexto_tokens" }
+    "max_contexto_tokens": { "$ref": "comum.json#/$defs/max_contexto_tokens" },
+    "ia_habilitada": {
+      "description": "Interruptor global da IA (Req 47.7). Falso: o Gateway_LLM deixa de chamar qualquer Provedor_LLM, todos os agentes aplicam a Degradacao_Graciosa (Texto_Padrao) e a mudança do interruptor vai ao Log_Estruturado com o responsável e o valor anterior. Ausente vale verdadeiro.",
+      "type": "boolean",
+      "default": true
+    },
+    "retencao_dias": { "$ref": "comum.json#/$defs/retencao_dias" },
+    "rate_limit": { "$ref": "comum.json#/$defs/rate_limit" }
   },
   "examples": [
     {
@@ -58,7 +65,22 @@
       "limites": { "amostra_minima": 30, "max_frases": 3 },
       "guardrails": { "pii": true, "termos_proibidos": true, "emojis": false, "limite_frases": true },
       "orcamento_llm": { "unidade": "tokens", "limite": 200000, "periodo": "mensal", "alerta_pct": 80 },
-      "max_contexto_tokens": 1500
+      "max_contexto_tokens": 1500,
+      "ia_habilitada": true,
+      "retencao_dias": { "log_estruturado": null, "caso_review": null, "grupo_reativacao": null, "opt_out": null },
+      "rate_limit": { "requisicoes_por_minuto": null }
+    },
+    {
+      "versao_esquema": 1,
+      "habilitado": true,
+      "idioma": "pt-BR",
+      "llm": { "perfil": "simulado-padrao", "temperatura": 0.2, "max_tokens": 400, "timeout_ms": 1500, "retentativas": 1 },
+      "prompt": { "id": "padrao", "versao": 1 },
+      "limites": { "amostra_minima": 30, "max_frases": 3 },
+      "guardrails": { "pii": true, "termos_proibidos": true, "emojis": false, "limite_frases": true },
+      "ia_habilitada": false,
+      "retencao_dias": { "log_estruturado": 365, "opt_out": 730 },
+      "rate_limit": { "requisicoes_por_minuto": 120 }
     }
   ]
 }

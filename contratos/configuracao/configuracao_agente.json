@@ -53,6 +53,10 @@
     "padrao_recorrente": {
       "description": "Limiares da regra de padrão recorrente (R-10, F-D3). Valores padrão provisórios. Só vale para agente=amigao e agente=reviews_alertas.",
       "$ref": "#/$defs/padrao_recorrente"
+    },
+    "severidade": {
+      "description": "Parametros_Calibraveis da severidade provisória do Detector_Atraso (Req 10.3, D-R3): limites de 3 e 7 dias e lista `categorias_criticas`. Só vale para agente=reviews_alertas.",
+      "$ref": "#/$defs/severidade"
     }
   },
   "allOf": [
@@ -80,17 +84,17 @@
       "then": { "properties": { "agente": { "enum": ["amigao", "reviews_alertas", "mercado", "reativacao"] } } }
     },
     {
-      "description": "Mercado: só aceita o bloco ranking entre os parâmetros específicos.",
+      "description": "Mercado: só aceita o bloco ranking (limiares, cortes e pesos do score_comb) entre os parâmetros específicos.",
       "if": { "properties": { "agente": { "const": "mercado" } }, "required": ["agente"] },
       "then": {
-        "properties": { "frequencia_mensal_max": false, "grupo_controle": false, "parametros_amigao": false, "padrao_recorrente": false }
+        "properties": { "frequencia_mensal_max": false, "grupo_controle": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false }
       }
     },
     {
       "description": "Reativação: só aceita frequencia_mensal_max e grupo_controle entre os parâmetros específicos.",
       "if": { "properties": { "agente": { "const": "reativacao" } }, "required": ["agente"] },
       "then": {
-        "properties": { "ranking": false, "parametros_amigao": false, "padrao_recorrente": false }
+        "properties": { "ranking": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false }
       }
     },
     {
@@ -101,6 +105,7 @@
           "ranking": false,
           "frequencia_mensal_max": false,
           "grupo_controle": false,
+          "severidade": false,
           "padrao_recorrente": {
             "properties": { "limiar_casos": false, "limiar_taxa_atraso": false }
           }
@@ -108,7 +113,7 @@
       }
     },
     {
-      "description": "Reviews_Alertas: aceita padrao_recorrente (casos e taxa de atraso).",
+      "description": "Reviews_Alertas: aceita padrao_recorrente (casos e taxa de atraso) e severidade (limites de dias e categorias_criticas).",
       "if": { "properties": { "agente": { "const": "reviews_alertas" } }, "required": ["agente"] },
       "then": {
         "properties": {
@@ -188,6 +193,18 @@
           "maximum": 5,
           "default": 2
         },
+        "pesos": {
+          "description": "Pesos do score_comb do ranking (Req 16.6, 16.15): soma ponderada de demanda (volume de pedidos do par, min-max de 0 a 1), espaço de entrada (1 menos concentracao_top10pct) e concorrência (1 menos o número de concorrentes, min-max de 0 a 1). Padrão 0,5, 0,3 e 0,2, provisório até a Olist decidir a D4. Cada peso vai de 0 a 1 e a soma tem de ser 1. O JSON Schema não expressa a soma: o Serviço de Configuração rejeita pesos negativos ou de soma diferente de 1 com o motivo `limiar_invalido` (design, tabela de erros).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["demanda", "espaco", "concorrencia"],
+          "properties": {
+            "demanda": { "type": "number", "minimum": 0, "maximum": 1 },
+            "espaco": { "type": "number", "minimum": 0, "maximum": 1 },
+            "concorrencia": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "default": { "demanda": 0.5, "espaco": 0.3, "concorrencia": 0.2 }
+        },
         "exposicao_minima": {
           "description": "Mínimo de pares baixa_concentracao no ranking, quando houver elegíveis. Padrão 1 (Req 16.13). O máximo 5 vem do tamanho do ranking (Req 16.6).",
           "type": "integer",
@@ -229,6 +246,31 @@
           "type": "integer",
           "minimum": 0,
           "default": 1000
+        }
+      }
+    },
+    "severidade": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "limite_baixa_dias": {
+          "description": "Atraso de 1 até este número de dias é `baixa`. Padrão 3 (Req 10.3). O Serviço de Configuração exige `limite_baixa_dias` menor que `limite_media_dias`.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 3
+        },
+        "limite_media_dias": {
+          "description": "Atraso acima de `limite_baixa_dias` e até este número de dias é `media`. Acima dele é `alta`. Padrão 7 (Req 10.3).",
+          "type": "integer",
+          "minimum": 2,
+          "default": 7
+        },
+        "categorias_criticas": {
+          "description": "Categorias_Canonicas cujo atraso é sempre `alta`, qualquer que seja o número de dias (Req 10.3). Parametro_Calibravel. Vem vazia por padrão até a Olist definir a lista (D23).",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "uniqueItems": true,
+          "default": []
         }
       }
     },
@@ -302,12 +344,23 @@
       "tipo": "agente",
       "orcamento_llm": { "unidade": "tokens", "limite": 100000, "periodo": "mensal", "alerta_pct": 80 },
       "llm": { "classificacao_dado": "dado_sensivel", "perfil": "ollama-local" },
-      "padrao_recorrente": { "janela_dias": 30, "limiar_casos": 5, "limiar_taxa_atraso": 0.2 }
+      "padrao_recorrente": { "janela_dias": 30, "limiar_casos": 5, "limiar_taxa_atraso": 0.2 },
+      "severidade": { "limite_baixa_dias": 3, "limite_media_dias": 7, "categorias_criticas": [] }
+    },
+    {
+      "agente": "reviews_alertas",
+      "tipo": "agente",
+      "severidade": { "categorias_criticas": ["cama_mesa_banho"] }
     },
     {
       "agente": "mercado",
       "tipo": "agente",
-      "ranking": { "limiar_concentracao": 0.675, "corte_por_categoria": 2, "exposicao_minima": 1 }
+      "ranking": {
+        "limiar_concentracao": 0.675,
+        "corte_por_categoria": 2,
+        "exposicao_minima": 1,
+        "pesos": { "demanda": 0.5, "espaco": 0.3, "concorrencia": 0.2 }
+      }
     },
     {
       "agente": "reativacao",
