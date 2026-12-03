@@ -57,6 +57,17 @@
   --cor-marca-clara: #7fa4ff; /* acento do Amigão sobre marinho */
   --cor-atencao-clara: #f2c36b; /* acento de Reviews + Alertas sobre marinho */
 
+  /* ---- Acento dos agentes (FE Req 22.3, 22.5). Só em ícone e borda superior do Card.
+   * Cada agente tem uma variação para fundo claro e outra para fundo marinho (contraste.md, A01 a A10). ---- */
+  --agente-amigao-acento: var(--cor-marca);
+  --agente-amigao-acento-sobre-escuro: var(--cor-marca-clara);
+  --agente-reviews-acento: var(--cor-atencao);
+  --agente-reviews-acento-sobre-escuro: var(--cor-atencao-clara);
+  --agente-mercado-acento: var(--cor-destaque-escura);
+  --agente-mercado-acento-sobre-escuro: var(--cor-destaque);
+  --agente-reativacao-acento: var(--cor-sucesso);
+  --agente-reativacao-acento-sobre-escuro: var(--cor-sucesso);
+
   /* ---- Cor: foco (FE Req 7.8) ---- */
   --cor-foco: var(--cor-marca);
   --cor-foco-sobre-escuro: var(--cor-destaque);

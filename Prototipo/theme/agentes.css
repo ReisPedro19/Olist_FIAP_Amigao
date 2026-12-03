@@ -1,0 +1,73 @@
+/*
+ * Identidade visual dos agentes (FE Req 15.4, 22.1, 22.3, 22.5). Carregue depois de
+ * tokens.css e base.css. Os tokens --agente-* estão em tokens.css.
+ *
+ * Uso: marque o contêiner do agente com data-agente="amigao | reviews | mercado | reativacao".
+ * Dentro dele, o ícone e a borda superior do Card herdam o acento. O acento nunca é
+ * a única forma de identificar o agente: o nome em texto vem sempre junto do ícone (FE Req 22.4).
+ *
+ *   <span class="agente-id" data-agente="amigao">
+ *     <svg class="icone agente-icone" width="20" height="20" aria-hidden="true" focusable="false">
+ *       <use href="icons/sprite.svg#tag"></use>
+ *     </svg>
+ *     <span>Amigão</span>
+ *   </span>
+ *
+ * Ícones (Lucide, sprite local): amigao = tag, reviews = message-square-warning,
+ * mercado = chart-column, reativacao = refresh-cw. A tabela completa está em icons/README.md.
+ */
+
+[data-agente="amigao"] {
+  --agente-acento: var(--agente-amigao-acento);
+  --agente-acento-escuro: var(--agente-amigao-acento-sobre-escuro);
+}
+
+[data-agente="reviews"] {
+  --agente-acento: var(--agente-reviews-acento);
+  --agente-acento-escuro: var(--agente-reviews-acento-sobre-escuro);
+}
+
+[data-agente="mercado"] {
+  --agente-acento: var(--agente-mercado-acento);
+  --agente-acento-escuro: var(--agente-mercado-acento-sobre-escuro);
+}
+
+[data-agente="reativacao"] {
+  --agente-acento: var(--agente-reativacao-acento);
+  --agente-acento-escuro: var(--agente-reativacao-acento-sobre-escuro);
+}
+
+/* Ícone + nome do agente, sempre juntos (FE Req 22.4). O nome mantém a cor do texto. */
+.agente-id {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  font-weight: var(--peso-forte);
+}
+
+/* Acento sobre fundo claro. */
+.agente-icone {
+  color: var(--agente-acento);
+}
+
+/* Acento sobre fundo marinho: barra lateral, Destaque_Agente escuro, Barra_Aviso escura. */
+:is(.superficie-escura, .sidebar, .barra-aviso--escura) .agente-icone {
+  color: var(--agente-acento-escuro);
+}
+
+/* No hover e no item ativo da barra lateral o fundo muda e o ícone fica branco (contraste.md, E03 e E04). */
+.nav-item:hover .agente-icone,
+.nav-item.active .agente-icone,
+.nav-item[aria-current="page"] .agente-icone {
+  color: currentcolor;
+}
+
+/* Borda superior do Card: único uso do acento além do ícone (FE Req 22.5). */
+.card[data-agente] {
+  border-top: 4px solid var(--agente-acento);
+}
+
+/* Card dentro de fundo escuro (Destaque_Agente) usa a variação para marinho. */
+.superficie-escura[data-agente] {
+  border-top: 4px solid var(--agente-acento-escuro);
+}
