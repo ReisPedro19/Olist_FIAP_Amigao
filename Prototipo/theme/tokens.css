@@ -64,8 +64,8 @@
   --foco-afastamento: 2px;
 
   /* ---- Tipografia (FE Req 3). Soleil só entra na frente da pilha com licença da Olist. ---- */
-  --fonte-titulo: "Plus Jakarta Sans", "Poppins", Roboto, system-ui, sans-serif;
-  --fonte-texto: "Plus Jakarta Sans", "Poppins", Roboto, system-ui, sans-serif;
+  --fonte-titulo: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Poppins", Roboto, system-ui, sans-serif;
+  --fonte-texto: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Poppins", Roboto, system-ui, sans-serif;
   /* Tamanhos em rem: 1 rem = 16 px no padrão do navegador, e acompanham a preferência do usuário. */
   --texto-corpo: 1rem; /* 16 px */
   --texto-apoio: 0.875rem; /* 14 px */

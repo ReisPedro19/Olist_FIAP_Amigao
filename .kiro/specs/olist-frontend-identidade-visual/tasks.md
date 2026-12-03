@@ -36,7 +36,7 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 1.2
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.7_
-  - [ ] 1.4 Tipografia: fontes WOFF2, escalas e altura de linha
+  - [x] 1.4 Tipografia: fontes WOFF2, escalas e altura de linha
     - Usar Plus Jakarta Sans com no máximo 2 pesos e Soleil só com licença, `font-display: swap`, títulos fluidos, algarismos tabulares e zoom de 200%.
     - Arquivos: `Prototipo/theme/tipografia.css`, `Prototipo/fonts/`
     - Dono: designer-ux-a11y
