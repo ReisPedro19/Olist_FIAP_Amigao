@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
 
+from olist.dados.qualidade import ResultadoQualidade, VerificadorQualidade, formatar_qualidade
 from olist.dados.tipos import COLUNAS_TIPADAS, ErroConversao, Tipo, Valor, converter
 
 ENCODING: Final = "utf-8-sig"
@@ -140,10 +141,12 @@ class ResumoTabela:
 
 @dataclass
 class RelatorioQualidade:
-    """Estrutura parcial do Relatorio_Qualidade. As tarefas 4.3 a 4.6 acrescentam o resto."""
+    """Estrutura parcial do Relatorio_Qualidade. As tarefas 4.4 a 4.6 acrescentam o resto."""
 
     tabelas: dict[str, ResumoTabela] = field(default_factory=dict)
     falhas: list[FalhaConversao] = field(default_factory=list)
+    #: órfãos, pedidos inconsistentes e datas nulas (Req 27.6, 27.8, 6.9)
+    qualidade: ResultadoQualidade | None = None
 
     def resumo(self, tabela: str) -> ResumoTabela:
         if tabela not in self.tabelas:
@@ -218,9 +221,11 @@ def carregar(origem: Path, tamanho_bloco: int = TAMANHO_BLOCO_PADRAO) -> Relator
     """
     caminhos = validar_arquivos(origem)
     relatorio = RelatorioQualidade()
+    verificador = VerificadorQualidade()
     for tabela, caminho in caminhos.items():
-        for _ in ler_blocos(caminho, tabela, relatorio, tamanho_bloco):
-            pass
+        for bloco in ler_blocos(caminho, tabela, relatorio, tamanho_bloco):
+            verificador.observar(tabela, bloco)
+    relatorio.qualidade = verificador.resultado()
     return relatorio
 
 
@@ -236,6 +241,8 @@ def formatar_relatorio(relatorio: RelatorioQualidade) -> str:
     linhas.append(f"Total de linhas aceitas: {total}")
     if relatorio.falhas:
         linhas.append(f"Falhas de conversão (valores gravados como NULL): {len(relatorio.falhas)}")
+    if relatorio.qualidade is not None:
+        linhas.extend(formatar_qualidade(relatorio.qualidade))
     return "\n".join(linhas)
 
 

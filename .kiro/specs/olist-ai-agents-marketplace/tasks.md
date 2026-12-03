@@ -188,7 +188,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 4.1
     - _Requirements: 27.3, 27.4, 27.5, 24.8, 3.13_
-  - [ ] 4.3 Integridade referencial, pedidos inconsistentes e datas nulas
+  - [x] 4.3 Integridade referencial, pedidos inconsistentes e datas nulas
     - Arquivos: `src/olist/dados/qualidade.py`
     - Dono: engenheiro-dados
     - Revisão: qa-testes
