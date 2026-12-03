@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/esquema_card/decisoes.json",
+  "title": "Decisões do Card",
+  "description": "Lista das decisões que o servidor aplicou para montar o Card: a regra, o valor medido, o limiar da Configuracao_Agente da `versao_config` e o resultado (Req 48.3, Property 66). É calculada sem LLM, a partir das saídas de Subagente_SQL e Subagente_Regra, e o Painel só formata (Req 46.12 a 46.14). Campo aditivo do Esquema_Card 1.1: opcional no Card, com lista vazia como padrão, e não exige nova versão principal (Req 46.9). Sem PII: `valor` e `limiar` são número, texto sem PII evidente ou nulo.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/decisao"
+  },
+  "default": [],
+  "$defs": {
+    "decisao": {
+      "type": "object",
+      "properties": {
+        "regra": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Código da regra aplicada, em snake_case. Exemplos do design: `risco_rota`, `sinal_pesa`, `confianca_agente`, `severidade_atraso`, `score_risco`, `escalonamento`, `score_comb`, `elegibilidade`, `janela_reativacao` e `cupom_alcada`. O conjunto não é fechado: cada agente acrescenta as suas regras na Matriz_Decisao (Req 48.1). O Painel traduz o código com a microcopy do designer-ux-a11y."
+        },
+        "valor": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "comum.json#/$defs/texto_sem_pii_evidente"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Valor medido que a regra comparou. Número, texto ou nulo quando não há medida (por exemplo, regra por presença de termo). Proporção sem sufixo vai de 0 a 1 e sufixo `_pct` de 0 a 100, como no restante dos contratos."
+        },
+        "limiar": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "comum.json#/$defs/texto_sem_pii_evidente"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Limiar da Configuracao_Agente (Parametro_Calibravel, Req 48.2) vigente na `versao_config` do Card. Nulo quando a regra não tem limiar."
+        },
+        "resultado": {
+          "$ref": "comum.json#/$defs/texto_curto",
+          "description": "Resultado da regra, em código curto (ex.: `alta`, `media`, `escalar`, `nao_pesa`)."
+        }
+      },
+      "required": [
+        "regra",
+        "valor",
+        "limiar",
+        "resultado"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "examples": [
+    [],
+    [
+      {
+        "regra": "risco_rota",
+        "valor": 0.16,
+        "limiar": 0.15,
+        "resultado": "alta"
+      },
+      {
+        "regra": "sinal_pesa",
+        "valor": 19.4,
+        "limiar": 20,
+        "resultado": "nao_pesa"
+      }
+    ],
+    [
+      {
+        "regra": "escalonamento",
+        "valor": "termo_critico",
+        "limiar": null,
+        "resultado": "escalar"
+      }
+    ]
+  ]
+}

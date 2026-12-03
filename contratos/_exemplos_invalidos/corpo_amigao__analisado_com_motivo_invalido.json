@@ -1,0 +1,66 @@
+{
+  "estado": "analisado",
+  "cadastro": {
+    "categoria_canonica": "cama_mesa_banho",
+    "preco_brl": "95.00",
+    "uf_vendedor": "SP"
+  },
+  "erros": [],
+  "preco_alvo": "89.90",
+  "motivo_preco_alvo": null,
+  "base_preco_alvo": {
+    "n": 340,
+    "data_referencia": "2018-08-20"
+  },
+  "faixa": {
+    "p25": 70.0,
+    "p50": 89.9,
+    "p75": 120.0,
+    "posicao": "dentro_da_faixa",
+    "percentil_preco": 56.5
+  },
+  "frete": {
+    "frete_medio": 18.4,
+    "frete_sobre_preco_pct": 19.4,
+    "sinal_pesa": false
+  },
+  "risco": {
+    "classe": "alta",
+    "confianca_rota": "media",
+    "destinos_alto_risco": [
+      "AM",
+      "RR"
+    ]
+  },
+  "confianca": {
+    "confianca_agente": "alta",
+    "motivos": [
+      "Amostra de 340 pedidos nos últimos 90 dias."
+    ]
+  },
+  "limites_ativos": {
+    "fora_faixa": false,
+    "sinal_pesa": false
+  },
+  "texto": {
+    "frases": [
+      "O preço pretendido está dentro da faixa dos últimos 90 dias."
+    ],
+    "bullets": [
+      "Preço sugerido: R$ 89,90."
+    ]
+  },
+  "card_resumo": {
+    "preco_alvo": "R$ 89,90",
+    "faixa": "R$ 70,00 a R$ 120,00",
+    "frete": "R$ 18,40",
+    "risco": "alta",
+    "confianca": "alta"
+  },
+  "decisao": {
+    "acao": null,
+    "preco_final": null
+  },
+  "status": "invalido",
+  "motivo_invalido": "preco_nao_positivo"
+}

@@ -76,8 +76,8 @@
     },
     "cliente_pseudo": {
       "type": "string",
-      "pattern": "^[0-9a-f]+$",
-      "description": "Hash hexadecimal determinístico do customer_unique_id. Única chave de cliente permitida no Card (R-09). Nunca PII."
+      "pattern": "^cp1_[0-9a-f]{32}$",
+      "description": "Pseudônimo do cliente: prefixo `cp1_` seguido de 32 caracteres hexadecimais minúsculos (128 bits), obtidos por HMAC-SHA256 do customer_unique_id com a chave PSEUDONIMO_CHAVE. O prefixo versiona o esquema de pseudonimização. Única chave de cliente permitida no Card (R-09). Dado pessoal pseudonimizado, sujeito à retenção e aos direitos do Titular (Req 47.3, 47.4, 47.11). Nunca PII. Um customer_unique_id bruto de 32 hexadecimais não casa (Req 11.2, 11.10; Property 3). Repete `contratos/comum.json`."
     },
     "decimal_brl": {
       "type": "string",
@@ -92,12 +92,11 @@
     },
     "severidade": {
       "enum": [
-        "leve",
         "baixa",
         "media",
         "alta"
       ],
-      "description": "Severidade do caso. `leve` vem da severidade provisória do Detector_Atraso (modo proativo, R-05). `baixa`, `media` e `alta` vêm do Classificador. O design de Reviews usa os dois vocabulários, por isso o Card aceita a união."
+      "description": "Severidade do caso, vocabulário único de três valores em toda a Plataforma (Req 10.3, 12.3). Vem da severidade provisória do Detector_Atraso no modo proativo (R-05) ou do Classificador no modo reativo. O valor `leve` deixou de existir. A ordem da caixa de entrada é do servidor (Req 41.14)."
     },
     "texto_sem_pii_evidente": {
       "type": "string",

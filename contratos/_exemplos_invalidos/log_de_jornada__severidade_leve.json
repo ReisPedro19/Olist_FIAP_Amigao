@@ -1,0 +1,16 @@
+{
+  "tipo": "log_de_jornada",
+  "origem": "reviews_alertas",
+  "destino": "amigao",
+  "payload": {
+    "seller_id": "seller_001",
+    "categoria_canonica": "cama_mesa_banho",
+    "uf_destino": "RJ",
+    "evento": "atraso",
+    "severidade": "leve",
+    "caso_id": "caso-0001"
+  },
+  "data_referencia": "2018-08-20",
+  "versao_config": 12,
+  "correlacao": "c-7f3a"
+}

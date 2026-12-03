@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/esquema_card/acoes_permitidas.json",
   "title": "Ações permitidas do Card",
-  "description": "Lista das ações que o Painel pode mostrar no Card. O servidor deriva a lista do estado e das regras (Req 46.12 a 46.14, Property F8). A enumeração exata por tipo e estado está em `ciclo_de_vida.json`. `feedback_util` e `feedback_nao_util` estão sempre presentes. Decisão do arquiteto (tarefa 2.1): a ação de aplicar o valor sugerido chama-se `aplicar_preco_sugerido` (a `aplicar_faixa` do design de front-end original foi descartada) e `cancelar_preco_sugerido` continua como tipo de ação do Amigão.",
+  "description": "Lista das ações que o Painel pode mostrar no Card. O servidor deriva a lista do estado e das regras (Req 46.12 a 46.14, Property F8). A enumeração exata por tipo e estado está em `ciclo_de_vida.json`. `feedback_util` e `feedback_nao_util` estão sempre presentes. Decisão do arquiteto (tarefas 2.1 e 2.5): a ação de aplicar o valor sugerido chama-se `aplicar_preco_sugerido` (a `aplicar_faixa` do design de front-end original foi descartada) e `cancelar_preco_sugerido` continua como tipo de ação do Amigão.",
   "type": "array",
   "items": {
     "$ref": "#/$defs/acao_card"
@@ -36,11 +36,11 @@
         "ignorar",
         "registrar_interesse",
         "confirmar_reativacao",
-        "opt_out",
+        "registrar_pedido_opt_out",
         "feedback_util",
         "feedback_nao_util"
       ],
-      "description": "Tipos aceitos por `POST /v1/acoes` (design principal, seção API_Painel). Cada ação gera uma entrada no Log_Estruturado e nenhuma dispara envio ao cliente (Req 2.5, 19.11, 43.6)."
+      "description": "Tipos aceitos por `POST /v1/acoes` (design principal, seção API_Painel). Cada ação gera uma entrada no Log_Estruturado e nenhuma dispara envio ao cliente (Req 2.5, 19.11, 43.6). `registrar_pedido_opt_out` é a ação do seller que registra o pedido do cliente de deixar de receber contato, recebido fora da Plataforma (Req 21.4, 21.8, 21.9). O tipo `opt_out` não existe como ação pública: o opt-out preventivo do Req 23.1 é registro interno do back-end (N1)."
     },
     "acao_card": {
       "enum": [
@@ -57,10 +57,11 @@
         "ignorar",
         "registrar_interesse",
         "confirmar_reativacao",
+        "registrar_pedido_opt_out",
         "feedback_util",
         "feedback_nao_util"
       ],
-      "description": "Ações que podem aparecer em `acoes_permitidas`: todos os tipos de ação, menos `opt_out`. Nenhum estado da tabela de ciclo de vida do design lista `opt_out`. O registro de opt-out entra por outro caminho (pendência para o product-owner)."
+      "description": "Ações que podem aparecer em `acoes_permitidas`: todos os tipos de ação. `registrar_pedido_opt_out` aparece nos Cards `review_caso` com contato liberado e nos `reativacao_mensagem` em `sugerida` e `aprovada` (Req 21.9). O antigo `opt_out` não é ação do Painel e é rejeitado. `cancelar_preco_sugerido` segue na lista até a decisão A1 do PO ser aplicada (ver `contratos/README.md`)."
     }
   },
   "examples": [
@@ -81,6 +82,21 @@
       "editar",
       "rejeitar",
       "escalar",
+      "feedback_util",
+      "feedback_nao_util"
+    ],
+    [
+      "aprovar",
+      "editar",
+      "rejeitar",
+      "escalar",
+      "registrar_pedido_opt_out",
+      "feedback_util",
+      "feedback_nao_util"
+    ],
+    [
+      "confirmar_reativacao",
+      "registrar_pedido_opt_out",
       "feedback_util",
       "feedback_nao_util"
     ]

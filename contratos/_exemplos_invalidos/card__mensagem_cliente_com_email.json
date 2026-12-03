@@ -22,6 +22,7 @@
     "editar",
     "rejeitar",
     "escalar",
+    "registrar_pedido_opt_out",
     "feedback_util",
     "feedback_nao_util"
   ],
@@ -95,7 +96,7 @@
     "modo": "proativo",
     "tipo": "atraso",
     "status": "aberto",
-    "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+    "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
     "order_id": "e481f51cbdc54678b7cc49136f2d6af7",
     "mensagem_cliente": "Falem comigo em maria.silva@exemplo.com.br",
     "classificacao": {
@@ -125,6 +126,7 @@
     },
     "tempos": {
       "aberto_em": "2018-08-20T09:00:00+00:00",
+      "aberto_ha_dias": 0,
       "primeira_resposta_em": null
     }
   }

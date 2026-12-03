@@ -21,11 +21,11 @@
     },
     "severidade_provisoria": {
       "enum": [
-        "leve",
+        "baixa",
         "media",
         "alta"
       ],
-      "description": "Severidade provisória."
+      "description": "Severidade provisória (Req 10.3, vocabulário único de três valores): 1 a 3 dias de atraso `baixa`, 4 a 7 `media`, acima de 7 dias ou Categoria_Canonica em `categorias_criticas` (Configuracao_Agente do Reviews_Alertas, vazia por padrão) `alta`. Os limites de 3 e 7 dias são Parametros_Calibraveis (`severidade.limite_baixa_dias` e `severidade.limite_media_dias`). Pedido iminente tem `baixa`, salvo categoria crítica."
     },
     "prazo_previsto_dias": {
       "type": "number",
@@ -117,7 +117,7 @@
       "order_id": "53cdb2fc8bc7dce0b6741e2150273451",
       "estado": "iminente",
       "dias_diff": 0,
-      "severidade_provisoria": "leve",
+      "severidade_provisoria": "baixa",
       "prazo_previsto_dias": 14,
       "p95_prazo_rota_dias": 19.0,
       "n_rota": 120,

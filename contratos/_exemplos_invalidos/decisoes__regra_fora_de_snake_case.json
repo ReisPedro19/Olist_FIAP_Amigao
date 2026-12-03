@@ -1,0 +1,8 @@
+[
+  {
+    "regra": "Risco da Rota",
+    "valor": 0.16,
+    "limiar": 0.15,
+    "resultado": "alta"
+  }
+]

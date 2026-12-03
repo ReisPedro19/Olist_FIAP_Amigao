@@ -3,7 +3,7 @@
   "modo": "reativo",
   "tipo": "avaliacao",
   "status": "em_tratamento",
-  "cliente_pseudo": "00ff00ff00ff00ff00ff00ff00ff00ff",
+  "cliente_pseudo": "cp1_00ff00ff00ff00ff00ff00ff00ff00ff",
   "order_id": "47770eb9100c2d0c44946d9cf07ec65d",
   "mensagem_cliente": "Meu CPF e 123.456.789-09, ligue para (11) 91234-5678.",
   "classificacao": {
@@ -32,6 +32,7 @@
   },
   "tempos": {
     "aberto_em": "2018-08-20T11:00:00+00:00",
+    "aberto_ha_dias": 0,
     "primeira_resposta_em": null
   }
 }

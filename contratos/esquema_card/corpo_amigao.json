@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/esquema_card/corpo_amigao.json",
   "title": "Corpo do Card amigao",
-  "description": "Corpo do Card com `tipo = amigao` (design principal, seção Esquema_Card 1.1, e design de front-end). Reúne as saídas de S1 a S6 já calculadas. Os números vêm de SQL ou REGRA. O Painel só exibe. `preco_alvo`, `preco_brl` e `preco_final` são texto decimal com duas casas. As demais métricas são números. Estados: `analisado`, `invalido` (S1 reprovou, vai direto ao Montador, sem S2 a S6) e `decidido` (o seller aplicou, ajustou ou ignorou).",
+  "description": "Corpo do Card com `tipo = amigao` (design principal, seção Esquema_Card 1.1, e design de front-end). Reúne as saídas de S1 a S6 já calculadas. Os números vêm de SQL ou REGRA. O Painel só exibe. `preco_alvo`, `preco_brl` e `preco_final` são texto decimal com duas casas. As demais métricas são números. Estados: `analisado`, `invalido` (S1 reprovou, vai direto ao Montador, sem S2 a S6) e `decidido` (o seller aplicou, ajustou ou ignorou). Em `invalido`, o corpo traz `status`, `motivo_invalido` e `erros[{campo, motivo}]` com o campo associado (Req 40.3, 40.12).",
   "type": "object",
   "properties": {
     "estado": {
@@ -12,6 +12,21 @@
         "decidido"
       ],
       "description": "Estado do Card do Amigão. Igual ao `estado` do Card."
+    },
+    "status": {
+      "enum": [
+        "invalido",
+        "categoria_nao_mapeada"
+      ],
+      "description": "Resultado da normalização do S1 que interrompeu o pipeline. Só existe quando `estado = invalido` (Req 40.3, 40.12)."
+    },
+    "motivo_invalido": {
+      "enum": [
+        "preco_nao_positivo",
+        "uf_invalida",
+        null
+      ],
+      "description": "Motivo da invalidez do S1. Obrigatório com `status = invalido` e nulo com `categoria_nao_mapeada`. Só existe quando `estado = invalido` (Req 3.2, 3.8, 3.9, 40.12)."
     },
     "cadastro": {
       "type": "object",
@@ -43,19 +58,90 @@
         "type": "object",
         "properties": {
           "campo": {
-            "$ref": "comum.json#/$defs/identificador",
-            "description": "Campo do formulário com problema."
+            "enum": [
+              "categoria",
+              "preco",
+              "peso_g",
+              "altura_cm",
+              "largura_cm",
+              "comprimento_cm",
+              "uf_vendedor"
+            ],
+            "description": "Campo do `FormularioCadastro` com problema, para a tela exibir o motivo junto ao campo (Req 40.3)."
           },
           "motivo": {
-            "$ref": "comum.json#/$defs/identificador",
-            "description": "Motivo do erro, em código (ex.: preco_nao_positivo)."
+            "enum": [
+              "preco_nao_positivo",
+              "uf_invalida",
+              "categoria_nao_mapeada"
+            ],
+            "description": "Código do erro, o mesmo do S1 Normalizador: `preco_nao_positivo` (Req 3.8), `uf_invalida` (Req 3.9) ou `categoria_nao_mapeada` (Req 3.4)."
           }
         },
         "required": [
           "campo",
           "motivo"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "motivo": {
+                  "const": "preco_nao_positivo"
+                }
+              },
+              "required": [
+                "motivo"
+              ]
+            },
+            "then": {
+              "properties": {
+                "campo": {
+                  "const": "preco"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "motivo": {
+                  "const": "uf_invalida"
+                }
+              },
+              "required": [
+                "motivo"
+              ]
+            },
+            "then": {
+              "properties": {
+                "campo": {
+                  "const": "uf_vendedor"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "motivo": {
+                  "const": "categoria_nao_mapeada"
+                }
+              },
+              "required": [
+                "motivo"
+              ]
+            },
+            "then": {
+              "properties": {
+                "campo": {
+                  "const": "categoria"
+                }
+              }
+            }
+          }
+        ]
       },
       "description": "Erros por campo vindos de S1 (R-02, Req 40.3). Um item por campo inválido. Vazio quando a análise foi feita."
     },
@@ -424,6 +510,47 @@
           "erros": {
             "minItems": 1
           }
+        },
+        "required": [
+          "status",
+          "motivo_invalido"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "invalido"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "motivo_invalido": {
+                  "enum": [
+                    "preco_nao_positivo",
+                    "uf_invalida"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "motivo_invalido": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "else": {
+        "properties": {
+          "status": false,
+          "motivo_invalido": false
         }
       }
     },
@@ -677,7 +804,9 @@
           "campo": "preco",
           "motivo": "preco_nao_positivo"
         }
-      ]
+      ],
+      "status": "invalido",
+      "motivo_invalido": "preco_nao_positivo"
     },
     {
       "estado": "decidido",

@@ -68,7 +68,8 @@
           "description": "Sentimento do cliente."
         },
         "severidade": {
-          "$ref": "comum.json#/$defs/severidade"
+          "$ref": "comum.json#/$defs/severidade",
+          "description": "Severidade em três graus: `baixa`, `media` ou `alta` (Req 10.3, 12.3). A caixa de entrada ordena por severidade decrescente no servidor (Req 41.14)."
         },
         "confianca_clf": {
           "$ref": "comum.json#/$defs/proporcao",
@@ -302,14 +303,20 @@
             }
           ],
           "description": "Gravado na primeira ação `aprovar` (Req 15.7). Nulo antes disso."
+        },
+        "aberto_ha_dias": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Dias de calendário entre a abertura do caso e a Data_Referencia, calculados pelo servidor. O Painel só formata (\"há 3 dias\") e nunca calcula (Req 41.2, 26.9, 46.14). Nenhum cálculo usa a data atual."
         }
       },
       "required": [
         "aberto_em",
+        "aberto_ha_dias",
         "primeira_resposta_em"
       ],
       "additionalProperties": false,
-      "description": "Tempos do caso (Req 15.2)."
+      "description": "Tempos do caso (Req 15.2, 41.2)."
     }
   },
   "required": [
@@ -394,7 +401,7 @@
       "modo": "proativo",
       "tipo": "atraso",
       "status": "aberto",
-      "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+      "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
       "order_id": "e481f51cbdc54678b7cc49136f2d6af7",
       "mensagem_cliente": "",
       "classificacao": {
@@ -424,6 +431,7 @@
       },
       "tempos": {
         "aberto_em": "2018-08-20T09:00:00+00:00",
+        "aberto_ha_dias": 0,
         "primeira_resposta_em": null
       }
     },
@@ -432,7 +440,7 @@
       "modo": "reativo",
       "tipo": "mensagem",
       "status": "escalado",
-      "cliente_pseudo": "1a2b3c4d5e6f708192a3b4c5d6e7f801",
+      "cliente_pseudo": "cp1_1a2b3c4d5e6f708192a3b4c5d6e7f801",
       "order_id": "53cdb2fc8bc7dce0b6741e2150273451",
       "mensagem_cliente": "Meu pedido não chegou e <mascarado> vai ser acionado.",
       "classificacao": {
@@ -453,6 +461,7 @@
       },
       "tempos": {
         "aberto_em": "2018-08-20T10:30:00+00:00",
+        "aberto_ha_dias": 0,
         "primeira_resposta_em": null
       }
     },
@@ -461,7 +470,7 @@
       "modo": "reativo",
       "tipo": "avaliacao",
       "status": "em_tratamento",
-      "cliente_pseudo": "00ff00ff00ff00ff00ff00ff00ff00ff",
+      "cliente_pseudo": "cp1_00ff00ff00ff00ff00ff00ff00ff00ff",
       "order_id": "47770eb9100c2d0c44946d9cf07ec65d",
       "mensagem_cliente": "Produto chegou com a caixa amassada.",
       "classificacao": {
@@ -489,7 +498,8 @@
         "bloqueio": "sem_opt_in"
       },
       "tempos": {
-        "aberto_em": "2018-08-20T11:00:00+00:00",
+        "aberto_em": "2018-08-17T11:00:00+00:00",
+        "aberto_ha_dias": 3,
         "primeira_resposta_em": null
       }
     }

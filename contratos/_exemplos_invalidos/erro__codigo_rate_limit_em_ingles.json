@@ -1,0 +1,6 @@
+{
+  "codigo": "RATE_LIMIT",
+  "mensagem": "Muitas requisições em pouco tempo. Aguarde um instante e tente novamente.",
+  "correlacao": "c-9d2b",
+  "detalhes": []
+}

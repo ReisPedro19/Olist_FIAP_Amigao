@@ -1,0 +1,113 @@
+{
+  "card_id": "card-reativacao-0001",
+  "versao_card": 3,
+  "tipo": "reativacao_mensagem",
+  "versao_esquema": "1.1",
+  "agente": "reativacao",
+  "seller_id": "seller_001",
+  "correlacao": "c-7f3a",
+  "versao_config": 12,
+  "data_referencia": "2018-08-20",
+  "confianca": "media",
+  "n": 120,
+  "dados_insuficientes": false,
+  "usa_llm": true,
+  "perfil_usado": "simulado-padrao",
+  "fallback": false,
+  "texto_padrao": false,
+  "modo_simulado": true,
+  "estado": "sugerida",
+  "acoes_permitidas": [
+    "aprovar",
+    "editar",
+    "rejeitar",
+    "feedback_util",
+    "feedback_nao_util"
+  ],
+  "trilha": [
+    {
+      "etapa": "S1",
+      "subagente": "elegibilidade",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 20,
+      "motivo": null
+    },
+    {
+      "etapa": "S2",
+      "subagente": "segmentacao",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 110,
+      "motivo": null
+    },
+    {
+      "etapa": "S3",
+      "subagente": "agendador",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 5,
+      "motivo": null
+    },
+    {
+      "etapa": "S4",
+      "subagente": "oferta",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 60,
+      "motivo": null
+    },
+    {
+      "etapa": "S5",
+      "subagente": "redator_mensagem",
+      "tipo": "ia",
+      "status": "ok",
+      "duracao_ms": 650,
+      "motivo": null
+    },
+    {
+      "etapa": "S6",
+      "subagente": "validador_mensagem",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 9,
+      "motivo": null
+    }
+  ],
+  "sinais_contexto": [],
+  "corpo": {
+    "mensagem_id": "msg-0001",
+    "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+    "status": "sugerida",
+    "segmento": {
+      "cluster_rfm": "recente_alto_valor",
+      "categoria_principal": "cama_mesa_banho",
+      "score_propensao": 0.34,
+      "janela": {
+        "inicio_dias": 14,
+        "fim_dias": 26
+      }
+    },
+    "oferta": {
+      "tipo": "cupom",
+      "categoria_sugerida": null,
+      "coocorrencia_n": 0,
+      "cupom": {
+        "valor_pct": 10,
+        "piso": 5,
+        "teto": 15
+      },
+      "motivo": null
+    },
+    "mensagem": {
+      "versao": 1,
+      "texto": "Olá! Que tal aproveitar um cupom de 10% na sua próxima compra de cama, mesa e banho?",
+      "caracteres": 84,
+      "limite": 300
+    },
+    "validacao": {
+      "valida": true,
+      "motivo": null
+    }
+  }
+}

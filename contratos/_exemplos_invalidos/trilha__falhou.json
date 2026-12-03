@@ -2,7 +2,7 @@
   {
     "etapa": "S1",
     "subagente": "normalizador",
-    "tipo": "ia",
+    "tipo": "sql",
     "status": "falhou",
     "duracao_ms": 12,
     "motivo": null

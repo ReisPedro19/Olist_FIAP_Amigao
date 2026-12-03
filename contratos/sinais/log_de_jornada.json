@@ -71,12 +71,11 @@
         },
         "severidade": {
           "enum": [
-            "leve",
             "baixa",
             "media",
             "alta"
           ],
-          "description": "Severidade do evento."
+          "description": "Severidade do evento, no vocabulário único de três valores (Req 10.3, 12.3)."
         },
         "caso_id": {
           "$ref": "../comum.json#/$defs/identificador"

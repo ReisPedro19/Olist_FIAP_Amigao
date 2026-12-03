@@ -1,0 +1,28 @@
+{
+  "candidatos_avaliados": 120,
+  "atingiram_piso": 14,
+  "oportunidades": [
+    {
+      "oportunidade_id": "op_fe42301c694ee769",
+      "categoria": "cama_mesa_banho",
+      "uf": "RJ",
+      "score": 7.42,
+      "concorrentes": 35,
+      "concentracao_top10": 0.52,
+      "preco_p25": 60.0,
+      "preco_p75": 110.0,
+      "frete_medio": 19.2,
+      "prazo_medio": 13.1,
+      "confianca": "alta",
+      "origem": {
+        "data_referencia": "2018-08-20",
+        "n_amostra": 280
+      }
+    }
+  ],
+  "motivo_vazio": "sem_carga",
+  "parametros_vies": {
+    "corte_por_categoria": 2,
+    "exposicao_minima": 1
+  }
+}
