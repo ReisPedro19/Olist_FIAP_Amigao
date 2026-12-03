@@ -200,7 +200,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 4.2
     - _Requirements: 27.10, 27.11, 3.3, 3.12_
-  - [ ] 4.5 Data_Referencia por parâmetro, com padrão no máximo de `order_purchase_timestamp`
+  - [x] 4.5 Data_Referencia por parâmetro, com padrão no máximo de `order_purchase_timestamp`
     - Arquivos: `src/olist/dados/data_referencia.py`
     - Dono: engenheiro-dados
     - Revisão: dev-backend

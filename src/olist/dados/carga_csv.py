@@ -22,6 +22,7 @@ import io
 import sys
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Final
 
@@ -32,6 +33,13 @@ from olist.dados.categoria_canonica import (
     formatar_categorias,
     ler_traducao,
     localizar_traducao,
+)
+from olist.dados.data_referencia import (
+    DataReferencia,
+    ErroDataReferencia,
+    MaximaCompra,
+    parse_data_referencia,
+    resolver_data_referencia,
 )
 from olist.dados.qualidade import ResultadoQualidade, VerificadorQualidade, formatar_qualidade
 from olist.dados.tipos import COLUNAS_TIPADAS, ErroConversao, Tipo, Valor, converter
@@ -157,6 +165,8 @@ class RelatorioQualidade:
     qualidade: ResultadoQualidade | None = None
     #: sinonímia da Categoria_Canonica e produtos sem categoria (Req 27.10, 27.11)
     categorias: TabelaCategorias | None = None
+    #: parâmetro ou máximo de order_purchase_timestamp; None se não há nem um nem outro (Req 27.9)
+    data_referencia: DataReferencia | None = None
 
     def resumo(self, tabela: str) -> ResumoTabela:
         if tabela not in self.tabelas:
@@ -226,17 +236,23 @@ def carregar(
     origem: Path,
     tamanho_bloco: int = TAMANHO_BLOCO_PADRAO,
     arquivo_traducao: Path | None = None,
+    data_referencia: date | str | None = None,
 ) -> RelatorioQualidade:
     """Valida e lê os 8 arquivos de ``origem`` em blocos, convertendo os tipos.
 
     Levanta ``ErroValidacaoCarga`` antes de ler qualquer linha se faltar arquivo ou coluna.
     O arquivo de tradução das categorias é opcional (Req 27.11): vale ``arquivo_traducao`` ou,
     se omitido, o ``product_category_name_translation.csv`` de ``origem``, quando existir.
+    ``data_referencia`` é o parâmetro de configuração (Req 27.9). Sem ele, vale a data máxima
+    de ``order_purchase_timestamp``. Um parâmetro inválido interrompe a carga antes da leitura.
     Devolve o relatório com as contagens. Os blocos são descartados aqui; a gravação no
     banco é da tarefa 4.6.
     """
+    if isinstance(data_referencia, str):
+        data_referencia = parse_data_referencia(data_referencia)
     caminhos = validar_arquivos(origem)
     relatorio = RelatorioQualidade()
+    maxima = MaximaCompra()
     verificador = VerificadorQualidade()
     construtor = ConstrutorCategorias()
     for tabela, caminho in caminhos.items():
@@ -244,9 +260,12 @@ def carregar(
             verificador.observar(tabela, bloco)
             if tabela == "products":
                 construtor.observar(bloco)
+            elif tabela == "orders":
+                maxima.observar(bloco)
     relatorio.qualidade = verificador.resultado()
     traducao = ler_traducao(arquivo_traducao or localizar_traducao(origem))
     relatorio.categorias = construtor.resultado(traducao)
+    relatorio.data_referencia = resolver_data_referencia(data_referencia, maxima.valor)
     return relatorio
 
 
@@ -262,6 +281,12 @@ def formatar_relatorio(relatorio: RelatorioQualidade) -> str:
     linhas.append(f"Total de linhas aceitas: {total}")
     if relatorio.falhas:
         linhas.append(f"Falhas de conversão (valores gravados como NULL): {len(relatorio.falhas)}")
+    dr = relatorio.data_referencia
+    if dr is None:
+        linhas.append("Data_Referencia: não definida (sem parâmetro e sem pedidos)")
+    else:
+        regra = "parâmetro" if dr.origem == "parametro" else "máximo de order_purchase_timestamp"
+        linhas.append(f"Data_Referencia: {dr} ({regra})")
     if relatorio.qualidade is not None:
         linhas.extend(formatar_qualidade(relatorio.qualidade))
     if relatorio.categorias is not None:
@@ -282,13 +307,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="CSV de tradução das categorias (padrão: o da pasta de origem, se existir)",
     )
+    parser.add_argument(
+        "--data-referencia",
+        default=None,
+        metavar="AAAA-MM-DD",
+        help="Data_Referencia (padrão: máximo de order_purchase_timestamp)",
+    )
     args = parser.parse_args(argv)
     for fluxo in (sys.stdout, sys.stderr):
         if isinstance(fluxo, io.TextIOWrapper):  # saída em UTF-8 também no PowerShell
             fluxo.reconfigure(encoding="utf-8")
     try:
-        relatorio = carregar(args.origem, args.bloco, args.traducao)
-    except (ErroValidacaoCarga, ErroTraducao) as e:
+        relatorio = carregar(args.origem, args.bloco, args.traducao, args.data_referencia)
+    except (ErroValidacaoCarga, ErroTraducao, ErroDataReferencia) as e:
         print(e, file=sys.stderr)
         return 1
     print(formatar_relatorio(relatorio))
