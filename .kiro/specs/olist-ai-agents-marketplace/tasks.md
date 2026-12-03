@@ -133,8 +133,8 @@ Legenda:
 
 ## Sprint 1: Dados e protótipo simulado
 
-- [ ] 2. Sprint 1: Governança e contratos (continuação do grupo 2)
-  - [ ] 2.5 Aplicar nos contratos os itens "agora" pendentes da Sprint 0 e os campos novos da revisão do feedback da Fase 2
+- [x] 2. Sprint 1: Governança e contratos (continuação do grupo 2)
+  - [x] 2.5 Aplicar nos contratos os itens "agora" pendentes da Sprint 0 e os campos novos da revisão do feedback da Fase 2
     - Itens pendentes de `docs/decisoes/sprint-0-pendencias-contrato.md`: `falhou` na trilha do Card (#195-P3), `cp1_` em `esquema_card/comum.json` (#193-P12), `sinais_contexto` com os 4 tipos (A18), `motivo_invalido` no corpo `invalido` (A15), `tempos.aberto_ha_dias` (A17), erro `id_acao_reutilizado` (A23), Decisão B em `/v1/metricas` e `/v1/indicadores`, paginação (#196-P5), `oportunidade_id` no `payload` de `seguir` (#196-P12), `GET /v1/categorias` (A10), `ItemFilaReativacao` (A12) e keepalive do SSE (A22).
     - Campos novos: `decisoes: [{regra, valor, limiar, resultado}]` e `dado_sensivel` no Esquema_Card 1.1 (aditivos, sem mudar a versão principal), `tom_agressivo` no S3, severidade com 3 valores (`leve` sai), a ação `registrar_pedido_opt_out` no lugar de `opt_out` em `acoes_permitidas` (substitui o item #195-P6, conforme o critério 21.4), os motivos `sem_data_referencia`, `sem_carga` e `amostra_insuficiente` na lista vazia do Mercado, o erro 429 `LIMITE_EXCEDIDO`, `ripd_ausente`, `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao`, `regiao_processamento` do Perfil_LLM, `ia_habilitada`, `retencao_dias` e `rate_limit` na Configuracao_Global, pesos do `score_comb` e `categorias_criticas` na configuração dos agentes.
     - Arquivos: `contratos/esquema_card/*.json`, `contratos/subagentes/*.json`, `contratos/sinais/*.json`, `contratos/configuracao/*.json`, `contratos/openapi.yaml`, `contratos/erro.json`

@@ -1,0 +1,88 @@
+# contratos
+
+Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-python. O teste de fumaça `tests/fumaca/test_contratos.py` (tarefa 3.6) valida tudo aqui sem rede: compila os JSON Schemas (draft 2020-12), resolve os `$ref`, valida os `examples`, exige que cada arquivo de `_exemplos_invalidos/` seja rejeitado e valida o `openapi.yaml` (OpenAPI 3.1).
+
+| Pasta ou arquivo | O que é |
+|---|---|
+| `esquema_card/` | Esquema_Card 1.1: `card.json`, corpos por tipo, `trilha`, `sinais_contexto`, `decisoes`, `acoes_permitidas` e `ciclo_de_vida` |
+| `subagentes/` | Saída de cada subagente (S1 a S7) |
+| `sinais/` | Payloads dos quatro sinais do Barramento |
+| `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
+| `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
+| `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.1.0 |
+| `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
+
+## Tarefa 2.5: o que mudou
+
+A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são opcionais. As mudanças que quebram um consumidor estão marcadas com **(quebra)**, e todas valem porque nenhum cliente consome o contrato ainda.
+
+### Esquema_Card e corpos (dev-frontend, dev-backend)
+
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `falhou` sai do status da trilha do Card **(quebra)**. Falha de etapa SQL ou REGRA não emite Card. `resultado_etapa.json` e o log mantêm `falhou` | `esquema_card/trilha.json` | R-21, Property F1 |
+| `cliente_pseudo` vira `^cp1_[0-9a-f]{32}$` em todas as cópias **(quebra)** | `esquema_card/comum.json`, exemplos | 11.2, 11.10, 47.11 |
+| Severidade com três valores: `leve` sai **(quebra)** do Card, de `classificacao`, do S1 Detector_Atraso e do sinal `log_de_jornada` | `esquema_card/comum.json`, `comum.json`, `subagentes/reviews_alertas_s1_*`, `sinais/log_de_jornada.json` | 10.3, 12.3 |
+| `decisoes: [{regra, valor, limiar, resultado}]`, opcional, lista vazia por padrão. `valor` e `limiar` são número, texto sem PII ou nulo | `esquema_card/decisoes.json`, `card.json` | 48.3 |
+| `dado_sensivel` (booleano, opcional). Verdadeiro só em `review_caso` | `card.json` | 11.12 |
+| `sinais_contexto` aceita os quatro tipos do Barramento, com a origem coerente com o tipo (já era assim, agora com exemplos e testes) | `esquema_card/sinais_contexto.json` | 20.1, A18 |
+| Corpo `invalido` do Amigão traz `status` (`invalido` ou `categoria_nao_mapeada`) e `motivo_invalido`. `erros[].campo` e `erros[].motivo` viram enums, com o campo coerente com o motivo. O S1 usa os mesmos enums **(quebra)** | `corpo_amigao.json`, `subagentes/amigao_s1_normalizador.json` | 40.3, 40.12, 3.2 |
+| `tempos.aberto_ha_dias` (inteiro, obrigatório) no caso de review **(quebra)**. O servidor calcula sobre a Data_Referencia, o Painel só formata | `corpo_review_caso.json` | 41.2, 26.9 |
+| Ação `registrar_pedido_opt_out` no lugar de `opt_out` **(quebra)** em `tipo_acao` e `acao_card`. Aparece em `review_caso` com contato liberado (`contato.bloqueio` nulo), em `reativacao_mensagem` `sugerida` e `aprovada`. Não aparece com contato bloqueado nem em caso escalado | `acoes_permitidas.json`, `ciclo_de_vida.json` | 21.4, 21.8, 21.9 |
+
+### Subagentes e sinais (dev-backend, engenheiro-ia)
+
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `tom_agressivo` (booleano, obrigatório) na classificação do S3. O S4 repete a classificação. Sempre falso com `origem = regra_proativa` **(quebra)** | `comum.json#/$defs/classificacao` | 12.9, 13.7, 23.1 |
+| `motivo_vazio` do Mercado S3 aceita `sem_data_referencia`, `sem_carga` e `amostra_insuficiente` | `subagentes/mercado_s3_concorrencia_ranking.json` | 42.5, 42.8 |
+
+### Configuração (dev-backend, engenheiro-ia, seguranca-lgpd)
+
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `ia_habilitada` (booleano, padrão verdadeiro), `retencao_dias` (por tabela) e `rate_limit.requisicoes_por_minuto` na Configuracao_Global | `configuracao/configuracao_global.json`, `config/global.yaml` | 47.3, 47.6, 47.7 |
+| `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
+| `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
+
+### API_Painel 1.1.0 (dev-frontend, dev-backend, seguranca-lgpd)
+
+| Mudança | Requisitos |
+|---|---|
+| `GET /v1/metricas` e `GET /v1/indicadores` só para administrador (Decisão B). Seller recebe 403 e, sem identidade, 401 | 22.3, 22.6, 22.10, 25, 34.7, 34.10 |
+| Paginação em `/v1/cards`, `/v1/reviews/casos`, `/v1/log` e `/v1/reativacao/fila`: `limite` (20, máximo 100), `cursor`, `total` e `proximo_cursor`. A ordem de cada lista está na descrição da rota | 41.14, 43.11, 48.4, 48.5 |
+| `oportunidade_id` sai do `payload` de `seguir`, `ignorar` e `registrar_interesse` **(quebra)**. O servidor lê do Card pelo `card_id` | 42.2, 17.6 |
+| `registrar_pedido_opt_out` em `POST /v1/acoes`, com exemplo | 21.4, 21.8 |
+| `id_acao` reutilizado com conteúdo diferente: 422 `ACAO_NAO_PERMITIDA` com `detalhes[].motivo = id_acao_reutilizado`. A chave de idempotência é `(usuario_id, id_acao)`, e só respostas 200 ficam guardadas | Property F3, 2.9 |
+| `GET /v1/categorias`: `{itens: [{valor, rotulo}]}`, sem paginação, em ordem alfabética do `rotulo` | 40.1, 27.10 |
+| `ItemFilaReativacao` ganha `card_id`, `estado`, `abertura_janela` e `motivo_exclusao` em enum. Todos obrigatórios, com nulo quando não se aplicam | 43.1, 43.2, 43.9 |
+| `Oportunidades.motivo_lista_vazia` com os três motivos | 42.5, 42.8 |
+| Erro 429 `LIMITE_EXCEDIDO` em toda rota autenticada, com `Retry-After` | 47.6, 46.8 |
+| `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao` (só administrador). Resposta com as contagens por tabela, sem repetir o pseudônimo | 47.4, 47.5, 47.11 |
+| Perfil_LLM com `regiao_processamento` e `transferencia_internacional` (derivado pelo servidor). Motivo `ripd_ausente` na ativação de perfil não local em ambiente `piloto` | 47.8, 47.10 |
+| `ConfiguracaoAgente` aceita `ia_habilitada`, `retencao_dias` e `rate_limit` quando `id = global` | 47.3, 47.6, 47.7 |
+| SSE: `retry: 3000` na abertura, `: keepalive` periódico, reconexão e reconciliação por `versao_card` pelo Painel | 46.3, FE 25.7 |
+
+## Premissas desta tarefa (levar ao usuário ou ao dono)
+
+1. **A18.** A coluna "decisão" de A18 em `docs/decisoes/sprint-0-pendencias-contrato.md` diz "restringir a 2 tipos", mas o título do item, a tarefa 2.5 e o pedido dizem "os 4 tipos". Mantive os 4 tipos, que é o que o Req 20.1 e o design de sinais preveem. O product-owner confirma.
+2. **`retencao_dias` e `rate_limit` com `null`.** Os valores são `<definir>`, e o contrato não inventa número. `null` quer dizer "a definir", e o Console mostra isso. O dev-backend e a seguranca-lgpd decidem o que a rotina faz enquanto o prazo é nulo (sem expurgo? bloqueia a subida?) e o que a API faz sem limite. O `config/global.yaml` traz `null`. Os números dos `examples` (365, 730, 120) só ilustram a forma.
+3. **Região do Perfil_LLM.** `regiao_processamento` é texto livre no identificador do provedor (`sa-east-1`, `br`) ou `regiao-a-definir`. `transferencia_internacional` não é gravado: o servidor compara com uma tabela de regiões do Brasil e trata região fora da tabela como transferência internacional. A tabela é da seguranca-lgpd com o engenheiro-ia.
+4. **`ripd_ausente`.** É regra do Serviço de Configuração (depende de `OLIST_AMBIENTE=piloto` e de `docs/governanca/lgpd.md`), por isso entra como motivo documentado e exemplo, não como campo de esquema.
+5. **Opt-out e bloqueio de contato.** `registrar_pedido_opt_out` só aparece com `contato.bloqueio` nulo. Se o contato já está bloqueado, a ação não faz sentido. Em `review_caso` sem rascunho, vale a mesma regra.
+6. **Eliminação de Titular.** Sem corpo na requisição. Repetir o pedido devolve 200 com contagens zero, e não 404, para não revelar se o pseudônimo existia.
+7. **SSE.** Intervalo do `keepalive` de 15 s e `retry` de 3000 ms são provisórios, a calibrar pelo dev-backend.
+8. **`iminente`.** Sem regra explícita no Req 10.3, o pedido iminente tem severidade provisória `baixa` (antes era `leve`), salvo categoria crítica.
+9. **`decisoes[].regra`.** Código em snake_case, conjunto aberto. A Matriz_Decisao de cada agente (tarefa 3.10) lista os códigos.
+10. **Versão do OpenAPI.** Subiu para 1.1.0. Dois itens removem valor ou campo (`opt_out`, `oportunidade_id` no payload) e só passam como menor porque nenhum cliente existe.
+
+## Itens "agora" do documento de pendências que ficaram fora da 2.5
+
+O pedido da tarefa lista os itens da 2.5. Estes itens do mesmo documento continuam sem aplicação e precisam de tarefa ou de decisão do PO:
+
+- A1 (`cancelar_preco_sugerido` fora de `acoes_permitidas`), A2 (regra de `versao_card`), A14 (`trilha[].motivo` em enum), A16 (`null` em `faixa` e `frete`), A20 (enum de checks de `VALIDACAO_TEXTO`), A21 (`card_atual` obrigatório em `CONFLITO_VERSAO`), A25 (`EntradaLog` por papel).
+- #193-P7 do lado do Card (`motivos` com `maxItems: 3` em `corpo_amigao.json`), `classificacao.origem` do Card (`regra`) diferente do S4 (`regra_proativa`).
+- #196-P1 (`$ref` em `ConfiguracaoAgente`), P3 (`GET /v1/sellers` só em `simulado`), P6 (`{id}` e `?subagente=`), P7 (`ativo` do Perfil_LLM), P8 (`periodo` padrão).
+- Check `tom_agressivo` do S7 Validador_Review e do rascunho (Req 14.9), registro interno de opt-out preventivo no S5.
+- Texto do design: `oportunidade_id` no `payload` de `seguir` (linhas 387 e 676) e a tabela de ações do design ainda citam o campo que saiu. ADR-002 (`fetch` em vez de `EventSource`) e emenda do ADR-004.
