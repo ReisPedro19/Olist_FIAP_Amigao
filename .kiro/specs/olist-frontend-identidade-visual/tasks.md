@@ -135,7 +135,7 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: —
     - _Requirements: 3.8_
-  - [ ] 2.12 Botao_Pilula
+  - [x] 2.12 Botao_Pilula
     - Implementar as variantes primário, secundário, terciário e destrutivo, todos os estados, o carregando com largura mantida, alvos de 44×44 px, foco de 2 px e indicação de link externo.
     - Arquivos: `Prototipo/components/botao.js`, `Prototipo/components/botao.css`
     - Dono: dev-frontend

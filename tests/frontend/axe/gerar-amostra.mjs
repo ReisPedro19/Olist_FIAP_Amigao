@@ -12,6 +12,7 @@ import {
   seloTextoPadrao,
 } from "../../../Prototipo/components/selo.js";
 import { chipFiltro, chipSugestao } from "../../../Prototipo/components/chip.js";
+import { botao } from "../../../Prototipo/components/botao.js";
 
 const lista = (...itens) => el("div", { class: "amostra__linha" }, ...itens);
 const secao = (titulo, ...filhos) => el("section", { class: "amostra__secao" }, el("h2", {}, titulo), ...filhos);
@@ -31,9 +32,43 @@ export const SECOES = [
     lista(chipFiltro({ rotulo: "todas" }), chipFiltro({ rotulo: "alta", selecionado: true }), chipFiltro({ rotulo: "baixa" })),
     lista(chipSugestao({ rotulo: "qual preço devo cobrar?" }), chipSugestao({ rotulo: "e o frete?" })),
   ),
+  secao(
+    "Botões",
+    lista(
+      botao({ rotulo: "aprovar resposta", variante: "primario" }),
+      botao({ rotulo: "editar texto", variante: "secundario" }),
+      botao({ rotulo: "ver detalhes", variante: "terciario" }),
+      botao({ rotulo: "rejeitar rascunho", variante: "destrutivo" }),
+    ),
+    lista(
+      botao({ rotulo: "aprovar resposta", variante: "primario", desabilitado: true }),
+      botao({ rotulo: "editar texto", variante: "secundario", desabilitado: true }),
+      botao({ rotulo: "ver detalhes", variante: "terciario", desabilitado: true }),
+      botao({ rotulo: "rejeitar rascunho", variante: "destrutivo", desabilitado: true }),
+    ),
+    lista(
+      botao({ rotulo: "aprovar resposta", variante: "primario", carregando: true, id: "carregando-primario" }),
+      botao({ rotulo: "editar texto", variante: "secundario", carregando: true }),
+      botao({ rotulo: "rejeitar rascunho", variante: "destrutivo", carregando: true }),
+    ),
+    lista(
+      botao({ rotulo: "útil", rotuloAcessivel: "marcar como útil", variante: "terciario", icone: "thumbs-up" }),
+      botao({ rotuloAcessivel: "enviar mensagem", variante: "primario", icone: "send" }),
+      botao({ rotulo: "ver detalhes", variante: "secundario", href: "#conteudo" }),
+      botao({ rotulo: "conhecer o Amigão", variante: "terciario", href: "https://www.olist.com", externo: true }),
+    ),
+  ),
 ];
 
-export const CSS = ["theme/tokens.css", "theme/tipografia.css", "theme/base.css", "theme/agentes.css", "components/chip.css"];
+export const CSS = [
+  "theme/tokens.css",
+  "theme/tipografia.css",
+  "theme/base.css",
+  "theme/movimento.css",
+  "theme/agentes.css",
+  "components/chip.css",
+  "components/botao.css",
+];
 
 export function pagina(secoes = SECOES, css = CSS) {
   const links = css.map((c) => `    <link rel="stylesheet" href="../${c}">`).join("\n");

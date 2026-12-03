@@ -3,31 +3,15 @@
 // Também confere alvos de 44 × 44 px nos controles e a ausência de rolagem horizontal.
 // Requer: npm i --no-save playwright @axe-core/playwright (a escolha do runner final é do qa-testes).
 // Uso: node tests/frontend/axe/rodar-axe.mjs [pagina.html] [--reduzido]
-import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
-import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
+import { iniciarServidor } from "./servidor.mjs";
 
-const RAIZ = fileURLToPath(new URL("../../../Prototipo/", import.meta.url));
-const TIPOS = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 const args = process.argv.slice(2);
 const pagina = args.find((a) => !a.startsWith("--")) ?? "amostras/componentes.html";
 const reduzido = args.includes("--reduzido");
-
-const servidor = createServer(async (req, res) => {
-  const caminho = normalize(join(RAIZ, decodeURIComponent(new URL(req.url, "http://x").pathname)));
-  if (!caminho.startsWith(RAIZ)) return res.writeHead(403).end();
-  try {
-    const corpo = await readFile(caminho);
-    res.writeHead(200, { "content-type": TIPOS[extname(caminho)] ?? "application/octet-stream" }).end(corpo);
-  } catch {
-    res.writeHead(404).end();
-  }
-});
-await new Promise((ok) => servidor.listen(0, "127.0.0.1", ok));
-const url = `http://127.0.0.1:${servidor.address().port}/${pagina}`;
+const { servidor, origem } = await iniciarServidor();
+const url = `${origem}/${pagina}`;
 
 const navegador = await chromium.launch();
 let falhas = 0;

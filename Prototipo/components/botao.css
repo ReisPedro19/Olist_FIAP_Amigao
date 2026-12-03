@@ -1,0 +1,128 @@
+/*
+ * Botao_Pilula (FE Req 7.1, 7.2, 7.5 a 7.8). Carregue depois de theme/tokens.css,
+ * theme/base.css e theme/movimento.css. Só Tokens_Design, nenhum valor literal.
+ *
+ * Cores por variante: theme/uso-de-cor.md (tabela "Regras por contexto") e combinações
+ * B01 a B06 e T11 de theme/contraste.md.
+ * Foco: o anel vem de :focus-visible em theme/base.css (3 px, afastamento de 2 px,
+ * mais de 3:1 contra o fundo). Este arquivo não o redefine.
+ * Estados: padrão, hover, foco, pressionado (:active), desabilitado e carregando.
+ */
+.botao {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-2);
+  box-sizing: border-box;
+  min-width: var(--alvo-minimo); /* Req 7.7 */
+  min-height: var(--alvo-minimo);
+  padding: var(--esp-2) var(--esp-6);
+  border: 1px solid transparent;
+  border-radius: var(--raio-pilula);
+  font: inherit;
+  font-size: var(--texto-apoio);
+  font-weight: var(--peso-forte);
+  line-height: var(--altura-linha-titulo);
+  text-align: center;
+  text-decoration: none; /* link em forma de botão: a pílula é o segundo elemento além da cor */
+  cursor: pointer;
+  transition:
+    background-color var(--duracao-curta) ease,
+    border-color var(--duracao-curta) ease,
+    color var(--duracao-curta) ease,
+    box-shadow var(--duracao-curta) ease;
+}
+.botao--so-icone {
+  padding: var(--esp-2);
+}
+/* ---- Primário: fundo na Cor_Marca, texto branco (B01, B02) ---- */
+.botao--primario {
+  background: var(--cor-marca);
+  border-color: var(--cor-marca);
+  color: var(--cor-branco);
+}
+.botao--primario:hover {
+  background: var(--cor-marca-escura);
+  border-color: var(--cor-marca-escura);
+  color: var(--cor-branco);
+  box-shadow: var(--sombra-leve);
+}
+.botao--primario:active {
+  background: var(--cor-marca-escura);
+  border-color: var(--cor-marca-escura);
+  box-shadow: var(--sombra-nenhuma);
+}
+/* ---- Secundário: fundo branco, borda e texto na Cor_Marca. Hover: realce (T11) ---- */
+.botao--secundario {
+  background: var(--cor-branco);
+  border-color: var(--cor-marca);
+  color: var(--cor-marca);
+}
+.botao--secundario:hover {
+  background: var(--cor-info-fundo);
+  border-color: var(--cor-marca-escura);
+  color: var(--cor-marca-escura);
+}
+.botao--secundario:active {
+  background: var(--cor-info-fundo);
+  border-color: var(--cor-marca-escura);
+  color: var(--cor-marca-escura);
+  box-shadow: var(--sombra-nenhuma);
+}
+/* ---- Terciário: só texto na Cor_Marca. Hover e pressionado: realce e sublinhado ---- */
+.botao--terciario {
+  background: transparent;
+  color: var(--cor-marca);
+}
+.botao--terciario:hover,
+.botao--terciario:active {
+  background: var(--cor-info-fundo);
+  color: var(--cor-marca-escura);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+/* ---- Destrutivo: Cor_Status de erro. Só para rejeitar, excluir e rollback (Req 7.2) ---- */
+.botao--destrutivo {
+  background: var(--cor-erro);
+  border-color: var(--cor-erro);
+  color: var(--cor-branco);
+}
+.botao--destrutivo:hover,
+.botao--destrutivo:active {
+  background: var(--cor-erro-escura);
+  border-color: var(--cor-erro-escura);
+  color: var(--cor-branco);
+}
+/* ---- Desabilitado: não recebe foco (atributo disabled) e não reage ao ponteiro ---- */
+.botao:disabled {
+  background: var(--cor-desabilitado-fundo);
+  border-color: var(--cor-desabilitado-fundo);
+  color: var(--cor-desabilitado-texto);
+  box-shadow: var(--sombra-nenhuma);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+/*
+ * ---- Carregando (Req 7.6) ----
+ * O rótulo continua no fluxo, só invisível, e o indicador fica sobre ele: a largura não muda.
+ * O botão mantém as cores da variante e o foco. O ponteiro não aciona de novo (ligarBotao
+ * também ignora o clique por teclado).
+ */
+.botao--carregando {
+  cursor: progress;
+  pointer-events: none;
+}
+.botao--carregando > :not(.botao__carregando, .botao__sr-carregando) {
+  opacity: 0;
+}
+.botao__carregando {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.botao__carregando[hidden] {
+  display: none;
+}
