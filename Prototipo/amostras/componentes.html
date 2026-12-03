@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Componentes | Olist Intelligent Marketplace</title>
+    <link rel="stylesheet" href="../theme/tokens.css">
+    <link rel="stylesheet" href="../theme/tipografia.css">
+    <link rel="stylesheet" href="../theme/base.css">
+    <link rel="stylesheet" href="../theme/agentes.css">
+    <link rel="stylesheet" href="../components/chip.css">
+    <style>
+      .amostra { max-width: 960px; margin: 0 auto; padding: var(--esp-6) var(--esp-4); }
+      .amostra__linha { display: flex; flex-wrap: wrap; gap: var(--esp-3); align-items: center; margin-block: var(--esp-3); }
+    </style>
+  </head>
+  <body>
+    <main id="conteudo" class="amostra">
+      <h1>Componentes base</h1>
+      <section class="amostra__secao"><h2>Selos de confiança</h2><div class="amostra__linha"><span class="selo selo--sucesso" data-nivel="alta"><svg class="icone" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#circle-check"></use></svg>confiança alta</span><span class="selo selo--atencao" data-nivel="media"><svg class="icone" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#triangle-alert"></use></svg>confiança média</span><span class="selo selo--erro" data-nivel="baixa"><svg class="icone" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#circle-x"></use></svg>confiança baixa</span></div></section>
+      <section class="amostra__secao"><h2>Selos de severidade</h2><div class="amostra__linha"><span class="selo selo--info" data-nivel="baixa"><svg class="icone" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#info"></use></svg>severidade baixa</span><span class="selo selo--atencao" data-nivel="media"><svg class="icone" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#triangle-alert"></use></svg>severidade média</span><span class="selo selo--erro" data-nivel="alta"><svg class="icone" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#circle-x"></use></svg>severidade alta</span></div></section>
+      <section class="amostra__secao"><h2>Selos informativos</h2><div class="amostra__linha"><span class="selo selo--ia"><svg class="icone" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#sparkles"></use></svg>IA rascunho: requer aprovação humana</span><span class="selo selo--info"><svg class="icone" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#info"></use></svg>Modo simulado</span><span class="selo selo--info"><svg class="icone" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#info"></use></svg>texto padrão, sem IA</span><span class="selo selo--info"><svg class="icone" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#info"></use></svg>fallback: perfil_local</span></div></section>
+      <section class="amostra__secao"><h2>Chips</h2><div class="amostra__linha"><button type="button" class="chip chip--filtro" aria-pressed="false"><svg class="icone chip__marca" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#check"></use></svg><span>todas</span></button><button type="button" class="chip chip--filtro" aria-pressed="true"><svg class="icone chip__marca" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#check"></use></svg><span>alta</span></button><button type="button" class="chip chip--filtro" aria-pressed="false"><svg class="icone chip__marca" width="16" height="16" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#check"></use></svg><span>baixa</span></button></div><div class="amostra__linha"><button type="button" class="chip">qual preço devo cobrar?</button><button type="button" class="chip">e o frete?</button></div></section>
+    </main>
+  </body>
+</html>

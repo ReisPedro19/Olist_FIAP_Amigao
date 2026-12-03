@@ -1,0 +1,47 @@
+/*
+ * Chips (FE Req 9.5, 9.6). Carregue depois de theme/tokens.css e theme/base.css.
+ * Só Tokens_Design. Borda de controle usa --cor-borda-campo (3:1), nunca --cor-borda.
+ * O anel de foco vem de :focus-visible em theme/base.css.
+ */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-2);
+  box-sizing: border-box;
+  min-width: var(--alvo-minimo);
+  min-height: var(--alvo-minimo);
+  padding: var(--esp-2) var(--esp-4);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-branco);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-apoio);
+  line-height: var(--altura-linha-titulo);
+  cursor: pointer;
+  transition:
+    background-color var(--duracao-curta) ease,
+    border-color var(--duracao-curta) ease,
+    color var(--duracao-curta) ease;
+}
+.chip:hover {
+  border-color: var(--cor-marca);
+}
+.chip:active {
+  background: var(--cor-info-fundo);
+}
+/* Selecionado: fundo na Cor_Marca, texto branco e ícone de marcação (FE Req 9.6). */
+.chip[aria-pressed="true"] {
+  background: var(--cor-marca);
+  border-color: var(--cor-marca);
+  color: var(--cor-branco);
+}
+.chip[aria-pressed="true"]:hover,
+.chip[aria-pressed="true"]:active {
+  background: var(--cor-marca-escura);
+  border-color: var(--cor-marca-escura);
+}
+.chip[aria-pressed="false"] .chip__marca {
+  display: none;
+}

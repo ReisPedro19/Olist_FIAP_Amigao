@@ -86,7 +86,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 1.6, 2.5, 2.12
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 22.4_
-  - [ ] 2.5 Selos e chips
+  - [x] 2.5 Selos e chips
     - Cobrir confiança, severidade com 3 valores (baixa, media e alta; "leve" não existe mais), Selo_IA, "Modo simulado", "texto padrão, sem IA", "fallback: <perfil>" e o chip de filtro com `aria-pressed`.
     - Arquivos: `Prototipo/components/selo.js`, `Prototipo/components/chip.js`
     - Dono: dev-frontend
