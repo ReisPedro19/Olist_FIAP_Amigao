@@ -43,7 +43,7 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 1.2
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.9, 3.10, 19.5_
-  - [ ] 1.5 Glossário de interface e guia de microcopy
+  - [x] 1.5 Glossário de interface e guia de microcopy
     - Cobrir o tom de voz, os rótulos de ação, os termos sem jargão com dica e os modelos de mensagem de erro.
     - Arquivos: `Prototipo/docs/glossario.md`, `Prototipo/i18n/pt-BR.js`
     - Dono: designer-ux-a11y
