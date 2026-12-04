@@ -252,7 +252,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 4.7, 5.2
     - _Requirements: 21.1, 21.4, 18.5_
-  - [ ] 5.4 Visão `v_linhas_base`, tabela `qualidade_linha_base` e recálculo ao fim da carga
+  - [x] 5.4 Visão `v_linhas_base`, tabela `qualidade_linha_base` e recálculo ao fim da carga
     - Arquivos: `src/olist/dados/sql/linhas_base.sql`, `src/olist/dados/linhas_base.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner

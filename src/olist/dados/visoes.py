@@ -24,7 +24,12 @@ import duckdb
 PASTA_SQL: Final = Path(__file__).with_name("sql")
 
 #: scripts das derivadas, na ordem em que rodam. Só dependem da Carga_CSV.
-SCRIPTS: Final[tuple[str, ...]] = ("rota_pedido.sql", "visoes_amigao.sql", "visoes_mercado.sql")
+SCRIPTS: Final[tuple[str, ...]] = (
+    "rota_pedido.sql",
+    "visoes_amigao.sql",
+    "visoes_mercado.sql",
+    "linhas_base.sql",  # v_linhas_base (Req 25.8 a 25.16)
+)
 
 #: visões com cliente_pseudo. Dependem da ponte ``cliente_pseudonimo`` dos Dados_Sinteticos e
 #: rodam ao fim de ``gravar_sinteticos`` (Req 21.5, 21.6; R-09).
