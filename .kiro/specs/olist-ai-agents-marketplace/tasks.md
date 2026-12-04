@@ -267,7 +267,7 @@ Legenda:
     - _Requirements: 25.9, 25.10, 25.11, 25.12, 25.13, 25.14, 25.15, 25.16, 25.17, 25.19, 6.2, 10.2_
 
 - [ ] 6. Sprint 1: Protótipo navegável em Modo_Simulado
-  - [ ] 6.1 Extrair dados de exemplo mascarados do dataset para o protótipo
+  - [x] 6.1 Extrair dados de exemplo mascarados do dataset para o protótipo
     - Arquivos: `Prototipo/dados/exemplo.json`, `scripts/extrair_exemplos.py`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd
