@@ -262,7 +262,6 @@
       "estado": "analisado",
       "acoes_permitidas": [
         "aplicar_preco_sugerido",
-        "cancelar_preco_sugerido",
         "ajustar_preco",
         "ignorar_recomendacao",
         "feedback_util",
@@ -663,7 +662,7 @@
         "modo": "proativo",
         "tipo": "atraso",
         "status": "aberto",
-        "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+        "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
         "order_id": "e481f51cbdc54678b7cc49136f2d6af7",
         "mensagem_cliente": "",
         "classificacao": {
@@ -766,7 +765,7 @@
         "modo": "reativo",
         "tipo": "mensagem",
         "status": "escalado",
-        "cliente_pseudo": "1a2b3c4d5e6f708192a3b4c5d6e7f801",
+        "cliente_pseudo": "cp1_1a2b3c4d5e6f708192a3b4c5d6e7f801",
         "order_id": "53cdb2fc8bc7dce0b6741e2150273451",
         "mensagem_cliente": "Meu pedido não chegou e <mascarado> vai ser acionado.",
         "classificacao": {
@@ -966,7 +965,7 @@
       "sinais_contexto": [],
       "corpo": {
         "mensagem_id": "msg-0001",
-        "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+        "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
         "status": "sugerida",
         "segmento": {
           "cluster_rfm": "recente_alto_valor",
