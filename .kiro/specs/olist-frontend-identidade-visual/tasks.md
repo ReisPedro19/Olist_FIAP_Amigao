@@ -142,7 +142,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 1.3
     - _Requirements: 7.1, 7.2, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9_
-  - [ ] 2.13 Testes de propriedade das funções de formatação com fast-check
+  - [x] 2.13 Testes de propriedade das funções de formatação com fast-check
     - Cobrir o round-trip de moeda e número com vírgula e os formatos "R$ 1.234,56", "12,5%" e "dd/mm/aaaa".
     - Arquivos: `tests/frontend/formatacao.property.test.js`
     - Dono: qa-testes
