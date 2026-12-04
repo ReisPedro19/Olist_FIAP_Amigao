@@ -3,6 +3,10 @@
 -- reclamação em aberto. A validade do Opt_In é comparada pelo consumidor com a Data_Referencia
 -- (a visão não lê o relógio). Roda ao fim de gravar_sinteticos.
 
+-- Ausência de linha para um cliente_pseudo = sem Opt_In: o consumidor trata "não achei linha" como
+-- contato NÃO autorizado. A coluna opt_in reflete só o flag e o opt-out; ela NÃO checa a validade.
+-- O consumidor deve exigir opt_in AND NOT opt_out AND NOT reclamacao_em_aberto AND
+-- opt_in_validade >= Data_Referencia (nunca com o relógio do sistema).
 -- Estado da Plataforma: não é recriado pela carga, para não perder opt-outs (Req 21.4).
 CREATE TABLE IF NOT EXISTS opt_out (
     cliente_pseudo VARCHAR NOT NULL,
