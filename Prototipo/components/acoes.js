@@ -75,7 +75,22 @@ export function separarAcoes(acoesPermitidas) {
 }
 /** Copia um nó acrescentando atributos (os nós de `lib/elemento.js` são dados simples). */
 const comAtributos = (no, attrs) => ({ ...no, attrs: { ...no.attrs, ...attrs } });
-function botaoDaAcao(acao, tipoDeCard, desabilitado) {
+/**
+ * Variante de cada ação de um Card, na ordem recebida. Garante no máximo uma ação primária (Req 7.3):
+ * se o servidor mandar duas, só a primeira fica primária e as seguintes viram secundárias.
+ * O botão continua existindo para cada ação de `acoes_permitidas` (Property F8).
+ */
+export function variantesDasAcoes(acoes) {
+  let primaria = false;
+  return acoes.map((a) => {
+    const v = VARIANTE_DA_ACAO[a];
+    if (v !== "primario") return v;
+    if (primaria) return "secundario";
+    primaria = true;
+    return v;
+  });
+}
+function botaoDaAcao(acao, tipoDeCard, desabilitado, variante = VARIANTE_DA_ACAO[acao]) {
   const def = ACOES[acao];
   const rotulo = rotuloDaAcao(acao, tipoDeCard);
   const ehFeedback = ACOES_DE_FEEDBACK.includes(acao);
@@ -83,7 +98,7 @@ function botaoDaAcao(acao, tipoDeCard, desabilitado) {
     botao({
       rotulo,
       rotuloAcessivel: def.rotuloAcessivel,
-      variante: VARIANTE_DA_ACAO[acao],
+      variante,
       icone: def.icone,
       desabilitado,
     }),
@@ -99,13 +114,14 @@ export const estadoDoCardNo = (card) =>
  */
 export function acoesDoCard(card, { desabilitado = false } = {}) {
   const { acoes, feedback } = separarAcoes(card.acoes_permitidas);
+  const variantes = variantesDasAcoes(acoes);
   return [
     estadoDoCardNo(card),
     acoes.length > 0 &&
       el(
         "div",
         { class: "acoes__grupo", role: "group", "aria-label": ESTADO_DO_CARD.acoes, "data-card-id": card.card_id },
-        acoes.map((a) => botaoDaAcao(a, card.tipo, desabilitado)),
+        acoes.map((a, i) => botaoDaAcao(a, card.tipo, desabilitado, variantes[i])),
       ),
     feedback.length > 0 &&
       el(

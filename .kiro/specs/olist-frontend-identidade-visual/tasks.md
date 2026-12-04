@@ -171,7 +171,7 @@ Legenda:
     - Revisão: designer-ux-a11y, product-owner
     - Depende de: 2.3, 2.4, principal 6.3
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 15.6_
-  - [ ] 3.3 Aplicar o Tema_Olist e os componentes em todas as telas do protótipo
+  - [x] 3.3 Aplicar o Tema_Olist e os componentes em todas as telas do protótipo
     - Garantir no máximo uma ação primária por contexto e os nomes de subagentes só na trilha, no log e no console.
     - Arquivos: `Prototipo/index.html`, `Prototipo/views/*.js`
     - Dono: dev-frontend
