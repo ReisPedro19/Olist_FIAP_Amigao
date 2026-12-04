@@ -329,6 +329,18 @@ export function mensagemDeErro(codigo, { correlacao = null } = {}) {
   return correlacao ? `${base} ${SUPORTE(correlacao)}` : base;
 }
 
+// ---- Formulários (FE Req 10.3, 10.5, 10.9) ----
+export const FORMULARIO = {
+  obrigatorio: "(obrigatório)",
+  contador_caracteres: (usado, limite) => `${usado.toLocaleString("pt-BR")} de ${limite.toLocaleString("pt-BR")} caracteres`,
+  contador_frases: (usado, limite) => `${usado.toLocaleString("pt-BR")} de ${limite.toLocaleString("pt-BR")} frases`,
+  limite_caracteres: "Limite de caracteres atingido.",
+  limite_frases: "Limite de frases atingido.",
+  busca_dica: "Digite para buscar na lista.",
+  opcoes_encontradas: (n) => (n === 0 ? "Nenhuma opção encontrada." : pluralizar(n, "opção encontrada.", "opções encontradas.")),
+  resumo_titulo: "Revise o formulário",
+  ir_para_campo: "ir para o campo",
+};
 // ---- Erros por campo do formulário do Amigão (S1 devolve `erros[{campo, motivo}]`) ----
 export const ERROS_CAMPO = {
   obrigatorio: "Preencha este campo.",

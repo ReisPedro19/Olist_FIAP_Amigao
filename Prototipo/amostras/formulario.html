@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amostra de formulário | Olist Intelligent Marketplace</title>
+    <link rel="stylesheet" href="../theme/tokens.css" />
+    <link rel="stylesheet" href="../theme/tipografia.css" />
+    <link rel="stylesheet" href="../theme/base.css" />
+    <link rel="stylesheet" href="../theme/movimento.css" />
+    <link rel="stylesheet" href="../components/botao.css" />
+    <link rel="stylesheet" href="../components/formulario.css" />
+    <style>
+      /* Só da amostra. */
+      main { max-width: 40rem; margin: 0 auto; padding: var(--esp-4); display: grid; gap: var(--esp-4); }
+    </style>
+  </head>
+  <body>
+    <!-- Amostra da tarefa fe 2.6, usada por tests/frontend/axe/formulario-navegador.mjs. -->
+    <main id="principal"></main>
+    <script type="module">
+      import { montar, el } from "../lib/elemento.js";
+      import { botao } from "../components/botao.js";
+      import { campo, ligarFormulario, UNIDADES } from "../components/formulario.js";
+      const ufs = [["SP", "São Paulo"], ["MG", "Minas Gerais"], ["RJ", "Rio de Janeiro"], ["RS", "Rio Grande do Sul"], ["RN", "Rio Grande do Norte"], ["PR", "Paraná"]].map(([valor, rotulo]) => ({ valor, rotulo }));
+      const categorias = [["cama_mesa_banho", "Cama, mesa e banho"], ["beleza_saude", "Beleza e saúde"], ["esporte_lazer", "Esporte e lazer"]].map(([valor, rotulo]) => ({ valor, rotulo }));
+      const no = el(
+        "form",
+        { id: "formulario", "aria-label": "Cadastro do produto" },
+        el("h1", {}, "Preço e frete antes de publicar"),
+        campo({ id: "preco", rotulo: "Preço do produto", tipo: "numero", unidade: UNIDADES.preco, obrigatorio: true }),
+        campo({ id: "peso", rotulo: "Peso", tipo: "numero", unidade: UNIDADES.peso, obrigatorio: true }),
+        campo({ id: "comprimento", rotulo: "Comprimento", tipo: "numero", unidade: UNIDADES.dimensao }),
+        campo({ id: "uf", rotulo: "UF do vendedor", tipo: "selecao", opcoes: ufs, obrigatorio: true, motivoInvalido: "uf_invalida" }),
+        campo({ id: "categoria", rotulo: "Categoria", tipo: "selecao", opcoes: categorias, obrigatorio: true, motivoInvalido: "categoria_nao_mapeada" }),
+        campo({ id: "descricao", rotulo: "Descrição", tipo: "area", contador: { limite: 3, tipo: "frases" }, dica: "Até 3 frases." }),
+        campo({ id: "nome", rotulo: "Nome curto", contador: { limite: 10, tipo: "caracteres" } }),
+        botao({ rotulo: "analisar produto", tipo: "submit" }),
+      );
+      document.getElementById("principal").appendChild(montar(document, no));
+      window.enviados = [];
+      ligarFormulario(document, document.getElementById("formulario"), { aoEnviar: (v) => window.enviados.push(v) });
+    </script>
+  </body>
+</html>

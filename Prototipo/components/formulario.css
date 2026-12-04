@@ -1,0 +1,194 @@
+/*
+ * Formulários (FE Req 10.1 a 10.9, tarefa fe 2.6). Carregue depois de theme/tokens.css,
+ * theme/base.css e components/botao.css. Só Tokens_Design.
+ *
+ * Campo: rótulo acima e sempre visível, altura mínima de 44 px (--alvo-minimo), raio de 8 px
+ * (--raio-sm) e borda na --cor-borda-campo (3:1 contra o fundo, não a --cor-borda dos Cards).
+ * Erro: ícone, texto e Cor_Status de erro abaixo do campo; a borda do campo também muda, mas a cor
+ * nunca é o único sinal (Req 2.7, 10.6). O anel de foco vem de :focus-visible em theme/base.css.
+ */
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  min-width: 0;
+}
+.campo__rotulo {
+  color: var(--cor-marinho);
+  font-size: var(--texto-apoio);
+  font-weight: var(--peso-forte);
+  line-height: var(--altura-linha-corpo);
+}
+.campo__obrigatorio {
+  color: var(--cor-texto-secundario);
+  font-weight: var(--peso-normal);
+}
+.campo__linha {
+  display: flex;
+  align-items: stretch;
+}
+.campo__controle {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--alvo-minimo);
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-sm);
+  background: var(--cor-branco);
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-corpo);
+  line-height: var(--altura-linha-corpo);
+}
+textarea.campo__controle {
+  resize: vertical;
+}
+.campo__controle::placeholder {
+  color: var(--cor-texto-secundario);
+}
+.campo__controle:disabled {
+  background: var(--cor-desabilitado-fundo);
+  color: var(--cor-desabilitado-texto);
+  cursor: not-allowed;
+}
+/* Unidade junto ao campo numérico (Req 10.4): "R$" antes, "g" e "cm" depois. */
+.campo__unidade {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
+  padding: 0 var(--esp-3);
+  border: 1px solid var(--cor-borda-campo);
+  background: var(--cor-fundo-neutro);
+  color: var(--cor-marinho);
+  font-size: var(--texto-apoio);
+  font-weight: var(--peso-forte);
+  box-sizing: border-box;
+}
+.campo__unidade--antes {
+  border-right: 0;
+  border-radius: var(--raio-sm) 0 0 var(--raio-sm);
+}
+.campo__unidade--antes + .campo__controle {
+  border-radius: 0 var(--raio-sm) var(--raio-sm) 0;
+}
+.campo__controle:has(+ .campo__unidade),
+.campo__linha > .campo__controle:not(:last-child) {
+  border-radius: var(--raio-sm) 0 0 var(--raio-sm);
+}
+.campo__linha > .campo__controle + .campo__unidade {
+  border-left: 0;
+  border-radius: 0 var(--raio-sm) var(--raio-sm) 0;
+}
+.campo__dica,
+.campo__contador {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-apoio);
+}
+.campo__contador {
+  align-self: flex-end;
+  font-variant-numeric: var(--numeros-tabulares);
+}
+/* Passou do limite: cor de erro e peso forte, além do texto "x de y" (Req 2.7). */
+.campo__contador--excedido {
+  color: var(--cor-erro);
+  font-weight: var(--peso-forte);
+}
+/* ---- Erro (Req 10.6) ---- */
+.campo__erro {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-2);
+  margin: 0;
+  color: var(--cor-erro);
+  font-size: var(--texto-apoio);
+  font-weight: var(--peso-forte);
+}
+.campo__erro .icone {
+  flex: none;
+  margin-top: var(--esp-1);
+}
+.campo--invalido .campo__controle,
+.campo--invalido .campo__unidade {
+  border-color: var(--cor-erro);
+}
+/* ---- Resumo de erros (Req 10.7) ---- */
+.resumo-erros {
+  margin-bottom: var(--esp-4);
+  padding: var(--esp-4);
+  border: 1px solid var(--cor-erro);
+  border-radius: var(--raio-sm);
+  background: var(--cor-erro-fundo);
+  color: var(--cor-texto);
+}
+.resumo-erros__titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  margin: 0 0 var(--esp-2);
+  color: var(--cor-erro);
+}
+.resumo-erros__lista {
+  margin: 0;
+  padding-left: var(--esp-6);
+}
+.resumo-erros__lista a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
+}
+/* ---- Lista de seleção com busca (Req 10.5) ---- */
+.campo__combo {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.campo__combo .campo__controle {
+  padding-right: var(--esp-8);
+}
+.campo__combo-seta {
+  position: absolute;
+  top: 50%;
+  right: var(--esp-3);
+  transform: translateY(-50%);
+  color: var(--cor-texto-secundario);
+  pointer-events: none;
+}
+.campo__opcoes {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  max-height: calc(var(--alvo-minimo) * 5);
+  margin: var(--esp-1) 0 0;
+  padding: var(--esp-1) 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-sm);
+  background: var(--cor-branco);
+  box-shadow: var(--sombra-media);
+}
+.campo__opcoes[hidden] {
+  display: none;
+}
+.campo__opcao {
+  display: flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
+  padding: var(--esp-2) var(--esp-3);
+  cursor: pointer;
+}
+.campo__opcao[hidden] {
+  display: none;
+}
+/* Opção ativa: fundo de realce e borda lateral, não só cor (Req 2.7). */
+.campo__opcao[aria-selected="true"] {
+  background: var(--cor-info-fundo);
+  border-left: var(--esp-1) solid var(--cor-marca);
+  color: var(--cor-marinho);
+  font-weight: var(--peso-forte);
+}
