@@ -1,0 +1,106 @@
+/*
+ * Grade responsiva e Pontos_Quebra (FE Req 17.1 a 17.7, tarefa fe 2.3). Carregue depois de
+ * theme/tokens.css e components/layout.css. Só Tokens_Design, com duas exceções documentadas:
+ *   - os pontos de quebra de `@media` (360, 768, 1024 e 1440 px), porque `var()` não vale em
+ *     consulta de mídia. Os valores espelham PONTOS_QUEBRA em components/layout.js (Req 17.1);
+ *   - a largura máxima do conteúdo, 1280 px, definida como propriedade local (Req 17.2).
+ *
+ * Classes:
+ *   .grade-cards    Cards em 1 coluna (< 768 px), 2 colunas (768 a 1439 px) e até 3 colunas (>= 1440 px) (Req 17.3)
+ *   .grade-amigao   formulário e Card de análise: empilhados abaixo de 1024 px, com o formulário
+ *                   primeiro na ordem do DOM, e lado a lado a partir de 1024 px (Req 17.4)
+ *   .acao-fixa      ação primária fixa na base da tela abaixo de 768 px (Req 17.6). Use `position: fixed`,
+ *                   não `sticky`, porque o contêiner do botão (formulário ou caso) é mais curto que a tela
+ *
+ * Sem rolagem horizontal de 360 a 1920 px (Req 17.5): os filhos da grade têm `min-width: 0`
+ * e quebram texto longo. Nada aqui usa altura fixa em `vh`, então retrato e paisagem
+ * funcionam do mesmo modo (Req 17.7). Em paisagem de celular, com pouca altura, a ação
+ * fixa volta ao fluxo para não cobrir o conteúdo.
+ */
+:root {
+  --largura-conteudo: 1280px;
+}
+/* ---- Largura máxima e centralização (Req 17.2) ---- */
+.conteudo > main {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--largura-conteudo);
+  margin-inline: auto;
+}
+/* ---- Grade de Cards (Req 17.3) ---- */
+.grade-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--esp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grade-cards > *,
+.grade-amigao > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  .grade-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--esp-6);
+  }
+}
+@media (min-width: 1440px) {
+  .grade-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* Item que ocupa a linha inteira, como o Card de análise do Amigão ou um aviso. */
+.grade-cards > .grade-largura-total {
+  grid-column: 1 / -1;
+}
+/* ---- Formulário e Card de análise do Amigão (Req 17.4) ---- */
+.grade-amigao {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--esp-6);
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .grade-amigao {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* ---- Ação primária fixa na base (Req 17.6) ---- */
+.acao-fixa {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  justify-content: flex-end;
+}
+@media (max-width: 767px) {
+  .acao-fixa {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 30;
+    padding: var(--esp-3) var(--esp-4);
+    padding-bottom: calc(var(--esp-3) + env(safe-area-inset-bottom, 0px));
+    background: var(--cor-branco);
+    border-top: 1px solid var(--cor-borda);
+    box-shadow: var(--sombra-media);
+  }
+  .acao-fixa > * {
+    flex: 1 1 auto;
+  }
+  /* Reserva a altura da barra para ela não cobrir o fim do conteúdo. */
+  .conteudo > main:has(.acao-fixa) {
+    padding-bottom: calc(var(--alvo-minimo) + var(--esp-12));
+  }
+}
+/* Paisagem de celular: pouca altura, a ação volta ao fluxo (Req 17.7). */
+@media (max-width: 767px) and (orientation: landscape) and (max-height: 30rem) {
+  .acao-fixa {
+    position: static;
+    box-shadow: none;
+  }
+  .conteudo > main:has(.acao-fixa) {
+    padding-bottom: var(--esp-4);
+  }
+}
