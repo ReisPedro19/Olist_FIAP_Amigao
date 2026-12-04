@@ -266,7 +266,7 @@ Legenda:
     - Depende de: 5.4
     - _Requirements: 25.9, 25.10, 25.11, 25.12, 25.13, 25.14, 25.15, 25.16, 25.17, 25.19, 6.2, 10.2_
 
-- [ ] 6. Sprint 1: Protótipo navegável em Modo_Simulado
+- [x] 6. Sprint 1: Protótipo navegável em Modo_Simulado
   - [x] 6.1 Extrair dados de exemplo mascarados do dataset para o protótipo
     - Arquivos: `Prototipo/dados/exemplo.json`, `scripts/extrair_exemplos.py`
     - Dono: engenheiro-dados
@@ -299,9 +299,10 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 6.4
     - _Requirements: 45.5, 45.6, 45.7_
-  - [ ] 6.6 GATE: validação do Prototipo_Navegavel pelo usuário
+  - [x] 6.6 GATE: validação do Prototipo_Navegavel pelo usuário
     - Executar o roteiro com o usuário e registrar os ajustes como alterações em `requirements.md` e `design.md` antes do Painel final (tarefa 23.3).
-    - Arquivos: `.kiro/specs/*/requirements.md`, `.kiro/specs/*/design.md`
+    - Resultado (issue #37): "sim, com ajustes". Decisões A-01 a A-16 em `docs/decisoes/gate-6-6-prototipo.md`. Tarefas geradas: 3.11 a 3.14, 5.6, 12.8, 13.7 a 13.9, 14.6, 14.7, 18.13 a 18.15, 22.5, 23.10, 24.1 a 24.3 e fe 3.4 a 3.9 e 4.12.
+    - Arquivos: `.kiro/specs/*/requirements.md`, `.kiro/specs/*/design.md`, `.kiro/specs/*/tasks.md`, `docs/aceite/roteiro-prototipo.md`, `docs/decisoes/gate-6-6-prototipo.md`
     - Dono: product-owner
     - Revisão: scrum-master
     - Depende de: 6.5
@@ -562,6 +563,45 @@ Legenda:
     - Depende de: 11.1, 11.2, 9.7
     - _Requirements: 2.3, 11.1, 11.2, 11.8, 11.9, 11.10, 11.11, 11.12, 21.2, 21.7, 35.1, 39.6, 47.3, 47.4, 47.5, 47.11_
 
+- [ ] 3. Sprint 2: Pendências de LGPD e de CI (continuação do grupo 3)
+  - [ ] 3.11 Decisão de arquitetura sobre os achados LGPD M3 e M6 da revisão da Sprint 1
+    - M3: guardar o estado da Plataforma (`opt_out`, `caso_review`) fora do `.duckdb` regenerável e gravar a versão da `PSEUDONIMO_CHAVE` em cada opt-out, para que a troca da chave ou a recarga não apague nem desfaça um opt-out. M6: decidir se `order_id` bruto pode aparecer junto de `cliente_pseudo` em visões, Cards, log e respostas da API (o protótipo já usa `ped_...`). Prazo: antes de a Sprint 4 gravar casos e opt-outs.
+    - Arquivos: `docs/adr/005-estado-da-plataforma-e-pseudonimizacao.md`
+    - Dono: arquiteto-python
+    - Revisão: seguranca-lgpd
+    - Depende de: 3.8, 5.3
+    - _Requirements: 21.4, 21.5, 11.2, 47.3, 47.11_
+  - [ ] 3.12 Achados LGPD M3 e M5: `caso_review` e `opt_out` por migração própria, com versão da chave
+    - Tirar a criação de `caso_review` da Carga_CSV (M5) e criá-la, com `opt_out`, por migração do back-end, no armazenamento decidido na 3.11. Ajustar `v_politica_contato` para tratar a ausência da tabela e cobrir com teste a troca de chave sem perda de opt-out.
+    - Arquivos: `src/olist/dados/migracoes/`, `src/olist/dados/sql/politica_contato.sql`, `tests/exemplos/test_politica_contato.py`
+    - Dono: dev-backend
+    - Revisão: engenheiro-dados, seguranca-lgpd
+    - Depende de: 3.11
+    - _Requirements: 21.4, 21.5, 47.11_
+  - [ ] 3.13 Achado LGPD M6 (a, b): conexão somente leitura para os agentes e ponte cliente ↔ pseudônimo isolada
+    - Abrir a conexão dos agentes em `read_only`, tirar `cliente_pseudonimo` e as tabelas brutas de cliente do arquivo que os agentes leem e aplicar nas visões a decisão da 3.11 sobre `order_id`.
+    - Arquivos: `src/olist/dados/repositorio.py`, `src/olist/dados/sinteticos.py`, `src/olist/dados/sql/visoes_*.sql`
+    - Dono: engenheiro-dados
+    - Revisão: seguranca-lgpd
+    - Depende de: 3.11
+    - _Requirements: 21.5, 21.6, 11.2, 47.11_
+  - [ ] 3.14 Job de front-end no CI com `npm test`
+    - Acrescentar ao `.github/workflows/ci.yml` um job que instala o Node e roda `npm test` (fast-check e testes de exemplo do Painel), sem rede e sem credenciais. A verificação com axe no navegador continua manual até a fe 5.1.
+    - Arquivos: `.github/workflows/ci.yml`, `package.json`
+    - Dono: devops
+    - Revisão: qa-testes
+    - Depende de: 3.4
+    - _Requirements: 36.6, 26.5_
+
+- [ ] 5. Sprint 2: Linhas de base (continuação do grupo 5)
+  - [ ] 5.6 GATE: decisão sobre o n de referência do critério 25.13
+    - Apresentar ao usuário a divergência: o critério diz "n = 7.700", que conta linhas de avaliação. A regra do design (cada `order_id` uma vez, com a média das notas) dá n = 7.661 pedidos. A nota média é 2,57 nos dois casos. Opções: (a) trocar o valor de referência para 7.661 pedidos e explicar a diferença; (b) manter 7.700 e mudar a regra para contar avaliações; (c) citar os dois valores. Recomendação: (a), porque o indicador é por pedido. Atualizar o critério e o teste só depois da decisão.
+    - Arquivos: `.kiro/specs/olist-ai-agents-marketplace/requirements.md`, `tests/exemplos/test_linhas_base.py`
+    - Dono: product-owner
+    - Revisão: engenheiro-dados, qa-testes
+    - Depende de: 5.5
+    - _Requirements: 25.13_
+
 ## Sprint 3: Amigão
 
 - [ ] 12. Sprint 3: Amigão, subagentes determinísticos
@@ -609,6 +649,13 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 12.5
     - _Requirements: 3.1, 3.4, 3.12, 3.14, 4.6, 4.7, 4.10, 5.1, 5.3, 5.8, 6.5, 6.6, 7.7, 7.8_
+  - [ ] 12.8 Nome de exibição da Categoria_Canonica (gate 6.6, A-07)
+    - Criar o dicionário versionado com o nome em pt-BR e com acentos de cada `product_category_name` (por exemplo, `cama_mesa_banho` → "Cama, mesa e banho"), gravar `nome_exibicao` na Categoria_Canonica e entregá-lo em `GET /v1/categorias`, nos Cards do Amigão e do Mercado e no `rascunho_cadastro`. Categoria sem nome no dicionário falha no teste. Atualizar o OpenAPI e os JSON Schemas.
+    - Arquivos: `config/categorias_nome.yaml`, `src/olist/dados/categoria_canonica.py`, `contratos/openapi.yaml`, `contratos/esquema_card/*.json`, `tests/exemplos/test_categoria_nome.py`
+    - Dono: engenheiro-dados
+    - Revisão: arquiteto-python, designer-ux-a11y
+    - Depende de: 4.4, 2.5
+    - _Requirements: 46.16, 20.13, 27.10_
 
 - [ ] 13. Sprint 3: Amigão, IA, pipeline e ações
   - [ ] 13.1 S6 Explicador_Amigao com prompt versionado, tom por confiança e Texto_Padrao
@@ -651,6 +698,27 @@ Legenda:
     - Revisão: dev-backend, engenheiro-dados
     - Depende de: 13.4
     - _Requirements: 9.1, 26.1, 6.1, 9.3, 9.6, 8.4, 8.5, 8.6, 8.8, 8.10, 8.11, 2.1_
+  - [ ] 13.7 Contrato da reversão de ações ("desfazer", gate 6.6, A-02)
+    - Definir no OpenAPI e nas máquinas de estado do design o tipo de ação da reversão, a referência ao `id_acao` revertido, a lista de ações reversíveis (aplicar preço sugerido, ajustar preço e ignorar recomendação no Amigão; ignorar oportunidade no Mercado) e o erro para ação não reversível ou já revertida. Aprovar texto e escalar caso não são reversíveis.
+    - Arquivos: `contratos/openapi.yaml`, `.kiro/specs/olist-ai-agents-marketplace/design.md`, `docs/adr/` (se a decisão exigir)
+    - Dono: arquiteto-python
+    - Revisão: dev-backend, dev-frontend, product-owner
+    - Depende de: 10.5
+    - _Requirements: 46.15, 46.9, 2.5_
+  - [ ] 13.8 Reversão no Serviço de Ações para as ações do Amigão
+    - Restaurar o estado anterior do Card, devolver nova `versao_card` com as `acoes_permitidas` desse estado, manter a idempotência por `id_acao` e registrar a reversão no Log_Estruturado.
+    - Arquivos: `src/olist/nucleo/acoes.py`, `src/olist/nucleo/estados_card.py`, `src/olist/agentes/amigao/acoes.py`
+    - Dono: dev-backend
+    - Revisão: arquiteto-python, seguranca-lgpd
+    - Depende de: 13.7, 13.4
+    - _Requirements: 46.15, 2.5, 22.2_
+  - [ ] 13.9 Testes da reversão de ações
+    - Cobrir reversão de cada ação reversível do Amigão, ação não reversível recusada, segunda reversão recusada, reenvio com o mesmo `id_acao`, `versao_card` antiga com `CONFLITO_VERSAO` e o registro no log. Ampliar os geradores da Property 56 com a reversão.
+    - Arquivos: `tests/exemplos/test_reversao_acoes.py`, `tests/propriedades/test_acoes.py`
+    - Dono: qa-testes
+    - Revisão: dev-backend
+    - Depende de: 13.8
+    - _Requirements: 46.15, 2.5_
 
 - [ ] 14. Sprint 3: Amigão, tela e Chat_Agente
   - [ ] 14.1 Tela do Amigão
@@ -687,6 +755,20 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 14.2, 14.4
     - _Requirements: 39.1, 39.2, 39.3, 39.5, 39.7, 39.8, 40.1, 40.2, 40.3, 40.7_
+  - [ ] 14.6 Erro no próprio campo com `aria-invalid` e `aria-describedby` (gate 6.6, A-03), junto da 14.1
+    - No componente de formulário e na tela do Amigão, mostrar a mensagem de valor inválido junto ao campo de preço (ex.: "Digite um valor com vírgula, como 92,50."), marcar `aria-invalid="true"` e ligar a mensagem por `aria-describedby`. Aplicar o mesmo ao texto recusado (`VALIDACAO_TEXTO`) para que o Reviews (17.2) e a Reativação (20.5) reaproveitem. Rodar o axe na tela alterada.
+    - Arquivos: `Prototipo/components/formulario.js`, `Prototipo/views/amigao.js`, `tests/frontend/formulario.test.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 14.1
+    - _Requirements: 40.3, 37.7_
+  - [ ] 14.7 Nome de exibição da categoria no Painel (gate 6.6, A-07)
+    - Usar `nome_exibicao` no seletor de categoria e no Card do Amigão e, no protótipo, no Cadastro guiado e nos títulos do Mercado. Manter o identificador interno só na trilha, no log e em Configurações. A tela do Mercado (18.9) reaproveita.
+    - Arquivos: `Prototipo/views/amigao.js`, `Prototipo/views/mercado.js`, `Prototipo/api-simulada.js`, `Prototipo/dados/exemplo.json`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 12.8, 14.1
+    - _Requirements: 46.16, 40.1, 42.7_
 
 - [ ] 15. Sprint 3: Gate de decisões do Reviews (continuação do grupo 15)
   - [ ] 15.7 GATE: decisões D-R1 a D-R5 aceitas antes da 15.3
@@ -892,6 +974,27 @@ Legenda:
     - Revisão: engenheiro-dados
     - Depende de: 18.8
     - _Requirements: 16.1, 16.2, 16.4, 16.9, 16.10, 16.11, 16.14, 17.1, 17.8, 17.9_
+  - [ ] 18.13 Conteúdo do relatório semanal (gate 6.6, A-06)
+    - Gravar em `relatorio_semanal` o resumo da semana em até 3 frases, as oportunidades do ranking com título e dado-chave, a quantidade que atingiu o piso combinado e a origem com `data_referencia` e `n_amostra`. Premissa provisória: resumo montado por REGRA a partir do ranking, sem LLM. Entregar o conteúdo na API do Mercado (18.8) e atualizar o OpenAPI.
+    - Arquivos: `src/olist/agentes/mercado/relatorio_semanal.py`, `src/olist/api/rotas/mercado.py`, `contratos/openapi.yaml`, `tests/exemplos/test_relatorio_semanal.py`
+    - Dono: dev-backend
+    - Revisão: product-owner, arquiteto-python
+    - Depende de: 18.6, 18.8
+    - _Requirements: 17.12, 17.2, 17.3, 17.7, 42.8_
+  - [ ] 18.14 Seção "Relatório semanal" com conteúdo e estado sem relatório (gate 6.6, A-06)
+    - Mostrar o conteúdo da 18.13 e, sem relatório, explicar o que ele traz e que é gerado às quintas-feiras. Atualizar o `api-simulada.js` com um relatório de exemplo.
+    - Arquivos: `Prototipo/views/mercado.js`, `Prototipo/api-simulada.js`, `tests/frontend/mercado.test.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 18.13, 18.9
+    - _Requirements: 42.9, 42.10, 42.6_
+  - [ ] 18.15 Reversão de "ignorar oportunidade" (gate 6.6, A-02)
+    - Aplicar a reversão da 13.8 à ação `ignorar` do Mercado: a oportunidade volta à lista no estado anterior, com log. Cobrir com teste de exemplo.
+    - Arquivos: `src/olist/agentes/mercado/acoes.py`, `tests/exemplos/test_reversao_acoes.py`
+    - Dono: dev-backend
+    - Revisão: qa-testes
+    - Depende de: 18.7, 13.8
+    - _Requirements: 46.15, 17.6_
 
 ## Sprint 6: Olist Plus · Reativação
 
@@ -1047,6 +1150,13 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 22.2
     - _Requirements: 44.1, 44.2, 44.3, 44.4, 44.5, 44.6, 44.7, 44.8, 44.9, 44.10, 32.1, 32.6, 32.7, 34.4, 34.6, 36.4, 29.7_
+  - [ ] 22.5 Teste de aceite do fluxo F6.4 na tela Configurações (gate 6.6)
+    - Com o usuário, percorrer o que ele pediu no gate: trocar o modelo de IA (Perfil_LLM) de um agente, ligar e desligar um agente e ver o histórico de versões com as diferenças. Registrar o resultado no roteiro de aceite final.
+    - Arquivos: `docs/aceite/aceite-final.md`
+    - Dono: qa-testes
+    - Revisão: product-owner
+    - Depende de: 22.2
+    - _Requirements: 45.5, 44.2, 44.4, 44.6_
 
 - [ ] 23. Sprint 7: Provedores reais, Painel final e aceite
   - [ ] 23.1 Adaptadores reais (OpenAI, Anthropic, Gemini, Azure OpenAI, Bedrock, Ollama e `openai_compativel`) testados com respostas gravadas
@@ -1107,8 +1217,42 @@ Legenda:
     - Arquivos: `docs/aceite/aceite-final.md`
     - Dono: product-owner
     - Revisão: scrum-master
-    - Depende de: 23.4, 23.5, 23.6, 23.7, 23.8
+    - Depende de: 23.4, 23.5, 23.6, 23.7, 23.8, 23.10, 22.5
     - _Requirements: 26.5, 23.5_
+  - [ ] 23.10 GATE: teste com leitor de tela com o usuário (seção 8 do roteiro do protótipo, não testada no gate 6.6)
+    - Executar com o usuário, no Painel final, as 11 linhas da seção 8 de `docs/aceite/roteiro-prototipo.md` e o roteiro manual da fe 5.2, com NVDA ou Orca. Anotar leitor, versão e navegador. Cada falha vira ajuste com dono antes da 23.9.
+    - Arquivos: `docs/aceite/aceite-final.md`
+    - Dono: qa-testes
+    - Revisão: designer-ux-a11y, product-owner
+    - Depende de: 23.3, fe 5.2
+    - _Requirements: 37.5, 37.7, 38.8, 45.7_
+
+## Fase 3 do Tech Challenge: entregas acadêmicas
+
+Estas tarefas são as entregas da Fase 3 do curso. Elas não incluem os itens de produto da Fase 3 do critério 24.6 (estoque real, calendário promocional vivo e segmentos vivos), que continuam fora de escopo.
+
+- [ ] 24. Fase 3: entregas do Tech Challenge
+  - [ ] 24.1 Relatório executivo evoluído
+    - Atualizar o relatório da Fase 2 com o que foi construído, as linhas de base verificadas, as metas do Requirement 25, as decisões dos gates (incluindo o 6.6), o roteiro de piloto e as pendências abertas. Os números vêm só das visões SQL e dos testes.
+    - Arquivos: `Relatorio/Relatorio_Executivo_Olist_Fase_3.docx`
+    - Dono: product-owner
+    - Revisão: arquiteto-python, seguranca-lgpd, engenheiro-dados
+    - Depende de: 23.8, 23.9
+    - _Requirements: 24.4, 24.5, 24.6, 25.1, 25.2, 25.9, 25.10, 25.11_
+  - [ ] 24.2 Avaliação do protótipo
+    - Consolidar o resultado do roteiro de aceite (tarefa 6.5), as decisões do gate 6.6, o teste com leitor de tela (23.10) e o aceite final, com prints, resultado do axe e o que mudou entre o protótipo e o Painel final.
+    - Arquivos: `docs/aceite/avaliacao-prototipo.md`
+    - Dono: designer-ux-a11y
+    - Revisão: product-owner, qa-testes
+    - Depende de: 23.9, 23.10
+    - _Requirements: 45.5, 45.6, 45.7, 45.8_
+  - [ ] 24.3 Vídeo de até 5 minutos
+    - Escrever o roteiro do vídeo com os fluxos principais (aplicar preço sugerido, tratar um caso, seguir uma oportunidade, aprovar uma mensagem de reativação) em Modo_Simulado, mostrando que a decisão é humana e que nada é enviado ao cliente. A gravação é do usuário. O vídeo não mostra PII nem segredos.
+    - Arquivos: `docs/fase3/roteiro-video.md`
+    - Dono: product-owner
+    - Revisão: designer-ux-a11y, seguranca-lgpd
+    - Depende de: 24.1, 24.2
+    - _Requirements: 45.5, 2.5, 38.3_
 
 ## Cobertura
 
@@ -1117,7 +1261,7 @@ Legenda:
 | Requisito | Tarefas |
 |---|---|
 | 1 Painel único e orquestração | 1.3, 9.1, 9.3, 9.5, 9.6, 10.2, 10.4, 13.3, 14.1, 23.5, 23.6 |
-| 2 Decisão humana e papel da IA | 1.3, 8.1, 8.4, 8.7, 8.8, 10.5, 13.2, 13.3, 16.4, 17.2, 23.5 |
+| 2 Decisão humana e papel da IA | 1.3, 8.1, 8.4, 8.7, 8.8, 10.5, 13.2, 13.3, 13.7, 13.8, 13.9, 16.4, 17.2, 23.5, 24.3 |
 | 3 Normalizador (Amigão S1) | 4.2, 4.4, 12.1, 12.6, 12.7 |
 | 4 Benchmark_Preco (S2) | 7.2, 12.2, 12.6, 12.7 |
 | 5 Estimador_Frete (S3) | 12.3, 12.6, 12.7 |
@@ -1126,23 +1270,23 @@ Legenda:
 | 8 Explicador_Amigao (S6) | 13.1, 13.2, 13.5, 13.6 |
 | 9 Latência e limites do Amigão | 3.5, 5.2, 12.4, 13.3, 13.4, 13.6, 14.2, 23.5 |
 | 10 Detector_Atraso (Reviews S1) | 4.5, 5.1, 5.5, 15.1, 15.4, 15.6, 16.7 |
-| 11 Mascarador_PII (Reviews S2) | 4.7, 11.1, 11.2, 11.3, 15.2, 16.7 |
+| 11 Mascarador_PII (Reviews S2) | 3.11, 3.13, 4.7, 11.1, 11.2, 11.3, 15.2, 16.7 |
 | 12 Classificador (Reviews S3) | 16.1, 16.6, 16.7 |
 | 13 Roteador e Decisor (S4, S5) | 4.7, 7.2, 7.8, 15.3, 15.6, 15.7 |
 | 14 Redator e Validador (S6, S7) | 4.7, 16.2, 16.3, 16.6, 16.7 |
 | 15 Avaliações baixas e consentimento | 15.4, 16.5, 16.7, 17.2, 23.6 |
 | 16 Mercado: ranking (S1 a S3) | 7.8, 12.6, 18.1, 18.2, 18.3, 18.4, 18.10, 18.11, 18.12 |
-| 17 Mercado: explicação e relatório (S4) | 18.5, 18.6, 18.7, 18.9, 18.10, 18.11 |
+| 17 Mercado: explicação e relatório (S4) | 18.5, 18.6, 18.7, 18.9, 18.10, 18.11, 18.13, 18.15 |
 | 18 Reativação: elegibilidade (S1 a S3) | 5.3, 9.3, 19.1, 19.2, 19.4, 19.6, 20.6, 23.6 |
 | 19 Reativação: oferta e aprovação (S4 a S6) | 4.7, 19.5, 19.6, 20.1, 20.2, 20.3, 20.5, 20.6 |
-| 20 Sinais | 2.2, 9.2, 9.5, 12.4, 13.4, 15.3, 15.5, 18.7, 19.1, 20.3, 21.4, 21.5, 23.5 |
-| 21 LGPD | 5.2, 5.3, 11.1, 16.5, 16.6, 20.3, 23.4 (opt-out registrado pelo seller: 16.5, 20.3) |
-| 22 Observabilidade e PDCA | 7.4, 9.4, 10.5, 19.3, 21.1, 21.4, 21.5, 21.6, 22.3 |
+| 20 Sinais | 2.2, 9.2, 9.5, 12.4, 12.8, 13.4, 15.3, 15.5, 18.7, 19.1, 20.3, 21.4, 21.5, 23.5 |
+| 21 LGPD | 3.11, 3.12, 3.13, 5.2, 5.3, 11.1, 16.5, 16.6, 20.3, 23.4 (opt-out registrado pelo seller: 16.5, 20.3) |
+| 22 Observabilidade e PDCA | 7.4, 9.4, 10.5, 13.8, 19.3, 21.1, 21.4, 21.5, 21.6, 22.3 |
 | 23 Riscos operacionais | 10.5, 13.4, 15.3, 18.4, 19.4, 23.9 |
-| 24 Dados, arquitetura e implantação | 1.1, 1.3, 1.5, 4.1, 4.2, 4.7, 4.9, 5.2, 23.5, 23.8 |
-| 25 Indicadores e metas | 5.1, 5.4, 5.5, 21.1, 21.3, 21.6 |
-| 26 Não funcionais | 2.1, 2.2, 3.5, 3.6, 4.5, 10.2, 10.7, 12.2, 12.3, 12.6, 13.3, 13.6, 23.7, 23.9 |
-| 27 Ingestão e qualidade | 4.1 a 4.9 |
+| 24 Dados, arquitetura e implantação | 1.1, 1.3, 1.5, 4.1, 4.2, 4.7, 4.9, 5.2, 23.5, 23.8, 24.1 |
+| 25 Indicadores e metas | 5.1, 5.4, 5.5, 5.6, 21.1, 21.3, 21.6, 24.1 |
+| 26 Não funcionais | 2.1, 2.2, 3.5, 3.6, 3.14, 4.5, 10.2, 10.7, 12.2, 12.3, 12.6, 13.3, 13.6, 23.7, 23.9 |
+| 27 Ingestão e qualidade | 4.1 a 4.9, 12.8 |
 | 28 Configuração declarativa | 2.3, 3.2, 7.1, 7.6, 7.7, 10.7 |
 | 29 Herança e restrições | 7.1, 7.2, 7.3, 7.6, 9.1, 10.3, 22.1, 22.2, 22.4, 23.6 |
 | 30 Versionamento e Recarga_Quente | 7.4, 7.5, 7.6, 7.7, 9.4, 22.1, 23.6 |
@@ -1151,18 +1295,18 @@ Legenda:
 | 33 Fallback e degradação | 2.1, 2.3, 7.2, 8.5, 8.9, 10.2, 10.7, 13.5, 14.1 |
 | 34 Custo e teste de conexão | 2.3, 8.6, 8.8, 21.2, 22.2, 22.4, 23.2, 23.6 |
 | 35 Validação de saída | 7.2, 8.4, 8.5, 8.7, 8.9, 23.4 |
-| 36 Modo_Simulado | 3.1, 3.4, 3.5, 8.3, 10.2, 10.7, 14.1, 22.1, 22.4 |
-| 37 Estrutura e acessibilidade do Painel | 1.2, 1.4, 6.2, 6.4, 10.3, 10.6, 23.7 |
-| 38 Transparência e estados | 6.1, 6.4, 10.5, 10.7, 14.1, 17.1, 23.7 |
+| 36 Modo_Simulado | 3.1, 3.4, 3.5, 3.14, 8.3, 10.2, 10.7, 14.1, 22.1, 22.4 |
+| 37 Estrutura e acessibilidade do Painel | 1.2, 1.4, 6.2, 6.4, 10.3, 10.6, 14.6, 23.7, 23.10 |
+| 38 Transparência e estados | 6.1, 6.4, 10.5, 10.7, 14.1, 17.1, 23.7, 23.10, 24.3 |
 | 39 Chat_Agente | 11.3, 14.3, 14.4, 14.5 |
-| 40 Tela do Amigão | 13.3, 13.4, 13.5, 14.1, 14.2, 14.5 |
+| 40 Tela do Amigão | 13.3, 13.4, 13.5, 14.1, 14.2, 14.5, 14.6, 14.7 |
 | 41 Tela do Reviews | 16.3, 16.4, 17.1, 17.2, 17.3 |
-| 42 Tela do Mercado | 18.8, 18.9, 18.10 |
+| 42 Tela do Mercado | 14.7, 18.8, 18.9, 18.10, 18.13, 18.14 |
 | 43 Tela da Reativação | 17.3, 20.2, 20.4, 20.5, 20.6 |
-| 44 Console_Admin | 1.4, 10.6, 22.1, 22.2, 22.4 |
-| 45 Protótipo navegável | 1.2, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 23.3 |
-| 46 Contrato de API | 1.6, 2.1, 2.4, 2.5, 3.6, 6.3, 10.1, 10.2, 10.4, 10.7, 10.8, 14.3, 23.3, 23.6 |
-| 47 Governança, segurança e LGPD | 2.5, 3.8, 3.9, 7.8, 8.9, 8.10, 9.7, 10.9, 11.2, 11.3, 14.3, 23.4 |
+| 44 Console_Admin | 1.4, 10.6, 22.1, 22.2, 22.4, 22.5 |
+| 45 Protótipo navegável | 1.2, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 22.5, 23.3, 23.10, 24.2, 24.3 |
+| 46 Contrato de API | 1.6, 2.1, 2.4, 2.5, 3.6, 6.3, 10.1, 10.2, 10.4, 10.7, 10.8, 12.8, 13.7, 13.8, 13.9, 14.3, 14.7, 18.15, 23.3, 23.6 |
+| 47 Governança, segurança e LGPD | 2.5, 3.8, 3.9, 3.11, 3.12, 3.13, 7.8, 8.9, 8.10, 9.7, 10.9, 11.2, 11.3, 14.3, 23.4 |
 | 48 Critérios de decisão, priorização e explicação | 2.5, 3.7, 3.10, 7.8, 9.5, 9.6, 10.2, 10.7, 15.3, 15.7, 17.1, 18.3, 18.12, 19.5, 20.4, 21.3, 21.6 |
 
 ### Property → tarefa
@@ -1207,17 +1351,19 @@ Contagem conjunta deste arquivo e de `../olist-frontend-identidade-visual/tasks.
 
 | Agente | Dono (principal) | Dono (fe) | Total como dono | Participações em revisão |
 |---|---|---|---|---|
-| qa-testes | 30 | 8 | 38 | 10 (mais a revisão de todas as tarefas de código) |
-| dev-backend | 39 | 0 | 39 | 31 |
-| dev-frontend | 12 | 22 | 34 | 22 |
-| engenheiro-dados | 26 | 0 | 26 | 14 |
+| qa-testes | 33 | 8 | 41 | 10 (mais a revisão de todas as tarefas de código) |
+| dev-backend | 43 | 0 | 43 | 31 |
+| dev-frontend | 15 | 25 | 40 | 22 |
+| engenheiro-dados | 28 | 0 | 28 | 14 |
 | engenheiro-ia | 22 | 0 | 22 | 8 |
-| designer-ux-a11y | 1 | 9 | 10 | 37 |
-| arquiteto-python | 11 | 0 | 11 | 32 |
-| product-owner | 7 | 1 | 8 | 29 |
-| devops | 4 | 0 | 4 | 1 |
+| designer-ux-a11y | 2 | 12 | 14 | 37 |
+| arquiteto-python | 13 | 0 | 13 | 32 |
+| product-owner | 10 | 2 | 12 | 29 |
+| devops | 5 | 0 | 5 | 1 |
 | seguranca-lgpd | 3 | 0 | 3 | 51 |
 | scrum-master | 1 | 0 | 1 | 3 (mais a coordenação de todas as sprints) |
+
+Gate 6.6 (issue #37): as colunas de dono somam as 26 tarefas novas (19 neste arquivo e 7 no de front-end). O total passou de 196 para 222. As participações em revisão não foram recontadas.
 
 Recontagem de 2026-12-02: a coluna de qa-testes foi conferida por busca nos dois arquivos (a contagem anterior tinha 36 e o valor correto era 37 antes desta revisão, com a tarefa 3.7). Os demais valores partem da tabela anterior mais as 11 tarefas novas da revisão (2.5, 3.8, 3.9, 3.10, 7.8, 8.10, 9.6, 9.7, 10.9, 15.7 e 18.12), as 3 tarefas novas de front-end (fe 4.9, 4.10 e 4.11) e as mudanças de revisor (seguranca-lgpd em 18.3, 18.4 e 18.5). O total de tarefas passou de 182 para 196 nos dois arquivos somados. As colunas de dono foram conferidas linha a linha em 2026-12-02 por script sobre o campo `Dono:` das 196 subtarefas, e batem com a tabela. As participações em revisão não foram recontadas.
 
@@ -1250,3 +1396,6 @@ O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principa
 | D22 Prazo de incidente e RIPD | Plano com prazo `<definir>`. RIPD exigido antes de perfil não local em `piloto` | 3.8, 23.4 |
 | D23 Termos agressivos, `categorias_criticas` e limiar de dúvida | Lista sintética, lista vazia e 0,6 | 15.7, 15.3, 15.1 |
 | D24 Critérios provisórios de decisão (cross-sell, cupom = piso, validade do sinal) | Valores do design principal | 3.10, 7.8, 19.5 |
+| n de referência do critério 25.13 (7.700 linhas de avaliação × 7.661 pedidos) | A linha de base usa 7.661 pedidos, e o teste confere também as 7.700 linhas de avaliação. O texto do critério segue com 7.700 até a decisão | 5.6 |
+| Premissas do gate 6.6 | Ações reversíveis: aplicar preço sugerido, ajustar preço, ignorar recomendação e ignorar oportunidade. Resumo do relatório semanal por REGRA, sem LLM. Até 3 avisos visíveis (FE 12.8) | 13.7, 18.13, fe 3.4 |
+| Achados LGPD M3, M5 e M6 da revisão da Sprint 1 | Sem dono confirmado até o gate 6.6. Prazo: antes da Sprint 4 gravar casos e opt-outs | 3.11, 3.12, 3.13 |
