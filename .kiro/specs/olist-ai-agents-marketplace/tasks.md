@@ -212,7 +212,7 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: 4.3, 4.4, 4.5
     - _Requirements: 27.7, 27.12_
-  - [ ] 4.7 Carga dos Dados_Sinteticos com `origem = 'sintetico'`
+  - [x] 4.7 Carga dos Dados_Sinteticos com `origem = 'sintetico'`
     - Carregar optin, cupom (Alçada), termos críticos e proibidos, templates, canal, mensagem (R-07) e assinatura (R-12) a partir de `config/sinteticos.yaml`.
     - Arquivos: `config/sinteticos.yaml`, `src/olist/dados/sinteticos.py`
     - Dono: engenheiro-dados
