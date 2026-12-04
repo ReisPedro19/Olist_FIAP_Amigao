@@ -13,8 +13,8 @@ próprio ``contratos/esquema_card/card.json`` e recebe os números calculados; a
 script valida cada Card contra o JSON Schema e confere que o arquivo não tem PII.
 
 Privacidade (Req 38.3, 21.5, R-09):
-- ``cliente_pseudo`` e ``order_id`` saem como aliases por ORDINAL, na ordem em que aparecem no
-  arquivo: ``cp1_<32 hex>`` (SHA-256 de um sal fixo de exemplo e do ordinal) e ``ped_001``,
+- ``cliente_pseudo`` e ``order_id`` saem como aliases por ORDINAL, na ordem em que a extração os
+  cria: ``cp1_<32 hex>`` (SHA-256 de um sal fixo de exemplo e do ordinal) e ``ped_001``,
   ``ped_002``... Nenhum alias é calculado a partir de um id do dataset, nem por hash, nem por
   HMAC, então não há como reverter um alias a um cliente ou pedido real, com ou sem chave.
   O formato ``cp1_[0-9a-f]{32}`` é o que o schema do Card exige. A ``PSEUDONIMO_CHAVE`` da

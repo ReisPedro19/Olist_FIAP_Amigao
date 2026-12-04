@@ -292,14 +292,14 @@ def test_extrator_nao_tem_chave_nem_hmac() -> None:
 
 
 def test_arquivo_traz_so_aliases_por_ordinal(documento: dict[str, Any]) -> None:
-    """Os aliases do arquivo são exatamente os do ordinal 1..N, na ordem de aparição."""
+    """Os aliases do arquivo são exatamente os do ordinal 1..N (a ordem no arquivo pode diferir)."""
     texto = ARQUIVO_JSON.read_text(encoding="utf-8")
-    clientes = list(dict.fromkeys(re.findall(r"cp1_[0-9a-f]{32}", texto)))
-    pedidos = list(dict.fromkeys(re.findall(r"ped_\w+", texto)))
+    clientes = set(re.findall(r"cp1_[0-9a-f]{32}", texto))
+    pedidos = set(re.findall(r"ped_\w+", texto))
     assert clientes
     assert pedidos
-    assert clientes == [EXTRATOR.alias_cliente(n) for n in range(1, len(clientes) + 1)]
-    assert pedidos == [EXTRATOR.alias_pedido(n) for n in range(1, len(pedidos) + 1)]
+    assert clientes == {EXTRATOR.alias_cliente(n) for n in range(1, len(clientes) + 1)}
+    assert pedidos == {EXTRATOR.alias_pedido(n) for n in range(1, len(pedidos) + 1)}
     assert "HMAC" not in documento["meta"]["pseudonimizacao"]
     assert "chave" not in documento["meta"]["pseudonimizacao"].lower()
 
