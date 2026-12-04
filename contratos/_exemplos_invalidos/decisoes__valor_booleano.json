@@ -1,0 +1,8 @@
+[
+  {
+    "regra": "risco_rota",
+    "valor": true,
+    "limiar": 0.15,
+    "resultado": "alta"
+  }
+]

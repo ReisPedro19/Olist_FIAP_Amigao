@@ -1,0 +1,233 @@
+# Decisões, priorização e autonomia dos agentes
+
+Tarefa principal 3.10 (issue #204). Dono: `product-owner`. Revisão: `arquiteto-python` e `qa-testes`.
+Requisitos: 48.1, 48.2, 48.4, 48.5, 48.6, 48.7, 48.8, 48.9, 48.11.
+
+Este documento é o documento de processo do Requisito 48. As tabelas das seções 2, 3, 5 e 6 são iguais às do design principal (`.kiro/specs/olist-ai-agents-marketplace/design.md`, seção "Decisões, priorização e autonomia"). Se o design mudar, este arquivo muda no mesmo PR (Man 48.1).
+
+Todos os valores marcados como "padrão" ou "provisório" são Parametros_Calibraveis lidos da Configuracao_Agente (Req 48.2) e revisados no checkpoint PDCA mensal (Req 22.12). Nenhum cálculo temporal usa a data atual: todos usam a Data_Referencia.
+
+## 1. Fontes
+
+| Fonte | Uso |
+|---|---|
+| `requirements.md`, Requisito 48 | Critérios 48.1 a 48.11 |
+| `design.md`, seção "Decisões, priorização e autonomia" | Níveis, Matriz_Decisao e ordens |
+| `docs/revisoes/revisao-spec-feedback-fase2.md`, seção 3.2 | Origem dos critérios D-R1 a D-I1 |
+| `contratos/esquema_card/decisoes.json` (tarefa 2.5) | Formato do campo `decisoes` do Card |
+
+## 2. Níveis de autonomia (48.1, 48.9)
+
+| Nível | O que o agente faz sozinho | Exemplos | Controle |
+|---|---|---|---|
+| N0, cálculo | Calcula e classifica de forma determinística | Preco_Alvo, risco, severidade, elegibilidade, `score_comb` | Determinístico, testado por propriedade, versionado |
+| N1, efeito interno | Muda estado interno sem tocar o cliente | Sinal entre agentes, escalonamento, opt-out preventivo, Grupo_Controle | Regra fechada, log com regra e valores (48.10), revisão no PDCA |
+| N2, sugestão | Prepara conteúdo para um humano | Rascunho de resposta, mensagem de reativação, texto do Amigão, oportunidade explicada | Guardrails, Selo_IA, aprovação explícita do seller |
+| N3, proibido ao agente | Nunca faz sem ação humana | Enviar ao cliente, aplicar preço ao cadastro, aprovar em lote, alterar estoque | Não existe caminho automático no código. O teste de arquitetura (tarefa 3.7) falha se surgir. A ação humana explícita (ex.: "aplicar preço sugerido" com confirmação, 9.2) continua permitida |
+
+Leitura do N3 (48.9): o nível proíbe só a execução sem ação humana. Quando o seller age de forma explícita (por exemplo, aplicar o preço sugerido depois de confirmar no modal), a ação é permitida e fica registrada no Log_Estruturado. Nas tabelas abaixo, "N3 se automático" e "humano (N3 para o agente)" significam o mesmo: a decisão é do humano, e qualquer caminho automático para ela é proibido.
+
+## 3. Matriz_Decisao por agente (48.1)
+
+### 3.1 Amigão
+
+| Decisão | Subagente | Tipo | Critério | Limiar padrão | Parâmetro | Nível |
+|---|---|---|---|---|---|---|
+| Validar e padronizar o cadastro | S1 | REGRA | Preço maior que zero, UF válida | n/a | n/a | N0 |
+| Posição do preço na faixa | S2 | SQL | Preço pretendido contra p25 e p75 de 90 dias | n/a | n/a | N0 |
+| Preco_Alvo | S2 | SQL | p50 da Categoria_Canonica, 2 casas | n >= 30 | `limites.amostra_minima` | N0 |
+| Frete pesa sobre o preço | S3 | REGRA | frete ÷ preço | 20% | `amigao.frete.sinal_pesa_pct` | N0 |
+| Classe de risco da rota | S4 | SQL/REGRA | prob_atraso | 5% e 15% | `amigao.risco` | N0 |
+| Confiança da rota | S4 | REGRA | Observações da rota | 200 e 30 | `amigao.confianca` | N0 |
+| Confiança do agente | S5 | REGRA | n_min entre S2, S3 e S4 | 30 e 10 | `amigao.confianca` | N0 |
+| Emitir `risco_logistico_alto` | S4 e Barramento | REGRA | Classe "alta" | n/a | n/a | N1 |
+| Texto do Card | S6 | IA | Explica números recebidos | n/a | `llm.*` | N2 |
+| Aplicar o preço | Seller | humano | Confirmação explícita | n/a | n/a | N3 se automático |
+
+### 3.2 Reviews + Alertas
+
+| Decisão | Subagente | Tipo | Critério | Limiar padrão | Parâmetro | Nível |
+|---|---|---|---|---|---|---|
+| Atrasado ou iminente | S1 | SQL/REGRA | dias_diff >= 1, ou p95 da rota acima do prazo | 1 dia, p95 | `limites.amostra_minima` | N0 |
+| Severidade do atraso | S1 | REGRA | Dias de atraso ou categoria crítica | 3 e 7 dias | `reviews_alertas.severidade` | N0 |
+| Classificar motivo, sentimento, severidade e tom | S3 | IA | Texto sem identificadores, fluxo `dado_sensivel` | confianca_clf | `llm.*` | N2 |
+| Score de risco | S4 | REGRA | +2, +1, +1 | 2 | `reviews_alertas.roteamento.score_limiar` | N0 |
+| Escalonar ao atendimento humano | S5 | REGRA | risco_alto, termo crítico, tom agressivo, atendimento aberto ou dúvida | 0,6 | `reviews_alertas.roteamento.limiar_duvida_confianca` | N1 |
+| Opt-out preventivo | S5 | REGRA | `tom_agressivo` e termo agressivo | n/a | n/a | N1 |
+| Encaminhar ao Jurídico | S5 | REGRA | Reclamação grave escalada | n/a | n/a | N1 |
+| Rascunho de resposta | S6 | IA | Template aprovado, `dado_sensivel` | até 2 e 4 frases | `limites.max_frases` | N2 |
+| Aprovar ou reprovar o rascunho | S7 | REGRA | Checks de PII, termos, frases | n/a | n/a | N0 |
+| Enviar a resposta | Seller | humano | Fora da Plataforma | n/a | n/a | humano (N3 para o agente) |
+
+### 3.3 Mercado
+
+| Decisão | Subagente | Tipo | Critério | Limiar padrão | Parâmetro | Nível |
+|---|---|---|---|---|---|---|
+| Universo de candidatos | S3 | SQL | n_amostra mínimo, sem categoria já vendida na UF | 30 | `limites.amostra_minima` | N0 |
+| score_comb | S3 | REGRA | Soma ponderada, provisória (D4) | 0,5 / 0,3 / 0,2 | `mercado.ranking.pesos` | N0 |
+| Baixa concentração | S3 | REGRA | concentracao_top10pct menor que o limiar | 0,675 | `mercado.ranking.limiar_concentracao` | N0 |
+| Corte e exposição mínima | S3 | REGRA | Corte por categoria e vagas de baixa concentração | 2 e 1 | `mercado.ranking.*` | N0 |
+| Explicação da oportunidade | S4 | IA | Título, dado-chave, próximo passo | até 3 frases | `limites.max_frases` | N2 |
+| Seguir, ignorar, registrar interesse | Assinante | humano | Ação no Painel | n/a | n/a | N3 se automático |
+
+### 3.4 Reativação
+
+| Decisão | Subagente | Tipo | Critério | Limiar padrão | Parâmetro | Nível |
+|---|---|---|---|---|---|---|
+| Elegibilidade e motivo de exclusão | S1 | REGRA/SQL | Precedência das 6 regras | n/a | n/a | N0 |
+| Janela aberta ou próximo disparo | S3 | REGRA | Janela k sobre a última compra | Janela_Tipica | n/a | N0 |
+| Limite mensal | S3 | REGRA | Mensagens aprovadas no mês civil | 1 | `reativacao.frequencia_mensal_max` | N0 |
+| Grupo_Controle | Orquestração | REGRA | Hash do cliente | 10% | `reativacao.grupo_controle.proporcao_controle` | N1 |
+| Oferta: cross-sell ou cupom | S4 | SQL/REGRA | n >= 30, maior n, desempate por gasto médio, cupom = piso | 30 | `reativacao.oferta` | N0 |
+| Mensagem | S5 | IA | Template aprovado, até 300 caracteres | 300 | `limites` | N2 |
+| Validar a mensagem | S6 | REGRA | Limite, Alçada, PII, URL | n/a | n/a | N0 |
+| Contato com o cliente | Seller | humano | Fora da Plataforma | n/a | n/a | humano (N3 para o agente) |
+
+### 3.5 Orquestrador e Barramento
+
+| Decisão | Componente | Tipo | Critério | Limiar padrão | Parâmetro | Nível |
+|---|---|---|---|---|---|---|
+| Encaminhar evento ao agente | Orquestrador | REGRA | Tabela de roteamento e ordem fixa (48.6) | n/a | n/a | N0 |
+| Gerar `padrao_recorrente` | Barramento | REGRA | Casos em 30 dias | 3, ou 5 casos e 20% | `padrao_recorrente` | N1 |
+| Validade do sinal | Barramento | REGRA | Dias desde a geração | 90 e 30 dias | `sinais.*` | N0 |
+
+Os parâmetros completos de cada decisão (nomes de campo e padrões) estão em `design.md`, seção "Parametros_Calibraveis" (tabela do checkpoint PDCA) e nos trechos de `config/agentes/*.yaml` do mesmo design. A tarefa 7.8 cria esses arquivos. O `limites.max_frases` do Reviews S6 (até 2 e 4 frases) e da explicação do Mercado S4 (até 3 frases) vem dos Requisitos 14 e 17, e a tarefa 7.8 confirma o nome do campo por agente.
+
+## 4. Códigos de `decisoes[].regra` (48.3)
+
+O contrato `contratos/esquema_card/decisoes.json` (tarefa 2.5) define `regra` como código snake_case (`^[a-z][a-z0-9_]*$`) e diz que o conjunto não é fechado: cada agente acrescenta as suas regras à Matriz_Decisao. Esta tabela é a lista oficial dos códigos. O servidor monta cada item `{regra, valor, limiar, resultado}` sem LLM, a partir das saídas de Subagente_SQL e Subagente_Regra, e o Painel traduz o código com a microcopy do `designer-ux-a11y`.
+
+Origem do código: **C** = exemplo citado no contrato da tarefa 2.5 e no design. **P** = proposto nesta tarefa, a confirmar pelo `arquiteto-python` na revisão. Decisões de tipo IA ou humano não geram item em `decisoes`, porque não há regra com valor e limiar. Os itens N1 também vão ao Log_Estruturado com a regra e os valores (48.10).
+
+| Agente | Decisão (seção 3) | Código `regra` | Origem | No Card (`decisoes`) |
+|---|---|---|---|---|
+| Amigão | Validar e padronizar o cadastro | `cadastro_valido` | P | Não, só no log (erro de campo vai em `corpo`) |
+| Amigão | Posição do preço na faixa | `posicao_faixa` | P | Sim |
+| Amigão | Preco_Alvo | `preco_alvo` | P | Sim (valor = n, limiar = amostra mínima) |
+| Amigão | Frete pesa sobre o preço | `sinal_pesa` | C | Sim |
+| Amigão | Classe de risco da rota | `risco_rota` | C | Sim |
+| Amigão | Confiança da rota | `confianca_rota` | P | Sim |
+| Amigão | Confiança do agente | `confianca_agente` | C | Sim |
+| Amigão | Emitir `risco_logistico_alto` | `emitir_risco_logistico_alto` | P | Não, só no log (N1) |
+| Reviews + Alertas | Atrasado ou iminente | `atraso_pedido` | P | Sim |
+| Reviews + Alertas | Severidade do atraso | `severidade_atraso` | C | Sim |
+| Reviews + Alertas | Score de risco | `score_risco` | C | Sim |
+| Reviews + Alertas | Escalonar ao atendimento humano | `escalonamento` | C | Sim (`resultado` = `escalar` ou `nao_escalar`, `valor` = motivo) |
+| Reviews + Alertas | Opt-out preventivo | `opt_out_preventivo` | P | Não, só no log (N1) |
+| Reviews + Alertas | Encaminhar ao Jurídico | `encaminhar_juridico` | P | Sim no Card escalado, e no log (N1) |
+| Reviews + Alertas | Aprovar ou reprovar o rascunho | `validacao_rascunho` | P | Sim |
+| Mercado | Universo de candidatos | `universo_candidatos` | P | Sim |
+| Mercado | score_comb | `score_comb` | C | Sim (os três fatores, Design 16.6) |
+| Mercado | Baixa concentração | `baixa_concentracao` | P | Sim |
+| Mercado | Corte e exposição mínima | `corte_exposicao` | P | Sim |
+| Reativação | Elegibilidade e motivo de exclusão | `elegibilidade` | C | Sim |
+| Reativação | Janela aberta ou próximo disparo | `janela_reativacao` | C | Sim |
+| Reativação | Limite mensal | `limite_mensal` | P | Sim |
+| Reativação | Grupo_Controle | `grupo_controle` | P | Não, só no log (N1) |
+| Reativação | Oferta: cross-sell | `oferta_cross_sell` | P | Sim |
+| Reativação | Oferta: cupom (Alçada) | `cupom_alcada` | C | Sim |
+| Reativação | Validar a mensagem | `validacao_mensagem` | P | Sim |
+| Orquestrador e Barramento | Encaminhar evento ao agente | `roteamento_evento` | P | Não, só no log |
+| Orquestrador e Barramento | Gerar `padrao_recorrente` | `padrao_recorrente` | P | Não, só no log (N1) e na Fila_Analise_Humana |
+| Orquestrador e Barramento | Validade do sinal | `validade_sinal` | P | Não, só no log |
+
+Regras para os códigos:
+
+1. Um código novo exige uma linha nova na Matriz_Decisao (seção 3) e nesta tabela, no mesmo PR.
+2. O código não muda depois de publicado, porque o Painel o traduz e os testes da Property 66 o referenciam. Mudança de nome é mudança de contrato (46.9).
+3. Valor e limiar seguem o contrato: proporção sem sufixo de 0 a 1, `_pct` de 0 a 100, e `limiar` igual ao valor efetivo da Configuracao_Agente na `versao_config` do Card.
+
+## 5. Critérios de priorização
+
+| Lista | Critério | Ordem | Req. e critério |
+|---|---|---|---|
+| Caixa de entrada do Reviews | D-R5 | `escalado` primeiro, depois severidade (alta, media, baixa) e depois o caso aberto há mais tempo | 41.14, 48.4 |
+| Fila da Reativação | D-A3 | Abertura da janela mais próxima primeiro e, em empate, `score_propensao` decrescente. Clientes de controle não aparecem na fila | 43.11, 48.5 |
+| Destaques da tela Início | D-I1 | Caso escalado, caso de severidade alta, mensagem de reativação a aprovar com janela aberta e oportunidade nova. Dentro de cada nível, a ordem é a da lista de origem. `GET /v1/inicio` devolve a lista pronta | 48.8 |
+| Eventos do Orquestrador no mesmo dia | D-O1 | `prazo_vencido`, `avaliacao_registrada`, `mensagem_recebida`, `pedido_entregue`, `agendador_diario`, `relatorio_semanal`. Dentro de um tipo, a ordem é por `order_id` ou `mensagem_id` crescente. Assim, o bloqueio de contato do Reviews já existe quando a Reativação roda, e o resultado é determinístico (Property 68) | 48.6 |
+
+Validade de `atendimento_recentemente_aberto`: 30 dias sobre a Data_Referencia, provisório (20.14, D-O2, F-D4).
+
+Testes que cobrem estas ordens: Property 67 (caixa, fila e destaques) e Property 68 (eventos do dia).
+
+## 6. Critérios provisórios de decisão
+
+Origem: `docs/revisoes/revisao-spec-feedback-fase2.md`, seção 3.2, incorporados ao design principal em 2026-12-02. Todos são provisórios e ficam sujeitos à validação com a Olist (D23 e D24 do design). A aprovação do usuário está registrada no design só para o `score_comb` (D-M1, 2026-12-02). Todos os limiares são Parametros_Calibraveis.
+
+| Id | Decisão | Critério | Req. e design |
+|---|---|---|---|
+| D-R1 | Reviews, "dúvida" | Escala por dúvida quando `contraditorio = true`, ou `confianca_clf < 0,6`, ou a classificação está ausente. O limiar 0,6 é `reviews_alertas.roteamento.limiar_duvida_confianca` | 13.9, 48.7, Property 18 |
+| D-R2 | Reviews, "tom agressivo" | O S3 devolve `tom_agressivo` (booleano). O S5 escala com `tom_severo` quando `tom_agressivo = true` OU o texto mascarado contém termo agressivo da lista `sinteticos_termos` (tipo `agressivo`). O opt-out preventivo só é registrado quando as duas condições valem ao mesmo tempo | 13.7, 23.1, Property 50 |
+| D-R3 | Reviews, "categoria crítica" | Lista `categorias_criticas` na configuração do Reviews, vazia por padrão até a Olist definir. Categoria da lista eleva a severidade do atraso a "alta" | 10.3 |
+| D-R4 | Reviews, severidade | Vocabulário único de 3 valores: "baixa", "media" e "alta" (`leve` vira `baixa`). Faixas: 1 a 3 dias baixa, 4 a 7 média, acima de 7 ou categoria crítica alta | 10.3, FE Req 9.2, Property 16 |
+| D-R5 | Reviews, caixa de entrada | Ordem: `escalado` primeiro, depois severidade (alta, media, baixa), depois o caso aberto há mais tempo | 41.14, 48.4, Property 67 |
+| D-M1 | Mercado, `score_comb` | Soma ponderada de três fatores normalizados de 0 a 1 sobre os candidatos elegíveis: volume de pedidos do par (demanda, min-max), `1 − concentracao_top10pct` (espaço para entrar) e `1 − concorrentes normalizado` (min-max). Pesos em `mercado.ranking.pesos`, padrão 0,5, 0,3 e 0,2, com soma igual a 1. Convenção provisória: min-max com max igual a min vale 0. Provisória até a Olist decidir a D4 | 16.6, 16.15, D4, Property 22 |
+| D-M2 | Mercado, universo | Pares (Categoria_Canonica, UF de destino) com `n_amostra >= 30`, excluídas as categorias que o seller já vende na mesma UF de destino | 16.4, 16.5 |
+| D-A1 | Reativação, cross-sell | Entre os cross-sells com coocorrência `n >= 30`, escolhe o de maior `n` e, em empate, o da categoria de maior gasto médio. Sem cross-sell elegível, cai para cupom | 19.1 |
+| D-A2 | Reativação, cupom | O valor do cupom é o piso da Alçada. A oferta só é `indisponivel` (motivo `acima_do_teto`) quando o piso excede o teto. Sem cupons disponíveis, o motivo é `cupom_zerado`. Piso, teto e cupons vêm só de `sinteticos_cupom` até a Olist fornecer os valores reais (D5) | 19.2, 19.3, 19.5, 19.15 |
+| D-A3 | Reativação, fila | Ordem: data de abertura da janela mais próxima primeiro, depois `score_propensao` decrescente. Clientes de controle não aparecem na fila | 43.11, 48.5 |
+| D-O1 | Orquestrador | Eventos do mesmo dia processados em ordem fixa: `prazo_vencido`, `avaliacao_registrada`, `mensagem_recebida`, `pedido_entregue`, `agendador_diario`, `relatorio_semanal`. Assim o bloqueio de contato do Reviews já existe quando a Reativação roda | 48.6, Property 68, tarefa 9.6 |
+| D-O2 | Sinal `atendimento_recentemente_aberto` | Validade de 30 dias sobre a Data_Referencia, provisório. Parâmetro: `amigao.sinais.validade_atendimento_recentemente_aberto_dias` | 20.14, F-D4 |
+| D-I1 | Tela Início | Destaques ordenados por nível: caso escalado, caso de severidade alta, mensagem de reativação a aprovar com janela aberta, oportunidade nova | 48.8, FE Req 6.6, Property 67 |
+
+Diferenças de redação entre o design e a revisão, resolvidas a favor do design (o design prevalece, como pede a tarefa):
+
+- D-O2: a revisão diz "como o `risco_logistico_alto`", que no design vale 90 dias. O design mantém 30 dias para `atendimento_recentemente_aberto` e 90 dias para `risco_logistico_alto`, como parâmetros distintos. Este documento usa 30 dias.
+- D-A3: a revisão cita o Req 43.1. O critério de ordenação está em 43.11 e 48.5.
+- D-R2 e D-M1: o design detalha a regra (lista `sinteticos_termos`, convenção do min-max) além do texto da revisão. Este documento usa o texto do design.
+
+## 7. Coordenação entre agentes e registro (48.10, 48.11)
+
+- Os agentes não arbitram entre si. Cada um decide dentro do seu escopo.
+- O Reviews prevalece sobre a Reativação porque a política de contato (`v_politica_contato`) bloqueia o cliente com atendimento aberto ou opt-out, e a Reativação só lê essa visão (48.11).
+- Conflitos de interesse (por exemplo, o Mercado sugere um produto e o Amigão mostra risco alto) ficam visíveis ao seller em Cards separados, e quem decide é ele.
+- Os agentes só se comunicam pelos 4 sinais autorizados do Barramento.
+- Toda decisão N1 grava no Log_Estruturado a regra aplicada e os valores que a determinaram (48.10, Property 66).
+
+## 8. Decisões em aberto que afetam este documento
+
+O Product Owner não decide por conta própria. O padrão provisório continua em uso até a resposta.
+
+| Id | Tema | Padrão provisório em uso | O que bloqueia |
+|---|---|---|---|
+| D4 | Fórmula do `score_comb` (D-M1) | Soma ponderada 0,5, 0,3 e 0,2 | Uso produtivo do Mercado. Gate na tarefa 18.12 |
+| D5 | Alçada e cupons (D-A2) | `sinteticos_cupom` | Valores reais da Olist |
+| D23 | Termos agressivos, `categorias_criticas` e limiar de dúvida 0,6 (D-R1 a D-R3) | Lista sintética, lista vazia e 0,6 | Calibração do Reviews antes do piloto. Gate na tarefa 15.7 |
+| D24 | Cross-sell, cupom = piso, validade de 30 dias do sinal e limites do `padrao_recorrente` (D-A1, D-A2, D-O2) | Valores do design | Calibração no primeiro checkpoint PDCA |
+| F-D3, F-D4 | Limites do `padrao_recorrente` e validade do sinal | 5 casos e 20% em 30 dias, e 30 dias | Revisão no PDCA |
+| A18 | `sinais_contexto` do Card: 2 ou 4 tipos | Contrato da 2.5 com 4 tipos | Decisão do usuário (ver 8.1) |
+
+### 8.1 A18: tipos de `sinais_contexto` no Card (decisão a levar ao usuário)
+
+Situação. Há três fontes que não concordam:
+
+- `docs/decisoes/sprint-0-pendencias-contrato.md`, linha A18: a decisão diz "Restringir o enum do Card a `risco_logistico_alto` e `atendimento_recentemente_aberto`" (2 tipos). A lista de aplicação da mesma página também diz "só 2 tipos (A18)".
+- `docs/revisoes/revisao-spec-feedback-fase2.md`, B2, e a tarefa 2.5 do `tasks.md`: citam "`sinais_contexto` com 4 tipos (A18)".
+- `contratos/esquema_card/sinais_contexto.json` (worktree da 2.5): mantém os 4 tipos (`risco_logistico_alto`, `log_de_jornada`, `atendimento_recentemente_aberto`, `padrao_recorrente`), com a origem coerente com o tipo, e cita "Req 20.1, decisão A18".
+
+Opções.
+
+| Opção | O que muda | A favor | Contra |
+|---|---|---|---|
+| 4 tipos (estado atual do contrato 2.5) | Nada. Enum igual aos 4 sinais autorizados do Barramento (Req 20.1) | O contrato espelha o Barramento. Novo uso de um sinal não exige mudança de contrato (46.9) | O Painel recebe tipos que o FE Req 24.6 manda omitir do Card do Amigão (`log_de_jornada`) e que o FE Req 24.5 destina à Fila_Analise_Humana do Administrador (`padrao_recorrente`). O Montador precisa filtrar, e o teste de contrato aceita Cards que a UI não deve mostrar |
+| 2 tipos (decisão escrita na A18) | O enum do Card passa a `risco_logistico_alto` e `atendimento_recentemente_aberto`. Os exemplos e as regras de origem do contrato mudam | O Card só carrega o que o Painel exibe, em linha com FE Req 24.1, 24.2 e 24.6. O contrato fica mais estrito, sem filtro escondido | Voltar a incluir um tipo exige mudança aditiva de enum. Pode divergir do texto do Req 20.1 se alguém ler o enum como o dos 4 sinais |
+
+Recomendação do Product Owner: 2 tipos no Card, porque `log_de_jornada` e `padrao_recorrente` têm destino próprio (Log/Auditoria e Fila_Analise_Humana) e o contrato deve rejeitar o que o Painel não mostra. Os 4 sinais continuam existindo no Barramento (Req 20.1). Esta é uma recomendação, não uma decisão.
+
+Pergunta ao usuário: o enum de `sinais_contexto` do Card fica com 2 ou 4 tipos? Enquanto não houver resposta, vale o contrato da 2.5 (4 tipos). Se a resposta for 2 tipos, o dono da mudança é o `arquiteto-python` (`contratos/esquema_card/sinais_contexto.json`, exemplos inválidos e testes de contrato), com revisão do `dev-frontend`. Este documento não depende da resposta, porque os sinais aparecem aqui só como decisões de N0 e N1.
+
+## 9. Rastreabilidade
+
+| Critério | Onde está neste documento |
+|---|---|
+| 48.1 | Seções 2, 3 e 4 |
+| 48.2 | Seções 3 (coluna Parâmetro) e 6 |
+| 48.4 | Seção 5 (caixa de entrada), D-R5 |
+| 48.5 | Seção 5 (fila), D-A3 |
+| 48.6 | Seção 5 (eventos), D-O1 |
+| 48.7 | D-R1 |
+| 48.8 | Seção 5 (destaques), D-I1 |
+| 48.9 | Seção 2 |
+| 48.11 | Seção 7 |
+
+Os critérios 48.3 e 48.10 são cobertos pela seção 4 e pela seção 7, e a implementação fica nas tarefas 7.8, 10.2, 15.3 e 17.1.

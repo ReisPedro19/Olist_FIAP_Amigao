@@ -1,0 +1,14 @@
+{
+  "score": 1,
+  "risco_alto": false,
+  "classificacao": {
+    "motivo": "atraso",
+    "sentimento": "neutro",
+    "severidade": "baixa",
+    "confianca_clf": 1,
+    "contraditorio": false,
+    "tom_agressivo": true,
+    "observacao_curta": "",
+    "origem": "regra_proativa"
+  }
+}

@@ -28,12 +28,24 @@
         "type": "object",
         "properties": {
           "campo": {
-            "type": "string",
-            "description": "Nome do campo do formulário com erro."
+            "enum": [
+              "categoria",
+              "preco",
+              "peso_g",
+              "altura_cm",
+              "largura_cm",
+              "comprimento_cm",
+              "uf_vendedor"
+            ],
+            "description": "Campo do `FormularioCadastro` com erro. Mesmo enum de `erros[].campo` do corpo do Card do Amigão."
           },
           "motivo": {
-            "type": "string",
-            "description": "Motivo do erro nesse campo."
+            "enum": [
+              "preco_nao_positivo",
+              "uf_invalida",
+              "categoria_nao_mapeada"
+            ],
+            "description": "Código do erro nesse campo. Mesmo enum de `erros[].motivo` do corpo do Card do Amigão."
           }
         },
         "required": [
@@ -41,7 +53,66 @@
           "motivo"
         ],
         "additionalProperties": false,
-        "description": "Erro associado a um campo (R-02)."
+        "description": "Erro associado a um campo (R-02).",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "motivo": {
+                  "const": "preco_nao_positivo"
+                }
+              },
+              "required": [
+                "motivo"
+              ]
+            },
+            "then": {
+              "properties": {
+                "campo": {
+                  "const": "preco"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "motivo": {
+                  "const": "uf_invalida"
+                }
+              },
+              "required": [
+                "motivo"
+              ]
+            },
+            "then": {
+              "properties": {
+                "campo": {
+                  "const": "uf_vendedor"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "motivo": {
+                  "const": "categoria_nao_mapeada"
+                }
+              },
+              "required": [
+                "motivo"
+              ]
+            },
+            "then": {
+              "properties": {
+                "campo": {
+                  "const": "categoria"
+                }
+              }
+            }
+          }
+        ]
       },
       "description": "Erros por campo, exibidos junto ao campo na tela (Req 40.3)."
     },

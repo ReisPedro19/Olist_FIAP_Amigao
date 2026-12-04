@@ -1,0 +1,142 @@
+{
+  "card_id": "card-review-0001",
+  "versao_card": 3,
+  "tipo": "review_caso",
+  "versao_esquema": "1.1",
+  "agente": "reviews_alertas",
+  "seller_id": "seller_001",
+  "correlacao": "c-7f3a",
+  "versao_config": 12,
+  "data_referencia": "2018-08-20",
+  "confianca": "alta",
+  "n": 1,
+  "dados_insuficientes": false,
+  "usa_llm": true,
+  "perfil_usado": "simulado-padrao",
+  "fallback": false,
+  "texto_padrao": false,
+  "modo_simulado": true,
+  "estado": "aberto",
+  "acoes_permitidas": [
+    "aprovar",
+    "editar",
+    "rejeitar",
+    "escalar",
+    "registrar_pedido_opt_out",
+    "feedback_util",
+    "feedback_nao_util"
+  ],
+  "trilha": [
+    {
+      "etapa": "S1",
+      "subagente": "detector_atraso",
+      "tipo": "sql",
+      "status": "ok",
+      "duracao_ms": 140,
+      "motivo": null
+    },
+    {
+      "etapa": "S2",
+      "subagente": "mascarador_pii",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 15,
+      "motivo": null
+    },
+    {
+      "etapa": "S3",
+      "subagente": "classificador",
+      "tipo": "ia",
+      "status": "pulado",
+      "duracao_ms": 0,
+      "motivo": "modo proativo sem texto do cliente"
+    },
+    {
+      "etapa": "S4",
+      "subagente": "roteador_risco",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 4,
+      "motivo": null
+    },
+    {
+      "etapa": "S5",
+      "subagente": "decisor_escalonamento",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 3,
+      "motivo": null
+    },
+    {
+      "etapa": "S6",
+      "subagente": "redator_review",
+      "tipo": "ia",
+      "status": "ok",
+      "duracao_ms": 700,
+      "motivo": null
+    },
+    {
+      "etapa": "S7",
+      "subagente": "validador_review",
+      "tipo": "regra",
+      "status": "ok",
+      "duracao_ms": 11,
+      "motivo": null
+    }
+  ],
+  "sinais_contexto": [
+    {
+      "tipo": "risco_logistico_alto",
+      "origem": "amigao",
+      "resumo": "Amigão indicou risco logístico alto nesta rota."
+    }
+  ],
+  "decisoes": [
+    {
+      "regra": "severidade_atraso",
+      "valor": 5,
+      "limiar": 7,
+      "resultado": "media"
+    }
+  ],
+  "dado_sensivel": true,
+  "corpo": {
+    "caso_id": "caso-0001",
+    "modo": "proativo",
+    "tipo": "atraso",
+    "status": "aberto",
+    "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+    "order_id": "e481f51cbdc54678b7cc49136f2d6af7",
+    "mensagem_cliente": "",
+    "classificacao": {
+      "motivo": "atraso",
+      "sentimento": "neutro",
+      "severidade": "leve",
+      "confianca_clf": 1.0,
+      "origem": "regra"
+    },
+    "escalonamento": {
+      "escalado": false,
+      "motivo": null,
+      "juridico": false
+    },
+    "rascunho": {
+      "rascunho_id": "rasc-0001",
+      "versao": 1,
+      "resumo": "Pedido está 5 dias após a estimativa de entrega.",
+      "resposta": "Olá. Lamentamos o atraso e já estamos acompanhando seu pedido.",
+      "tom": "empatico",
+      "checks": [],
+      "status": "proposto"
+    },
+    "contato": {
+      "opt_in": true,
+      "bloqueio": null
+    },
+    "tempos": {
+      "aberto_em": "2018-08-20T09:00:00+00:00",
+      "aberto_ha_dias": 0,
+      "primeira_resposta_em": null
+    }
+  }
+}

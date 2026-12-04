@@ -98,11 +98,23 @@ test("Reativação: sugerida -> aprovada -> contato_confirmado, sem envio ao cli
   let c = await cardDe(api, "card-reativacao-0001");
   c = (await api.enviarAcao(pedido(c, "aprovar"))).card;
   assert.equal(c.estado, "aprovada");
-  assert.deepEqual(c.acoes_permitidas, ["confirmar_reativacao", "feedback_util", "feedback_nao_util"]);
+  assert.deepEqual(c.acoes_permitidas, ["confirmar_reativacao", "registrar_pedido_opt_out", "feedback_util", "feedback_nao_util"]);
   c = (await api.enviarAcao(pedido(c, "confirmar_reativacao"))).card;
   assert.equal(c.estado, "contato_confirmado");
 });
 
+test("opt-out (Req 21.9): só com contato liberado; no caso de review bloqueia o contato e tira `aprovar`", async () => {
+  const api = novaApi();
+  const caso = await cardDe(api, "card-review-0001");
+  assert.equal(caso.corpo.contato.bloqueio, null);
+  assert.ok(caso.acoes_permitidas.includes("registrar_pedido_opt_out"));
+  const r = await api.enviarAcao(pedido(caso, "registrar_pedido_opt_out"));
+  assert.equal(r.aceita, true);
+  assert.equal(r.card.corpo.contato.bloqueio, "opt_out");
+  assert.ok(!r.card.acoes_permitidas.includes("registrar_pedido_opt_out") && !r.card.acoes_permitidas.includes("aprovar"));
+  const bloqueado = DADOS.cards.filter((c) => c.tipo === "review_caso" && c.corpo.contato?.bloqueio);
+  assert.ok(bloqueado.every((c) => !c.acoes_permitidas.includes("registrar_pedido_opt_out")));
+});
 test("feedback não muda versão nem estado e entra no log", async () => {
   const api = novaApi();
   const c = await cardDe(api, "card-amigao-0001");

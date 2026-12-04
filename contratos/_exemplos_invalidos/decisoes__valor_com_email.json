@@ -1,0 +1,8 @@
+[
+  {
+    "regra": "risco_rota",
+    "valor": "contato maria@exemplo.com.br",
+    "limiar": 0.15,
+    "resultado": "alta"
+  }
+]

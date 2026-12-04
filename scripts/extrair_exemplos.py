@@ -649,12 +649,17 @@ def montar_review_proativo(
                 "contato": contato,
                 "tempos": {
                     "aberto_em": ref.isoformat() + HORA_ABERTURA,
+                    "aberto_ha_dias": 0,
                     "primeira_resposta_em": None,
                 },
             }
         )
-        if not com_opt_in:  # contato bloqueado: `aprovar` sai das ações (FE design, R-18)
-            modelo["acoes_permitidas"] = [a for a in modelo["acoes_permitidas"] if a != "aprovar"]
+        if not com_opt_in:  # bloqueado: sem `aprovar` e sem opt-out (R-18, Req 21.9)
+            modelo["acoes_permitidas"] = [
+                a
+                for a in modelo["acoes_permitidas"]
+                if a not in ("aprovar", "registrar_pedido_opt_out")
+            ]
         modelo.update(_cabecalho(persona, ref, numero, "review", "reviews_alertas"))
         modelo["sinais_contexto"] = []
         return modelo
@@ -708,7 +713,11 @@ def montar_review_escalado(
             },
             "escalonamento": {"escalado": True, "motivo": "tom_severo", "juridico": False},
             "contato": contato,
-            "tempos": {"aberto_em": ref.isoformat() + HORA_ABERTURA, "primeira_resposta_em": None},
+            "tempos": {
+                "aberto_em": ref.isoformat() + HORA_ABERTURA,
+                "aberto_ha_dias": 0,
+                "primeira_resposta_em": None,
+            },
         }
     )
     modelo.update(_cabecalho(persona, ref, numero, "review", "reviews_alertas"))

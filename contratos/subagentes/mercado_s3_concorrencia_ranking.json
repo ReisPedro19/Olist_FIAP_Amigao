@@ -25,10 +25,12 @@
     },
     "motivo_vazio": {
       "enum": [
+        "sem_data_referencia",
+        "sem_carga",
         "amostra_insuficiente",
         null
       ],
-      "description": "Motivo da lista vazia. Nulo quando há oportunidades."
+      "description": "Motivo da lista vazia (Req 42.5, 42.8). `sem_data_referencia`: Data_Referencia não configurada. `sem_carga`: Carga_CSV não concluída. `amostra_insuficiente`: nenhum par atinge a Amostra_Minima (Req 16.9). Nulo quando há oportunidades. É o mesmo conjunto de `mercado_s1_atualidade.motivo` e de `motivo_lista_vazia` da API_Painel."
     },
     "parametros_vies": {
       "type": "object",

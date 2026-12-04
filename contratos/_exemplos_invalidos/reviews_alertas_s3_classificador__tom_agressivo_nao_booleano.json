@@ -1,0 +1,10 @@
+{
+  "motivo": "atraso",
+  "sentimento": "negativo",
+  "severidade": "media",
+  "confianca_clf": 0.82,
+  "contraditorio": false,
+  "tom_agressivo": "sim",
+  "observacao_curta": "Cliente reclama de entrega fora do prazo.",
+  "origem": "ia"
+}

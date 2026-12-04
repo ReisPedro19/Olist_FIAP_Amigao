@@ -109,6 +109,20 @@
         }
       ],
       "sinais_contexto": [],
+      "decisoes": [
+        {
+          "regra": "risco_rota",
+          "valor": 0.16,
+          "limiar": 0.15,
+          "resultado": "alta"
+        },
+        {
+          "regra": "sinal_pesa",
+          "valor": 19.4,
+          "limiar": 20,
+          "resultado": "nao_pesa"
+        }
+      ],
       "corpo": {
         "estado": "analisado",
         "cadastro": {
@@ -258,6 +272,7 @@
         }
       ],
       "sinais_contexto": [],
+      "decisoes": [],
       "corpo": {
         "estado": "analisado",
         "cadastro": {
@@ -355,6 +370,7 @@
         "editar",
         "rejeitar",
         "escalar",
+        "registrar_pedido_opt_out",
         "feedback_util",
         "feedback_nao_util"
       ],
@@ -417,6 +433,15 @@
         }
       ],
       "sinais_contexto": [],
+      "decisoes": [
+        {
+          "regra": "severidade_atraso",
+          "valor": 5,
+          "limiar": 7,
+          "resultado": "media"
+        }
+      ],
+      "dado_sensivel": true,
       "corpo": {
         "caso_id": "caso-0001",
         "modo": "proativo",
@@ -452,6 +477,7 @@
         },
         "tempos": {
           "aberto_em": "2018-10-17T09:00:00+00:00",
+          "aberto_ha_dias": 0,
           "primeira_resposta_em": null
         }
       }
@@ -514,6 +540,15 @@
         }
       ],
       "sinais_contexto": [],
+      "decisoes": [
+        {
+          "regra": "escalonamento",
+          "valor": "termo_critico",
+          "limiar": null,
+          "resultado": "escalar"
+        }
+      ],
+      "dado_sensivel": true,
       "corpo": {
         "caso_id": "caso-0002",
         "modo": "reativo",
@@ -540,6 +575,7 @@
         },
         "tempos": {
           "aberto_em": "2018-10-17T09:00:00+00:00",
+          "aberto_ha_dias": 0,
           "primeira_resposta_em": null
         }
       }
@@ -629,6 +665,15 @@
         }
       ],
       "sinais_contexto": [],
+      "decisoes": [
+        {
+          "regra": "severidade_atraso",
+          "valor": 5,
+          "limiar": 7,
+          "resultado": "media"
+        }
+      ],
+      "dado_sensivel": true,
       "corpo": {
         "caso_id": "caso-0003",
         "modo": "proativo",
@@ -664,6 +709,7 @@
         },
         "tempos": {
           "aberto_em": "2018-10-17T09:00:00+00:00",
+          "aberto_ha_dias": 0,
           "primeira_resposta_em": null
         }
       }
@@ -1171,6 +1217,7 @@
         "aprovar",
         "editar",
         "rejeitar",
+        "registrar_pedido_opt_out",
         "feedback_util",
         "feedback_nao_util"
       ],

@@ -33,6 +33,7 @@
   },
   "tempos": {
     "aberto_em": "2018-08-20T09:00:00+00:00",
+    "aberto_ha_dias": 0,
     "primeira_resposta_em": null
   }
 }

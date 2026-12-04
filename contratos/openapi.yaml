@@ -2,14 +2,14 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: API_Painel do Olist Intelligent Marketplace
-  version: 1.0.0
+  version: 1.1.0
   summary: Contrato inicial da API_Painel, base /v1 (Req 46.1, 46.9, 46.10, 46.11).
   description: |
     Contrato da API_Painel, escrito à mão como fonte da verdade da tarefa 2.4. Ele reúne todas as rotas do design principal (seção API_Painel) e as adições do design de front-end (R-10, R-15, R-16, R-18, R-19).
 
     **Publicação (Req 46.10).** A aplicação publica este contrato em `GET /v1/openapi.json`. O FastAPI (ADR-001, Proposto) gera o OpenAPI 3.1 a partir dos modelos pydantic. O teste da tarefa 3.6 compara o documento publicado com este arquivo.
 
-    **Compatibilidade (Req 46.9).** Dentro de `/v1` só entram mudanças compatíveis: campo opcional novo, rota nova, valor novo de enumeração em resposta com aviso. Remover ou renomear campo, mudar tipo ou apertar validação exige `/v2`. `info.version` segue SemVer: a parte menor sobe com acréscimos e a maior só com `/v2`. O Esquema_Card em vigor é o 1.1.
+    **Compatibilidade (Req 46.9).** Dentro de `/v1` só entram mudanças compatíveis: campo opcional novo, rota nova, valor novo de enumeração em resposta com aviso. Remover ou renomear campo, mudar tipo ou apertar validação exige `/v2`. `info.version` segue SemVer: a parte menor sobe com acréscimos e a maior só com `/v2`. O Esquema_Card em vigor é o 1.1, e os campos `decisoes` e `dado_sensivel` entraram como aditivos, sem mudar a versão do esquema. A versão 1.1.0 deste contrato (tarefa 2.5) acrescenta `GET /v1/categorias`, `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao`, a paginação das listas, o erro 429 `LIMITE_EXCEDIDO` e a ação `registrar_pedido_opt_out`. Dois pontos da 1.1.0 não são só acréscimo e valem porque nenhum cliente consome o contrato ainda: `opt_out` saiu do enum de ações e `oportunidade_id` saiu do `payload` de `seguir`.
 
     **Mesmo contrato em Modo_Simulado (Req 46.11).** O Modo_Simulado troca só o adaptador do Gateway_LLM. Rotas, esquemas e erros são os mesmos, e o Card traz `modo_simulado = true`.
 
@@ -25,6 +25,7 @@ info:
     | 404 | `RECURSO_NAO_ENCONTRADO` (novo): Card, caso, mensagem, agente, perfil, versão ou item inexistente |
     | 409 | `CONFLITO_VERSAO` (R-15), `AGENTE_DESABILITADO` (Req 29.7) |
     | 422 | `ACAO_NAO_PERMITIDA` (R-18), `VALIDACAO_TEXTO` (R-13), `CONFIG_INVALIDA` (Req 28.6, 44.12), `LLM_NAO_PERMITIDO` (Req 29.5), `PERFIL_INDISPONIVEL` (Req 32.6, 34.6), `DADOS_INSUFICIENTES` (reservado) |
+    | 429 | `LIMITE_EXCEDIDO` (Req 47.6): o usuário passou do limite de requisições por minuto. A resposta traz o cabeçalho `Retry-After`, em segundos |
     | 500 | `ERRO_INTERNO` (R-21), `CARD_INVALIDO` (Req 46.6) |
 
     O status 422 fica reservado para erro semântico de domínio. Erro de forma da requisição é 400, e o FastAPI precisa de um manipulador de `RequestValidationError` que devolva `REQUISICAO_INVALIDA` no formato padronizado. `DADOS_INSUFICIENTES` não é erro de rota: amostra pequena devolve 200 com Card `dados_insuficientes = true` (Req 26.4).
@@ -34,6 +35,14 @@ info:
     **Data_Referencia.** Nenhum cálculo temporal da API usa a data atual.
 
     **SSE em OpenAPI 3.1.** O 3.1 não tem `itemSchema`. As rotas de stream declaram `text/event-stream` com `schema: {type: string}` e listam os eventos na extensão `x-eventos-sse` (nome do evento para o esquema do campo `data`, em `components/schemas`).
+
+    **Reconexão do SSE (Req 46.3, FE Req 25.7).** O servidor envia a linha de comentário `: keepalive` em intervalo fixo (padrão provisório de 15 segundos, a calibrar pelo dev-backend) para proxies e navegadores não fecharem a conexão ociosa, e abre o stream com `retry: 3000` (milissegundos, também provisório). Como o Painel usa `fetch` e não `EventSource`, a reconexão é do Painel: ao detectar queda, ele reabre o stream com o mesmo `retry` e refaz o `GET` da tela ativa para reconciliar. A reconciliação compara `versao_card`: vale o Card de maior versão, e `card.atualizado` de versão menor ou igual é descartado (R-15). O servidor não guarda eventos perdidos nem usa `Last-Event-ID`.
+
+    **Paginação (FE Req 11.7, 19.3).** `GET /v1/cards`, `GET /v1/reviews/casos`, `GET /v1/log` e `GET /v1/reativacao/fila` aceitam `limite` (padrão 20, máximo 100) e `cursor` (opaco, vindo de `proximo_cursor`) e devolvem `itens`, `total` e `proximo_cursor` (nulo na última página). A ordem de cada lista é fixa e documentada na própria rota, para o cursor ser estável. `cursor` que o servidor não reconhece dá 400 `REQUISICAO_INVALIDA`.
+
+    **Quem vê métricas e indicadores (Decisão B).** `GET /v1/metricas` e `GET /v1/indicadores` são só do papel administrador. O seller recebe 403 `ACESSO_NEGADO`, e sem identidade a resposta é 401 `NAO_AUTENTICADO`. Os números do próprio seller ficam em `GET /v1/inicio`. A razão é que os dois recursos agregam a plataforma inteira, incluem tokens e custo de LLM (Req 34.7, 34.10) e mostram o resultado do Grupo_Controle, que o seller não deve ver (Req 22.6, 22.10).
+
+    **Limite de taxa (Req 47.6).** Toda rota autenticada responde 429 `LIMITE_EXCEDIDO` quando o `usuario_id` passa de `rate_limit.requisicoes_por_minuto` da Configuracao_Global, em janela deslizante. O valor padrão do limite é `<definir>`.
   contact:
     name: Time Ágil, arquiteto-python
   x-esquema-card: "1.1"
@@ -65,7 +74,7 @@ tags:
   - name: Olist Plus · Reativação
     description: Fila, mensagens e resumo (Req 43, R-16).
   - name: Log, métricas e indicadores
-    description: Log/Auditoria, métricas por agente e indicadores de negócio (Req 22, 25, 34.7).
+    description: Log/Auditoria (os dois papéis), métricas por agente e indicadores de negócio (só administrador, Decisão B) (Req 22, 25, 34.7).
   - name: Análise humana
     description: Fila de Análise Humana, só Administrador (R-10, Req 20.7).
   - name: Console_Admin
@@ -103,6 +112,7 @@ paths:
                     assinante_olist_plus: true
         "400": {$ref: "#/components/responses/Erro400"}
         "401": {$ref: "#/components/responses/Erro401"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/sessao:
@@ -124,6 +134,7 @@ paths:
                 seller_id: seller_001
                 modo_autenticacao: simulado
         "401": {$ref: "#/components/responses/Erro401"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/contexto:
@@ -156,6 +167,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/inicio:
@@ -188,6 +200,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/cards:
@@ -195,11 +208,13 @@ paths:
       operationId: listar_cards
       tags: [Cards]
       summary: Lista Cards
-      description: Lista os Cards do seller, com filtro opcional por agente (Req 46.1). Cada item segue o Esquema_Card 1.1. O servidor descarta Card inválido e responde `CARD_INVALIDO` (Req 46.6).
+      description: Lista os Cards do seller, com filtro opcional por agente (Req 46.1). Cada item segue o Esquema_Card 1.1. O servidor descarta Card inválido e responde `CARD_INVALIDO` (Req 46.6). Paginada. Ordem fixa, do Card criado há menos tempo para o mais antigo e, em empate, por `card_id` crescente.
       x-papeis: [seller, administrador]
       parameters:
         - {$ref: "#/components/parameters/AgenteFiltro"}
         - {$ref: "#/components/parameters/SellerIdObrigatorio"}
+        - {$ref: "#/components/parameters/Limite"}
+        - {$ref: "#/components/parameters/Cursor"}
       responses:
         "200":
           description: Cards do seller.
@@ -210,6 +225,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/cards/{card_id}:
@@ -230,6 +246,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/acoes:
@@ -245,9 +262,16 @@ paths:
         | Mesmo `id_acao` reenviado | 200 com o mesmo resultado, sem nova entrada no log (idempotência) |
         | `versao_card` diferente da atual | 409 `CONFLITO_VERSAO`, com o Card atual em `detalhes[].card_atual` |
         | Ação fora de `acoes_permitidas` | 422 `ACAO_NAO_PERMITIDA` |
+        | Mesmo `id_acao` com `tipo`, `card_id` ou `payload` diferentes do primeiro uso | 422 `ACAO_NAO_PERMITIDA` com `detalhes[].motivo = id_acao_reutilizado` |
         | Texto editado reprovado por S6 (Reativação) ou S7 (Reviews) | 422 `VALIDACAO_TEXTO` com os checks. O Card mantém a versão anterior (R-13) |
         | Sem ator humano, ou `ator` diferente da identidade autenticada | 403 `ACESSO_NEGADO` |
         | Papel administrador | 403 `ACESSO_NEGADO` (ADR-004, Proposto) |
+
+        A chave de idempotência é o par `(usuario_id, id_acao)`, e só as respostas 200 ficam guardadas: um 409, 422 ou 5xx não consome o `id_acao`, e o Painel pode reenviar a ação com o mesmo identificador depois de corrigir a causa. Mesmo `id_acao` e mesmo conteúdo devolve o resultado guardado. Mesmo `id_acao` com conteúdo diferente é erro de uso do Painel e nunca repete a ação (Property F3, Req 2.9).
+
+        A ação `registrar_pedido_opt_out` registra o pedido do cliente de deixar de receber contato, recebido fora da Plataforma (Req 21.4, 21.8, 21.9). O servidor grava o opt-out com origem `cliente` e o seller como responsável, atualiza o bloqueio de contato e grava a ação no Log_Estruturado. Só aparece quando está em `acoes_permitidas` do Card. O tipo `opt_out` não existe como ação do Painel: o opt-out preventivo do Req 23.1 é registro interno do back-end.
+
+        As ações `seguir`, `ignorar` e `registrar_interesse` não levam `oportunidade_id` no `payload`: o servidor lê a oportunidade do Card pelo `card_id`.
 
         `ator` não está em `required` de propósito: a ausência deve gerar 403 `ACESSO_NEGADO` (Req 23.5), e não o 400 de validação de forma. O papel e o `usuario_id` válidos vêm de `X-Demo-Usuario`, e o servidor compara com `ator`.
 
@@ -270,6 +294,24 @@ paths:
                     texto_editado: Olá. Lamentamos o atraso e já estamos acompanhando seu pedido.
                     preco: null
                   ator: {usuario_id: "seller:seller_001", papel: seller}
+              registrar_pedido_opt_out:
+                summary: Registrar o pedido de opt-out do cliente
+                value:
+                  id_acao: 5c9d8e7f-6a5b-4c3d-9e2f-1a0b9c8d7e6f
+                  tipo: registrar_pedido_opt_out
+                  card_id: card-review-0001
+                  versao_card: 3
+                  payload: {texto_editado: null, preco: null}
+                  ator: {usuario_id: "seller:seller_001", papel: seller}
+              seguir_oportunidade:
+                summary: Seguir uma oportunidade do Mercado
+                value:
+                  id_acao: 2e4f6a8b-0c1d-4e3f-8a7b-6c5d4e3f2a1b
+                  tipo: seguir
+                  card_id: card-mercado-0001
+                  versao_card: 3
+                  payload: {texto_editado: null, preco: null}
+                  ator: {usuario_id: "seller:seller_001", papel: seller}
               ajustar_preco:
                 summary: Ajustar o preço
                 value:
@@ -291,6 +333,7 @@ paths:
         "404": {$ref: "#/components/responses/Erro404"}
         "409": {$ref: "#/components/responses/Erro409"}
         "422": {$ref: "#/components/responses/Erro422Acao"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/agentes/{agente}/chat:
@@ -301,7 +344,7 @@ paths:
       description: |
         Envia a mensagem do seller ao agente da tela e devolve a resposta em `text/event-stream` (Req 39.1 a 39.3, 46.2). A mensagem passa pelo Mascarador_PII antes do Gateway_LLM (Req 39.6). O chat só lê resultados já calculados, com a exceção do Mercado (`consulta_chat_assinante`).
 
-        O Gateway_LLM valida cada frase antes de enviá-la em `chat.delta` (R-14). Se uma frase é reprovada, o stream para e `chat.fim` traz `substituido = true` com o Texto_Padrao em `texto_final`. O Painel troca a bolha por `texto_final`. Falha depois de iniciado o stream chega como evento `erro`. Falha antes do stream usa a resposta JSON de erro.
+        O Gateway_LLM valida cada frase antes de enviá-la em `chat.delta` (R-14). Se uma frase é reprovada, o stream para e `chat.fim` traz `substituido = true` com o Texto_Padrao em `texto_final`. O Painel troca a bolha por `texto_final`. Falha depois de iniciado o stream chega como evento `erro`. Falha antes do stream usa a resposta JSON de erro. Este stream também traz `: keepalive` em intervalo fixo. Queda no meio da resposta não é retomada: o Painel mostra o erro e o seller reenvia a mensagem.
       x-papeis: [seller]
       parameters:
         - {$ref: "#/components/parameters/Agente"}
@@ -335,6 +378,7 @@ paths:
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
         "409": {$ref: "#/components/responses/Erro409"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/stream/eventos:
@@ -344,6 +388,8 @@ paths:
       summary: Eventos do Painel em SSE
       description: |
         Stream `text/event-stream` com os eventos de domínio (Req 46.3): `caso.novo`, `card.atualizado`, `fallback.ocorrido`, `config.versao_mudou`, `analise_humana.nova` e `erro`. O seller recebe só eventos do próprio `seller_id`. Os eventos `config.versao_mudou` e `analise_humana.nova` só chegam ao Administrador. O Painel descarta `card.atualizado` com `versao_card` menor ou igual à que já tem (R-15).
+
+        O stream abre com `retry: 3000` e traz a linha de comentário `: keepalive` em intervalo fixo, que o Painel ignora. Depois de uma queda, o Painel reabre o stream e refaz o `GET` da tela ativa (por exemplo `GET /v1/cards` ou `GET /v1/reviews/casos`), e a reconciliação vale o Card de maior `versao_card`. O servidor não reenvia eventos perdidos (ver a seção "Reconexão do SSE" da descrição do contrato). Administrador sem `seller_id` recebe só eventos globais (`config.versao_mudou` e `analise_humana.nova`).
       x-papeis: [seller, administrador]
       parameters:
         - {$ref: "#/components/parameters/SellerIdOpcional"}
@@ -356,6 +402,10 @@ paths:
                 type: string
                 description: Fluxo `text/event-stream`. Cada evento tem as linhas `event:` e `data:` (JSON).
               example: |
+                retry: 3000
+
+                : keepalive
+
                 event: config.versao_mudou
                 data: {"agente_id":"amigao","versao":13,"ts":"2018-08-20T12:00:00+00:00","responsavel":"admin-demo"}
           x-eventos-sse:
@@ -368,6 +418,7 @@ paths:
         "400": {$ref: "#/components/responses/Erro400"}
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/agentes/amigao/analises:
@@ -405,6 +456,28 @@ paths:
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
         "409": {$ref: "#/components/responses/Erro409"}
+        "429": {$ref: "#/components/responses/Erro429"}
+        "500": {$ref: "#/components/responses/Erro500"}
+
+  /v1/categorias:
+    get:
+      operationId: listar_categorias
+      tags: [Amigão]
+      summary: Categorias para o formulário de cadastro
+      description: Devolve as Categorias_Canonicas que o formulário do Amigão aceita, cada uma com o `valor` que a API entende e o `rotulo` em pt-BR que o Painel exibe (FE Req 10.5, Req 40.1, 27.10). O Painel nunca monta rótulo por regra de texto. A lista vem inteira, sem paginação, em ordem alfabética do `rotulo`. `FormularioCadastro.categoria` recebe o `valor`.
+      x-papeis: [seller, administrador]
+      responses:
+        "200":
+          description: Categorias aceitas.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Categorias"}
+              example:
+                itens:
+                  - {valor: cama_mesa_banho, rotulo: "Cama, mesa e banho"}
+                  - {valor: informatica_acessorios, rotulo: "Informática e acessórios"}
+        "401": {$ref: "#/components/responses/Erro401"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/reviews/casos:
@@ -412,7 +485,7 @@ paths:
       operationId: listar_casos_reviews
       tags: [Reviews + Alertas]
       summary: Caixa de entrada de casos
-      description: Lista os casos de atraso, iminência e avaliações de 1 e 2 estrelas, com filtros por tipo, severidade e status (Req 41.1 a 41.3, 41.10). Cada item é um Card `review_caso`. A mensagem do cliente vem só mascarada (Req 41.9).
+      description: Lista os casos de atraso, iminência e avaliações de 1 e 2 estrelas, com filtros por tipo, severidade e status (Req 41.1 a 41.3, 41.10). Cada item é um Card `review_caso`. A mensagem do cliente vem só mascarada (Req 41.9). Paginada. Ordem fixa (Req 41.14, 48.4), com o caso escalado primeiro, depois a severidade (`alta`, `media`, `baixa`) e, em empate, o caso aberto há mais tempo primeiro.
       x-papeis: [seller, administrador]
       parameters:
         - name: tipo
@@ -429,6 +502,8 @@ paths:
           required: false
           schema: {enum: [aberto, em_tratamento, escalado, resolvido]}
         - {$ref: "#/components/parameters/SellerIdOpcional"}
+        - {$ref: "#/components/parameters/Limite"}
+        - {$ref: "#/components/parameters/Cursor"}
       responses:
         "200":
           description: Casos da caixa de entrada.
@@ -438,6 +513,7 @@ paths:
         "400": {$ref: "#/components/responses/Erro400"}
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/reviews/casos/{id}:
@@ -458,6 +534,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/reviews/casos/{id}/rascunhos:
@@ -480,6 +557,7 @@ paths:
         "404": {$ref: "#/components/responses/Erro404"}
         "409": {$ref: "#/components/responses/Erro409"}
         "422": {$ref: "#/components/responses/Erro422Acao"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/mercado/oportunidades:
@@ -508,6 +586,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "409": {$ref: "#/components/responses/Erro409"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/mercado/relatorio-semanal:
@@ -529,6 +608,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/reativacao/fila:
@@ -536,7 +616,7 @@ paths:
       operationId: listar_fila_reativacao
       tags: [Olist Plus · Reativação]
       summary: Elegíveis e excluídos
-      description: Lista os clientes elegíveis (padrão) ou excluídos, só por `cliente_pseudo` (Req 43.1, 43.2, 43.9). Clientes do Grupo_Controle nunca aparecem (R-16).
+      description: Lista os clientes elegíveis (padrão) ou excluídos, só por `cliente_pseudo` (Req 43.1, 43.2, 43.9). Clientes do Grupo_Controle nunca aparecem (R-16). Paginada. Ordem fixa dos elegíveis (Req 43.11, 48.5), por `abertura_janela` da mais próxima à mais distante e, em empate, por `score_propensao` decrescente. Os excluídos seguem por `cliente_pseudo` crescente.
       x-papeis: [seller, administrador]
       parameters:
         - name: status
@@ -545,6 +625,8 @@ paths:
           description: Lista pedida. O padrão é `elegivel`.
           schema: {enum: [elegivel, excluido], default: elegivel}
         - {$ref: "#/components/parameters/SellerIdOpcional"}
+        - {$ref: "#/components/parameters/Limite"}
+        - {$ref: "#/components/parameters/Cursor"}
       responses:
         "200":
           description: Fila de reativação.
@@ -555,6 +637,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "409": {$ref: "#/components/responses/Erro409"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/reativacao/resumo:
@@ -576,6 +659,7 @@ paths:
         "400": {$ref: "#/components/responses/Erro400"}
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/reativacao/mensagens/{cliente_pseudo}:
@@ -601,6 +685,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/log:
@@ -608,7 +693,7 @@ paths:
       operationId: consultar_log
       tags: [Log, métricas e indicadores]
       summary: Log/Auditoria
-      description: Consulta o Log_Estruturado com PII mascarada, com filtros por agente, período e tipo de evento (Req 22.8, 22.14, 22.15). O filtro `correlacao` reconstitui uma decisão (Req 22.8).
+      description: Consulta o Log_Estruturado com PII mascarada, com filtros por agente, período e tipo de evento (Req 22.8, 22.14, 22.15). O filtro `correlacao` reconstitui uma decisão (Req 22.8). Paginado. Ordem fixa, da entrada mais recente para a mais antiga (`ts` decrescente) e, em empate, por `id` decrescente.
       x-papeis: [seller, administrador]
       parameters:
         - {$ref: "#/components/parameters/AgenteFiltro"}
@@ -622,6 +707,8 @@ paths:
           required: false
           schema: {$ref: "esquema_card/comum.json#/$defs/identificador"}
         - {$ref: "#/components/parameters/SellerIdOpcional"}
+        - {$ref: "#/components/parameters/Limite"}
+        - {$ref: "#/components/parameters/Cursor"}
       responses:
         "200":
           description: Entradas do log.
@@ -633,11 +720,14 @@ paths:
                   itens:
                     type: array
                     items: {$ref: "#/components/schemas/EntradaLog"}
-                required: [itens]
+                  total: {$ref: "esquema_card/comum.json#/$defs/contagem"}
+                  proximo_cursor: {$ref: "#/components/schemas/ProximoCursor"}
+                required: [itens, total, proximo_cursor]
                 additionalProperties: false
         "400": {$ref: "#/components/responses/Erro400"}
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/metricas:
@@ -645,8 +735,8 @@ paths:
       operationId: consultar_metricas
       tags: [Log, métricas e indicadores]
       summary: Métricas por agente
-      description: Devolve confiança, precisão, adoção, escalonamento, Reativação e métricas de LLM por agente (Req 22.3, 34.7, 34.8). Taxa com denominador zero vem com `valor = null` e `motivo = sem_base`.
-      x-papeis: [seller, administrador]
+      description: Devolve confiança, precisão, adoção, escalonamento, Reativação e métricas de LLM por agente (Req 22.3, 34.7, 34.8). Taxa com denominador zero vem com `valor = null` e `motivo = sem_base`. Só Administrador (Decisão B). Seller recebe 403 `ACESSO_NEGADO` e, sem identidade, 401 `NAO_AUTENTICADO`. Os dados são agregados da plataforma inteira e incluem tokens e custo de LLM (Req 34.7, 34.10) e o Grupo_Controle (Req 22.6, 22.10).
+      x-papeis: [administrador]
       parameters:
         - {$ref: "#/components/parameters/AgenteFiltro"}
         - {$ref: "#/components/parameters/Periodo"}
@@ -659,6 +749,7 @@ paths:
         "400": {$ref: "#/components/responses/Erro400"}
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/indicadores:
@@ -666,8 +757,8 @@ paths:
       operationId: consultar_indicadores
       tags: [Log, métricas e indicadores]
       summary: Indicadores de negócio
-      description: Devolve os KPIs de negócio e por agente, com linha de base e meta (Req 25). Indicador sem base vem com `valor = null` e `motivo = sem_base`.
-      x-papeis: [seller, administrador]
+      description: Devolve os KPIs de negócio e por agente, com linha de base e meta (Req 25). Indicador sem base vem com `valor = null` e `motivo = sem_base`. Só Administrador (Decisão B). Seller recebe 403 `ACESSO_NEGADO` e, sem identidade, 401 `NAO_AUTENTICADO`. Os números do próprio seller ficam em `GET /v1/inicio`.
+      x-papeis: [administrador]
       parameters:
         - {$ref: "#/components/parameters/Periodo"}
       responses:
@@ -679,6 +770,7 @@ paths:
         "400": {$ref: "#/components/responses/Erro400"}
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/analise-humana:
@@ -709,6 +801,7 @@ paths:
         "400": {$ref: "#/components/responses/Erro400"}
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/analise-humana/{id}/decisao:
@@ -745,6 +838,7 @@ paths:
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
         "422": {$ref: "#/components/responses/Erro422Acao"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/admin/pdca:
@@ -769,6 +863,7 @@ paths:
                 additionalProperties: false
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
     post:
       operationId: registrar_pdca
@@ -792,6 +887,7 @@ paths:
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
         "422": {$ref: "#/components/responses/Erro422Config"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/admin/orcamento-llm:
@@ -810,6 +906,7 @@ paths:
               example: {unidade: tokens, limite: 200000, periodo: mensal, consumo: 165000, consumo_pct: 82.5, alerta_pct: 80, alerta: true}
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/admin/agentes/{id}/config:
@@ -830,6 +927,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
     put:
       operationId: atualizar_config_agente
@@ -858,6 +956,7 @@ paths:
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
         "422": {$ref: "#/components/responses/Erro422Config"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/admin/agentes/{id}/config/efetiva:
@@ -884,6 +983,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/admin/agentes/{id}/versoes:
@@ -912,6 +1012,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/admin/agentes/{id}/rollback:
@@ -945,6 +1046,7 @@ paths:
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
         "422": {$ref: "#/components/responses/Erro422Config"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/admin/perfis-llm:
@@ -969,12 +1071,13 @@ paths:
                 additionalProperties: false
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
     post:
       operationId: criar_perfil_llm
       tags: [Console_Admin]
       summary: Cadastra um Perfil_LLM
-      description: Cadastra um perfil. Valor que casa com padrão de chave de API é rejeitado com 422 `CONFIG_INVALIDA` e motivo `segredo_em_configuracao` (Req 32.3). Provedor fora da lista dá `provedor_nao_suportado` (Req 31.7).
+      description: Cadastra um perfil. Perfil não local exige `regiao_processamento` (Req 47.8). Valor que casa com padrão de chave de API é rejeitado com 422 `CONFIG_INVALIDA` e motivo `segredo_em_configuracao` (Req 32.3). Provedor fora da lista dá `provedor_nao_suportado` (Req 31.7).
       x-papeis: [administrador]
       requestBody:
         required: true
@@ -991,6 +1094,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "422": {$ref: "#/components/responses/Erro422Config"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/admin/perfis-llm/{id}:
@@ -998,7 +1102,7 @@ paths:
       operationId: atualizar_perfil_llm
       tags: [Console_Admin]
       summary: Edita ou ativa um Perfil_LLM
-      description: Edita o perfil. Ativar (`ativo = true`) um perfil com teste de conexão falho devolve 422 `CONFIG_INVALIDA` (Req 34.6). Ativar um perfil com segredo ausente devolve 422 `PERFIL_INDISPONIVEL` com o nome do segredo (Req 32.6).
+      description: Edita o perfil. Ativar (`ativo = true`) um perfil com teste de conexão falho devolve 422 `CONFIG_INVALIDA` (Req 34.6). Ativar um perfil com segredo ausente devolve 422 `PERFIL_INDISPONIVEL` com o nome do segredo (Req 32.6). Em ambiente `piloto`, ativar um perfil não local sem o RIPD aprovado devolve 422 `CONFIG_INVALIDA` com `detalhes[].motivo = ripd_ausente` (Req 47.10). Perfil não local exige `regiao_processamento` (Req 47.8), e a resposta traz `transferencia_internacional`.
       x-papeis: [administrador]
       parameters:
         - {$ref: "#/components/parameters/PerfilId"}
@@ -1018,6 +1122,7 @@ paths:
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
         "422": {$ref: "#/components/responses/Erro422Perfil"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/admin/perfis-llm/{id}/testar:
@@ -1039,6 +1144,7 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "404": {$ref: "#/components/responses/Erro404"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/admin/modo-simulado:
@@ -1074,6 +1180,41 @@ paths:
         "401": {$ref: "#/components/responses/Erro401"}
         "403": {$ref: "#/components/responses/Erro403"}
         "422": {$ref: "#/components/responses/Erro422Config"}
+        "429": {$ref: "#/components/responses/Erro429"}
+        "500": {$ref: "#/components/responses/Erro500"}
+
+  /v1/admin/titulares/{cliente_pseudo}/eliminacao:
+    post:
+      operationId: eliminar_titular
+      tags: [Console_Admin]
+      summary: Elimina os dados de um Titular
+      description: |
+        Registra o pedido de eliminação de um Titular e anonimiza os registros do `cliente_pseudo` (Req 47.4, 47.11). A rotina troca o `cliente_pseudo` por um valor aleatório descartável e apaga campos de texto em `caso_review`, `grupo_reativacao`, `opt_out`, `feedback` e no Log_Estruturado. O opt-out é preservado como bloqueio sem identificação, para o cliente não voltar à fila. Só Administrador. Seller recebe 403 `ACESSO_NEGADO`.
+
+        O Log_Estruturado é append-only e só muda por esta anonimização e pela rotina de retenção (Req 47.5). A operação grava no log quem pediu, quando (pela Data_Referencia) e quantos registros mudaram, sem o pseudônimo em claro. A resposta traz as contagens e também não repete o pseudônimo.
+
+        Repetir o pedido é seguro: depois da primeira vez não há registro com aquele pseudônimo, e a resposta é 200 com contagens zeradas. O contrato não devolve 404 para pseudônimo sem registros, para não separar "nunca existiu" de "já eliminado".
+      x-papeis: [administrador]
+      parameters:
+        - name: cliente_pseudo
+          in: path
+          required: true
+          description: Pseudônimo do Titular (`cp1_` e 32 hexadecimais). Pseudônimo fora do formato dá 400 `REQUISICAO_INVALIDA`.
+          schema: {$ref: "esquema_card/comum.json#/$defs/cliente_pseudo"}
+      responses:
+        "200":
+          description: Registros anonimizados, por tabela.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/EliminacaoTitular"}
+              example:
+                data_referencia: "2018-08-20"
+                anonimizados: {caso_review: 2, grupo_reativacao: 1, opt_out: 1, feedback: 3, log_estruturado: 14}
+                total: 21
+        "400": {$ref: "#/components/responses/Erro400"}
+        "401": {$ref: "#/components/responses/Erro401"}
+        "403": {$ref: "#/components/responses/Erro403"}
+        "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
   /v1/openapi.json:
@@ -1133,6 +1274,18 @@ components:
       required: false
       description: Período da consulta, no formato `AAAA-MM`, relativo à Data_Referencia. O formato é premissa, porque o design não o fixa.
       schema: {type: string, pattern: "^\\d{4}-(0[1-9]|1[0-2])$"}
+    Limite:
+      name: limite
+      in: query
+      required: false
+      description: Itens por página. Padrão 20, máximo 100. Valor fora de 1 a 100 dá 400 `REQUISICAO_INVALIDA`.
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Cursor opaco da próxima página, igual ao `proximo_cursor` da resposta anterior. O Painel não interpreta o valor. Sem `cursor` a resposta é a primeira página.
+      schema: {type: string, minLength: 1, maxLength: 512}
     CardId:
       name: card_id
       in: path
@@ -1148,7 +1301,7 @@ components:
       name: id
       in: path
       required: true
-      description: Identificador da configuração, de um agente ou de um Subagente_IA (Req 28.1).
+      description: Identificador da configuração, de um agente ou de um Subagente_IA (Req 28.1). `global` identifica a Configuracao_Global, que também aceita `ia_habilitada`, `retencao_dias` e `rate_limit` (Req 47.3, 47.6, 47.7).
       schema: {type: string, minLength: 1}
     PerfilId:
       name: id
@@ -1231,7 +1384,7 @@ components:
             correlacao: c-9d27
             detalhes: []
     Erro422Acao:
-      description: Erro semântico de ação. `ACAO_NAO_PERMITIDA` (ação fora de `acoes_permitidas`, ou decisão já registrada) ou `VALIDACAO_TEXTO` (texto editado reprovado, com um detalhe por check).
+      description: Erro semântico de ação. `ACAO_NAO_PERMITIDA` (ação fora de `acoes_permitidas`, decisão já registrada, ou `id_acao` reutilizado com conteúdo diferente, com `detalhes[].motivo = id_acao_reutilizado`) ou `VALIDACAO_TEXTO` (texto editado reprovado, com um detalhe por check).
       content:
         application/json:
           schema:
@@ -1261,7 +1414,7 @@ components:
             detalhes:
               - {campo: temperatura, motivo: fora_do_intervalo}
     Erro422Perfil:
-      description: Perfil não ativável. `CONFIG_INVALIDA` (teste de conexão falho, segredo no valor, provedor fora da lista), `LLM_NAO_PERMITIDO` ou `PERFIL_INDISPONIVEL` (segredo ausente, com o nome do segredo em `detalhes`).
+      description: Perfil não ativável. `CONFIG_INVALIDA` (teste de conexão falho, segredo no valor, provedor fora da lista, ou `ripd_ausente` em ambiente `piloto`), `LLM_NAO_PERMITIDO` ou `PERFIL_INDISPONIVEL` (segredo ausente, com o nome do segredo em `detalhes`).
       content:
         application/json:
           schema:
@@ -1275,6 +1428,24 @@ components:
             correlacao: c-9d28
             detalhes:
               - {campo: segredo_ref, motivo: segredo_ausente}
+    Erro429:
+      description: Limite de requisições por usuário excedido (Req 47.6). O cabeçalho `Retry-After` diz em quantos segundos tentar de novo. O Painel mostra a mensagem com a opção "tentar novamente" depois de uma pausa.
+      headers:
+        Retry-After:
+          description: Segundos até a próxima requisição poder ser aceita.
+          schema: {type: integer, minimum: 1}
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: "erro.json"}
+              - properties:
+                  codigo: {const: LIMITE_EXCEDIDO}
+          example:
+            codigo: LIMITE_EXCEDIDO
+            mensagem: Muitas requisições em pouco tempo. Aguarde um instante e tente novamente.
+            correlacao: c-9d2b
+            detalhes: []
     Erro500:
       description: Falha interna. `ERRO_INTERNO` (falha de etapa SQL ou REGRA, sem estimativa, R-21) ou `CARD_INVALIDO` (Card fora do Esquema_Card, descartado, Req 46.6). Sem rastro de pilha na resposta.
       content:
@@ -1410,6 +1581,12 @@ components:
       required: [agente, habilitado, previa]
       additionalProperties: false
 
+    ProximoCursor:
+      description: Cursor opaco da próxima página. Nulo na última página.
+      oneOf:
+        - {type: string, minLength: 1, maxLength: 512}
+        - {type: "null"}
+
     ListaCards:
       type: object
       properties:
@@ -1417,7 +1594,43 @@ components:
           type: array
           items: {$ref: "esquema_card/card.json"}
         total: {$ref: "esquema_card/comum.json#/$defs/contagem"}
-      required: [itens, total]
+        proximo_cursor: {$ref: "#/components/schemas/ProximoCursor"}
+      required: [itens, total, proximo_cursor]
+      additionalProperties: false
+
+    Categorias:
+      type: object
+      properties:
+        itens:
+          type: array
+          items:
+            type: object
+            properties:
+              valor: {type: string, pattern: "^[a-z0-9_]+$", description: "Categoria_Canonica, o valor que o formulário envia em `categoria`."}
+              rotulo: {type: string, minLength: 1, description: Rótulo em pt-BR para exibição.}
+            required: [valor, rotulo]
+            additionalProperties: false
+      required: [itens]
+      additionalProperties: false
+
+    EliminacaoTitular:
+      type: object
+      description: Resultado da eliminação de um Titular. Não repete o `cliente_pseudo`.
+      properties:
+        data_referencia: {$ref: "esquema_card/comum.json#/$defs/data_referencia"}
+        anonimizados:
+          type: object
+          description: Registros anonimizados por tabela.
+          properties:
+            caso_review: {$ref: "esquema_card/comum.json#/$defs/contagem"}
+            grupo_reativacao: {$ref: "esquema_card/comum.json#/$defs/contagem"}
+            opt_out: {$ref: "esquema_card/comum.json#/$defs/contagem"}
+            feedback: {$ref: "esquema_card/comum.json#/$defs/contagem"}
+            log_estruturado: {$ref: "esquema_card/comum.json#/$defs/contagem"}
+          required: [caso_review, grupo_reativacao, opt_out, feedback, log_estruturado]
+          additionalProperties: false
+        total: {$ref: "esquema_card/comum.json#/$defs/contagem"}
+      required: [data_referencia, anonimizados, total]
       additionalProperties: false
 
     Ator:
@@ -1453,10 +1666,7 @@ components:
                 - {$ref: "esquema_card/comum.json#/$defs/decimal_brl"}
                 - {type: "null"}
               description: Preço em `ajustar_preco`, texto decimal com duas casas.
-            oportunidade_id:
-              type: string
-              minLength: 1
-              description: Oportunidade em `seguir`, `ignorar` e `registrar_interesse`. O design cita o campo, e o Card já o traz em `corpo`.
+          description: Não traz `oportunidade_id`. Em `seguir`, `ignorar` e `registrar_interesse` o servidor lê a oportunidade do Card pelo `card_id`.
           additionalProperties: false
         ator: {$ref: "#/components/schemas/Ator"}
       required: [id_acao, tipo, card_id, versao_card]
@@ -1611,7 +1821,7 @@ components:
       properties:
         id_formulario: {type: string, format: uuid}
         seller_id: {$ref: "esquema_card/comum.json#/$defs/identificador"}
-        categoria: {type: string, minLength: 1, description: Categoria_Canonica escolhida na lista.}
+        categoria: {type: string, minLength: 1, description: "Categoria_Canonica escolhida na lista de `GET /v1/categorias` (campo `valor`)."}
         preco: {type: number, description: Preço pretendido em BRL.}
         peso_g: {type: number}
         altura_cm: {type: number}
@@ -1631,9 +1841,9 @@ components:
         data_referencia: {$ref: "esquema_card/comum.json#/$defs/data_referencia"}
         assinante: {type: boolean, description: Falso quando o seller não assina o Olist Plus. O pipeline não roda (R-12).}
         motivo_lista_vazia:
-          description: "`amostra_insuficiente` quando nenhuma oportunidade atinge o piso (Req 42.5)."
+          description: "Motivo de a lista estar vazia (Req 42.5, 42.8). `sem_data_referencia`: a Data_Referencia não está configurada. `sem_carga`: a Carga_CSV não foi concluída. `amostra_insuficiente`: nenhum par atinge a Amostra_Minima (Req 16.9). Nulo quando há itens ou quando o seller não assina (`assinante = false`)."
           oneOf:
-            - {const: amostra_insuficiente}
+            - {enum: [sem_data_referencia, sem_carga, amostra_insuficiente]}
             - {type: "null"}
         atingiram_piso:
           description: Quantidade que atingiu o piso combinado, para o texto "k oportunidades atingiram o piso" (Req 42.4). Nulo sem ranking.
@@ -1676,14 +1886,29 @@ components:
         itens:
           type: array
           items: {$ref: "#/components/schemas/ItemFilaReativacao"}
-      required: [seller_id, data_referencia, status, itens]
+        total: {$ref: "esquema_card/comum.json#/$defs/contagem"}
+        proximo_cursor: {$ref: "#/components/schemas/ProximoCursor"}
+      required: [seller_id, data_referencia, status, itens, total, proximo_cursor]
       additionalProperties: false
 
     ItemFilaReativacao:
       type: object
-      description: Cliente da fila, só por `cliente_pseudo`. Elegíveis trazem segmento e janela. Excluídos trazem motivo e origem.
+      description: Cliente da fila, só por `cliente_pseudo`. Elegíveis trazem segmento, janela, `abertura_janela` e, quando a mensagem já foi preparada, `card_id` e `estado`. Excluídos trazem `motivo_exclusao` e origem. O Painel só formata as datas e nunca calcula data a partir de dias (Req 46.14).
       properties:
         cliente_pseudo: {$ref: "esquema_card/comum.json#/$defs/cliente_pseudo"}
+        card_id:
+          oneOf:
+            - {$ref: "esquema_card/comum.json#/$defs/identificador"}
+            - {type: "null"}
+          description: Card `reativacao_mensagem` do cliente. Nulo enquanto não há mensagem preparada (Req 43.3, 43.9).
+        estado:
+          enum: [sugerida, aprovada, rejeitada, contato_confirmado, indisponivel, null]
+          description: Estado do Card em `card_id`. Nulo quando `card_id` é nulo.
+        abertura_janela:
+          oneOf:
+            - {$ref: "esquema_card/comum.json#/$defs/data_referencia"}
+            - {type: "null"}
+          description: Data de abertura da janela de contato, vinda de `proximo_disparo` do S3 Agendador (Req 43.9, 43.11). Nula em cliente excluído.
         cluster_rfm: {type: string, minLength: 1}
         categoria_principal: {type: string, minLength: 1}
         score_propensao: {$ref: "esquema_card/comum.json#/$defs/proporcao"}
@@ -1695,13 +1920,15 @@ components:
             fim_dias: {type: integer, minimum: 0}
           required: [inicio_dias, fim_dias]
           additionalProperties: false
-        motivo_exclusao: {type: string, minLength: 1}
+        motivo_exclusao:
+          enum: [ja_comprou_mais_de_uma_vez, sem_opt_in, opt_in_expirado, reclamacao_em_aberto, categoria_sem_janela, atendimento_recentemente_aberto, null]
+          description: Motivo de exclusão, o mesmo enum de `motivo_exclusao` do S1 Elegibilidade (Req 18.9). Nulo em cliente elegível.
         origem_exclusao:
           oneOf:
             - {$ref: "esquema_card/comum.json#/$defs/agente"}
             - {type: "null"}
           description: "Agente que originou a exclusão (ex.: `reviews_alertas`, para atendimento aberto)."
-      required: [cliente_pseudo]
+      required: [cliente_pseudo, card_id, estado, abertura_janela, motivo_exclusao, origem_exclusao]
       additionalProperties: false
 
     ResumoReativacao:
@@ -1991,6 +2218,24 @@ components:
         prompt: {type: object, additionalProperties: true}
         limites: {type: object, additionalProperties: true}
         guardrails: {type: object, additionalProperties: true}
+        ia_habilitada:
+          type: boolean
+          description: Só em `id = global`. Interruptor global da IA (Req 47.7). Falso faz o Gateway_LLM pular todo Provedor_LLM e todos os agentes aplicarem a Degradacao_Graciosa. A mudança grava no Log_Estruturado o responsável e o valor anterior.
+        retencao_dias:
+          type: object
+          description: Só em `id = global`. Retenção em dias por tabela, contada da Data_Referencia (Req 47.3). Nulo em uma tabela significa `<definir>`.
+          properties:
+            log_estruturado: {type: [integer, "null"], minimum: 1}
+            caso_review: {type: [integer, "null"], minimum: 1}
+            grupo_reativacao: {type: [integer, "null"], minimum: 1}
+            opt_out: {type: [integer, "null"], minimum: 1}
+          additionalProperties: false
+        rate_limit:
+          type: object
+          description: Só em `id = global`. Limite de requisições por usuário (Req 47.6). Nulo significa `<definir>`.
+          properties:
+            requisicoes_por_minuto: {type: [integer, "null"], minimum: 1}
+          additionalProperties: false
       additionalProperties: true
 
     ConfigVersao:
@@ -2058,6 +2303,10 @@ components:
         endpoint: {type: [string, "null"]}
         segredo_ref: {type: [string, "null"], description: Nome da variável do Cofre_Segredos.}
         local: {type: boolean, description: Perfil_Local. Só ele atende fluxo `dado_sensivel` (Req 35.5).}
+        regiao_processamento:
+          type: [string, "null"]
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$"
+          description: Região de processamento informada pelo provedor (Req 47.8). Obrigatória e não nula em perfil não local. `regiao-a-definir` marca região ainda não informada.
         parametros:
           type: object
           properties:
@@ -2067,6 +2316,12 @@ components:
         ativo: {type: boolean, default: false}
       required: [id, provedor, local]
       additionalProperties: false
+      if:
+        properties: {local: {const: false}}
+        required: [local]
+      then:
+        properties: {regiao_processamento: {type: string}}
+        required: [regiao_processamento]
 
     ResultadoTeste:
       type: object
@@ -2089,6 +2344,12 @@ components:
         segredo_ref: {type: [string, "null"]}
         segredo_presente: {type: boolean}
         local: {type: boolean}
+        regiao_processamento:
+          type: [string, "null"]
+          description: Região de processamento informada pelo provedor (Req 47.8). Nula em perfil local.
+        transferencia_internacional:
+          type: boolean
+          description: Derivado pelo servidor, nunca informado. Verdadeiro quando a região não é do Brasil ou não consta na tabela de regiões do Brasil (regra conservadora). Sempre falso em perfil local. O Console_Admin mostra "transferência internacional" para o encarregado (Req 47.8).
         parametros: {type: object, additionalProperties: true}
         ativo: {type: boolean}
         disponibilidade: {enum: [disponivel, indisponivel], description: "`indisponivel` quando o segredo está ausente (Req 32.6)."}
@@ -2096,5 +2357,5 @@ components:
           oneOf:
             - {$ref: "#/components/schemas/ResultadoTeste"}
             - {type: "null"}
-      required: [id, provedor, modelo, endpoint, segredo_ref, segredo_presente, local, parametros, ativo, disponibilidade, ultimo_teste]
+      required: [id, provedor, modelo, endpoint, segredo_ref, segredo_presente, local, regiao_processamento, transferencia_internacional, parametros, ativo, disponibilidade, ultimo_teste]
       additionalProperties: false

@@ -76,11 +76,14 @@ function acoesReview(card) {
   const c = card.corpo;
   if (c.status !== "aberto" && c.status !== "em_tratamento") return [];
   const utilizavel = c.rascunho && (c.rascunho.status === "proposto" || c.rascunho.status === "editado");
-  if (!utilizavel) return ["gerar_rascunho", "escalar"];
-  return c.contato?.bloqueio ? ["editar", "rejeitar", "escalar"] : ["aprovar", "editar", "rejeitar", "escalar"];
+  const liberado = !c.contato?.bloqueio;
+  // `registrar_pedido_opt_out` só com contato liberado (Req 21.9, Esquema_Card 1.1).
+  const optOut = liberado ? ["registrar_pedido_opt_out"] : [];
+  if (!utilizavel) return ["gerar_rascunho", "escalar", ...optOut];
+  return liberado ? ["aprovar", "editar", "rejeitar", "escalar", ...optOut] : ["editar", "rejeitar", "escalar"];
 }
 const acoesMercado = (card) => ({ nova: ["seguir", "ignorar", "registrar_interesse"], interesse: ["seguir", "ignorar"] })[card.corpo.status] ?? [];
-const acoesReativacao = (card) => ({ sugerida: ["aprovar", "editar", "rejeitar"], aprovada: ["confirmar_reativacao"] })[card.corpo.status] ?? [];
+const acoesReativacao = (card) => ({ sugerida: ["aprovar", "editar", "rejeitar", "registrar_pedido_opt_out"], aprovada: ["confirmar_reativacao", "registrar_pedido_opt_out"] })[card.corpo.status] ?? [];
 const ACOES_POR_TIPO = Object.freeze({
   amigao: acoesAmigao,
   review_caso: acoesReview,
@@ -184,6 +187,11 @@ const TRANSICOES = {
   },
   confirmar_reativacao(card) {
     card.corpo.status = "contato_confirmado";
+  },
+  // Registro do pedido do cliente (Req 21.4, 21.9): o contato passa a bloqueado e a mensagem não segue.
+  registrar_pedido_opt_out(card) {
+    if (card.tipo === "review_caso") card.corpo.contato = { opt_in: false, bloqueio: "opt_out" };
+    else card.corpo.status = "rejeitada";
   },
   feedback_util: () => ({ semMudanca: true }),
   feedback_nao_util: () => ({ semMudanca: true }),

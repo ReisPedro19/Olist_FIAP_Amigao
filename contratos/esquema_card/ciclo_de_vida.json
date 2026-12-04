@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/esquema_card/ciclo_de_vida.json",
   "title": "Ciclo de vida dos Cards: estado e ações permitidas",
-  "description": "Regras que ligam `tipo`, `estado`, `corpo` e `acoes_permitidas` de um Card (R-18, Req 46.12 a 46.14). Valem sobre o objeto Card inteiro e são aplicadas por `card.json`. Para cada tipo, `estado` só aceita os estados da máquina de estados do design, o estado do Card é igual ao `estado` (Amigão) ou ao `status` (demais tipos) do corpo, e `acoes_permitidas` é exatamente o conjunto da tabela do design, sempre com `feedback_util` e `feedback_nao_util`. Este arquivo é gerado a partir da tabela do design. Amigão com `analisado`: quatro ações quando `dados_insuficientes` é falso e `preco_alvo` não é nulo, duas nos demais casos. Reviews em `aberto` ou `em_tratamento`: sem rascunho utilizável (ausente, `rejeitado` ou `descartado`), `gerar_rascunho` e `escalar`. Com rascunho `proposto` ou `editado`: `aprovar`, `editar`, `rejeitar` e `escalar`, sem `aprovar` quando `contato.bloqueio` não é nulo. Estados terminais só têm feedback. Não valida a ordem das transições, que é do Serviço de Ações (Property F2).",
+  "description": "Regras que ligam `tipo`, `estado`, `corpo` e `acoes_permitidas` de um Card (R-18, Req 46.12 a 46.14). Valem sobre o objeto Card inteiro e são aplicadas por `card.json`. Para cada tipo, `estado` só aceita os estados da máquina de estados do design, o estado do Card é igual ao `estado` (Amigão) ou ao `status` (demais tipos) do corpo, e `acoes_permitidas` é exatamente o conjunto da tabela do design, sempre com `feedback_util` e `feedback_nao_util`. Este arquivo é gerado a partir da tabela do design. Amigão com `analisado`: quatro ações quando `dados_insuficientes` é falso e `preco_alvo` não é nulo, duas nos demais casos. Reviews em `aberto` ou `em_tratamento`: sem rascunho utilizável (ausente, `rejeitado` ou `descartado`), `gerar_rascunho` e `escalar`. Com rascunho `proposto` ou `editado`: `aprovar`, `editar`, `rejeitar` e `escalar`, sem `aprovar` quando `contato.bloqueio` não é nulo. `registrar_pedido_opt_out` (Req 21.4, 21.9) acompanha essas listas quando o contato está liberado (`contato.bloqueio` nulo), e sai delas quando há bloqueio, porque o contato já está barrado. Reativação em `sugerida` e `aprovada` também oferece `registrar_pedido_opt_out`. Estados terminais só têm feedback. Não valida a ordem das transições, que é do Serviço de Ações (Property F2).",
   "type": "object",
   "allOf": [
     {
@@ -450,6 +450,7 @@
                               "editar",
                               "rejeitar",
                               "escalar",
+                              "registrar_pedido_opt_out",
                               "feedback_util",
                               "feedback_nao_util"
                             ]
@@ -477,6 +478,11 @@
                             },
                             {
                               "contains": {
+                                "const": "registrar_pedido_opt_out"
+                              }
+                            },
+                            {
+                              "contains": {
                                 "const": "feedback_util"
                               }
                             },
@@ -494,43 +500,114 @@
                     }
                   },
                   "else": {
-                    "properties": {
-                      "acoes_permitidas": {
-                        "items": {
-                          "enum": [
-                            "gerar_rascunho",
-                            "escalar",
-                            "feedback_util",
-                            "feedback_nao_util"
+                    "if": {
+                      "properties": {
+                        "corpo": {
+                          "properties": {
+                            "contato": {
+                              "properties": {
+                                "bloqueio": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "bloqueio"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "contato"
                           ]
-                        },
-                        "allOf": [
-                          {
-                            "contains": {
-                              "const": "gerar_rascunho"
-                            }
-                          },
-                          {
-                            "contains": {
-                              "const": "escalar"
-                            }
-                          },
-                          {
-                            "contains": {
-                              "const": "feedback_util"
-                            }
-                          },
-                          {
-                            "contains": {
-                              "const": "feedback_nao_util"
-                            }
-                          }
-                        ]
-                      }
+                        }
+                      },
+                      "required": [
+                        "corpo"
+                      ]
                     },
-                    "required": [
-                      "acoes_permitidas"
-                    ]
+                    "then": {
+                      "properties": {
+                        "acoes_permitidas": {
+                          "items": {
+                            "enum": [
+                              "gerar_rascunho",
+                              "escalar",
+                              "feedback_util",
+                              "feedback_nao_util"
+                            ]
+                          },
+                          "allOf": [
+                            {
+                              "contains": {
+                                "const": "gerar_rascunho"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "escalar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_util"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_nao_util"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "acoes_permitidas"
+                      ]
+                    },
+                    "else": {
+                      "properties": {
+                        "acoes_permitidas": {
+                          "items": {
+                            "enum": [
+                              "gerar_rascunho",
+                              "escalar",
+                              "registrar_pedido_opt_out",
+                              "feedback_util",
+                              "feedback_nao_util"
+                            ]
+                          },
+                          "allOf": [
+                            {
+                              "contains": {
+                                "const": "gerar_rascunho"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "escalar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "registrar_pedido_opt_out"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_util"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_nao_util"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "acoes_permitidas"
+                      ]
+                    }
                   }
                 }
               ]
@@ -673,6 +750,7 @@
                               "editar",
                               "rejeitar",
                               "escalar",
+                              "registrar_pedido_opt_out",
                               "feedback_util",
                               "feedback_nao_util"
                             ]
@@ -700,6 +778,11 @@
                             },
                             {
                               "contains": {
+                                "const": "registrar_pedido_opt_out"
+                              }
+                            },
+                            {
+                              "contains": {
                                 "const": "feedback_util"
                               }
                             },
@@ -717,43 +800,114 @@
                     }
                   },
                   "else": {
-                    "properties": {
-                      "acoes_permitidas": {
-                        "items": {
-                          "enum": [
-                            "gerar_rascunho",
-                            "escalar",
-                            "feedback_util",
-                            "feedback_nao_util"
+                    "if": {
+                      "properties": {
+                        "corpo": {
+                          "properties": {
+                            "contato": {
+                              "properties": {
+                                "bloqueio": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "bloqueio"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "contato"
                           ]
-                        },
-                        "allOf": [
-                          {
-                            "contains": {
-                              "const": "gerar_rascunho"
-                            }
-                          },
-                          {
-                            "contains": {
-                              "const": "escalar"
-                            }
-                          },
-                          {
-                            "contains": {
-                              "const": "feedback_util"
-                            }
-                          },
-                          {
-                            "contains": {
-                              "const": "feedback_nao_util"
-                            }
-                          }
-                        ]
-                      }
+                        }
+                      },
+                      "required": [
+                        "corpo"
+                      ]
                     },
-                    "required": [
-                      "acoes_permitidas"
-                    ]
+                    "then": {
+                      "properties": {
+                        "acoes_permitidas": {
+                          "items": {
+                            "enum": [
+                              "gerar_rascunho",
+                              "escalar",
+                              "feedback_util",
+                              "feedback_nao_util"
+                            ]
+                          },
+                          "allOf": [
+                            {
+                              "contains": {
+                                "const": "gerar_rascunho"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "escalar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_util"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_nao_util"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "acoes_permitidas"
+                      ]
+                    },
+                    "else": {
+                      "properties": {
+                        "acoes_permitidas": {
+                          "items": {
+                            "enum": [
+                              "gerar_rascunho",
+                              "escalar",
+                              "registrar_pedido_opt_out",
+                              "feedback_util",
+                              "feedback_nao_util"
+                            ]
+                          },
+                          "allOf": [
+                            {
+                              "contains": {
+                                "const": "gerar_rascunho"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "escalar"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "registrar_pedido_opt_out"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_util"
+                              }
+                            },
+                            {
+                              "contains": {
+                                "const": "feedback_nao_util"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "acoes_permitidas"
+                      ]
+                    }
                   }
                 }
               ]
@@ -1240,6 +1394,7 @@
                           "aprovar",
                           "editar",
                           "rejeitar",
+                          "registrar_pedido_opt_out",
                           "feedback_util",
                           "feedback_nao_util"
                         ]
@@ -1258,6 +1413,11 @@
                         {
                           "contains": {
                             "const": "rejeitar"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "registrar_pedido_opt_out"
                           }
                         },
                         {
@@ -1316,6 +1476,7 @@
                       "items": {
                         "enum": [
                           "confirmar_reativacao",
+                          "registrar_pedido_opt_out",
                           "feedback_util",
                           "feedback_nao_util"
                         ]
@@ -1324,6 +1485,11 @@
                         {
                           "contains": {
                             "const": "confirmar_reativacao"
+                          }
+                        },
+                        {
+                          "contains": {
+                            "const": "registrar_pedido_opt_out"
                           }
                         },
                         {

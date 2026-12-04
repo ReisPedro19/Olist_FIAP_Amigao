@@ -1,4 +1,6 @@
 {
   "estado": "invalido",
-  "erros": []
+  "erros": [],
+  "status": "invalido",
+  "motivo_invalido": "preco_nao_positivo"
 }

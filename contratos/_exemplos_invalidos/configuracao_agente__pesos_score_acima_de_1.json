@@ -1,0 +1,11 @@
+{
+  "agente": "mercado",
+  "tipo": "agente",
+  "ranking": {
+    "pesos": {
+      "demanda": 1.5,
+      "espaco": 0.0,
+      "concorrencia": 0.0
+    }
+  }
+}

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/esquema_card/trilha.json",
   "title": "Trilha_Pipeline do Card",
-  "description": "Lista dos resultados de etapa do pipeline sem o campo `saida` (R-03). Cada item tem etapa, subagente, tipo de cálculo, status, duração e motivo. O Painel mostra a trilha em uma linha recolhível. A lista traz ao menos uma etapa.",
+  "description": "Lista dos resultados de etapa do pipeline sem o campo `saida` (R-03). Cada item tem etapa, subagente, tipo de cálculo, status, duração e motivo. O Painel mostra a trilha em uma linha recolhível. A lista traz ao menos uma etapa. O status `falhou` não existe aqui (R-21).",
   "type": "array",
   "minItems": 1,
   "items": {
@@ -57,10 +57,9 @@
           "enum": [
             "ok",
             "pulado",
-            "falhou",
             "degradado"
           ],
-          "description": "ok: saída válida. pulado: regra do pipeline dispensou a etapa. degradado: só IA, Texto_Padrao após esgotar a Cadeia_Fallback ou o Orcamento_LLM. falhou: só SQL ou REGRA. O design (R-21) diz que `falhou` interrompe o pipeline e nenhum Card é emitido, mas a Property F1 lista `falhou` na trilha. O esquema aceita o valor até o PO resolver essa divergência."
+          "description": "ok: saída válida. pulado: regra do pipeline dispensou a etapa. degradado: só IA, Texto_Padrao após esgotar a Cadeia_Fallback ou o Orcamento_LLM. Não existe `falhou` na trilha do Card: falha de etapa SQL ou REGRA interrompe o pipeline e nenhum Card é emitido (R-21, Property F1). O status `falhou` continua em `resultado_etapa.json` e no Log_Estruturado."
         },
         "duracao_ms": {
           "type": "integer",
@@ -101,28 +100,6 @@
               "motivo": {
                 "type": "string",
                 "minLength": 1
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "status": {
-                "const": "falhou"
-              }
-            },
-            "required": [
-              "status"
-            ]
-          },
-          "then": {
-            "properties": {
-              "tipo": {
-                "enum": [
-                  "sql",
-                  "regra"
-                ]
               }
             }
           }
