@@ -234,7 +234,7 @@ Legenda:
     - _Requirements: 24.1, 24.8, 24.9, 27.1, 27.2, 27.6, 27.7, 27.9, 27.11, 27.14, 3.13_
 
 - [ ] 5. Sprint 1: Rotas, visões e linhas de base
-  - [ ] 5.1 Tabela `rota_pedido` com `atraso_kpi` e `atraso_operacional`, e visão `v_rota_p95`
+  - [x] 5.1 Tabela `rota_pedido` com `atraso_kpi` e `atraso_operacional`, e visão `v_rota_p95`
     - Arquivos: `src/olist/dados/sql/rota_pedido.sql`, `src/olist/dados/visoes.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner

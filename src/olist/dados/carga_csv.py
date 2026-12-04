@@ -55,6 +55,7 @@ from olist.dados.data_referencia import (
 )
 from olist.dados.qualidade import ResultadoQualidade, VerificadorQualidade, formatar_qualidade
 from olist.dados.tipos import COLUNAS_TIPADAS, ErroConversao, Tipo, Valor, converter
+from olist.dados.visoes import criar_derivadas
 
 ENCODING: Final = "utf-8-sig"
 
@@ -443,6 +444,7 @@ def carregar(
         relatorio = _ler_e_gravar(caminhos, tamanho_bloco, traducao, data_referencia, con)
         if con is not None:
             _gravar_relatorio(con, relatorio)
+            criar_derivadas(con)  # rota_pedido e visões (Req 6.1, 10.4)
             con.execute("COMMIT")
     except BaseException:
         if con is not None:
