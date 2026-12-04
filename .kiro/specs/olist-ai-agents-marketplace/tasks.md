@@ -174,39 +174,39 @@ Legenda:
     - _Requirements: 48.1, 48.2, 48.4, 48.5, 48.6, 48.7, 48.8, 48.9, 48.11_
 
 - [ ] 4. Sprint 1: Carga_CSV e qualidade dos dados
-  - [ ] 4.1 Validar a presença dos 8 arquivos e das colunas esperadas
+  - [x] 4.1 Validar a presença dos 8 arquivos e das colunas esperadas
     - Interromper a carga e informar o arquivo e as colunas faltantes.
     - Arquivos: `src/olist/dados/carga_csv.py`
     - Dono: engenheiro-dados
     - Revisão: arquiteto-python
     - Depende de: 3.1
     - _Requirements: 27.1, 27.2, 24.1_
-  - [ ] 4.2 Ler os arquivos em blocos e converter os tipos
+  - [x] 4.2 Ler os arquivos em blocos e converter os tipos
     - Datas viram TIMESTAMP, valores viram DECIMAL(12,2), vazio vira NULL e falha de conversão vai ao relatório. Manter a grafia `lenght` e ler o geolocation em blocos.
     - Arquivos: `src/olist/dados/carga_csv.py`, `src/olist/dados/tipos.py`
     - Dono: engenheiro-dados
     - Revisão: arquiteto-python
     - Depende de: 4.1
     - _Requirements: 27.3, 27.4, 27.5, 24.8, 3.13_
-  - [ ] 4.3 Integridade referencial, pedidos inconsistentes e datas nulas
+  - [x] 4.3 Integridade referencial, pedidos inconsistentes e datas nulas
     - Arquivos: `src/olist/dados/qualidade.py`
     - Dono: engenheiro-dados
     - Revisão: qa-testes
     - Depende de: 4.2
     - _Requirements: 27.6, 27.8, 6.9_
-  - [ ] 4.4 Categoria_Canonica, tabela de sinonímia e tradução opcional
+  - [x] 4.4 Categoria_Canonica, tabela de sinonímia e tradução opcional
     - Arquivos: `src/olist/dados/categoria_canonica.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner
     - Depende de: 4.2
     - _Requirements: 27.10, 27.11, 3.3, 3.12_
-  - [ ] 4.5 Data_Referencia por parâmetro, com padrão no máximo de `order_purchase_timestamp`
+  - [x] 4.5 Data_Referencia por parâmetro, com padrão no máximo de `order_purchase_timestamp`
     - Arquivos: `src/olist/dados/data_referencia.py`
     - Dono: engenheiro-dados
     - Revisão: dev-backend
     - Depende de: 4.2
     - _Requirements: 27.9, 10.7, 26.9_
-  - [ ] 4.6 Gravação idempotente e Relatorio_Qualidade
+  - [x] 4.6 Gravação idempotente e Relatorio_Qualidade
     - Arquivos: `src/olist/dados/carga_csv.py`, `src/olist/dados/qualidade.py`
     - Dono: engenheiro-dados
     - Revisão: qa-testes
