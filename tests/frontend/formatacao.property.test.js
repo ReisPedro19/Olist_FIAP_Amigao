@@ -330,18 +330,11 @@ test("Feature: olist-frontend-identidade-visual, Property F15: singular só para
   );
 });
 
-// ------------------------------------------------- defeito encontrado (a corrigir)
-// BUG-FMT-1, dono: dev-frontend. NÃO corrigido por qa-testes. Marcado como `todo`: o
-// runner o executa e o relata, mas a falha não derruba `npm test`. Quando o dev-frontend
-// corrigir, remover a opção `todo` para o teste passar a valer como regressão.
-// Contraexemplo mínimo: formatarMoeda(1e21) devolve "R$ 1e+21". `toFixed` usa notação
-// científica a partir de 1e21; a saída não segue "R$ 1.234,56", não tem vírgula decimal e
-// interpretarNumero() devolve null para ela (round-trip quebra). Vale também para
-// formatarNumero e formatarPercentual. Valores reais em BRL ficam muito abaixo disso, então
-// a gravidade é baixa; o esperado é limitar o valor ou formatar sem `toFixed`.
+// ------------------------------------------------- regressão do BUG-FMT-1 (corrigido em fe-2.11-fix-bug-fmt-1)
+// Contraexemplo original: formatarMoeda(1e21) devolvia "R$ 1e+21", porque `toFixed` usa notação
+// científica a partir de 1e21. A correção formata esses valores com `BigInt`, sem notação científica.
 test(
   "Feature: olist-frontend-identidade-visual, Property F9: moeda de qualquer valor finito segue R$ 1.234,56 (BUG-FMT-1)",
-  { todo: "BUG-FMT-1: formatarMoeda(1e21) devolve 'R$ 1e+21'; reportado ao dev-frontend" },
   () => {
     rodar(
       fc.property(
