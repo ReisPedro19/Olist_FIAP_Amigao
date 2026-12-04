@@ -62,7 +62,7 @@ test("Selo_IA: ícone próprio, texto exato e cor fora das Cores_Status (Req 9.3
 test("selos informativos do Card (Req 9.4)", () => {
   assert.ok(html(seloModoSimulado()).endsWith("Modo simulado</span>"));
   assert.ok(html(seloTextoPadrao()).endsWith("texto padrão, sem IA</span>"));
-  assert.ok(html(seloFallback("perfil_local")).endsWith("fallback: perfil_local</span>"));
+  assert.ok(html(seloFallback("perfil_local")).endsWith("modelo de reserva: perfil_local</span>"));
 });
 
 test("o nome do perfil de fallback é escapado, nunca vira marcação", () => {

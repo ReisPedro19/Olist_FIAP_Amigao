@@ -82,7 +82,7 @@ Use sempre o mesmo termo para o mesmo conceito. O termo técnico fica na dica, q
 | Card | item (ou análise, caso, oportunidade, mensagem) | Prefira o nome do conteúdo. Use "item" só em mensagens gerais. |
 | Persona_Seller | vendedor | Loja usada para ver os dados de exemplo. |
 
-Outros termos fixos: "dados insuficientes", "texto padrão, sem IA", "fallback: <perfil>" e "IA rascunho: requer aprovação humana" (FE Req 9.3 e 9.4). Tipos de etapa na trilha: "cálculo", "regra" e "IA" (FE Req 23.2).
+Outros termos fixos: "dados insuficientes", "texto padrão, sem IA", "modelo de reserva: <perfil>" e "IA rascunho: requer aprovação humana" (FE Req 9.3 e 9.4). Tipos de etapa na trilha: "cálculo", "regra" e "IA" (FE Req 23.2).
 
 Níveis exibidos com acento: "baixa", "média" e "alta". Os valores da API vêm sem acento (`media`), e a tradução fica em `NIVEIS`.
 

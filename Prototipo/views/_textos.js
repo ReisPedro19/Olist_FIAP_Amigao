@@ -21,8 +21,8 @@ export const TEXTOS = {
     prioridades_descricao: "Os itens mais urgentes primeiro.",
     agentes: "Seus agentes",
     origem: (data) => `Origem: dados da Plataforma em ${data}`,
-    previa: "Prévia do Card mais recente",
-    sem_previa: "Ainda não há Card deste agente.",
+    previa: "Prévia da análise mais recente",
+    sem_previa: "Ainda não há análises deste agente.",
     desligado: "Agente desligado.",
     descricoes: {
       amigao: "Confira o preço e o frete do seu produto antes de publicar. Ele mostra a faixa de mercado e o risco de entrega.",
@@ -89,7 +89,7 @@ export const TEXTOS = {
     filtros: "Lista",
     lista_elegivel: "Elegíveis",
     lista_excluido: "Excluídos",
-    vazio: "Nenhum cliente para reativar agora. A lista é atualizada a cada Data_Referencia.",
+    vazio: "Nenhum cliente para reativar agora. A lista é atualizada a cada dia de referência.",
     sem_mensagem: "Não há mensagem sugerida para este cliente.",
     detalhe_vazio: "Escolha um cliente na lista para ver a mensagem sugerida.",
     motivos_exclusao: {

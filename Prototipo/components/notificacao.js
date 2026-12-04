@@ -2,6 +2,7 @@
  * Notificações temporárias (FE Req 12.5 a 12.7, tarefa fe 2.8).
  *
  * - Ficam visíveis por pelo menos 5 s e são anunciadas por região dinâmica (`role="status"`, `aria-live="polite"`).
+ * - No máximo `MAX_VISIVEIS` aparecem juntas; as outras entram na fila e só contam o tempo ao aparecer (A-08).
  * - Em ação reversível mostram "desfazer".
  * - O tempo de fechamento automático pausa enquanto o ponteiro ou o foco está sobre a notificação e
  *   continua de onde parou quando os dois saem (Req 12.7). O tempo parado não conta como tempo exibido.
@@ -16,6 +17,8 @@ import { botao } from "./botao.js";
 export const DURACAO_MINIMA_MS = 5000;
 /** Padrão provisório: 6 s, um pouco acima do mínimo. */
 export const DURACAO_PADRAO_MS = 6000;
+/** Máximo de notificações visíveis ao mesmo tempo (A-08). As demais esperam a sua vez, sem perder os 5 s mínimos. */
+export const MAX_VISIVEIS = 3;
 export const TIPOS = Object.freeze(["sucesso", "erro", "info"]);
 const ICONE_DO_TIPO = { sucesso: "circle-check", erro: "circle-x", info: "info" };
 /** Duração efetiva: nunca abaixo de 5 s. Valor inválido usa o padrão. */
@@ -97,8 +100,22 @@ export function criarNotificacoes(doc, { relogio = relogioReal(), duracao = DURA
     doc.body.appendChild(regiao);
   }
   const ativas = new Map();
+  const fila = [];
   let contador = 0;
+  /** Põe a região logo abaixo do cabeçalho fixo, para não cobrir os botões dos Cards (A-08). */
+  function posicionar() {
+    const base = doc.querySelector?.(".cabecalho")?.getBoundingClientRect?.().bottom;
+    if (Number.isFinite(base) && base > 0) regiao.style?.setProperty("--topo-notificacoes", `${Math.ceil(base)}px`);
+  }
+  function exibirDaFila() {
+    while (ativas.size < MAX_VISIVEIS && fila.length > 0) exibir(fila.shift());
+  }
   function fechar(id, { devolverFoco = true } = {}) {
+    const naFila = fila.findIndex((f) => f.id === id);
+    if (naFila >= 0) {
+      fila.splice(naFila, 1);
+      return;
+    }
     const a = ativas.get(id);
     if (!a) return;
     a.temporizador.cancelar();
@@ -106,11 +123,17 @@ export function criarNotificacoes(doc, { relogio = relogioReal(), duracao = DURA
     a.no.remove();
     ativas.delete(id);
     if (tinhaFoco && devolverFoco) a.origem?.focus?.();
+    exibirDaFila();
   }
   function notificar({ texto, tipo = "sucesso", aoDesfazer } = {}) {
     const id = `n${++contador}`;
+    const item = { id, texto, tipo, aoDesfazer, origem: doc.activeElement };
+    if (ativas.size < MAX_VISIVEIS) exibir(item);
+    else fila.push(item);
+    return id;
+  }
+  function exibir({ id, texto, tipo, aoDesfazer, origem }) {
     const no = montar(doc, notificacao({ id, texto, tipo, desfazer: typeof aoDesfazer === "function" }));
-    const origem = doc.activeElement;
     let sobre = false;
     let comFoco = false;
     const temporizador = temporizadorPausavel({ duracao: duracaoDaNotificacao(duracao), aoExpirar: () => fechar(id, { devolverFoco: false }), relogio });
@@ -137,15 +160,17 @@ export function criarNotificacoes(doc, { relogio = relogioReal(), duracao = DURA
       }
     });
     ativas.set(id, { no, temporizador, origem });
+    posicionar();
     regiao.appendChild(no);
-    return id;
   }
   return {
     notificar,
     fechar,
     abertas: () => [...ativas.keys()],
+    naFila: () => fila.map((f) => f.id),
     tempoRestante: (id) => ativas.get(id)?.temporizador.restante() ?? 0,
     desligar() {
+      fila.length = 0;
       for (const id of [...ativas.keys()]) fechar(id, { devolverFoco: false });
     },
   };

@@ -1,13 +1,13 @@
 /*
  * Notificações temporárias (FE Req 12.5 a 12.7, tarefa fe 2.8). Só Tokens_Design.
  * Fundo na Cor_Marinho com texto branco (`.superficie-escura` de theme/base.css). O estado vem do ícone
- * e do texto, não só da cor (Req 2.7). Abaixo de 768 px a região ocupa a largura e sobe para não cobrir
- * a ação fixa da base (theme/layout.css).
+ * e do texto, não só da cor (Req 2.7). Fica no topo, abaixo do cabeçalho fixo, para não cobrir as ações dos Cards (A-08).
  */
 .notificacoes {
   position: fixed;
   right: var(--esp-6);
-  bottom: var(--esp-6);
+  /* A-08: sob o cabeçalho fixo (o JS grava a altura real), longe dos botões dos Cards. */
+  top: calc(var(--topo-notificacoes, var(--esp-16)) + var(--esp-2));
   z-index: 90;
   display: flex;
   flex-direction: column;
@@ -51,6 +51,5 @@
 @media (max-width: 767px) {
   .notificacoes {
     right: var(--esp-4);
-    bottom: calc(var(--alvo-minimo) + var(--esp-16));
   }
 }

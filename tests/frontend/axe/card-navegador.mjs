@@ -65,7 +65,7 @@ ok((await p.locator("#c-mercado .card__metadados").innerText()).includes("1 vend
 // Selos (Req 8.2, 9.3, 9.4).
 ok((await p.locator("#c-amigao .card__selos").innerText()).includes("IA rascunho: requer aprovação humana"), "Selo_IA no Card com LLM");
 ok(!(await p.locator("#c-reviews .card__selos").innerText()).includes("IA rascunho"), "sem Selo_IA em texto padrão");
-ok((await p.locator("#c-reviews .card__selos").innerText()).includes("fallback: perfil_local"), "selo de fallback");
+ok((await p.locator("#c-reviews .card__selos").innerText()).includes("modelo de reserva: perfil_local"), "selo de fallback");
 // Feedback (Req 8.8).
 const fb = await p.$$eval("#c-amigao .card__feedback button", (bs) => bs.map((b) => [b.getAttribute("aria-label"), b.className.includes("botao--terciario"), !!b.querySelector("svg")]));
 ok(JSON.stringify(fb) === JSON.stringify([["marcar como útil", true, true], ["marcar como não útil", true, true]]), `controles útil e não útil: ${JSON.stringify(fb)}`);

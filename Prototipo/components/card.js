@@ -178,14 +178,15 @@ export function destaqueAgente({ agente, frase, acao, variante = "escuro", usaLl
 /**
  * Esqueleto de carregamento (Req 8.7): mesma estrutura e mesmas dimensões do Card final, em blocos
  * estáticos (sem brilho animado, Req 18.2). O texto "Carregando" é anunciado uma vez, por `role="status"`.
+ * Com `anunciar: false` o esqueleto fica `aria-hidden` (A-09: a tela anuncia o conjunto uma vez).
  */
-export function esqueletoDeCard({ agente, comDadoChave = true, linhasDeTexto = 3 } = {}) {
+export function esqueletoDeCard({ agente, comDadoChave = true, linhasDeTexto = 3, anunciar = true } = {}) {
   if (agente) agenteValido(agente, "esqueletoDeCard");
   const bloco = (classe) => el("span", { class: ["esqueleto__bloco", classe], "aria-hidden": "true" });
   return el(
     "article",
-    { class: "card card--esqueleto", "data-agente": agente, "aria-busy": "true", role: "status" },
-    soLeitor(CARD.carregando),
+    { class: "card card--esqueleto", "data-agente": agente, "aria-busy": "true", ...(anunciar ? { role: "status" } : { "aria-hidden": "true" }) },
+    anunciar && soLeitor(CARD.carregando),
     el("div", { class: "card__cabecalho", "aria-hidden": "true" }, bloco("esqueleto__agente"), bloco("esqueleto__selo")),
     bloco("esqueleto__titulo"),
     comDadoChave && bloco("esqueleto__dado"),

@@ -111,7 +111,7 @@ const TELAS = ["inicio", "amigao", "reviews", "mercado", "reativacao", "log", "c
 {
   const p = await abrir("/index.html?cenario=fallback#/amigao");
   await pronta(p);
-  ok(/fallback: simulado-reserva/.test(await p.locator('[data-card="card-amigao-0001"]').innerText()), "Amigão: estado fallback com o perfil usado");
+  ok(/modelo de reserva: simulado-reserva/.test(await p.locator('[data-card="card-amigao-0001"]').innerText()), "Amigão: estado fallback com o perfil usado");
   await axe(p, "Amigão: fallback");
   await p.context().close();
 }

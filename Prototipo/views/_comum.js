@@ -15,8 +15,8 @@ import { botao } from "../components/botao.js";
 import { esqueletoDeCard } from "../components/card.js";
 import { confirmar } from "../components/modal.js";
 import { criarNotificacoes } from "../components/notificacao.js";
-import { CONTROLES, ERROS, ESTADOS_TELA, STATUS_ETAPA, TIPOS_ETAPA, mensagemDeErro } from "../i18n/pt-BR.js";
-import { el, montar } from "../lib/elemento.js";
+import { CARD, CONTROLES, ERROS, ESTADOS_TELA, STATUS_ETAPA, TIPOS_ETAPA, mensagemDeErro } from "../i18n/pt-BR.js";
+import { el, montar, soLeitor } from "../lib/elemento.js";
 import { TEXTOS } from "./_textos.js";
 
 export { acoesDoCard, blocoDeChecks };
@@ -24,7 +24,12 @@ export { acoesDoCard, blocoDeChecks };
 // ---- Estados da tela ----
 /** Estado "carregando": esqueletos com o formato do Card, anunciados uma vez (Req 38.4). */
 export const estadoCarregando = (agente, quantos = 2) =>
-  el("div", { class: "tela__estado", "data-estado-tela": "carregando" }, Array.from({ length: quantos }, () => esqueletoDeCard({ agente })));
+  el(
+    "div",
+    { class: "tela__estado", "data-estado-tela": "carregando", role: "status" },
+    soLeitor(CARD.carregando),
+    Array.from({ length: quantos }, () => esqueletoDeCard({ agente, anunciar: false })),
+  );
 
 /** Estado "erro": o que aconteceu, o que fazer e o código de suporte (FE Req 14.4). */
 export function estadoErro(erro) {
@@ -131,9 +136,13 @@ export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, mont
     const ativo = doc.activeElement;
     const campoAtivo = ativo && area.contains(ativo) && ["TEXTAREA", "INPUT"].includes(ativo.tagName) ? ativo.id : null;
     const cardAtivo = ativo?.closest?.("[data-card]")?.dataset.card ?? cardIdFoco;
+    // A-12: se o foco está num botão de ação do Card, ele volta ao mesmo botão depois de redesenhar.
+    const botaoAtivo = ativo?.matches?.("button[data-acao]") && area.contains(ativo) ? ativo.dataset.acao : null;
     guardarTextos();
     mostrar(desenhar(dados, { checks, estado, api, doc }));
+    const mesmoBotao = botaoAtivo && cardAtivo ? area.querySelector(`[data-card="${cardAtivo}"] button[data-acao="${botaoAtivo}"]`) : null;
     if (campoAtivo) doc.getElementById(campoAtivo)?.focus();
+    else if (mesmoBotao) mesmoBotao.focus();
     else if (cardAtivo) {
       const titulo = area.querySelector(`[data-card="${cardAtivo}"] .card__titulo`);
       if (titulo) {

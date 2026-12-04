@@ -56,6 +56,8 @@ export function seloSeveridade(nivel, opcoes = {}) {
 export const seloIA = () => selo({ cor: "ia", icone: "sparkles", texto: SELOS.ia });
 
 /** Indicadores informativos do Card (FE Req 9.4). */
-export const seloModoSimulado = () => selo({ cor: "info", icone: "info", texto: SELOS.modo_simulado });
+export const seloModoSimulado = () =>
+  selo({ cor: "info", icone: "info", texto: SELOS.modo_simulado, extras: { "data-indicador": "modo-simulado" } });
 export const seloTextoPadrao = () => selo({ cor: "info", icone: "info", texto: SELOS.texto_padrao });
+/** Selo "modelo de reserva: <perfil>" (A-11). O nome técnico "fallback" fica só no código e na API. */
 export const seloFallback = (perfil) => selo({ cor: "info", icone: "info", texto: SELOS.fallback(perfil) });
