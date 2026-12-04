@@ -240,7 +240,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 4.6
     - _Requirements: 6.1, 6.2, 6.8, 10.4, 25.13_
-  - [ ] 5.2 Repositório de leitura e visões particionadas por agente (`v_amigao_*`, `v_reviews_*`, `v_mercado_*`, `v_reativacao_*`)
+  - [x] 5.2 Repositório de leitura e visões particionadas por agente (`v_amigao_*`, `v_reviews_*`, `v_mercado_*`, `v_reativacao_*`)
     - Arquivos: `src/olist/dados/repositorio.py`, `src/olist/dados/sql/visoes_*.sql`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd, arquiteto-python

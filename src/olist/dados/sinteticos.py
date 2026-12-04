@@ -42,6 +42,7 @@ import yaml
 
 from olist.dados.data_referencia import ErroDataReferencia, parse_data_referencia
 from olist.dados.pseudonimo import ErroChavePseudonimo, chave_do_ambiente, pseudonimo
+from olist.dados.visoes import criar_visoes_cliente
 
 ORIGEM: Final = "sintetico"
 CAMINHO_PADRAO: Final = Path("config/sinteticos.yaml")
@@ -436,6 +437,7 @@ def gravar_sinteticos(
         if a is not None:
             linhas_ass.append((s, a.plano, a.ativo_desde, a.ativo_ate))
     _inserir(con, "sinteticos_assinatura", linhas_ass)
+    criar_visoes_cliente(con)  # visões com cliente_pseudo (Req 21.5, 21.6)
     contagens = {t: _contar(con, t) for t in (*TABELAS_SINTETICAS, "cliente_pseudonimo")}
     return ResumoSinteticos(ref, contagens)
 

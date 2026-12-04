@@ -23,8 +23,21 @@ import duckdb
 
 PASTA_SQL: Final = Path(__file__).with_name("sql")
 
-#: scripts das derivadas, na ordem em que rodam.
-SCRIPTS: Final[tuple[str, ...]] = ("rota_pedido.sql",)
+#: scripts das derivadas, na ordem em que rodam. Só dependem da Carga_CSV.
+SCRIPTS: Final[tuple[str, ...]] = ("rota_pedido.sql", "visoes_amigao.sql", "visoes_mercado.sql")
+
+#: visões com cliente_pseudo. Dependem da ponte ``cliente_pseudonimo`` dos Dados_Sinteticos e
+#: rodam ao fim de ``gravar_sinteticos`` (Req 21.5, 21.6; R-09).
+SCRIPTS_CLIENTE: Final[tuple[str, ...]] = ("visoes_reviews.sql", "visoes_reativacao.sql")
+
+#: visões que cada agente pode ler (Req 21.5; design, matriz de acesso). Fonte única do
+#: ``RepositorioLeitura``.
+VISOES_POR_AGENTE: Final[dict[str, tuple[str, ...]]] = {
+    "amigao": ("v_amigao_vendas", "v_amigao_produto", "v_amigao_seller", "v_amigao_rota"),
+    "reviews_alertas": ("v_reviews_pedido", "v_reviews_item", "v_reviews_avaliacao"),
+    "mercado": ("v_mercado_demanda", "v_mercado_seller"),
+    "reativacao": ("v_reativacao_pedido", "v_reativacao_item"),
+}
 
 AMOSTRA_MINIMA_PADRAO: Final = 30  # limites.amostra_minima (Req 10.4)
 
@@ -36,6 +49,12 @@ def ler_sql(nome: str) -> str:
 def criar_derivadas(con: duckdb.DuckDBPyConnection) -> None:
     """Recria as tabelas derivadas e as visões na conexão ``con``."""
     for nome in SCRIPTS:
+        con.execute(ler_sql(nome))
+
+
+def criar_visoes_cliente(con: duckdb.DuckDBPyConnection) -> None:
+    """Recria as visões com ``cliente_pseudo``. Exige a tabela ``cliente_pseudonimo``."""
+    for nome in SCRIPTS_CLIENTE:
         con.execute(ler_sql(nome))
 
 
