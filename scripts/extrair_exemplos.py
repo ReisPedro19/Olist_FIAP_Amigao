@@ -13,10 +13,15 @@ próprio ``contratos/esquema_card/card.json`` e recebe os números calculados; a
 script valida cada Card contra o JSON Schema e confere que o arquivo não tem PII.
 
 Privacidade (Req 38.3, 21.5, R-09):
-- ``cliente_pseudo`` e ``order_id`` saem como pseudônimos HMAC-SHA256. A chave é uma constante
-  PÚBLICA e exclusiva destes exemplos (``CHAVE_EXEMPLOS``). Ela não é a ``PSEUDONIMO_CHAVE`` da
-  Plataforma, que nunca é lida aqui, então os pseudônimos do protótipo não ligam a nenhum dado
-  real da Plataforma.
+- ``cliente_pseudo`` e ``order_id`` saem como aliases por ORDINAL, na ordem em que aparecem no
+  arquivo: ``cp1_<32 hex>`` (SHA-256 de um sal fixo de exemplo e do ordinal) e ``ped_001``,
+  ``ped_002``... Nenhum alias é calculado a partir de um id do dataset, nem por hash, nem por
+  HMAC, então não há como reverter um alias a um cliente ou pedido real, com ou sem chave.
+  O formato ``cp1_[0-9a-f]{32}`` é o que o schema do Card exige. A ``PSEUDONIMO_CHAVE`` da
+  Plataforma nunca é lida aqui.
+- Os Dados_Sinteticos precisam de uma chave só para alocar Opt_In e canal por cliente durante a
+  extração (``_CHAVE_ALOCACAO``). Ela é derivada de um rótulo fixo, vive só na memória deste
+  processo e os pseudônimos que ela produz nunca chegam ao arquivo (o script confere isso).
 - ``seller_id`` vira ``seller_001``, ``seller_002``. Não há CEP, cidade, nome nem texto livre do
   cliente. A única mensagem de cliente é um texto dos Dados_Sinteticos (``origem = 'sintetico'``),
   não um comentário real de avaliação.
@@ -30,7 +35,6 @@ from __future__ import annotations
 import argparse
 import copy
 import hashlib
-import hmac
 import json
 import math
 import re
@@ -57,8 +61,12 @@ ORIGEM_PADRAO: Final = RAIZ / "Database_Olist"
 SAIDA_PADRAO: Final = RAIZ / "Prototipo" / "dados" / "exemplo.json"
 CONTRATOS: Final = RAIZ / "contratos"
 
-# Chave PÚBLICA dos exemplos do protótipo. Não é segredo e não é a PSEUDONIMO_CHAVE da Plataforma.
-CHAVE_EXEMPLOS: Final = b"prototipo-olist-exemplos-chave-publica-nao-secreta-v1"  # gitleaks:allow
+# Sal fixo dos aliases de exemplo. Não é segredo e não entra nenhum dado do dataset: o alias é só
+# função do ordinal. Mudar o sal muda os aliases, nunca o vínculo com clientes reais.
+SAL_ALIAS: Final = "olist-prototipo-exemplo-v1"
+# Chave interna para alocar os Dados_Sinteticos por cliente (mantém a extração determinística).
+# Não é segredo, não é a PSEUDONIMO_CHAVE e nada derivado dela é gravado no arquivo.
+_CHAVE_ALOCACAO: Final = hashlib.sha256(b"extrair_exemplos:alocacao-sintetica:v1").digest()
 
 AMOSTRA_MINIMA: Final = 30  # limites.amostra_minima (Req 10.4)
 LIMIAR_RISCO_MEDIO: Final = 0.05
@@ -85,15 +93,42 @@ class ErroExtracao(RuntimeError):
 # --------------------------------------------------------------------------- utilidades
 
 
-def pseudonimo_cliente(customer_unique_id: str) -> str:
-    """``cp1_<32 hex>`` com a chave dos exemplos (mesma fórmula da Plataforma, R-09)."""
-    resumo = hmac.new(CHAVE_EXEMPLOS, customer_unique_id.encode(), hashlib.sha256).hexdigest()
+class Aliases:
+    """Aliases de exemplo por ordinal de aparição. O id interno só serve de chave do dicionário:
+    o alias não é calculado a partir dele (nem por hash nem por HMAC)."""
+
+    def __init__(self) -> None:
+        self._clientes: dict[str, int] = {}
+        self._pedidos: dict[str, int] = {}
+
+    def cliente(self, interno: str) -> str:
+        return alias_cliente(self._clientes.setdefault(interno, len(self._clientes) + 1))
+
+    def pedido(self, interno: str) -> str:
+        return alias_pedido(self._pedidos.setdefault(interno, len(self._pedidos) + 1))
+
+
+def alias_cliente(ordinal: int) -> str:
+    """``cp1_<32 hex>`` derivado só do sal de exemplo e do ordinal (formato do schema do Card)."""
+    resumo = hashlib.sha256(f"{SAL_ALIAS}:cliente:{ordinal}".encode()).hexdigest()
     return "cp1_" + resumo[:32]
 
 
-def pseudonimo_pedido(order_id: str) -> str:
-    resumo = hmac.new(CHAVE_EXEMPLOS, b"pedido:" + order_id.encode(), hashlib.sha256).hexdigest()
-    return "ped_" + resumo[:16]
+def alias_pedido(ordinal: int) -> str:
+    return f"ped_{ordinal:03d}"
+
+
+_ALIASES = Aliases()
+
+
+def pseudonimo_cliente(interno: str) -> str:
+    """Alias do cliente (``cp1_...``) pelo ordinal de aparição, na extração em curso."""
+    return _ALIASES.cliente(interno)
+
+
+def pseudonimo_pedido(interno: str) -> str:
+    """Alias do pedido (``ped_NNN``) pelo ordinal de aparição, na extração em curso."""
+    return _ALIASES.pedido(interno)
 
 
 def dec2(valor: object) -> Decimal:
@@ -608,7 +643,7 @@ def montar_review_proativo(
         corpo.update(
             {
                 "caso_id": f"caso-{numero:04d}",
-                "cliente_pseudo": cliente,
+                "cliente_pseudo": pseudonimo_cliente(cliente),
                 "order_id": ped,
                 "rascunho": _rascunho(con, cliente, ped, prevista, dias),
                 "contato": contato,
@@ -661,7 +696,7 @@ def montar_review_escalado(
     modelo["corpo"].update(
         {
             "caso_id": f"caso-{numero:04d}",
-            "cliente_pseudo": linha[1],
+            "cliente_pseudo": pseudonimo_cliente(linha[1]),
             "order_id": pseudonimo_pedido(linha[0]),
             "mensagem_cliente": texto,
             "classificacao": {
@@ -960,7 +995,7 @@ def montar_reativacao(
         recente = "recente" if dias <= 90 else "antigo"
         alto = "alto_valor" if float(valor) >= valor_mediano else "baixo_valor"
         entrada: dict[str, Any] = {
-            "cliente_pseudo": cliente,
+            "cliente_pseudo": pseudonimo_cliente(cliente),
             "seller_id": persona.alias,
             "cluster_rfm": f"{recente}_{alto}",
             "categoria_principal": cat,
@@ -981,7 +1016,7 @@ def montar_reativacao(
             modelo.update({"confianca": "media", "n": na_janela})
             modelo["corpo"] = {
                 "mensagem_id": "msg-0001",
-                "cliente_pseudo": cliente,
+                "cliente_pseudo": entrada["cliente_pseudo"],
                 "status": "sugerida",
                 "segmento": {
                     "cluster_rfm": entrada["cluster_rfm"],
@@ -1045,6 +1080,8 @@ def indexar_modelos(exemplos: list[dict[str, Any]]) -> dict[str, dict[str, Any]]
 
 def montar_exemplos(con: duckdb.DuckDBPyConnection, ref: date) -> dict[str, Any]:
     """Monta o documento completo. Valida cada Card e confere ausência de PII."""
+    global _ALIASES
+    _ALIASES = Aliases()  # ordinais recomeçam a cada extração (saída determinística)
     validador, exemplos, ufs = carregar_validador()
     modelos = indexar_modelos(exemplos)
     p1, p2 = escolher_personas(con, ref)
@@ -1078,8 +1115,8 @@ def montar_exemplos(con: duckdb.DuckDBPyConnection, ref: date) -> dict[str, Any]
             "modo_simulado": True,
             "fonte": "Dataset_Olist, derivado e mascarado por scripts/extrair_exemplos.py",
             "pseudonimizacao": (
-                "cliente_pseudo e pedido em HMAC-SHA256 com chave pública exclusiva dos "
-                "exemplos; seller_id trocado por alias"
+                "cliente_pseudo, pedido e seller_id são aliases por ordinal de aparição, "
+                "sem relação com nenhum id do dataset (nem hash, nem HMAC)"
             ),
             "sinteticos": [
                 "mensagem do cliente no caso escalado",
@@ -1104,6 +1141,11 @@ def montar_exemplos(con: duckdb.DuckDBPyConnection, ref: date) -> dict[str, Any]
     }
     texto = serializar(documento)
     achados = achados_pii(texto, ids_brutos(con))
+    internos = {
+        str(r[0]) for r in con.execute("SELECT cliente_pseudo FROM cliente_pseudonimo").fetchall()
+    }
+    if any(t in internos for t in re.findall(r"cp1_[0-9a-f]{32}", texto)):
+        achados.append("pseudonimo_interno")
     if achados:
         raise ErroExtracao("PII detectada no arquivo de exemplo: " + ", ".join(achados))
     return documento
@@ -1121,7 +1163,7 @@ def gerar(origem: Path, saida: Path | None = None, data_referencia: date | None 
         if relatorio.data_referencia is None:
             raise ErroExtracao("a carga não definiu a Data_Referencia")
         ref = relatorio.data_referencia.valor
-        carregar_sinteticos(banco, ler_config(), CHAVE_EXEMPLOS, ref)
+        carregar_sinteticos(banco, ler_config(), _CHAVE_ALOCACAO, ref)
         con = duckdb.connect(str(banco), read_only=True)
         try:
             documento = montar_exemplos(con, ref)

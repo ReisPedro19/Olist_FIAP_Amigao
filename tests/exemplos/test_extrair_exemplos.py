@@ -8,6 +8,7 @@ idênticos entre si e com o arquivo versionado.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -18,6 +19,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import duckdb
 import pytest
 
 from olist.dados.carga_csv import ARQUIVOS
@@ -221,7 +223,7 @@ def test_ids_estao_pseudonimizados(documento: dict[str, Any]) -> None:
         if "cliente_pseudo" in corpo:
             assert cliente.fullmatch(corpo["cliente_pseudo"])
         if "order_id" in corpo:
-            assert re.fullmatch(r"ped_[0-9a-f]{16}", corpo["order_id"])
+            assert re.fullmatch(r"ped_\d{3}", corpo["order_id"])
     for f in documento["reativacao_fila"]:
         assert cliente.fullmatch(f["cliente_pseudo"])
         assert re.fullmatch(r"seller_\d{3}", f["seller_id"])
@@ -263,20 +265,43 @@ def test_detector_de_pii_encontra_id_bruto_do_dataset() -> None:
 # ------------------------------------------------------------------ funções puras
 
 
-def test_pseudonimos_sao_estaveis_e_nao_expoem_o_id() -> None:
-    a = EXTRATOR.pseudonimo_cliente("0123456789abcdef0123456789abcdef")
-    assert a == EXTRATOR.pseudonimo_cliente("0123456789abcdef0123456789abcdef")
-    assert re.fullmatch(r"cp1_[0-9a-f]{32}", a)
-    assert "0123456789abcdef" not in a
-    assert a != EXTRATOR.pseudonimo_cliente("fedcba9876543210fedcba9876543210")
-    assert re.fullmatch(r"ped_[0-9a-f]{16}", EXTRATOR.pseudonimo_pedido("abc"))
+def test_aliases_dependem_so_do_ordinal() -> None:
+    """M2: o alias é função do ordinal (sal fixo de exemplo), nunca do id de origem."""
+    primeiro = EXTRATOR.alias_cliente(1)
+    assert primeiro == EXTRATOR.alias_cliente(1)
+    assert re.fullmatch(r"cp1_[0-9a-f]{32}", primeiro)
+    assert primeiro != EXTRATOR.alias_cliente(2)
+    assert EXTRATOR.alias_pedido(7) == "ped_007"
+    ids = ("0123456789abcdef0123456789abcdef", "fedcba9876543210fedcba9876543210")
+    a, b = EXTRATOR.Aliases(), EXTRATOR.Aliases()
+    assert [a.cliente(i) for i in ids] == [EXTRATOR.alias_cliente(1), EXTRATOR.alias_cliente(2)]
+    # outro id na mesma posição gera o mesmo alias: o id não entra no cálculo
+    assert b.cliente("qualquer outro") == EXTRATOR.alias_cliente(1)
+    assert a.cliente(ids[0]) == EXTRATOR.alias_cliente(1)  # mesmo id, mesmo alias na execução
+    assert a.pedido("abc") == "ped_001"
+    assert a.pedido("abc") == "ped_001"
+    assert "0123456789abcdef" not in a.cliente(ids[0])
 
 
-def test_chave_dos_exemplos_nao_e_a_da_plataforma(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PSEUDONIMO_CHAVE", "x" * 40)
-    a = EXTRATOR.pseudonimo_cliente("cliente")
-    monkeypatch.setenv("PSEUDONIMO_CHAVE", "y" * 40)
-    assert EXTRATOR.pseudonimo_cliente("cliente") == a  # não lê a variável
+def test_extrator_nao_tem_chave_nem_hmac() -> None:
+    codigo = (RAIZ / "scripts" / "extrair_exemplos.py").read_text(encoding="utf-8")
+    assert "CHAVE_EXEMPLOS" not in codigo
+    assert "gitleaks" not in codigo
+    assert not re.search(r"^\s*(?:import hmac|from hmac)", codigo, re.MULTILINE)
+    assert "hmac.new" not in codigo
+
+
+def test_arquivo_traz_so_aliases_por_ordinal(documento: dict[str, Any]) -> None:
+    """Os aliases do arquivo são exatamente os do ordinal 1..N, na ordem de aparição."""
+    texto = ARQUIVO_JSON.read_text(encoding="utf-8")
+    clientes = list(dict.fromkeys(re.findall(r"cp1_[0-9a-f]{32}", texto)))
+    pedidos = list(dict.fromkeys(re.findall(r"ped_\w+", texto)))
+    assert clientes
+    assert pedidos
+    assert clientes == [EXTRATOR.alias_cliente(n) for n in range(1, len(clientes) + 1)]
+    assert pedidos == [EXTRATOR.alias_pedido(n) for n in range(1, len(pedidos) + 1)]
+    assert "HMAC" not in documento["meta"]["pseudonimizacao"]
+    assert "chave" not in documento["meta"]["pseudonimizacao"].lower()
 
 
 def test_formatacao_e_limiares() -> None:
@@ -329,3 +354,55 @@ def test_duas_execucoes_geram_a_mesma_saida(duas_execucoes: tuple[str, str]) -> 
 @pytest.mark.dataset
 def test_arquivo_versionado_e_o_que_o_script_gera(duas_execucoes: tuple[str, str]) -> None:
     assert ARQUIVO_JSON.read_text(encoding="utf-8") == duas_execucoes[0]
+
+
+# ------------------------------------------------------------------ irreversibilidade (dataset)
+def _candidatos(identificador: str) -> set[str]:
+    """Derivações comuns de um id sem chave: hex de MD5, SHA-1 e SHA-256 do id, puro ou com os
+    prefixos que o projeto já usou (``pedido:``, ``cliente:``), em minúsculas."""
+    saidas: set[str] = set()
+    for base in (identificador, "pedido:" + identificador, "cliente:" + identificador):
+        for algoritmo in (hashlib.md5, hashlib.sha1, hashlib.sha256):
+            saidas.add(algoritmo(base.encode()).hexdigest())
+    return saidas
+
+
+@pytest.mark.dataset
+def test_nenhum_alias_e_reversivel_a_um_id_do_dataset() -> None:
+    """M2: nenhum cp1_/ped_ do exemplo sai de um id do Database_Olist, nem por hash sem chave."""
+    pasta = os.environ.get("OLIST_DATA_DIR")
+    origem = Path(pasta) if pasta else RAIZ / "Database_Olist"
+    if not (origem / ARQUIVOS["orders"]).is_file():
+        pytest.skip(f"Dataset_Olist não encontrado em {origem}")
+    texto = ARQUIVO_JSON.read_text(encoding="utf-8")
+    hex_clientes = {a[4:] for a in re.findall(r"cp1_[0-9a-f]{32}", texto)}
+    pedidos = set(re.findall(r"ped_\w+", texto))
+    con = duckdb.connect()
+    try:
+        ids: set[str] = set()
+        for chave, coluna in (
+            ("customers", "customer_id"),
+            ("customers", "customer_unique_id"),
+            ("orders", "order_id"),
+            ("sellers", "seller_id"),
+        ):
+            arquivo = str(origem / ARQUIVOS[chave])
+            for (valor,) in con.execute(
+                f'SELECT DISTINCT "{coluna}" FROM read_csv(?, header = true, all_varchar = true)',
+                [arquivo],
+            ).fetchall():
+                ids.add(str(valor))
+    finally:
+        con.close()
+    assert len(ids) > 90_000
+    # 1) o alias nunca é o próprio id (nem o id sem prefixo) e o texto não carrega id nenhum
+    assert not hex_clientes & ids
+    assert not any(i in texto for i in ids)
+    # 2) o alias não é hash sem chave de nenhum id (milhares de candidatos por id, ~1 milhão)
+    candidatos = {d[:32] for i in ids for d in _candidatos(i)}
+    assert not hex_clientes & candidatos
+    assert not {p[4:] for p in pedidos} & {c[:16] for c in candidatos}
+    # 3) por construção, só depende do ordinal
+    n = len(hex_clientes)
+    assert hex_clientes == {EXTRATOR.alias_cliente(k)[4:] for k in range(1, n + 1)}
+    assert all(re.fullmatch(r"ped_\d{3}", p) for p in pedidos)

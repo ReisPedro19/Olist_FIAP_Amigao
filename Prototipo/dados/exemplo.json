@@ -5,7 +5,7 @@
     "data_referencia": "2018-10-17",
     "modo_simulado": true,
     "fonte": "Dataset_Olist, derivado e mascarado por scripts/extrair_exemplos.py",
-    "pseudonimizacao": "cliente_pseudo e pedido em HMAC-SHA256 com chave pública exclusiva dos exemplos; seller_id trocado por alias",
+    "pseudonimizacao": "cliente_pseudo, pedido e seller_id são aliases por ordinal de aparição, sem relação com nenhum id do dataset (nem hash, nem HMAC)",
     "sinteticos": [
       "mensagem do cliente no caso escalado",
       "Opt_In e canal do cliente",
@@ -422,8 +422,8 @@
         "modo": "proativo",
         "tipo": "atraso",
         "status": "aberto",
-        "cliente_pseudo": "cp1_9f5a6138c5cbe7d40bcccdb67f822ac4",
-        "order_id": "ped_be53884cbd158cb9",
+        "cliente_pseudo": "cp1_d8ca13f3d59b1e89301c38927358f651",
+        "order_id": "ped_001",
         "mensagem_cliente": "",
         "classificacao": {
           "motivo": "atraso",
@@ -441,7 +441,7 @@
           "rascunho_id": "rasc-0001",
           "versao": 1,
           "resumo": "Pedido está 83 dias após a estimativa de entrega.",
-          "resposta": "Olá! Seu pedido ped_be53884cbd158cb9 está com a entrega prevista para 26/07/2018. Estamos acompanhando e avisaremos sobre qualquer mudança.",
+          "resposta": "Oi! Vimos que o pedido ped_001 ainda não chegou. Já estamos acompanhando a entrega com a transportadora.",
           "tom": "empatico",
           "checks": [],
           "status": "proposto"
@@ -519,8 +519,8 @@
         "modo": "reativo",
         "tipo": "mensagem",
         "status": "escalado",
-        "cliente_pseudo": "cp1_8c85273810cfab266f110974516d08ba",
-        "order_id": "ped_0dc08d77d9e37130",
+        "cliente_pseudo": "cp1_04bd8f5666278f09e6fa71fc8a049d4e",
+        "order_id": "ped_002",
         "mensagem_cliente": "Isso é um absurdo, já esperei demais pelo meu pedido.",
         "classificacao": {
           "motivo": "atraso",
@@ -535,8 +535,8 @@
           "juridico": false
         },
         "contato": {
-          "opt_in": false,
-          "bloqueio": "sem_opt_in"
+          "opt_in": true,
+          "bloqueio": null
         },
         "tempos": {
           "aberto_em": "2018-10-17T09:00:00+00:00",
@@ -634,8 +634,8 @@
         "modo": "proativo",
         "tipo": "atraso",
         "status": "aberto",
-        "cliente_pseudo": "cp1_3827fba695b9af23d754e41ee82580be",
-        "order_id": "ped_ff6a94faf6468350",
+        "cliente_pseudo": "cp1_9feefd4b7f3c56b2b0e0c4721595a226",
+        "order_id": "ped_003",
         "mensagem_cliente": "",
         "classificacao": {
           "motivo": "atraso",
@@ -652,8 +652,8 @@
         "rascunho": {
           "rascunho_id": "rasc-0001",
           "versao": 1,
-          "resumo": "Pedido está 181 dias após a estimativa de entrega.",
-          "resposta": "Oi! Vimos que o pedido ped_ff6a94faf6468350 ainda não chegou. Já estamos acompanhando a entrega com a transportadora.",
+          "resumo": "Pedido está 174 dias após a estimativa de entrega.",
+          "resposta": "Olá! Sobre o pedido ped_003: estamos acompanhando a entrega e retornamos assim que houver novidade.",
           "tom": "empatico",
           "checks": [],
           "status": "proposto"
@@ -1227,7 +1227,7 @@
       "sinais_contexto": [],
       "corpo": {
         "mensagem_id": "msg-0001",
-        "cliente_pseudo": "cp1_a4f8f75033cd33e011689237af19a262",
+        "cliente_pseudo": "cp1_c835f91cd1f8afcb36c7d4685d64b670",
         "status": "sugerida",
         "segmento": {
           "cluster_rfm": "recente_alto_valor",
@@ -1264,7 +1264,7 @@
   ],
   "reativacao_fila": [
     {
-      "cliente_pseudo": "cp1_30819a928b96a0acb529c126ac149771",
+      "cliente_pseudo": "cp1_275379c2eac80538b2575058117a5d67",
       "seller_id": "seller_001",
       "cluster_rfm": "recente_alto_valor",
       "categoria_principal": "relogios_presentes",
@@ -1273,7 +1273,7 @@
         "inicio_dias": 4,
         "fim_dias": 120
       },
-      "janela_abre_em": "2018-08-27",
+      "janela_abre_em": "2018-08-26",
       "elegivel": false,
       "contato": {
         "opt_in": false,
@@ -1282,7 +1282,7 @@
       "card_id": null
     },
     {
-      "cliente_pseudo": "cp1_71ddb6b35b48ab5b02b69ea2b548a9a1",
+      "cliente_pseudo": "cp1_55fcf37c7c3dd252741238f24985a849",
       "seller_id": "seller_001",
       "cluster_rfm": "recente_alto_valor",
       "categoria_principal": "relogios_presentes",
@@ -1291,7 +1291,7 @@
         "inicio_dias": 4,
         "fim_dias": 120
       },
-      "janela_abre_em": "2018-08-27",
+      "janela_abre_em": "2018-08-26",
       "elegivel": false,
       "contato": {
         "opt_in": false,
@@ -1300,7 +1300,7 @@
       "card_id": null
     },
     {
-      "cliente_pseudo": "cp1_a4f8f75033cd33e011689237af19a262",
+      "cliente_pseudo": "cp1_c835f91cd1f8afcb36c7d4685d64b670",
       "seller_id": "seller_001",
       "cluster_rfm": "recente_alto_valor",
       "categoria_principal": "relogios_presentes",
