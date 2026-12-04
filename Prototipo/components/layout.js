@@ -14,9 +14,10 @@
  * Marca (Req 15.2, F-D7): enquanto o uso do logotipo não estiver autorizado, a barra
  * lateral mostra o nome da Plataforma em texto.
  */
-import { AGENTES, AVISOS, CONTROLES, NAVEGACAO, NOME_PLATAFORMA, PAGINA, formatarData } from "../i18n/pt-BR.js";
+import { AGENTES, AVISOS, CONTROLES, NAVEGACAO, PAGINA, formatarData } from "../i18n/pt-BR.js";
 import { aoTrocarDeTela, elementosFocaveis, focarTitulo, prenderFoco } from "../a11y.js";
 import { el, icone, soLeitor } from "../lib/elemento.js";
+import { rodape as rodapeInstitucional } from "./rodape.js";
 import { selo, seloModoSimulado } from "./selo.js";
 /** Pontos_Quebra do Painel (FE Req 17.1). O CSS usa os mesmos valores em `min-width`. */
 export const PONTOS_QUEBRA = Object.freeze({ celular: 360, tablet: 768, desktop: 1024, largo: 1440 });
@@ -209,7 +210,7 @@ export function estruturaDaPagina({
   contexto = {},
   avisos = {},
   conteudo = [],
-  rodape = el("footer", { class: "rodape" }, el("p", {}, NOME_PLATAFORMA)),
+  rodape = rodapeInstitucional({ dataReferencia: contexto.dataReferencia }),
 } = {}) {
   return [
     el("a", { class: "pular-conteudo", href: "#principal" }, NAVEGACAO.pular.rotulo),

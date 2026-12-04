@@ -330,9 +330,3 @@
 .app[data-modo="sobreposta"] .barra-aviso {
   padding-inline: var(--esp-4);
 }
-.rodape {
-  padding: var(--esp-4) var(--esp-6);
-  border-top: 1px solid var(--cor-borda);
-  color: var(--cor-texto-secundario);
-  font-size: var(--texto-apoio);
-}

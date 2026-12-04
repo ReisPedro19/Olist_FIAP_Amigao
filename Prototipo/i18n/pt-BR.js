@@ -376,6 +376,14 @@ export const AVISOS = {
   prototipo: "Protótipo acadêmico com dados de exemplo derivados da base pública da Olist (2016–2018)",
 };
 
+// ---- Rodapé institucional (FE Req 16.1 a 16.3) ----
+export const RODAPE = {
+  rotulo: "Informações institucionais",
+  links: { privacidade: "política de privacidade", encarregado: "encarregado de dados pessoais", termos: "termos de uso" },
+  versao_painel: (v) => `Painel ${v}`,
+  versao_contrato: (v) => `Contrato da API ${v}`,
+  data_referencia: "Data de referência",
+};
 // ---- Formatos (FE Req 3.8) ----
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 

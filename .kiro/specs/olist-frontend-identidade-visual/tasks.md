@@ -66,7 +66,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 1.3, 1.6
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 20.1, 20.2, 20.3, 20.4_
-  - [ ] 2.2 Rodapé institucional e marca
+  - [x] 2.2 Rodapé institucional e marca
     - Incluir os links de privacidade, as versões do Painel e do contrato, a Data_Referencia, o aviso de protótipo e o nome da Plataforma em texto enquanto o uso do logotipo não estiver autorizado.
     - Arquivos: `Prototipo/components/rodape.js`
     - Dono: dev-frontend

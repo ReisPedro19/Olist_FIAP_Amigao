@@ -1,0 +1,56 @@
+/*
+ * Rodapé institucional (FE Req 16.1 a 16.4, tarefa fe 2.2). Só Tokens_Design.
+ * Claro: texto de 14 px (`--texto-apoio`) na Cor_Texto_Secundario sobre fundo branco (T07 em contraste.md).
+ * Escuro: texto branco sobre Cor_Marinho, com links brancos sublinhados por `.superficie-escura`.
+ */
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-6);
+  padding: var(--esp-4) var(--esp-6);
+  border-top: 1px solid var(--cor-borda);
+  background: var(--cor-branco);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-apoio);
+}
+.rodape p {
+  margin: 0;
+}
+.rodape--escuro {
+  background: var(--cor-marinho);
+  color: var(--cor-branco);
+  border-top-color: var(--cor-marinho);
+}
+.rodape__lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1) var(--esp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Alvo de 44 px de altura nos links, sem aumentar o texto (Req 16.4, WCAG 2.5.8). */
+.rodape__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-minimo);
+}
+.rodape__versoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1) var(--esp-4);
+  font-variant-numeric: var(--numeros-tabulares);
+}
+.rodape__prototipo {
+  flex-basis: 100%;
+}
+.rodape__marca {
+  font-weight: var(--peso-forte);
+}
+.rodape--escuro .rodape__link {
+  color: var(--cor-branco);
+}
+.app[data-modo="sobreposta"] .rodape {
+  padding-inline: var(--esp-4);
+}
