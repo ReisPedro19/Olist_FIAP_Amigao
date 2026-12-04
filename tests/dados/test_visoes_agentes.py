@@ -139,6 +139,8 @@ def test_recarga_mantem_visoes_validas(banco: Path, tmp_path: Path) -> None:
     carregar(tmp_path, banco=banco)
     with RepositorioDuckDB("reviews_alertas", banco) as repo:
         assert len(repo.ler("v_reviews_pedido")) == 2
+
+
 def test_leitura_sem_colunas_omite_texto_livre(banco: Path) -> None:
     """M1: o texto livre da avaliação só sai quando as colunas são pedidas pelo nome."""
     texto = {"review_comment_title", "review_comment_message"}
