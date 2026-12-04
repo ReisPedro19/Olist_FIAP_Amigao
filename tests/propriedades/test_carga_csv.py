@@ -16,7 +16,6 @@ from collections import Counter
 from pathlib import Path
 
 import duckdb
-import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
@@ -130,13 +129,7 @@ def test_property_30_conversao_de_tipos_na_leitura_do_arquivo(
         assert resumo.nulos_por_coluna[nome] == sum(1 for ln in lidas if ln[j] is None)
 
 
-# Bugs reportados ao engenheiro-dados (Property 30, Req 27.5): a conversão aceita um valor que
-# o DuckDB recusa, e a carga inteira cai com ConversionException em vez de gravar NULL.
-@pytest.mark.xfail(
-    strict=True,
-    raises=duckdb.ConversionException,
-    reason="BUG carga: inteiro acima de INT32 passa em converter() e quebra a gravação (Req 27.5)",
-)
+# Regressões da Property 30 (Req 27.5): valor recusado pelo DuckDB vira NULL e não derruba a carga.
 def test_property_30_inteiro_fora_do_int32_vira_nulo_e_falha_registrada(tmp_path: Path) -> None:
     """Feature: olist-ai-agents-marketplace, Property 30: valor não convertível vira nulo."""
     escrever_origem(tmp_path, {"order_payments": [("o1", "1", "boleto", "3000000000", "10.00")]})
@@ -144,11 +137,6 @@ def test_property_30_inteiro_fora_do_int32_vira_nulo_e_falha_registrada(tmp_path
     assert relatorio.tabelas["order_payments"].falhas_conversao == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=duckdb.ConversionException,
-    reason="BUG carga: 9999999999.995 arredonda para 10000000000.00 e quebra DECIMAL(12,2)",
-)
 def test_property_30_decimal_que_estoura_ao_arredondar_vira_nulo(tmp_path: Path) -> None:
     """Feature: olist-ai-agents-marketplace, Property 30: valor não convertível vira nulo."""
     escrever_origem(tmp_path, {"order_payments": [("o1", "1", "boleto", "1", "9999999999.995")]})
