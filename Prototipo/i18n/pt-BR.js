@@ -176,7 +176,7 @@ export const SELOS = {
   ia: "IA rascunho: requer aprovação humana",
   modo_simulado: "Modo simulado",
   texto_padrao: "texto padrão, sem IA",
-  fallback: (perfil) => `fallback: ${perfil}`,
+  fallback: (perfil) => `modelo de reserva: ${perfil}`,
   dados_insuficientes: "dados insuficientes",
   dado_sensivel: "dado sensível: processado só em modelo local ou simulado",
   a_partir_de_oportunidade: "a partir de oportunidade do Olist Plus · Mercado",
@@ -269,7 +269,7 @@ export const TERMOS = {
   item: {
     texto: "item",
     tecnico: "Card",
-    dica: "Nas mensagens gerais, chame o Card pelo nome do conteúdo: análise, caso, oportunidade ou mensagem.",
+    dica: "Nas mensagens gerais, chame o item pelo nome do conteúdo: análise, caso, oportunidade ou mensagem.",
   },
 };
 

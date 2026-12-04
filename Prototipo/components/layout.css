@@ -216,7 +216,8 @@
 .app[data-modo="sobreposta"] .barra-lateral__contexto {
   display: flex;
 }
-.app[data-modo="sobreposta"] .cabecalho__contexto {
+/* A-15: abaixo de 768 px o cabeçalho (fixo) mantém só o indicador "Modo simulado"; o resto fica no menu. */
+.app[data-modo="sobreposta"] .cabecalho__contexto > :not([data-indicador="modo-simulado"]) {
   display: none;
 }
 .barra-lateral-fundo {

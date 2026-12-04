@@ -41,7 +41,7 @@ test("Selo_IA só com texto de LLM; texto padrão, fallback e Modo simulado são
   assert.ok(!html({ usaLlm: false }).includes("IA rascunho"));
   assert.ok(!html({ usaLlm: true, textoPadrao: true }).includes("IA rascunho"));
   assert.ok(html({ usaLlm: true, textoPadrao: true }).includes("texto padrão, sem IA"));
-  assert.ok(html({ fallbackPerfil: "perfil_local" }).includes("fallback: perfil_local"));
+  assert.ok(html({ fallbackPerfil: "perfil_local" }).includes("modelo de reserva: perfil_local"));
   assert.ok(html({ modoSimulado: true }).includes("Modo simulado"));
 });
 test("útil e não útil: botões terciários com ícone e rótulo acessível que contém o texto visível (Req 8.8)", () => {
