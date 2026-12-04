@@ -3,6 +3,10 @@
 A leitura da política é pela visão ``v_politica_contato`` (somente leitura, via
 ``RepositorioLeitura``). A gravação fica aqui para o Serviço de Ações chamar: o seller registra
 o pedido do cliente (``origem = 'cliente'``) e a regra do 23.1 registra ``tom_agressivo``.
+Ausência de linha em ``v_politica_contato`` significa sem Opt_In (contato não autorizado). A
+visão não aplica a validade: o consumidor compara ``opt_in_validade`` com a Data_Referencia
+(nunca com o relógio do sistema) e só autoriza o contato com ``opt_in`` e validade em dia, sem
+``opt_out`` e sem ``reclamacao_em_aberto``.
 O horário vem de quem chama (relógio injetado). O registro no Log_Estruturado é do chamador.
 """
 
