@@ -258,7 +258,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 5.1
     - _Requirements: 25.8, 25.9, 25.10, 25.11, 25.12, 25.13, 25.14, 25.15, 25.16, 25.17, 25.19_
-  - [ ] 5.5 Testes das linhas de base sobre o dataset completo e teste da Property 63
+  - [x] 5.5 Testes das linhas de base sobre o dataset completo e teste da Property 63
     - Verificar as tolerâncias de ±0,1 p.p. e ±0,01 com o marker `dataset`, e testar a relação entre Atraso_KPI e Atraso_Operacional.
     - Arquivos: `tests/exemplos/test_linhas_base.py`, `tests/propriedades/test_atraso.py`
     - Dono: qa-testes
