@@ -263,13 +263,20 @@ function valorNaoNumerico() {
   );
 }
 
+function textoSeguro(v) {
+  try {
+    return String(v);
+  } catch {
+    return Object.prototype.toString.call(v);
+  }
+}
 function interpretarSemNaN() {
   rodar(
     fc.property(qualquerEntrada, (t) => {
       const n = interpretarNumero(t);
-      assert.ok(n === null || Number.isFinite(n), String(t));
+      assert.ok(n === null || Number.isFinite(n), textoSeguro(t));
       const d = interpretarData(t);
-      assert.ok(d === null || /^\d{4}-\d{2}-\d{2}$/.test(d), String(t));
+      assert.ok(d === null || /^\d{4}-\d{2}-\d{2}$/.test(d), textoSeguro(t));
     }),
   );
   rodar(
