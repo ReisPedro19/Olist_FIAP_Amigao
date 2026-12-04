@@ -1,0 +1,109 @@
+"""Repositório de leitura dos agentes (Req 24.3, 21.5, 21.6, 9.3).
+
+Os agentes leem dados só por aqui, e só das visões do seu agente (``VISOES_POR_AGENTE``). A
+interface ``FonteLeitura`` permite trocar o DuckDB por uma fonte da Olist sem mudar os agentes.
+
+Segurança: o nome da visão e das colunas é conferido contra listas fechadas (a visão contra
+``VISOES_POR_AGENTE``, as colunas contra o esquema real da visão). Os valores dos filtros vão
+sempre como parâmetros da consulta, nunca concatenados no SQL.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any, Protocol
+
+import duckdb
+
+from olist.dados.visoes import VISOES_POR_AGENTE
+
+Registro = dict[str, Any]
+
+
+class ErroAcessoVisao(PermissionError):
+    """O agente pediu uma visão que não é dele, ou uma coluna que a visão não tem."""
+
+
+class FonteLeitura(Protocol):
+    """Leitura somente das visões do agente. Implementações: ``RepositorioDuckDB``."""
+
+    def ler(
+        self,
+        visao: str,
+        colunas: Sequence[str] | None = None,
+        filtros: Mapping[str, object] | None = None,
+    ) -> list[Registro]: ...
+
+
+class RepositorioDuckDB:
+    """``FonteLeitura`` sobre o arquivo DuckDB da carga, aberto em modo somente leitura."""
+
+    def __init__(self, agente: str, banco: Path | duckdb.DuckDBPyConnection) -> None:
+        if agente not in VISOES_POR_AGENTE:
+            raise ErroAcessoVisao(f"agente desconhecido: {agente!r}")
+        self.agente = agente
+        self._visoes = frozenset(VISOES_POR_AGENTE[agente])
+        self._con = duckdb.connect(str(banco), read_only=True) if isinstance(banco, Path) else banco
+        self._proprio = isinstance(banco, Path)
+        self._colunas: dict[str, tuple[str, ...]] = {}
+
+    def close(self) -> None:
+        if self._proprio:
+            self._con.close()
+
+    def __enter__(self) -> RepositorioDuckDB:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    @property
+    def visoes(self) -> frozenset[str]:
+        return self._visoes
+
+    def colunas(self, visao: str) -> tuple[str, ...]:
+        """Colunas da visão, na ordem do esquema."""
+        self._autorizar(visao)
+        if visao not in self._colunas:
+            # o nome já passou pela lista fechada do agente; DESCRIBE não aceita parâmetro
+            linhas = self._con.execute(f'DESCRIBE "{visao}"').fetchall()
+            self._colunas[visao] = tuple(str(r[0]) for r in linhas)
+        return self._colunas[visao]
+
+    def ler(
+        self,
+        visao: str,
+        colunas: Sequence[str] | None = None,
+        filtros: Mapping[str, object] | None = None,
+    ) -> list[Registro]:
+        """Linhas da ``visao`` com as ``colunas`` pedidas (todas, se omitidas), filtradas por
+        igualdade em ``filtros`` (valor ``None`` filtra por ``IS NULL``)."""
+        conhecidas = self.colunas(visao)
+        escolhidas = tuple(colunas) if colunas else conhecidas
+        filtros = dict(filtros or {})
+        desconhecidas = [c for c in (*escolhidas, *filtros) if c not in conhecidas]
+        if desconhecidas:
+            raise ErroAcessoVisao(f"colunas fora de {visao}: {', '.join(desconhecidas)}")
+        sql = f'SELECT {", ".join(_ident(c) for c in escolhidas)} FROM "{visao}"'
+        condicoes, parametros = [], []
+        for coluna, valor in filtros.items():
+            if valor is None:
+                condicoes.append(f"{_ident(coluna)} IS NULL")
+            else:
+                condicoes.append(f"{_ident(coluna)} = ?")
+                parametros.append(valor)
+        if condicoes:
+            sql += " WHERE " + " AND ".join(condicoes)
+        sql += " ORDER BY ALL"  # saída determinística
+        linhas = self._con.execute(sql, parametros).fetchall()
+        return [dict(zip(escolhidas, linha, strict=True)) for linha in linhas]
+
+    def _autorizar(self, visao: str) -> None:
+        if visao not in self._visoes:
+            raise ErroAcessoVisao(f"visão {visao!r} não pertence ao agente {self.agente!r}")
+
+
+def _ident(nome: str) -> str:
+    """Identificador entre aspas. Só recebe nomes já conferidos contra o esquema."""
+    return '"' + nome.replace('"', '""') + '"'

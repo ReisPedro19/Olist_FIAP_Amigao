@@ -174,39 +174,39 @@ Legenda:
     - _Requirements: 48.1, 48.2, 48.4, 48.5, 48.6, 48.7, 48.8, 48.9, 48.11_
 
 - [ ] 4. Sprint 1: Carga_CSV e qualidade dos dados
-  - [ ] 4.1 Validar a presença dos 8 arquivos e das colunas esperadas
+  - [x] 4.1 Validar a presença dos 8 arquivos e das colunas esperadas
     - Interromper a carga e informar o arquivo e as colunas faltantes.
     - Arquivos: `src/olist/dados/carga_csv.py`
     - Dono: engenheiro-dados
     - Revisão: arquiteto-python
     - Depende de: 3.1
     - _Requirements: 27.1, 27.2, 24.1_
-  - [ ] 4.2 Ler os arquivos em blocos e converter os tipos
+  - [x] 4.2 Ler os arquivos em blocos e converter os tipos
     - Datas viram TIMESTAMP, valores viram DECIMAL(12,2), vazio vira NULL e falha de conversão vai ao relatório. Manter a grafia `lenght` e ler o geolocation em blocos.
     - Arquivos: `src/olist/dados/carga_csv.py`, `src/olist/dados/tipos.py`
     - Dono: engenheiro-dados
     - Revisão: arquiteto-python
     - Depende de: 4.1
     - _Requirements: 27.3, 27.4, 27.5, 24.8, 3.13_
-  - [ ] 4.3 Integridade referencial, pedidos inconsistentes e datas nulas
+  - [x] 4.3 Integridade referencial, pedidos inconsistentes e datas nulas
     - Arquivos: `src/olist/dados/qualidade.py`
     - Dono: engenheiro-dados
     - Revisão: qa-testes
     - Depende de: 4.2
     - _Requirements: 27.6, 27.8, 6.9_
-  - [ ] 4.4 Categoria_Canonica, tabela de sinonímia e tradução opcional
+  - [x] 4.4 Categoria_Canonica, tabela de sinonímia e tradução opcional
     - Arquivos: `src/olist/dados/categoria_canonica.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner
     - Depende de: 4.2
     - _Requirements: 27.10, 27.11, 3.3, 3.12_
-  - [ ] 4.5 Data_Referencia por parâmetro, com padrão no máximo de `order_purchase_timestamp`
+  - [x] 4.5 Data_Referencia por parâmetro, com padrão no máximo de `order_purchase_timestamp`
     - Arquivos: `src/olist/dados/data_referencia.py`
     - Dono: engenheiro-dados
     - Revisão: dev-backend
     - Depende de: 4.2
     - _Requirements: 27.9, 10.7, 26.9_
-  - [ ] 4.6 Gravação idempotente e Relatorio_Qualidade
+  - [x] 4.6 Gravação idempotente e Relatorio_Qualidade
     - Arquivos: `src/olist/dados/carga_csv.py`, `src/olist/dados/qualidade.py`
     - Dono: engenheiro-dados
     - Revisão: qa-testes
@@ -219,13 +219,13 @@ Legenda:
     - Revisão: seguranca-lgpd, product-owner
     - Depende de: 4.6
     - _Requirements: 24.9, 27.14, 11.4, 19.15, 13.6, 14.5_
-  - [ ] 4.8 Testes de propriedade da Carga_CSV: Properties 30, 31, 32 e 33
+  - [x] 4.8 Testes de propriedade da Carga_CSV: Properties 30, 31, 32 e 33
     - Arquivos: `tests/propriedades/test_carga_csv.py`
     - Dono: qa-testes
     - Revisão: engenheiro-dados
     - Depende de: 4.6
     - _Requirements: 27.3, 27.4, 27.5, 27.8, 27.10, 27.12, 27.13, 3.3_
-  - [ ] 4.9 Testes de fumaça e de exemplo da carga
+  - [x] 4.9 Testes de fumaça e de exemplo da carga
     - Cobrir a carga completa do Database_Olist, arquivo ausente, órfãos, conteúdo do relatório, geolocation com memória limitada e registros sintéticos marcados.
     - Arquivos: `tests/exemplos/test_carga_csv.py`
     - Dono: qa-testes
@@ -234,31 +234,31 @@ Legenda:
     - _Requirements: 24.1, 24.8, 24.9, 27.1, 27.2, 27.6, 27.7, 27.9, 27.11, 27.14, 3.13_
 
 - [ ] 5. Sprint 1: Rotas, visões e linhas de base
-  - [ ] 5.1 Tabela `rota_pedido` com `atraso_kpi` e `atraso_operacional`, e visão `v_rota_p95`
+  - [x] 5.1 Tabela `rota_pedido` com `atraso_kpi` e `atraso_operacional`, e visão `v_rota_p95`
     - Arquivos: `src/olist/dados/sql/rota_pedido.sql`, `src/olist/dados/visoes.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner
     - Depende de: 4.6
     - _Requirements: 6.1, 6.2, 6.8, 10.4, 25.13_
-  - [ ] 5.2 Repositório de leitura e visões particionadas por agente (`v_amigao_*`, `v_reviews_*`, `v_mercado_*`, `v_reativacao_*`)
+  - [x] 5.2 Repositório de leitura e visões particionadas por agente (`v_amigao_*`, `v_reviews_*`, `v_mercado_*`, `v_reativacao_*`)
     - Arquivos: `src/olist/dados/repositorio.py`, `src/olist/dados/sql/visoes_*.sql`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd, arquiteto-python
     - Depende de: 5.1
     - _Requirements: 21.5, 21.6, 24.3, 9.3_
-  - [ ] 5.3 Visão `v_politica_contato` (R-08) e tabela `opt_out`
+  - [x] 5.3 Visão `v_politica_contato` (R-08) e tabela `opt_out`
     - Arquivos: `src/olist/dados/sql/politica_contato.sql`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd
     - Depende de: 4.7, 5.2
     - _Requirements: 21.1, 21.4, 18.5_
-  - [ ] 5.4 Visão `v_linhas_base`, tabela `qualidade_linha_base` e recálculo ao fim da carga
+  - [x] 5.4 Visão `v_linhas_base`, tabela `qualidade_linha_base` e recálculo ao fim da carga
     - Arquivos: `src/olist/dados/sql/linhas_base.sql`, `src/olist/dados/linhas_base.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner
     - Depende de: 5.1
     - _Requirements: 25.8, 25.9, 25.10, 25.11, 25.12, 25.13, 25.14, 25.15, 25.16, 25.17, 25.19_
-  - [ ] 5.5 Testes das linhas de base sobre o dataset completo e teste da Property 63
+  - [x] 5.5 Testes das linhas de base sobre o dataset completo e teste da Property 63
     - Verificar as tolerâncias de ±0,1 p.p. e ±0,01 com o marker `dataset`, e testar a relação entre Atraso_KPI e Atraso_Operacional.
     - Arquivos: `tests/exemplos/test_linhas_base.py`, `tests/propriedades/test_atraso.py`
     - Dono: qa-testes
@@ -267,7 +267,7 @@ Legenda:
     - _Requirements: 25.9, 25.10, 25.11, 25.12, 25.13, 25.14, 25.15, 25.16, 25.17, 25.19, 6.2, 10.2_
 
 - [ ] 6. Sprint 1: Protótipo navegável em Modo_Simulado
-  - [ ] 6.1 Extrair dados de exemplo mascarados do dataset para o protótipo
+  - [x] 6.1 Extrair dados de exemplo mascarados do dataset para o protótipo
     - Arquivos: `Prototipo/dados/exemplo.json`, `scripts/extrair_exemplos.py`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd
