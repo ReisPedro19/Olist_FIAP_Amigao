@@ -100,7 +100,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 1.3, 2.11
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9_
-  - [ ] 2.7 Listas, tabelas e caixa de entrada
+  - [x] 2.7 Listas, tabelas e caixa de entrada
     - Usar linhas de 56 px, lista e detalhe a partir de 1024 px, tabela semântica com cabeçalho fixo, linhas como Cards abaixo de 768 px e paginação acima de 20 itens.
     - Arquivos: `Prototipo/components/lista.js`, `Prototipo/components/tabela.js`
     - Dono: dev-frontend
