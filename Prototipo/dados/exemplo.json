@@ -53,7 +53,6 @@
       "estado": "analisado",
       "acoes_permitidas": [
         "aplicar_preco_sugerido",
-        "cancelar_preco_sugerido",
         "ajustar_preco",
         "ignorar_recomendacao",
         "feedback_util",
@@ -423,7 +422,7 @@
         "modo": "proativo",
         "tipo": "atraso",
         "status": "aberto",
-        "cliente_pseudo": "9f5a6138c5cbe7d40bcccdb67f822ac4",
+        "cliente_pseudo": "cp1_9f5a6138c5cbe7d40bcccdb67f822ac4",
         "order_id": "ped_be53884cbd158cb9",
         "mensagem_cliente": "",
         "classificacao": {
@@ -520,7 +519,7 @@
         "modo": "reativo",
         "tipo": "mensagem",
         "status": "escalado",
-        "cliente_pseudo": "8c85273810cfab266f110974516d08ba",
+        "cliente_pseudo": "cp1_8c85273810cfab266f110974516d08ba",
         "order_id": "ped_0dc08d77d9e37130",
         "mensagem_cliente": "Isso é um absurdo, já esperei demais pelo meu pedido.",
         "classificacao": {
@@ -635,7 +634,7 @@
         "modo": "proativo",
         "tipo": "atraso",
         "status": "aberto",
-        "cliente_pseudo": "3827fba695b9af23d754e41ee82580be",
+        "cliente_pseudo": "cp1_3827fba695b9af23d754e41ee82580be",
         "order_id": "ped_ff6a94faf6468350",
         "mensagem_cliente": "",
         "classificacao": {
@@ -1228,7 +1227,7 @@
       "sinais_contexto": [],
       "corpo": {
         "mensagem_id": "msg-0001",
-        "cliente_pseudo": "a4f8f75033cd33e011689237af19a262",
+        "cliente_pseudo": "cp1_a4f8f75033cd33e011689237af19a262",
         "status": "sugerida",
         "segmento": {
           "cluster_rfm": "recente_alto_valor",
@@ -1265,7 +1264,7 @@
   ],
   "reativacao_fila": [
     {
-      "cliente_pseudo": "30819a928b96a0acb529c126ac149771",
+      "cliente_pseudo": "cp1_30819a928b96a0acb529c126ac149771",
       "seller_id": "seller_001",
       "cluster_rfm": "recente_alto_valor",
       "categoria_principal": "relogios_presentes",
@@ -1283,7 +1282,7 @@
       "card_id": null
     },
     {
-      "cliente_pseudo": "71ddb6b35b48ab5b02b69ea2b548a9a1",
+      "cliente_pseudo": "cp1_71ddb6b35b48ab5b02b69ea2b548a9a1",
       "seller_id": "seller_001",
       "cluster_rfm": "recente_alto_valor",
       "categoria_principal": "relogios_presentes",
@@ -1301,7 +1300,7 @@
       "card_id": null
     },
     {
-      "cliente_pseudo": "a4f8f75033cd33e011689237af19a262",
+      "cliente_pseudo": "cp1_a4f8f75033cd33e011689237af19a262",
       "seller_id": "seller_001",
       "cluster_rfm": "recente_alto_valor",
       "categoria_principal": "relogios_presentes",

@@ -214,7 +214,7 @@ def test_arquivo_nao_tem_campos_de_cliente_nem_endereco(documento: dict[str, Any
 
 def test_ids_estao_pseudonimizados(documento: dict[str, Any]) -> None:
     texto = ARQUIVO_JSON.read_text(encoding="utf-8")
-    cliente = re.compile(r"[0-9a-f]{32}")
+    cliente = re.compile(r"cp1_[0-9a-f]{32}")
     for c in documento["cards"]:
         assert re.fullmatch(r"seller_\d{3}", c["seller_id"])
         corpo = c["corpo"]
@@ -225,12 +225,8 @@ def test_ids_estao_pseudonimizados(documento: dict[str, Any]) -> None:
     for f in documento["reativacao_fila"]:
         assert cliente.fullmatch(f["cliente_pseudo"])
         assert re.fullmatch(r"seller_\d{3}", f["seller_id"])
-    # nenhum identificador de 32 hex solto além dos pseudônimos de cliente
-    soltos = set(re.findall(r"\b[0-9a-f]{32}\b", texto))
-    pseudonimos = {f["cliente_pseudo"] for f in documento["reativacao_fila"]} | {
-        c["corpo"]["cliente_pseudo"] for c in documento["cards"] if "cliente_pseudo" in c["corpo"]
-    }
-    assert soltos <= pseudonimos
+    # nenhum identificador de 32 hex sem o prefixo cp1_ (id bruto do dataset, R-09)
+    assert not re.findall(r"(?<![0-9A-Za-z_])[0-9a-f]{32}(?![0-9a-z])", texto)
 
 
 def test_texto_do_cliente_so_vem_dos_dados_sinteticos(documento: dict[str, Any]) -> None:
@@ -273,7 +269,6 @@ def test_pseudonimos_sao_estaveis_e_nao_expoem_o_id() -> None:
     assert re.fullmatch(r"cp1_[0-9a-f]{32}", a)
     assert "0123456789abcdef" not in a
     assert a != EXTRATOR.pseudonimo_cliente("fedcba9876543210fedcba9876543210")
-    assert EXTRATOR.pseudonimo_no_card(a) == a.removeprefix("cp1_")
     assert re.fullmatch(r"ped_[0-9a-f]{16}", EXTRATOR.pseudonimo_pedido("abc"))
 
 

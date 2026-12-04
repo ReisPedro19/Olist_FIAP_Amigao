@@ -3,7 +3,7 @@
   "modo": "reativo",
   "tipo": "avaliacao",
   "status": "em_tratamento",
-  "cliente_pseudo": "00ff00ff00ff00ff00ff00ff00ff00ff",
+  "cliente_pseudo": "cp1_00ff00ff00ff00ff00ff00ff00ff00ff",
   "order_id": "47770eb9100c2d0c44946d9cf07ec65d",
   "mensagem_cliente": "Produto chegou com a caixa amassada.",
   "classificacao": {

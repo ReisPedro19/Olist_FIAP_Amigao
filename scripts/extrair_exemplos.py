@@ -91,16 +91,6 @@ def pseudonimo_cliente(customer_unique_id: str) -> str:
     return "cp1_" + resumo[:32]
 
 
-def pseudonimo_no_card(cliente_pseudo: str) -> str:
-    """Forma do pseudônimo aceita pelo ``esquema_card/comum.json`` (só os 32 hex, sem ``cp1_``).
-
-    O Esquema_Card 1.1 usa ``^[0-9a-f]+$``, enquanto ``contratos/comum.json`` e os sinais exigem o
-    prefixo ``cp1_`` (R-09). Os dois contratos divergem: este script segue o schema do Card, que é
-    o que valida o arquivo, e a divergência vai ao arquiteto-python (ver Entrega).
-    """
-    return cliente_pseudo.removeprefix("cp1_")
-
-
 def pseudonimo_pedido(order_id: str) -> str:
     resumo = hmac.new(CHAVE_EXEMPLOS, b"pedido:" + order_id.encode(), hashlib.sha256).hexdigest()
     return "ped_" + resumo[:16]
@@ -618,7 +608,7 @@ def montar_review_proativo(
         corpo.update(
             {
                 "caso_id": f"caso-{numero:04d}",
-                "cliente_pseudo": pseudonimo_no_card(cliente),
+                "cliente_pseudo": cliente,
                 "order_id": ped,
                 "rascunho": _rascunho(con, cliente, ped, prevista, dias),
                 "contato": contato,
@@ -671,7 +661,7 @@ def montar_review_escalado(
     modelo["corpo"].update(
         {
             "caso_id": f"caso-{numero:04d}",
-            "cliente_pseudo": pseudonimo_no_card(linha[1]),
+            "cliente_pseudo": linha[1],
             "order_id": pseudonimo_pedido(linha[0]),
             "mensagem_cliente": texto,
             "classificacao": {
@@ -970,7 +960,7 @@ def montar_reativacao(
         recente = "recente" if dias <= 90 else "antigo"
         alto = "alto_valor" if float(valor) >= valor_mediano else "baixo_valor"
         entrada: dict[str, Any] = {
-            "cliente_pseudo": pseudonimo_no_card(cliente),
+            "cliente_pseudo": cliente,
             "seller_id": persona.alias,
             "cluster_rfm": f"{recente}_{alto}",
             "categoria_principal": cat,
@@ -991,7 +981,7 @@ def montar_reativacao(
             modelo.update({"confianca": "media", "n": na_janela})
             modelo["corpo"] = {
                 "mensagem_id": "msg-0001",
-                "cliente_pseudo": pseudonimo_no_card(cliente),
+                "cliente_pseudo": cliente,
                 "status": "sugerida",
                 "segmento": {
                     "cluster_rfm": entrada["cluster_rfm"],
