@@ -53,8 +53,10 @@ from olist.dados.data_referencia import (
     parse_data_referencia,
     resolver_data_referencia,
 )
+from olist.dados.linhas_base import LinhaBase, formatar_linhas_base, registrar_linhas_base
 from olist.dados.qualidade import ResultadoQualidade, VerificadorQualidade, formatar_qualidade
 from olist.dados.tipos import COLUNAS_TIPADAS, ErroConversao, Tipo, Valor, converter
+from olist.dados.visoes import criar_derivadas
 
 ENCODING: Final = "utf-8-sig"
 
@@ -184,6 +186,8 @@ class RelatorioQualidade:
     categorias: TabelaCategorias | None = None
     #: parâmetro ou máximo de order_purchase_timestamp; None se não há nem um nem outro (Req 27.9)
     data_referencia: DataReferencia | None = None
+    #: linhas de base recalculadas ao fim da carga gravada; vazio sem ``banco`` (Req 25.19)
+    linhas_base: tuple[LinhaBase, ...] = ()
 
     def resumo(self, tabela: str) -> ResumoTabela:
         if tabela not in self.tabelas:
@@ -443,6 +447,8 @@ def carregar(
         relatorio = _ler_e_gravar(caminhos, tamanho_bloco, traducao, data_referencia, con)
         if con is not None:
             _gravar_relatorio(con, relatorio)
+            criar_derivadas(con)  # rota_pedido e visões (Req 6.1, 10.4)
+            relatorio.linhas_base = registrar_linhas_base(con)  # Req 25.19
             con.execute("COMMIT")
     except BaseException:
         if con is not None:
@@ -517,6 +523,8 @@ def formatar_relatorio(relatorio: RelatorioQualidade) -> str:
         linhas.extend(formatar_qualidade(relatorio.qualidade))
     if relatorio.categorias is not None:
         linhas.extend(formatar_categorias(relatorio.categorias))
+    if relatorio.linhas_base:
+        linhas.extend(formatar_linhas_base(relatorio.linhas_base))
     return "\n".join(linhas)
 
 

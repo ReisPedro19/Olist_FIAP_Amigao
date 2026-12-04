@@ -1,3 +1,73 @@
 # Dados_Sinteticos (Req 24.9, 27.14). Carregados em tabelas sinteticos_* com origem = 'sintetico',
-# separadas do dataset. Dono: engenheiro-dados. Conteúdo provisório do esqueleto.
+# separadas do Dataset_Olist. Dono: engenheiro-dados. Valores PROVISÓRIOS até a Olist fornecer os
+# reais (D5 Alçada, D6 termos e templates). Nenhum identificador de cliente aparece aqui: Opt_In
+# e canal são gerados por regra determinística sobre o cliente_pseudo (R-09), sem relógio.
 versao_esquema: 1
+
+# Opt_In (Req 21.3). Cada cliente cai em um balde estável de 0 a 99 (hash do cliente_pseudo);
+# balde < percentual_com_optin tem opt_in verdadeiro. A validade é Data_Referencia + validade_dias.
+optin:
+  percentual_com_optin: 70
+  validade_dias: 365
+
+# Canal preferido do cliente (Req 11.4). A soma da distribuição é 100.
+canal:
+  distribuicao: {email: 50, chat: 30, marketplace: 20}
+
+# Alçada (Req 19.15, D5): piso, teto e cupons disponíveis por seller. O valor do cupom é o piso.
+# Valores monetários em texto com duas casas, como no contrato (decimal_brl).
+cupom:
+  padrao: {piso: "10.00", teto: "50.00", disponiveis: 5}
+  por_seller: {}   # seller_id: {piso, teto, disponiveis} (exceções)
+
+# Termos de lista fechada (Req 13.6, D6). Tipos: critico, proibido, agressivo (design, D-R2).
+termos:
+  critico: [fraude, golpe, processo, procon, advogado, justiça, ameaça, "danos morais", "dano moral", "reclame aqui"]
+  proibido: ["garantia de recompra", "dinheiro de volta garantido", "melhor preço do mercado", "100% garantido"]
+  agressivo: [absurdo, vergonha, lixo, incompetentes, palhaçada, ridículo]
+
+# Templates de mensagem aprovados (Req 14.5, D6). `variaveis` deve ser exatamente o conjunto
+# de {chaves} usadas em `texto`. Canais: email, chat, marketplace, comentario_publico.
+templates:
+  - id: tpl_atraso_email
+    canal: email
+    texto: "Olá! Seu pedido {numero_pedido} está com a entrega prevista para {data_prevista}. Estamos acompanhando e avisaremos sobre qualquer mudança."
+    variaveis: [numero_pedido, data_prevista]
+  - id: tpl_atraso_chat
+    canal: chat
+    texto: "Oi! Vimos que o pedido {numero_pedido} ainda não chegou. Já estamos acompanhando a entrega com a transportadora."
+    variaveis: [numero_pedido]
+  - id: tpl_atraso_marketplace
+    canal: marketplace
+    texto: "Olá! Sobre o pedido {numero_pedido}: estamos acompanhando a entrega e retornamos assim que houver novidade."
+    variaveis: [numero_pedido]
+  - id: tpl_avaliacao_publica
+    canal: comentario_publico
+    texto: "Obrigado pelo retorno! Lamentamos o ocorrido no pedido {numero_pedido} e já estamos tratando o caso."
+    variaveis: [numero_pedido]
+  - id: tpl_elogio_publico
+    canal: comentario_publico
+    texto: "Obrigado pela avaliação! Ficamos felizes com a sua compra."
+    variaveis: []
+
+# Mensagens recebidas do cliente (R-07, Req 1.3). Escolhe `quantidade` pedidos entregues de forma
+# determinística (hash do order_id) e cria uma mensagem para cada, com data igual à Data_Referencia.
+# Textos sem PII.
+mensagem:
+  quantidade: 20
+  textos:
+    - "Meu pedido ainda não chegou e ninguém responde."
+    - "O produto veio diferente do anúncio. Quero entender o que fazer."
+    - "Gostaria de saber o status da entrega."
+    - "Isso é um absurdo, já esperei demais pelo meu pedido."
+    - "Recebi o produto com defeito."
+
+# Assinatura do Olist Plus (R-12). Cada seller cai em um balde estável de 0 a 99 (hash do
+# seller_id); balde < percentual_assinantes é assinante. Datas em AAAA-MM-DD; ativo_ate nulo
+# significa sem fim.
+assinatura:
+  plano: olist_plus
+  percentual_assinantes: 50
+  ativo_desde: "2018-01-01"
+  ativo_ate: null
+  por_seller: {}   # seller_id: {plano, ativo_desde, ativo_ate}; ativo_ate vazio encerra sem fim

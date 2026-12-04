@@ -212,20 +212,20 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: 4.3, 4.4, 4.5
     - _Requirements: 27.7, 27.12_
-  - [ ] 4.7 Carga dos Dados_Sinteticos com `origem = 'sintetico'`
+  - [x] 4.7 Carga dos Dados_Sinteticos com `origem = 'sintetico'`
     - Carregar optin, cupom (Alçada), termos críticos e proibidos, templates, canal, mensagem (R-07) e assinatura (R-12) a partir de `config/sinteticos.yaml`.
     - Arquivos: `config/sinteticos.yaml`, `src/olist/dados/sinteticos.py`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd, product-owner
     - Depende de: 4.6
     - _Requirements: 24.9, 27.14, 11.4, 19.15, 13.6, 14.5_
-  - [ ] 4.8 Testes de propriedade da Carga_CSV: Properties 30, 31, 32 e 33
+  - [x] 4.8 Testes de propriedade da Carga_CSV: Properties 30, 31, 32 e 33
     - Arquivos: `tests/propriedades/test_carga_csv.py`
     - Dono: qa-testes
     - Revisão: engenheiro-dados
     - Depende de: 4.6
     - _Requirements: 27.3, 27.4, 27.5, 27.8, 27.10, 27.12, 27.13, 3.3_
-  - [ ] 4.9 Testes de fumaça e de exemplo da carga
+  - [x] 4.9 Testes de fumaça e de exemplo da carga
     - Cobrir a carga completa do Database_Olist, arquivo ausente, órfãos, conteúdo do relatório, geolocation com memória limitada e registros sintéticos marcados.
     - Arquivos: `tests/exemplos/test_carga_csv.py`
     - Dono: qa-testes
@@ -234,31 +234,31 @@ Legenda:
     - _Requirements: 24.1, 24.8, 24.9, 27.1, 27.2, 27.6, 27.7, 27.9, 27.11, 27.14, 3.13_
 
 - [ ] 5. Sprint 1: Rotas, visões e linhas de base
-  - [ ] 5.1 Tabela `rota_pedido` com `atraso_kpi` e `atraso_operacional`, e visão `v_rota_p95`
+  - [x] 5.1 Tabela `rota_pedido` com `atraso_kpi` e `atraso_operacional`, e visão `v_rota_p95`
     - Arquivos: `src/olist/dados/sql/rota_pedido.sql`, `src/olist/dados/visoes.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner
     - Depende de: 4.6
     - _Requirements: 6.1, 6.2, 6.8, 10.4, 25.13_
-  - [ ] 5.2 Repositório de leitura e visões particionadas por agente (`v_amigao_*`, `v_reviews_*`, `v_mercado_*`, `v_reativacao_*`)
+  - [x] 5.2 Repositório de leitura e visões particionadas por agente (`v_amigao_*`, `v_reviews_*`, `v_mercado_*`, `v_reativacao_*`)
     - Arquivos: `src/olist/dados/repositorio.py`, `src/olist/dados/sql/visoes_*.sql`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd, arquiteto-python
     - Depende de: 5.1
     - _Requirements: 21.5, 21.6, 24.3, 9.3_
-  - [ ] 5.3 Visão `v_politica_contato` (R-08) e tabela `opt_out`
+  - [x] 5.3 Visão `v_politica_contato` (R-08) e tabela `opt_out`
     - Arquivos: `src/olist/dados/sql/politica_contato.sql`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd
     - Depende de: 4.7, 5.2
     - _Requirements: 21.1, 21.4, 18.5_
-  - [ ] 5.4 Visão `v_linhas_base`, tabela `qualidade_linha_base` e recálculo ao fim da carga
+  - [x] 5.4 Visão `v_linhas_base`, tabela `qualidade_linha_base` e recálculo ao fim da carga
     - Arquivos: `src/olist/dados/sql/linhas_base.sql`, `src/olist/dados/linhas_base.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner
     - Depende de: 5.1
     - _Requirements: 25.8, 25.9, 25.10, 25.11, 25.12, 25.13, 25.14, 25.15, 25.16, 25.17, 25.19_
-  - [ ] 5.5 Testes das linhas de base sobre o dataset completo e teste da Property 63
+  - [x] 5.5 Testes das linhas de base sobre o dataset completo e teste da Property 63
     - Verificar as tolerâncias de ±0,1 p.p. e ±0,01 com o marker `dataset`, e testar a relação entre Atraso_KPI e Atraso_Operacional.
     - Arquivos: `tests/exemplos/test_linhas_base.py`, `tests/propriedades/test_atraso.py`
     - Dono: qa-testes

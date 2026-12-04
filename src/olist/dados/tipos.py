@@ -120,6 +120,8 @@ COLUNAS_TIPADAS: Final[Mapping[str, tuple[tuple[str, Tipo], ...]]] = {
 FORMATO_TIMESTAMP: Final = "%Y-%m-%d %H:%M:%S"
 _CASAS = Decimal("0.01")
 _LIMITE_DECIMAL = Decimal(10) ** 10  # DECIMAL(12,2): até 10 dígitos antes da vírgula
+_INT32_MIN: Final = -(2**31)
+_INT32_MAX: Final = 2**31 - 1  # INTEGER do DuckDB tem 32 bits
 _RE_INTEIRO: Final = re.compile(r"[+-]?\d+", re.ASCII)
 _RE_NUMERO: Final = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)", re.ASCII)
 _RE_DOUBLE: Final = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?", re.ASCII)
@@ -139,7 +141,10 @@ def converter(texto: str, tipo: Tipo) -> Valor:
     if tipo is Tipo.INTEIRO:
         if not _RE_INTEIRO.fullmatch(t):
             raise ErroConversao(f"inteiro inválido: {texto!r}")
-        return int(t)
+        inteiro = int(t)
+        if not _INT32_MIN <= inteiro <= _INT32_MAX:
+            raise ErroConversao(f"inteiro fora de INTEGER (32 bits): {texto!r}")
+        return inteiro
     if not _RE_DOUBLE.fullmatch(t):
         raise ErroConversao(f"número inválido: {texto!r}")
     try:
@@ -163,8 +168,9 @@ def _decimal(t: str) -> Decimal:
         raise ErroConversao(f"valor decimal inválido: {t!r}")
     try:
         valor = Decimal(t)
-        if abs(valor) >= _LIMITE_DECIMAL:
+        arredondado = valor.quantize(_CASAS, rounding=ROUND_HALF_UP)
+        if abs(arredondado) >= _LIMITE_DECIMAL:  # confere depois de arredondar
             raise ErroConversao(f"valor fora de DECIMAL(12,2): {t!r}")
-        return valor.quantize(_CASAS, rounding=ROUND_HALF_UP)
+        return arredondado
     except InvalidOperation as e:
         raise ErroConversao(f"valor decimal inválido: {t!r}") from e
