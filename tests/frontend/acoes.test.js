@@ -164,8 +164,6 @@ test("409: usa o Card do erro ou busca de novo, mantém o texto e avisa (Req 25.
   assert.equal(b.estado.card("c1").versao_card, 9, "buscou o Card atual");
   assert.deepEqual(b.avisos.at(-1), { texto: ERROS.CONFLITO_VERSAO, tipo: "info" }, "sem texto editado, sem a frase sobre o texto");
 });
-  assert.equal(idDepois.resultado, "nao_permitida", "o Card novo não tem mais a ação, então nada é enviado");
-});
 test("422 VALIDACAO_TEXTO: devolve os checks, mantém texto e Card (Req 25.6)", async () => {
   const erro = { status: 422, codigo: "VALIDACAO_TEXTO", detalhes: [{ campo: "texto_editado", motivo: "vazamento_pii" }, { campo: "texto_editado", motivo: "limite_frases" }] };
   const { controlador, estado, card } = montar({ roteiro: [{ erro }] });
