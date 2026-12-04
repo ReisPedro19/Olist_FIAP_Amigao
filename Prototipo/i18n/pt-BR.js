@@ -98,6 +98,30 @@ export const ACOES = {
   feedback_nao_util: { rotulo: "não útil", rotuloAcessivel: "marcar como não útil", icone: "thumbs-down" },
 };
 
+// ---- Resultado de cada ação, mostrado na notificação (FE Req 12.5, 25.4) ----
+export const ACAO_CONCLUIDA = {
+  aplicar_preco_sugerido: "Preço sugerido aplicado.",
+  ajustar_preco: "Preço ajustado.",
+  ignorar_recomendacao: "Recomendação ignorada.",
+  aprovar: "Texto aprovado.",
+  editar: "Texto salvo.",
+  rejeitar: "Rascunho rejeitado.",
+  escalar: "Caso escalado para atendimento humano.",
+  gerar_rascunho: "Rascunho gerado.",
+  registrar_pedido_opt_out: "Pedido registrado. A Plataforma deixa de sugerir contato a esse cliente.",
+  seguir: "Oportunidade seguida.",
+  ignorar: "Oportunidade ignorada.",
+  registrar_interesse: "Interesse registrado.",
+  confirmar_reativacao: "Contato confirmado.",
+  feedback_util: "Obrigado pelo retorno.",
+  feedback_nao_util: "Obrigado pelo retorno.",
+};
+// ---- Texto de apoio do componente de ações (FE Req 25.2, 25.6) ----
+export const ESTADO_DO_CARD = {
+  rotulo: (estado) => `Estado: ${estado}`,
+  acoes: "Ações do item",
+  checks_titulo: "O texto não passou na revisão automática:",
+};
 // ---- Ações e controles fora de `acoes_permitidas` ----
 export const CONTROLES = {
   cancelar: "cancelar",

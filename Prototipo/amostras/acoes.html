@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amostra do componente de ações | Olist Intelligent Marketplace</title>
+    <link rel="stylesheet" href="../theme/tokens.css" />
+    <link rel="stylesheet" href="../theme/tipografia.css" />
+    <link rel="stylesheet" href="../theme/base.css" />
+    <link rel="stylesheet" href="../theme/movimento.css" />
+    <link rel="stylesheet" href="../theme/agentes.css" />
+    <link rel="stylesheet" href="../components/botao.css" />
+    <link rel="stylesheet" href="../components/card.css" />
+    <link rel="stylesheet" href="../components/modal.css" />
+    <link rel="stylesheet" href="../components/notificacao.css" />
+    <link rel="stylesheet" href="../components/acoes.css" />
+  </head>
+  <body>
+    <!-- Amostra da tarefa fe 2.9, usada por tests/frontend/axe/acoes-navegador.mjs.
+         A API é simulada na própria página: o roteiro de respostas vem de window.roteiro. -->
+    <main id="principal" style="padding: 24px; max-width: 40rem; margin: 0 auto">
+      <h1>Ações do Card</h1>
+      <div id="area"></div>
+      <label for="texto">Texto da resposta</label>
+      <textarea id="texto" rows="3" style="width: 100%">Olá, lamentamos o atraso.</textarea>
+      <div id="checks"></div>
+    </main>
+    <script type="module">
+      import { montar } from "../lib/elemento.js";
+      import { criarEstado } from "../state.js";
+      import { card as cardNo } from "../components/card.js";
+      import { acoesDoCard, blocoDeChecks, criarControladorDeAcoes, ligarAcoes } from "../components/acoes.js";
+      import { confirmar } from "../components/modal.js";
+      import { criarNotificacoes } from "../components/notificacao.js";
+      const base = {
+        card_id: "card-review-1", versao_card: 3, tipo: "review_caso", estado: "aberto", agente: "reviews_alertas",
+        confianca: "media", data_referencia: "2018-08-29", n: 12,
+        acoes_permitidas: ["aprovar", "editar", "rejeitar", "escalar", "registrar_pedido_opt_out", "feedback_util", "feedback_nao_util"],
+      };
+      const estado = criarEstado({ sellerId: "seller_001" });
+      estado.aplicarCard(base);
+      window.estado = estado;
+      window.chamadas = [];
+      window.roteiro = []; // respostas na ordem: {ok: card} ou {erro: {...}}
+      const api = {
+        async enviarAcao(pedido) {
+          window.chamadas.push(structuredClone(pedido));
+          const passo = window.roteiro.shift() ?? { ok: { ...base, versao_card: pedido.versao_card + 1, estado: "aprovada", acoes_permitidas: ["feedback_util", "feedback_nao_util"] } };
+          if (passo.erro) throw Object.assign(new Error(passo.erro.codigo ?? "rede"), passo.erro);
+          return { aceita: true, id_acao: pedido.id_acao, card: passo.ok, validacao: { valida: true, checks: [] } };
+        },
+        async obterCard() {
+          return { ...base, versao_card: 9, estado: "em_tratamento" };
+        },
+      };
+      const avisos = criarNotificacoes(document);
+      const controlador = criarControladorDeAcoes({
+        api, estado, confirmar: (o) => confirmar(document, o), notificar: (n) => avisos.notificar(n),
+        ator: () => ({ usuario_id: "seller:seller_001", papel: "seller" }),
+        gerarId: (() => { let i = 0; return () => `id-${++i}`; })(),
+      });
+      const area = document.getElementById("area");
+      function desenhar() {
+        const c = estado.card("card-review-1");
+        area.replaceChildren(montar(document, cardNo({ agente: "reviews", id: "c1", titulo: "Entrega atrasada", confianca: c.confianca, dataReferencia: c.data_referencia, n: c.n, acoes: acoesDoCard(c), feedback: false })));
+      }
+      estado.assinar(() => desenhar());
+      desenhar();
+      ligarAcoes(area, controlador, {
+        estado,
+        montarPayload: ({ acao }) => ({ texto_editado: ["aprovar", "editar"].includes(acao) ? document.getElementById("texto").value : null, preco: null }),
+        aoResultado: (r) => {
+          window.ultimo = r;
+          const alvo = document.getElementById("checks");
+          alvo.replaceChildren();
+          if (r.resultado === "validacao") alvo.appendChild(montar(document, blocoDeChecks({ id: "checks-texto", motivos: r.motivos })));
+        },
+      });
+    </script>
+  </body>
+</html>

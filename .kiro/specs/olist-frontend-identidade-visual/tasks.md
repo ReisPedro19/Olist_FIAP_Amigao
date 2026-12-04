@@ -114,7 +114,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 2.10, 2.12
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7_
-  - [ ] 2.9 Componente `acoes` e estado do Card
+  - [x] 2.9 Componente `acoes` e estado do Card
     - Renderizar só `acoes_permitidas`, mostrar o estado em texto e apenas feedback no estado terminal, gerar e reutilizar `id_acao` e tratar 409 `CONFLITO_VERSAO` e 422 `VALIDACAO_TEXTO`. No `state.js`, substituir o Card só quando a versão recebida for maior.
     - Arquivos: `Prototipo/components/acoes.js`, `Prototipo/state.js`
     - Dono: dev-frontend
