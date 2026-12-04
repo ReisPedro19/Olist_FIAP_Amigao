@@ -31,12 +31,22 @@ function agruparMilhares(digitos) {
 }
 
 /**
+ * Como `toFixed`, mas sem notação científica. `toFixed` devolve "1e+21" a partir de 1e21 (BUG-FMT-1).
+ * Nessa faixa todo `number` é inteiro, então os dígitos saem de `BigInt`, que é exato, e a parte
+ * decimal é só zeros. `valor` já é o módulo, finito e não negativo.
+ */
+function fixarCasas(valor, casas) {
+  if (valor < 1e21) return valor.toFixed(casas);
+  const inteiro = BigInt(valor).toString();
+  return casas > 0 ? `${inteiro}.${"0".repeat(casas)}` : inteiro;
+}
+/**
  * Formata o módulo de `valor` com `casas` decimais, vírgula decimal e ponto de
  * milhar. O arredondamento usa `toFixed` sobre o módulo, então a metade sobe
  * em módulo. Devolve `{ negativo, texto }`.
  */
 function formatarModulo(valor, casas) {
-  const fixo = Math.abs(valor).toFixed(casas);
+  const fixo = fixarCasas(Math.abs(valor), casas);
   const [inteiro, fracao] = fixo.split(".");
   const texto = agruparMilhares(inteiro) + (fracao ? `,${fracao}` : "");
   // "-0,00" não existe: se tudo arredondou para zero, o sinal some.

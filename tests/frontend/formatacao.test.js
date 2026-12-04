@@ -138,3 +138,18 @@ test("data relativa cruza mês, ano bissexto e não depende do relógio", () => 
   assert.equal(formatarDataRelativa("2018-08-29", undefined), SEM_VALOR);
   assert.equal(formatarDataRelativa("lixo", "2018-08-29"), SEM_VALOR);
 });
+
+test("BUG-FMT-1: valores a partir de 1e21 não saem em notação científica", () => {
+  assert.equal(formatarMoeda(1e21), "R$ 1.000.000.000.000.000.000.000,00");
+  assert.equal(formatarMoeda(-1e21), "-R$ 1.000.000.000.000.000.000.000,00");
+  assert.equal(formatarNumero(1e21, 0), "1.000.000.000.000.000.000.000");
+  assert.equal(formatarNumero(2e22, 1), "20.000.000.000.000.000.000.000,0");
+  assert.equal(formatarPercentual(1e21, 1), "1.000.000.000.000.000.000.000,0%");
+  // Logo abaixo do limite continua pelo caminho normal.
+  assert.equal(formatarNumero(9.99e20, 0), "999.000.000.000.000.000.000");
+  for (const v of [1e21, 1e22, 1.5e100, Number.MAX_VALUE, -Number.MAX_VALUE]) {
+    const texto = formatarMoeda(v);
+    assert.match(texto, /^-?R\$ \d{1,3}(\.\d{3})*,\d{2}$/, texto);
+    assert.equal(interpretarNumero(texto), v, `round-trip de ${v}`);
+  }
+});
