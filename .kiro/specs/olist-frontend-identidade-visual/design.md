@@ -786,7 +786,7 @@ Tokens iniciais, derivados do site de referência e sujeitos à confirmação da
   /* forma e espaço */
   --raio-xs: 4px; --raio-sm: 8px; --raio-md: 16px; --raio-lg: 20px; --raio-pilula: 100px;
   --esp-1: 4px; --esp-2: 8px; --esp-3: 12px; --esp-4: 16px; --esp-6: 24px; --esp-8: 32px; --esp-12: 48px; --esp-16: 64px;
-  --sombra-leve: 0 1px 3px rgb(0 22 71 / 8%);
+  /* Cards e listas sem sombra, separados pela borda (FE 1.7, gate 6.6, A-13) */
   --sombra-media: 0 8px 24px rgb(0 22 71 / 14%);
   /* movimento */
   --duracao-curta: 150ms; --duracao-media: 250ms;
@@ -812,7 +812,7 @@ Identidade visual dos agentes (ícone fixo e cor de acento usada só em ícone e
 | Barra lateral | Fundo marinho, item ativo na cor da marca | 5 |
 | Cabeçalho e Barra_Aviso | Branco com borda. Aviso marinho ou promocional | 4 |
 | Botao_Pilula | Raio 100 px, três variantes e destrutiva | 7 |
-| Card | Branco, borda, raio 16 px, acento do agente | 8, 23 |
+| Card | Branco, borda, raio 16 px, acento do agente, sem sombra | 8, 23 |
 | Destaque_Agente | Frase curta com ícone e nome do agente | 8, 22 |
 | Trilha_Pipeline | Linha recolhível de etapas com tipo e status | 23 |
 | Nota de sinal | Faixa clara no Card com o agente de origem | 24 |
@@ -821,6 +821,29 @@ Identidade visual dos agentes (ícone fixo e cor de acento usada só em ícone e
 | Lista e detalhe | Linha 56 px, seleção com borda lateral | 11 |
 | Modal e notificação | Raio 20 px, sombra média | 12 |
 | Chat | Bolhas do seller na cor da marca, do agente em off-white | 13 |
+
+### Ajustes do gate do protótipo (tarefa principal 6.6, issue #37)
+
+Decisões do usuário sobre o roteiro de aceite. Tabela completa em `docs/decisoes/gate-6-6-prototipo.md`.
+
+| Ajuste | Decisão | Critério de front-end | Design | Tarefa |
+|---|---|---|---|---|
+| A-01 | Aceito | 12.9 | O botão primário do modal repete a ação ("aplicar preço sugerido"). O protótipo já faz assim; o roteiro foi corrigido | — |
+| A-02 | Aceito, Sprint 3 | 12.6, 12.10 | A notificação de ação reversível recebe `aoDesfazer`, que envia a reversão (principal 46.15) e troca o Card pela versão devolvida | fe 4.12 |
+| A-03 | Aceito, Sprint 3 | 10.6, 10.10, 25.6 | O componente de formulário marca `aria-invalid="true"` e liga a mensagem por `aria-describedby`, no campo de preço e no texto recusado | principal 14.6 |
+| A-04 | Aceito agora | 11.8 | A linha da lista põe título e resumo na largura toda e selos, situação e data numa linha abaixo. Vale para Reviews e Reativação | fe 3.4 |
+| A-07 | Aceito, Sprint 3 | 14.9 | O Painel mostra `nome_exibicao` da categoria (principal 46.16) | principal 14.7 |
+| A-08 | Aceito agora | 12.8 | A pilha de notificações fica fora da área das ações e mostra no máximo 3 (valor provisório) | fe 3.4 |
+| A-09 | Aceito agora | 8.9 | Um único `role="status"` para o conjunto de esqueletos; cada esqueleto com `aria-hidden="true"` | fe 3.4 |
+| A-10 | Aceito agora | 14.8 | Textos: "…a cada dia de referência", "Ainda não há análises deste agente." | fe 3.5 |
+| A-11 | Aceito agora | 9.4 | Selo "modelo de reserva: <perfil>" | fe 3.5 |
+| A-12 | Aceito agora | 20.8 | Depois de redesenhar o Card, o foco volta ao controle que acionou a ação | fe 3.6 |
+| A-13 | Recusado | 1.7 | Cards e listas sem sombra. O token `--sombra-leve` sai do tema | fe 3.5 |
+| A-14 | Adiado, Sprint 2 | 7.4 | Revisão dos rótulos "útil" e "não útil" pelo `designer-ux-a11y` | fe 3.7 |
+| A-15 | Aceito agora | 4.8, 4.9 | Indicador de Modo_Simulado fixo também em 360 px e ao rolar. "dados de exemplo" continua fechável | fe 3.4 |
+| A-16 | Adiado, Sprint 2 | 8.2 | Revisão visual do dado-chave e dos rótulos dos resumos pelo `designer-ux-a11y` | fe 3.8 |
+
+A-05 e A-06 não mudam esta spec: A-05 só corrige o roteiro, e A-06 está na spec principal (17.12, 42.9 e 42.10). As Properties F9 a F15 (formatação, já testadas em `tests/frontend/formatacao.property.test.js`) ainda não estão nesta seção "Correctness Properties". O registro fica na tarefa fe 3.9.
 
 ## Correctness Properties
 

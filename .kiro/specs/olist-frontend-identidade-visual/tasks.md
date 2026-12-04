@@ -179,6 +179,52 @@ Legenda:
     - Depende de: 3.1, principal 6.4
     - _Requirements: 21.1, 7.3, 22.2_
 
+## Sprint 2: Ajustes do gate do protótipo (principal 6.6)
+
+- [ ] 3. Sprint 2: Ajustes aceitos e adiados no gate do protótipo (continuação do grupo 3)
+  - [ ] 3.4 Layout e componentes: lista larga, avisos, carregando e indicador de Modo_Simulado (A-04, A-08, A-09, A-15)
+    - Lista: título e resumo na largura toda, com selos, situação e data numa linha abaixo, em Reviews e Reativação, de 1024 a 1920 px. Avisos: fora da área das ações, no máximo 3 visíveis, fechando o mais antigo, mantendo os 5 s mínimos e a pausa com ponteiro ou foco. Carregando: um único `role="status"` para o conjunto e esqueletos com `aria-hidden="true"`. Modo_Simulado: indicador visível em 360 px e ao rolar; "dados de exemplo" continua fechável. Rodar o axe nas telas alteradas.
+    - Arquivos: `Prototipo/components/lista.css`, `Prototipo/components/lista.js`, `Prototipo/components/notificacao.js`, `Prototipo/components/notificacao.css`, `Prototipo/components/card.js`, `Prototipo/components/layout.js`, `Prototipo/components/layout.css`, `tests/frontend/*.test.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: principal 6.6
+    - _Requirements: 11.8, 12.8, 8.9, 4.8, 4.9_
+  - [ ] 3.5 Textos e tema: linguagem do seller, "modelo de reserva" e Cards sem sombra (A-10, A-11, A-13)
+    - Trocar "Data_Referencia" e "Card" nos textos do seller ("…a cada dia de referência", "Ainda não há análises deste agente."), trocar o selo "fallback: <perfil>" por "modelo de reserva: <perfil>", atualizar o glossário e o verificador de microcopy, e tirar do tema o token `--sombra-leve` se ele não tiver uso.
+    - Arquivos: `Prototipo/i18n/pt-BR.js`, `Prototipo/i18n/verificar-microcopy.mjs`, `Prototipo/docs/glossario.md`, `Prototipo/components/selo.js`, `Prototipo/theme/tokens.css`
+    - Dono: designer-ux-a11y
+    - Revisão: dev-frontend, product-owner
+    - Depende de: principal 6.6
+    - _Requirements: 14.8, 14.6, 9.4, 1.7_
+  - [ ] 3.6 Foco no controle de origem depois de redesenhar o Card (A-12)
+    - Depois de uma ação que redesenha o Card ou a tela (como "editar texto"), devolver o foco ao controle que a acionou ou ao equivalente mais próximo, sem perder o anúncio por `aria-live`. Cobrir com teste de exemplo.
+    - Arquivos: `Prototipo/a11y.js`, `Prototipo/components/acoes.js`, `Prototipo/views/reviews.js`, `tests/frontend/foco.test.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: principal 6.6
+    - _Requirements: 20.8, 20.4_
+  - [ ] 3.7 Revisão de microcopy dos rótulos "útil" e "não útil" (A-14, adiado)
+    - Decidir se os rótulos passam a começar por verbo (ex.: "marcar útil") ou se ficam como exceção registrada ao critério 7.4. Se o critério mudar, propor o diff ao `product-owner` antes de alterar. O `aria-label` atual ("marcar como útil") continua.
+    - Arquivos: `Prototipo/docs/glossario.md`, `Prototipo/i18n/pt-BR.js`
+    - Dono: designer-ux-a11y
+    - Revisão: product-owner
+    - Depende de: principal 6.6
+    - _Requirements: 7.4, 8.8, 14.6_
+  - [ ] 3.8 Revisão visual do dado-chave e dos rótulos dos resumos (A-16, adiado)
+    - Avaliar o tamanho do dado-chave quando ele é uma frase (hoje 40 px nos Cards de Mercado), a aparência de controle de "Em resumo", "Números da oportunidade" e "ver como foi calculado" e a caixa inicial desses rótulos. Registrar a decisão no catálogo e propor ao `product-owner` o diff do critério 8.2, se for preciso.
+    - Arquivos: `Prototipo/catalogo.html`, `Prototipo/components/card.css`, `docs/revisoes/identidade-visual.md`
+    - Dono: designer-ux-a11y
+    - Revisão: product-owner, dev-frontend
+    - Depende de: principal 6.6
+    - _Requirements: 8.2, 7.4, 3.2_
+  - [ ] 3.9 Registrar as Properties F9 a F15 no design e na rastreabilidade
+    - Incluir em "Correctness Properties" as Properties F9 a F15 já testadas em `tests/frontend/formatacao.property.test.js` (moeda, round-trip, percentual, data, ausência de NaN e "Invalid Date", data relativa só pela Data_Referencia, singular e plural), com o "Validates" de cada uma, e acrescentá-las à tabela "Property → tarefa". Pedir ao `qa-testes` que renomeie o segundo teste "Property F9" (caso BUG-FMT-1) para caso de regressão da F9.
+    - Arquivos: `.kiro/specs/olist-frontend-identidade-visual/design.md`, `.kiro/specs/olist-frontend-identidade-visual/tasks.md`
+    - Dono: product-owner
+    - Revisão: qa-testes
+    - Depende de: 2.13
+    - _Requirements: 3.8, 10.8_
+
 ## Sprints 2 a 6: Componentes de transparência e interações entre agentes
 
 - [ ] 4. Sprints 2 a 6: Chat, trilha, sinais e testes de ciclo de vida
@@ -256,6 +302,13 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 4.9, 4.10
     - _Requirements: 23.6, 23.7, 25.8_
+  - [ ] 4.12 "desfazer" na notificação de ações reversíveis (Sprint 3, gate 6.6, A-02)
+    - Passar `aoDesfazer` ao componente de notificação nas ações reversíveis do Amigão (e do Mercado na Sprint 5), enviar a reversão definida na principal 13.7 com `id_acao` novo, trocar o Card pela versão devolvida com as ações de volta e anunciar o resultado. Usar a reversão simulada no `api.js` até a principal 13.8. Cobrir com teste de exemplo.
+    - Arquivos: `Prototipo/components/notificacao.js`, `Prototipo/components/acoes.js`, `Prototipo/views/amigao.js`, `Prototipo/api-simulada.js`, `tests/frontend/desfazer.test.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y, arquiteto-python
+    - Depende de: 2.8, 2.9, principal 13.7
+    - _Requirements: 12.6, 12.10, 25.4, 25.7_
 
 ## Sprint 7: Acessibilidade, desempenho e consistência
 
@@ -295,6 +348,7 @@ Legenda:
     - _Requirements: 14.1, 14.5, 14.7, 15.7, 22.1, 22.2_
   - [ ] 5.6 GATE: ajustes visuais da validação do protótipo registrados nesta spec
     - Registrar os pedidos do usuário como alterações a `requirements.md` e `design.md` desta spec antes do Painel final.
+    - Os ajustes do gate 6.6 (A-01 a A-16) já foram registrados nesta spec na principal 6.6. Falta registrar o resultado das revisões 3.7 e 3.8 e o que surgir no aceite final.
     - Arquivos: `.kiro/specs/olist-frontend-identidade-visual/requirements.md`, `design.md`
     - Dono: product-owner
     - Revisão: designer-ux-a11y
@@ -307,31 +361,31 @@ Legenda:
 
 | Requisito | Tarefas |
 |---|---|
-| 1 Tokens de design | 1.2 |
+| 1 Tokens de design | 1.2, 3.5 |
 | 2 Paleta e uso por contexto | 1.1, 1.3, 5.2 |
-| 3 Tipografia | 1.4, 2.11, 2.13, 5.2 |
-| 4 Cabeçalho e Barra_Aviso | 2.1 |
+| 3 Tipografia | 1.4, 2.11, 2.13, 3.8, 3.9, 5.2 |
+| 4 Cabeçalho e Barra_Aviso | 2.1, 3.4 |
 | 5 Barra lateral e navegação | 2.1 |
 | 6 Tela Início | 3.2 |
-| 7 Botões e links | 2.12, 3.3, 5.2 |
-| 8 Cards e Destaque_Agente | 2.4 |
-| 9 Selos e chips | 2.5 |
-| 10 Formulários | 2.6, 2.13 |
-| 11 Listas, tabelas e caixa de entrada | 2.7 |
-| 12 Modais e notificações | 2.8 |
+| 7 Botões e links | 2.12, 3.3, 3.7, 3.8, 5.2 |
+| 8 Cards e Destaque_Agente | 2.4, 3.4, 3.7, 3.8 |
+| 9 Selos e chips | 2.5, 3.5 |
+| 10 Formulários | 2.6, 2.13, 3.9, principal 14.6 (10.10) |
+| 11 Listas, tabelas e caixa de entrada | 2.7, 3.4 |
+| 12 Modais e notificações | 2.8, 3.4, 4.12 (12.9 já atendido pelo protótipo, principal 6.4) |
 | 13 Chat_Agente: aparência | 4.1 |
-| 14 Tom de voz e microcopy | 1.5, 5.5 |
+| 14 Tom de voz e microcopy | 1.5, 3.5, 3.7, 5.5, principal 14.7 (14.9) |
 | 15 Ícones, ilustrações e marca | 1.6, 2.2, 3.2, 5.5 |
 | 16 Rodapé institucional | 2.2 |
 | 17 Layout responsivo | 2.3 |
 | 18 Movimento e animação | 2.10 |
 | 19 Desempenho de front-end | 1.4, 5.3 |
-| 20 Acessibilidade visual complementar | 2.1, 5.1, 5.2, 5.4 |
-| 21 Consistência entre protótipo e Painel | 1.2, 3.1, 3.3, 5.6 |
+| 20 Acessibilidade visual complementar | 2.1, 3.6, 5.1, 5.2, 5.4, principal 23.10 |
+| 21 Consistência entre protótipo e Painel | 1.2, 3.1, 3.3, 5.6, principal 6.6 |
 | 22 Nomes e identidade dos agentes | 1.6, 2.4, 3.3, 5.5 |
 | 23 Trilha do pipeline | 4.1, 4.2, 4.5, 4.7, 4.9, 4.11 |
 | 24 Interações entre agentes | 4.3, 4.4, 4.6, 4.8 |
-| 25 Ações e ciclo de vida | 2.9, 2.14, 4.5, 4.10, 4.11 |
+| 25 Ações e ciclo de vida | 2.9, 2.14, 4.5, 4.10, 4.11, 4.12 |
 
 ### Property → tarefa
 
@@ -345,6 +399,7 @@ Legenda:
 | F6 Sinais com chave sem PII | 4.6 |
 | F7 Streaming só com frases validadas | 4.7 |
 | F8 Painel não exibe ação fora da lista | 2.14 |
+| F9 a F15 Formatação pt-BR (testadas, ainda fora do design) | 2.13 (registro no design pela 3.9) |
 
 ## Decisões em aberto que afetam o backlog
 
@@ -356,3 +411,5 @@ Legenda:
 | F-D7 Tokens oficiais, fonte Soleil e logotipo | Tokens extraídos do olist.com, Plus Jakarta Sans e nome em texto | 1.2, 1.4, 2.2 |
 | F-D1 a F-D6 | Ver a spec principal. F-D4 agora distingue `risco_logistico_alto` (90 dias) de `atendimento_recentemente_aberto` (30 dias, provisório) | 4.3, 4.5, 4.6 |
 | Hospedagem (FE Req 19) | Medição local em perfil 4G simulado | 5.3 |
+| Limite da pilha de avisos (FE 12.8, gate 6.6) | Até 3 avisos visíveis | 3.4 |
+| Rótulos "útil" e "não útil" e dado-chave (A-14, A-16) | Mantidos como estão até a revisão do `designer-ux-a11y` | 3.7, 3.8 |

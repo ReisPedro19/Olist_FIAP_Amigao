@@ -38,7 +38,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 | 14 Resumo, resposta e validação (Reviews S6 e S7) | BE | Back-end e governança de IA | Revalidação de resposta editada em 41.13. |
 | 15 Avaliações baixas e consentimento | BE (misto em 15.1 e 15.2) | Back-end e front-end | Novos: 15.5 e 15.7 (BE), 15.6 (FE). |
 | 16 Módulo Mercado: ranking (M1 S1 a S3) | BE | Back-end | Novo: 16.15 (BE, pesos do score_comb). 16.4 e 16.6 alterados. |
-| 17 Módulo Mercado: explicação e relatório (M1 S4) | BE (misto em 17.6) | Back-end e front-end | Novos: 17.10 (BE) e 17.11 (FE, remete a 42.2). |
+| 17 Módulo Mercado: explicação e relatório (M1 S4) | BE (misto em 17.6) | Back-end e front-end | Novos: 17.10 (BE) e 17.11 (FE, remete a 42.2). Gate 6.6: 17.12 (BE, conteúdo do relatório semanal, A-06). |
 | 18 Módulo Reativação: elegibilidade (M2 S1 a S3) | BE | Back-end | — |
 | 19 Módulo Reativação: oferta e aprovação (M2 S4 a S6) | BE (19.10 é FE) | Back-end e front-end | Novos: 19.16 e 19.17 (BE). Interface em 43.3 a 43.8. |
 | 20 Integração entre agentes por sinais | BE/TR | Back-end e arquitetura | Novos: 20.13 (BE) para 20.11 e 42.7, 20.14 (BE, validade do sinal). |
@@ -63,11 +63,11 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 | 39 Chat_Agente | FE (39.2, 39.4, 39.6 e 39.9 são BE) | Front-end e back-end | Streaming definido em 46.2. |
 | 40 Interface do Amigão | FE | Front-end | Novos: 40.11, 40.12 e 40.13 (BE). |
 | 41 Interface do Reviews + Alertas | FE | Front-end | Novos: 41.10, 41.11, 41.12 e 41.13 (BE) e 41.14 (API, ordem da caixa de entrada). |
-| 42 Interface do Olist Plus: Mercado | FE | Front-end | Novo: 42.8 (BE). Registro das ações em 17.10. |
+| 42 Interface do Olist Plus: Mercado | FE | Front-end | Novo: 42.8 (BE). Registro das ações em 17.10. Gate 6.6: 42.9 e 42.10 (FE, relatório semanal, A-06). |
 | 43 Interface do Olist Plus: Reativação | FE | Front-end | Novos: 43.9 e 43.10 (BE) e 43.11 (API, ordem da fila). |
 | 44 Console_Admin | FE | Front-end e segurança | Novos: 44.11 e 44.12 (BE). |
 | 45 Protótipo navegável de front-end | FE | Front-end e produto | Novo: 45.9 (FE/API). |
-| 46 Contrato de API entre front-end e back-end | API | Back-end e front-end | Fronteira entre as camadas. Novos: 46.12 e 46.14 (FE), 46.13 (BE). |
+| 46 Contrato de API entre front-end e back-end | API | Back-end e front-end | Fronteira entre as camadas. Novos: 46.12 e 46.14 (FE), 46.13 (BE). Gate 6.6: 46.15 (API, desfazer, A-02) e 46.16 (API, nome de exibição da categoria, A-07). |
 | 47 Governança, segurança e conformidade com a LGPD | TR | Segurança e privacidade | BE: 47.1 a 47.5, 47.7 a 47.12. API: 47.6. NF: 47.9, 47.10 e 47.13 (documentação e processo). |
 | 48 Critérios de decisão, priorização e explicação | TR | Governança de IA, back-end e front-end | BE: 48.1, 48.2, 48.6, 48.7, 48.9 a 48.11. API: 48.3 a 48.5 e 48.8. A exibição fica no spec de front-end. |
 
@@ -452,6 +452,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 9. THE Modulo_Mercado SHALL deixar o cadastro de produtos sob responsabilidade exclusiva do Amigão.
 10. WHEN o Painel informa a ação seguir, ignorar ou registrar interesse em uma oportunidade, THE API_Painel SHALL registrar a ação no Log_Estruturado, para atender aos critérios 17.6 e 42.3.
 11. THE Painel SHALL atender à parte de interface do critério 17.6 conforme os critérios 42.2 e 42.3.
+12. WHEN o relatório semanal é gerado, THE Modulo_Mercado SHALL compor o relatório com um resumo da semana em até 3 frases, as oportunidades do ranking com título e dado-chave, a quantidade de oportunidades que atingiram o piso combinado e a origem com data_referencia e n_amostra (gate 6.6, ajuste A-06).
 
 ### Requirement 18: Módulo Reativação — elegibilidade e segmentação (M2 S1 a S3)
 
@@ -896,6 +897,8 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 6. THE Painel SHALL exibir o relatório semanal mais recente do Modulo_Mercado com a Data_Referencia de geração.
 7. WHEN o seller segue uma oportunidade, THE Painel SHALL oferecer o cadastro guiado do Amigão com os campos reaproveitados.
 8. THE API_Painel SHALL expor o ranking de até 5 oportunidades, a quantidade de oportunidades que atingiram o piso combinado, o motivo de lista vazia e o relatório semanal mais recente com a Data_Referencia de geração, para atender aos critérios 42.1, 42.4, 42.5 e 42.6.
+9. THE Painel SHALL exibir na seção "Relatório semanal" o conteúdo do relatório do critério 17.12, além da Data_Referencia de geração (gate 6.6, ajuste A-06).
+10. IF ainda não existe relatório semanal para o assinante, THEN THE Painel SHALL explicar o que o relatório traz e em que dia ele é gerado.
 
 ### Requirement 43: Interface do Olist Plus — Reativação
 
@@ -970,6 +973,8 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 12. THE Painel SHALL abster-se de calcular números de negócio (faixas, Preco_Alvo, scores, elegibilidade) e SHALL exibir somente os valores recebidos da API_Painel.
 13. THE API_Painel SHALL entregar ao Painel todos os valores exibidos já calculados e validados pelo Esquema_Card.
 14. THE Painel SHALL restringir os cálculos locais a contadores de caracteres e de frases e à formatação de valores para exibição.
+15. WHEN o Painel envia a reversão de uma ação reversível, THE API_Painel SHALL restaurar o estado anterior do Card, devolver o Card com nova versao_card e com as acoes_permitidas desse estado e registrar a reversão no Log_Estruturado. São reversíveis aplicar preço sugerido, ajustar preço e ignorar recomendação no Amigão, e ignorar oportunidade no Mercado (gate 6.6, ajuste A-02; atende ao critério 12.6 da spec de front-end).
+16. THE API_Painel SHALL entregar, junto de cada Categoria_Canonica, um nome de exibição em português do Brasil, com acentos, para que o Painel não mostre o identificador interno da categoria ao seller (gate 6.6, ajuste A-07).
 
 ### Requirement 47: Governança, segurança e conformidade com a LGPD
 
@@ -1046,3 +1051,5 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 - O Texto_Padrao de cada Subagente_IA e o conteúdo do Chat_Agente fora de escopo precisam de revisão de redação pela Olist.
 - O design.md deve ganhar a coluna "camada" (BE, FE, API, TR ou NF) na Matriz de rastreabilidade, conforme a seção "Classificação por camada", e incluir as referências dos critérios acrescentados nesta reorganização: 1.8 a 1.11, 2.9, 2.10, 9.8, 9.9, 15.5 a 15.7, 17.10, 17.11, 19.16, 19.17, 20.13, 22.13 a 22.15, 29.9 a 29.12, 30.9, 33.10, 34.8 a 34.10, 36.7, 37.11, 38.9, 40.11 a 40.13, 41.10 a 41.13, 42.8, 43.9, 43.10, 44.11, 44.12, 45.9 e 46.12 a 46.14. Os IDs existentes não mudaram.
 - A conformidade WCAG 2.1 AA exige validação manual com tecnologias assistivas e revisão especializada de acessibilidade, que não são cobertas por testes automatizados.
+- Gate 6.6 (issue #37, critério 45.8): o usuário decidiu os ajustes A-01 a A-16 do roteiro de aceite do protótipo. As decisões estão em `docs/decisoes/gate-6-6-prototipo.md`. Nesta spec entraram os critérios 17.12, 42.9, 42.10, 46.15 e 46.16. Os demais ajustes alteram a spec de front-end. A lista de ações reversíveis do critério 46.15 e o conteúdo do relatório do critério 17.12 são provisórios até as tarefas 13.7 e 18.13. O leitor de tela (seção 8 do roteiro) não foi testado e fica para o aceite da Sprint 7 (tarefa 23.10).
+- Pendência do critério 25.13: o valor de referência "n = 7.700" conta linhas de avaliação. Com a regra do design (cada order_id uma vez, com a média das notas), o n é 7.661 pedidos. A nota média é 2,57 nos dois casos. O texto do critério só muda com decisão do usuário (tarefa 5.6).

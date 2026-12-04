@@ -71,7 +71,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 4. WHEN um Token_Design é alterado no arquivo-fonte, THE Painel SHALL refletir o novo valor em todos os componentes que o utilizam, sem alteração nos componentes.
 5. THE Tema_Olist SHALL definir uma escala de espaçamento em múltiplos de 4 px: 4, 8, 12, 16, 24, 32, 48 e 64 px.
 6. THE Tema_Olist SHALL definir os raios de borda 4 px (indicadores pequenos), 8 px (campos e controles), 16 px (Cards), 20 px (painéis e modais) e 100 px (Botao_Pilula e chips).
-7. THE Tema_Olist SHALL definir no máximo três níveis de sombra: nenhuma, sombra leve para Cards e sombra média para menus suspensos e modais.
+7. THE Tema_Olist SHALL definir no máximo dois níveis de sombra: nenhuma, usada nos Cards e nas listas, que se separam do fundo pela borda na Cor_Borda, e sombra média para menus suspensos e modais (gate 6.6, ajuste A-13 recusado: o tema fica sem sombra nos Cards).
 
 ### Requirement 2: Paleta de cores e uso por contexto
 
@@ -119,6 +119,8 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 5. WHEN o usuário fecha uma Barra_Aviso de tipo informativo, THE Painel SHALL ocultá-la até o fim da sessão.
 6. THE Painel SHALL manter visível, sem opção de fechar, a Barra_Aviso de Modo_Simulado.
 7. WHILE o usuário rola a área de conteúdo, THE Painel SHALL manter o cabeçalho fixo no topo da tela.
+8. WHILE o Modo_Simulado está ativo, THE Painel SHALL manter um indicador de Modo_Simulado visível em todas as larguras de 360 px a 1920 px e durante a rolagem da área de conteúdo (gate 6.6, ajuste A-15).
+9. THE Painel SHALL tratar a Barra_Aviso "dados de exemplo" como aviso informativo, que o usuário pode fechar conforme o critério 4.5, enquanto o Rodape_Institucional mantém o aviso do critério 16.3 (gate 6.6, ajuste A-15).
 
 ### Requirement 5: Barra lateral e navegação
 
@@ -183,6 +185,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 6. WHEN o Card é clicável, THE Painel SHALL torná-lo focável por teclado, aplicar borda na Cor_Marca no hover e no foco e anunciar o destino do clique.
 7. WHILE o conteúdo de um Card está carregando, THE Painel SHALL exibir um esqueleto com as mesmas dimensões do Card final.
 8. THE Painel SHALL exibir os controles "útil" e "não útil" do Requirement 38 da spec principal como botões terciários com ícone e rótulo acessível.
+9. WHILE um ou mais esqueletos de Card estão na tela, THE Painel SHALL anunciar o carregamento uma única vez, por uma única região com role="status", e marcar os esqueletos como ocultos para tecnologias assistivas (gate 6.6, ajuste A-09).
 
 ### Requirement 9: Selos, chips e indicadores de estado
 
@@ -193,7 +196,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 1. THE Painel SHALL exibir selos de confiança "alta", "media" e "baixa" com Cores_Status e texto, nunca somente com cor.
 2. THE Painel SHALL exibir selos de severidade "baixa", "media" e "alta" com ícone, texto e Cores_Status. O valor "leve" deixou de existir (critério 10.3 da spec principal).
 3. THE Painel SHALL exibir o Selo_IA com ícone próprio, texto "IA rascunho: requer aprovação humana" e cor distinta das Cores_Status.
-4. THE Painel SHALL exibir os indicadores "Modo simulado", "texto padrão, sem IA" e "fallback: <perfil>" como selos informativos no Card.
+4. THE Painel SHALL exibir os indicadores "Modo simulado", "texto padrão, sem IA" e "modelo de reserva: <perfil>" como selos informativos no Card. O termo técnico "fallback" fica só na Trilha_Pipeline, no Log/Auditoria e no Console_Admin (gate 6.6, ajuste A-11).
 5. THE Painel SHALL usar chips com raio de 100 px para filtros e sugestões de pergunta no Chat_Agente.
 6. WHEN um chip de filtro está selecionado, THE Painel SHALL indicar a seleção por cor de fundo, ícone de marcação e o atributo aria-pressed verdadeiro.
 
@@ -212,6 +215,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 7. WHEN o formulário possui mais de um erro, THE Painel SHALL exibir no topo um resumo dos erros com links para cada campo.
 8. THE Painel SHALL aceitar vírgula como separador decimal nos campos de preço, peso e dimensões.
 9. WHILE o seller digita em um campo com limite de caracteres ou de frases, THE Painel SHALL exibir o contador ao lado do campo e anunciar por região dinâmica quando o limite é atingido.
+10. IF um campo tem valor inválido ou um texto é recusado pela validação, THEN THE Painel SHALL exibir junto ao campo a mensagem com o que fazer, como "Digite um valor com vírgula, como 92,50.", marcar o campo com aria-invalid="true" e associar a mensagem ao campo por aria-describedby, sem depender só de notificação temporária (gate 6.6, ajuste A-03).
 
 ### Requirement 11: Listas, tabelas e caixa de entrada
 
@@ -226,6 +230,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 5. THE Painel SHALL exibir tabelas com cabeçalho fixo durante a rolagem, colunas numéricas alinhadas à direita e marcação semântica de tabela.
 6. WHILE a largura da tela é menor que 768 px, THE Painel SHALL apresentar cada linha de tabela como um Card empilhado com rótulo e valor.
 7. WHEN uma lista possui mais de 20 itens, THE Painel SHALL paginar ou carregar mais itens sob demanda, informando a quantidade total.
+8. WHILE a largura da tela é de 1024 px ou mais, THE Painel SHALL exibir o título e o resumo de cada linha da caixa de entrada do Reviews + Alertas e das filas da Reativação na largura total da coluna da lista, com selos, situação e data em linha própria, sem quebrar palavras no meio (gate 6.6, ajuste A-04).
 
 ### Requirement 12: Modais, confirmações e notificações
 
@@ -240,6 +245,9 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 5. WHEN uma ação é concluída, THE Painel SHALL exibir uma notificação temporária com o resultado, anunciada por região dinâmica, por no mínimo 5 segundos.
 6. WHERE a ação concluída é reversível, THE Painel SHALL oferecer na notificação a opção "desfazer".
 7. WHEN o ponteiro ou o foco está sobre a notificação, THE Painel SHALL pausar o tempo de fechamento automático.
+8. THE Painel SHALL exibir as notificações em posição que não cubra as ações do conteúdo e manter no máximo 3 notificações visíveis ao mesmo tempo, fechando a mais antiga quando chega uma nova (gate 6.6, ajuste A-08; o limite de 3 é provisório).
+9. THE Painel SHALL rotular a ação primária do modal de confirmação com o verbo da ação confirmada, como "aplicar preço sugerido" ou "aprovar resposta", em vez do rótulo genérico "confirmar" (gate 6.6, ajuste A-01).
+10. WHEN o seller aciona "desfazer" na notificação de uma ação reversível, THE Painel SHALL enviar a reversão à API_Painel (critério 46.15 da spec principal), exibir o Card recebido com as ações devolvidas e anunciar o resultado por região dinâmica (gate 6.6, ajuste A-02).
 
 ### Requirement 13: Chat_Agente — aparência
 
@@ -267,6 +275,8 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 5. THE Painel SHALL omitir emojis, pontos de exclamação repetidos e texto em caixa alta nos textos de interface.
 6. THE Painel SHALL manter um glossário de termos de interface e usar o mesmo termo para o mesmo conceito em todas as telas.
 7. THE Painel SHALL omitir textos promocionais, ofertas comerciais e chamadas de venda do Site_Referencia, como "teste grátis" e "Black Friday".
+8. THE Painel SHALL omitir dos textos de interface do seller os nomes de domínio internos, como "Data_Referencia" e "Card", e usar termos do seller, como "dia de referência" e "análise", com o mesmo termo em todas as telas conforme o critério 14.6 (gate 6.6, ajuste A-10).
+9. THE Painel SHALL exibir a Categoria_Canonica pelo nome de exibição recebido da API_Painel, em português do Brasil e com acentos (critério 46.16 da spec principal), e SHALL usar o identificador interno da categoria somente na Trilha_Pipeline, no Log/Auditoria e no Console_Admin (gate 6.6, ajuste A-07).
 
 ### Requirement 15: Ícones, ilustrações e marca
 
@@ -345,6 +355,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 5. THE Painel SHALL manter o conteúdo legível com espaçamento entre linhas de 1,5, entre parágrafos de 2 vezes o tamanho da fonte, entre letras de 0,12 vez e entre palavras de 0,16 vez o tamanho da fonte, sem perda de conteúdo.
 6. THE Painel SHALL oferecer alternativa textual em tabela para todo gráfico exibido.
 7. THE Painel SHALL passar sem violações críticas ou graves em verificação automatizada de acessibilidade em todas as telas do Prototipo_Navegavel.
+8. WHEN uma ação do seller redesenha o Card ou a tela, THE Painel SHALL devolver o foco ao controle que acionou a ação ou, se ele deixou de existir, ao controle equivalente mais próximo no Card atualizado (gate 6.6, ajuste A-12).
 
 ### Requirement 21: Consistência entre Prototipo_Navegavel e Painel
 
@@ -427,4 +438,5 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 - O nome final da ação "registrar pedido de opt-out do cliente" (`registrar_pedido_opt_out` no design) é fixado no OpenAPI pela tarefa 2.5.
 - O suporte a tema escuro não foi solicitado e fica fora do escopo desta versão.
 - As metas de desempenho do Requirement 19 dependem da infraestrutura de hospedagem, que ainda não foi definida.
-- A conformidade de acessibilidade exige validação manual com leitores de tela, que testes automatizados não cobrem.
+- A conformidade de acessibilidade exige validação manual com leitores de tela, que testes automatizados não cobrem. No gate 6.6 o leitor de tela não foi testado. O teste fica para o aceite da Sprint 7 (principal 23.10).
+- Gate 6.6 (issue #37, critério 21.5): as decisões A-01 a A-16 estão em `docs/decisoes/gate-6-6-prototipo.md`. Nesta spec mudaram os critérios 1.7 (A-13 recusado: Cards sem sombra) e 9.4 (A-11), e entraram os critérios 4.8, 4.9, 8.9, 10.10, 11.8, 12.8, 12.9, 12.10, 14.8, 14.9 e 20.8. A-14 (rótulos "útil" e "não útil") e A-16 (tamanho do dado-chave e aparência dos resumos) foram adiados para a revisão do `designer-ux-a11y` na Sprint 2 e podem mudar os critérios 7.4 e 8.2.

@@ -52,8 +52,8 @@ Use `http://localhost:8000/`, com o vendedor "Seller de exemplo 001", salvo quan
 | 1 | No menu lateral, abra **Amigão**. | A tela mostra "Suas análises" com um Card "Análise do preço", com o preço sugerido em destaque. | |
 | 2 | Abra "em resumo". | Aparecem faixa de preço, frete estimado, risco de entrega e confiança. | |
 | 3 | Abra "ver como foi calculado". | A trilha lista as etapas com o tipo (cálculo, regra ou IA) e o resultado de cada uma. | |
-| 4 | Clique em **aplicar preço sugerido**. | Abre uma janela "Aplicar o preço sugerido?" com os botões confirmar e cancelar. | |
-| 5 | Clique em **confirmar**. | A janela fecha. Aparece o aviso "Preço sugerido aplicado." e o Card passa a mostrar "Decisão registrada". | |
+| 4 | Clique em **aplicar preço sugerido**. | Abre uma janela "Aplicar o preço sugerido?" com os botões **cancelar** e **aplicar preço sugerido**. O botão de confirmação repete o nome da ação, em vez de dizer "confirmar" (A-01). | |
+| 5 | Na janela, clique em **aplicar preço sugerido**. | A janela fecha. Aparece o aviso "Preço sugerido aplicado." e o Card passa a mostrar "Decisão registrada". | |
 | 6 | Clique em **desfazer** no aviso, se ele ainda estiver na tela. | A decisão é desfeita e as ações voltam ao Card. | |
 | 7 | Clique em **ajustar preço**, digite `92,50` e confirme. | O Card mostra o preço ajustado. Um valor inválido, como `abc`, mostra uma mensagem de erro no campo. | |
 
@@ -62,11 +62,11 @@ Use `http://localhost:8000/`, com o vendedor "Seller de exemplo 001", salvo quan
 | # | O que fazer | Resultado esperado | Resultado |
 |---|---|---|---|
 | 1 | Abra **Reviews + Alertas**. | A caixa de entrada lista 3 casos, com selos de gravidade e situação. O primeiro já aparece no detalhe. | |
-| 2 | Escolha o primeiro caso (situação "aberto"). | O detalhe mostra o resumo, a mensagem do cliente com dados pessoais ocultados e um rascunho de resposta editável. | |
+| 2 | Escolha o primeiro caso (situação "aberto", atraso na entrega). | O detalhe mostra o resumo e um rascunho de resposta editável. Esse caso é proativo (atraso detectado pela Plataforma) e não tem mensagem do cliente (A-05). | |
 | 3 | Edite o rascunho e clique em **editar texto**. | Aparece "Texto salvo." O contador mostra o limite de 3 frases. | |
 | 4 | Apague o texto e coloque `fale comigo em teste@exemplo.com`, depois salve. | O texto é recusado com a lista "O texto não passou na revisão automática" e o motivo. | |
 | 5 | Volte ao texto original e clique em **aprovar resposta**. | Abre a confirmação. Ao confirmar, aparece "Texto aprovado." A Plataforma não envia nada ao cliente. | |
-| 6 | Escolha o segundo caso (situação "escalado"). | O aviso diz que o caso foi para atendimento humano e mostra o motivo. Não há botões de aprovar nem de editar. | |
+| 6 | Escolha o segundo caso (situação "escalado"). | O detalhe mostra a "Mensagem do cliente (dados pessoais ocultados)", porque o caso começou com uma mensagem do cliente (reativo). O aviso diz que o caso foi para atendimento humano e mostra o motivo. Não há botões de aprovar nem de editar. | |
 | 7 | Escolha o terceiro caso. | O aviso diz que o cliente não autorizou mensagens. Você pode editar o texto, mas o botão de aprovar não aparece. | |
 | 8 | Use os filtros "Tipo do caso" e "Situação do caso". | A lista muda e o foco continua no filtro. Um filtro sem resultado mostra "Nenhum item com estes filtros". | |
 
@@ -223,7 +223,7 @@ Marque `OK` ou `Ajuste` em cada linha. Compare com o site da Olist só como insp
 | 3 | O laranja promocional só aparece com texto azul-marinho. | |
 | 4 | O fundo da área de conteúdo é neutro e claro, sem branco puro em tudo. | |
 | 5 | Os botões têm cantos totalmente arredondados (formato de pílula). | |
-| 6 | Os Cards têm cantos arredondados, uma borda superior na cor do agente e sombra leve. | |
+| 6 | Os Cards têm cantos arredondados, borda fina, uma borda superior na cor do agente e nenhuma sombra. O tema não usa sombra em Cards e listas (A-13, FE Req 1.7). | |
 | 7 | A cor do agente aparece só no ícone e na borda superior do Card. | |
 | 8 | Cada agente tem o seu ícone: Amigão (etiqueta de preço), Reviews + Alertas (balão com alerta), Mercado (gráfico de barras), Reativação (seta circular). | |
 | 9 | Todo estado (sucesso, alerta, erro, informação) tem cor e também ícone ou texto. Você entende sem depender só da cor. | |
@@ -261,19 +261,31 @@ Anote o leitor usado, a versão e o navegador no topo da tabela da seção 9.
 
 Preencha uma linha por ajuste. O `product-owner` transforma cada linha em mudança de requisito ou de design na tarefa 6.6.
 
-**Quem executou:** ______________________  **Data:** ____/____/______
-**Navegador e versão:** ______________________  **Leitor de tela e versão:** ______________________
+**Quem executou:** `qa-testes`, execução automatizada (tarefa 6.5), com decisões do usuário no gate 6.6 (issue #37)
+**Navegador e versão:** Chromium do Playwright 1255, headless  **Leitor de tela e versão:** não usado (fica para o aceite da Sprint 7, principal 23.10)
+
+Relatório completo da execução: `docs/aceite/resultado-roteiro-aceite.md`. Registro das decisões: `docs/decisoes/gate-6-6-prototipo.md`.
 
 | ID | Onde (tela, fluxo ou estado) | Passo do roteiro | O que você viu | O que você quer | Gravidade | Decisão do product-owner |
 |---|---|---|---|---|---|---|
-| A-01 | | | | | | |
-| A-02 | | | | | | |
-| A-03 | | | | | | |
-| A-04 | | | | | | |
-| A-05 | | | | | | |
-| A-06 | | | | | | |
-| A-07 | | | | | | |
-| A-08 | | | | | | |
+| A-01 | Amigão, janela "Aplicar o preço sugerido?" | F1.4 | Botões "cancelar" e "aplicar preço sugerido"; o roteiro falava em "confirmar" | Decidir qual vale | Detalhe | **Aceito**: o botão repete a ação. Roteiro corrigido (F1.4, F1.5). Mudança FE 12.9 |
+| A-02 | Amigão, aviso "Preço sugerido aplicado." | F1.6 | Não há "desfazer"; o Card fica sem ações até recarregar | "desfazer" em ações reversíveis e ações de volta ao Card | Importante | **Aceito, Sprint 3**. Mudanças principal 46.15 e FE 12.10 (FE 12.6 já pedia). Tarefas principal 13.7, 13.8, 13.9, 18.15 e fe 4.12 |
+| A-03 | Amigão (preço) e Reviews (texto) | F1.7, F2.4, 8.7 | `abc` sem erro no campo, sem `aria-invalid`; só um aviso genérico | Erro no campo com `aria-invalid` e `aria-describedby` | Importante | **Aceito, Sprint 3**, junto da tarefa 14.1. Mudança FE 10.10. Tarefa principal 14.6 |
+| A-04 | Reviews + Alertas, lista de casos, 1024 a 1440 px | F2.1 | Título do caso quebra letra por letra | Título e resumo na largura toda; conferir Reativação | Importante | **Aceito agora**. Mudança FE 11.8. Tarefa fe 3.4 |
+| A-05 | Reviews, detalhe do caso 1 | F2.2 | Caso 1 sem mensagem do cliente; só o caso escalado tem | Ajustar roteiro ou dados | Detalhe | **Aceito**: a mensagem do cliente só existe no caso reativo/escalado. Roteiro corrigido (F2.2, F2.6). Sem mudança de requisito |
+| A-06 | Mercado, "Relatório semanal" | F3.1 | Seção só com "Gerado em 17/10/2018." | Mostrar o conteúdo ou explicar o que ele traz | Importante | **Aceito, Sprint 5**. Mudanças principal 17.12, 42.9 e 42.10. Tarefas principal 18.13 e 18.14 |
+| A-07 | Mercado, "Cadastro guiado" | F3.3 | `cama_mesa_banho`; nomes sem acento | Nome legível com acentos | Detalhe | **Aceito, Sprint 3** (reuso na Sprint 5). Mudanças principal 46.16 e FE 14.9. Tarefas principal 12.8 e 14.7 |
+| A-08 | Todas as telas com aviso | F3 e demais | Avisos cobrem botões e se empilham | Não cobrir ações; limitar a pilha | Importante | **Aceito agora**. Mudança FE 12.8 (até 3 avisos, provisório). Tarefa fe 3.4 |
+| A-09 | Carregando | Carregando 1 | "Carregando o item" anunciado duas vezes | Um único anúncio | Detalhe | **Aceito agora**. Mudança FE 8.9. Tarefa fe 3.4 |
+| A-10 | Reativação vazio; Início do Seller 002 | Vazio 4; F5 | Texto com "Data_Referencia" e "Card" | Linguagem do usuário | Detalhe | **Aceito agora**. Mudança FE 14.8. Tarefa fe 3.5 |
+| A-11 | Selo "fallback: simulado-reserva" | Fallback 3 | "fallback" é termo técnico em inglês | "modelo de reserva" | Detalhe | **Aceito agora**. Mudança FE 9.4. Tarefa fe 3.5 |
+| A-12 | Reviews, após "editar texto" | 5.11 | Foco vai ao título do Card | Foco fica no botão | Importante | **Aceito agora**. Mudança FE 20.8. Tarefa fe 3.6 |
+| A-13 | Cards (todas as telas) | 7.6 | `box-shadow: none` | Sombra leve ou ajustar roteiro e tema | Detalhe | **Recusado**: o tema fica sem sombra. Roteiro corrigido (7.6). Mudança FE 1.7. Tarefa fe 3.5 (remover o token sem uso) |
+| A-14 | Rótulos "útil" e "não útil" | 7.12 | Não começam por verbo | Revisar com o designer | Detalhe | **Adiado, Sprint 2**: revisão de microcopy pelo `designer-ux-a11y`. Tarefa fe 3.7 |
+| A-15 | Avisos "Modo simulado" e "dados de exemplo" | 7.17 | Barra de modo simulado rola para fora; selo some em 360 px | Indicador sempre visível; decidir sobre "dados de exemplo" | Importante | **Aceito agora**: indicador de modo simulado sempre visível, também em 360 px; "dados de exemplo" pode ser fechada. Mudanças FE 4.8 e 4.9. Tarefa fe 3.4 |
+| A-16 | Mercado e Início (visual geral) | 7.18 | Dado-chave de 40 px numa frase; resumos sem aparência de controle | Julgamento do usuário | Detalhe | **Adiado, Sprint 2**: revisão visual pelo `designer-ux-a11y`. Tarefa fe 3.8 |
+
+Fluxo F6.4 (o que você espera na tela Configurações): trocar o modelo de IA, ligar e desligar agentes e ver o histórico de versões. Já previsto no Console_Admin (principal 44.2, 44.4, 44.6), Sprint 7. Teste de aceite na tarefa principal 22.5.
 
 Gravidade:
 
@@ -287,10 +299,10 @@ Decisão do product-owner: `Aceito` (vira mudança de requisito, com o ID da mud
 
 | Pergunta | Resposta |
 |---|---|
-| Os 7 fluxos da seção 3 foram percorridos? | |
-| Os 5 estados da seção 4 foram vistos? | |
-| A navegação só por teclado funciona nas 7 telas? | |
-| O leitor de tela foi testado? | |
-| O protótipo pode virar o Painel final, com os ajustes registrados acima? | Sim / Sim, com ajustes / Não |
+| Os 7 fluxos da seção 3 foram percorridos? | Sim. F6.4 respondido pelo usuário (ver seção 9) |
+| Os 5 estados da seção 4 foram vistos? | Sim (carregando, vazio, erro, fallback, dados insuficientes e sem permissão) |
+| A navegação só por teclado funciona nas 7 telas? | Sim, com o ajuste A-12 |
+| O leitor de tela foi testado? | Não. Fica para os testes de aceite da Sprint 7 (principal 23.10) |
+| O protótipo pode virar o Painel final, com os ajustes registrados acima? | **Sim, com ajustes** (decisões do gate 6.6, issue #37) |
 
 Com a resposta "Sim" ou "Sim, com ajustes" e os ajustes na seção 9, a tarefa 6.6 pode ser concluída.
