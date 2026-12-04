@@ -149,7 +149,7 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 2.11
     - _Requirements: 3.8, 10.8_
-  - [ ] 2.14 Teste de propriedade do componente `acoes`: Property F8
+  - [x] 2.14 Teste de propriedade do componente `acoes`: Property F8
     - Incluir `registrar_pedido_opt_out` entre as ações geradas, sem contar o diálogo de confirmação dele na comparação.
     - Arquivos: `tests/frontend/acoes.property.test.js`
     - Dono: qa-testes
