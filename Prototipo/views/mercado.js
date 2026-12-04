@@ -26,7 +26,9 @@ export function aoMontar(raiz, ctx) {
       const sellerId = estado.sellerId;
       const r = await api.listarOportunidadesMercado({ sellerId });
       const relatorio = r.assinante ? await api.obterRelatorioSemanal({ sellerId }).catch((e) => (e.status === 404 ? null : Promise.reject(e))) : null;
-      return { ids: guardarCards(estado, r.itens), assinante: r.assinante, atingiram: r.atingiram_piso, relatorio };
+      const ids = guardarCards(estado, r.itens);
+      const foco = estado.consumirFoco(); // link de um Destaque_Agente da tela Início (FE Req 6.7)
+      return { ids, foco: foco && ids.includes(foco) ? foco : null, assinante: r.assinante, atingiram: r.atingiram_piso, relatorio };
     },
     desenhar(dados, { checks }) {
       if (ctx.contexto?.agentes?.mercado === false) return estadoAgenteDesabilitado();

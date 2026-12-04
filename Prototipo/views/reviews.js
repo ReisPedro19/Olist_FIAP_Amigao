@@ -45,7 +45,15 @@ export function aoMontar(raiz, ctx) {
     agente: "reviews",
     async carregar() {
       const { itens } = await api.listarCasosReviews({ sellerId: estado.sellerId, tipo: sel.tipo ?? undefined, status: sel.status ?? undefined });
-      return { ids: guardarCards(estado, itens) };
+      const ids = guardarCards(estado, itens);
+      // Link de um Destaque_Agente da tela Início: abre o caso em foco (FE Req 6.7).
+      const foco = estado.consumirFoco();
+      if (foco && ids.includes(foco)) {
+        sel.id = foco;
+        sel.vista = "detalhe";
+        return { ids, foco };
+      }
+      return { ids };
     },
     desenhar(dados, { checks }) {
       if (ctx.contexto?.agentes?.reviews_alertas === false) return estadoAgenteDesabilitado();

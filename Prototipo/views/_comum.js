@@ -149,7 +149,7 @@ export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, mont
       const novos = await carregar();
       if (!vivo) return;
       dados = novos;
-      redesenhar();
+      redesenhar(novos?.foco ?? null);
     } catch (erro) {
       if (!vivo) return;
       dados = null;

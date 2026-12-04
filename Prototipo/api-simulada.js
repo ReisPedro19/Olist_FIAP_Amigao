@@ -188,6 +188,58 @@ const TRANSICOES = {
   feedback_nao_util: () => ({ semMudanca: true }),
 };
 
+// ---- Tela Início: indicadores e prioridades (Req 48.8; FE Req 6) ----
+const LIMITE_INDICADORES = 4;
+const LIMITE_PRIORIDADES = 3;
+const emAberto = (c) => c.tipo === "review_caso" && ["aberto", "em_tratamento"].includes(c.estado);
+/**
+ * Nível da prioridade de um Card, do mais urgente (0) ao menos urgente (3), ou `null` se não é prioridade:
+ * 0 caso escalado, 1 caso de severidade "alta", 2 mensagem de reativação a aprovar com janela aberta,
+ * 3 oportunidade nova. Premissa: toda mensagem sugerida do exemplo está dentro da janela de contato.
+ */
+export function nivelDePrioridade(c) {
+  if (c.tipo === "review_caso") {
+    if (c.estado === "escalado") return 0;
+    return emAberto(c) && c.corpo.classificacao?.severidade === "alta" ? 1 : null;
+  }
+  if (c.tipo === "reativacao_mensagem") return c.estado === "sugerida" && c.corpo.segmento?.janela ? 2 : null;
+  if (c.tipo === "mercado_oportunidade") return c.estado === "nova" ? 3 : null;
+  return null;
+}
+const SEVERIDADE_DO_NIVEL = ["alta", "alta", "media", "baixa"];
+const TITULO_DO_NIVEL = [
+  () => "Caso escalado para atendimento humano",
+  () => "Caso de severidade alta para responder",
+  () => "Mensagem de reativação para aprovar",
+  (c) => `Nova oportunidade: ${c.corpo.texto?.titulo ?? c.corpo.categoria}`,
+];
+function montarInicio({ sellerId, dataReferencia, cards, habilitados, assinante, previas }) {
+  const ativos = cards.filter((c) => habilitados[c.agente]);
+  const origem = (n) => ({ data_referencia: dataReferencia, n });
+  const indicador = (id, rotulo, valor) => ({ id, rotulo, valor, origem: origem(valor) });
+  const abertos = ativos.filter(emAberto);
+  const indicadores = [];
+  if (habilitados.reviews_alertas) {
+    indicadores.push(indicador("casos_em_aberto", "Casos em aberto", abertos.length));
+    indicadores.push(indicador("pedidos_atrasados", "Pedidos atrasados", abertos.filter((c) => c.corpo.tipo === "atraso").length));
+  }
+  if (assinante && habilitados.mercado) indicadores.push(indicador("oportunidades_novas", "Oportunidades novas", ativos.filter((c) => c.tipo === "mercado_oportunidade" && c.estado === "nova").length));
+  if (assinante && habilitados.reativacao) indicadores.push(indicador("mensagens_para_aprovar", "Mensagens para aprovar", ativos.filter((c) => c.tipo === "reativacao_mensagem" && c.estado === "sugerida").length));
+  const prioridades = ativos
+    .map((c) => ({ c, nivel: nivelDePrioridade(c) }))
+    .filter((x) => x.nivel !== null && (assinante || x.c.agente === "reviews_alertas"))
+    .sort((a, b) => a.nivel - b.nivel || a.c.card_id.localeCompare(b.c.card_id))
+    .slice(0, LIMITE_PRIORIDADES)
+    .map(({ c, nivel }) => ({ agente: c.agente, severidade: SEVERIDADE_DO_NIVEL[nivel], titulo: TITULO_DO_NIVEL[nivel](c), card_id: c.card_id }));
+  return {
+    seller_id: sellerId,
+    data_referencia: dataReferencia,
+    indicadores: indicadores.slice(0, LIMITE_INDICADORES),
+    prioridades,
+    agentes: Object.keys(habilitados).map((agente) => ({ agente, habilitado: habilitados[agente], previa: habilitados[agente] ? (previas.filter((c) => c.agente === agente).at(-1) ?? null) : null })),
+  };
+}
+
 /**
  * @param {object} o
  * @param {object} o.dados conteúdo de `dados/exemplo.json`
@@ -303,18 +355,16 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
         sellerValido(sellerId);
         return contexto(sellerId);
       }),
+    /**
+     * `GET /v1/inicio`. Indicadores, prioridades e prévias são calculados aqui, no lado "servidor" (Req 48.8,
+     * FE Req 6.2, 6.6). O Painel exibe na ordem recebida, sem reordenar nem recalcular.
+     */
     obterInicio: ({ sellerId }) =>
       ler(() => {
         const meus = doSeller(sellerId);
-        const abertos = meus.filter((c) => c.tipo === "review_caso" && ["aberto", "em_tratamento"].includes(c.estado));
-        const habilitado = (a) => habilitados[a];
-        return {
-          seller_id: sellerId,
-          data_referencia: meta.data_referencia,
-          indicadores: [{ id: "casos_em_aberto", rotulo: "Casos em aberto", valor: abertos.length, origem: { data_referencia: meta.data_referencia, n: abertos.length } }],
-          prioridades: [],
-          agentes: Object.keys(habilitados).map((agente) => ({ agente, habilitado: habilitado(agente), previa: meus.filter((c) => c.agente === agente).at(-1) ?? null })),
-        };
+        const persona = dados.personas.find((p) => p.seller_id === sellerId);
+        const vazio = cenarioAtual === "vazio";
+        return montarInicio({ sellerId, dataReferencia: meta.data_referencia, cards: vazio ? [] : meus, habilitados, assinante: persona.assinante_olist_plus, previas: vazio ? [] : meus });
       }),
 
     // ---- Cards ----

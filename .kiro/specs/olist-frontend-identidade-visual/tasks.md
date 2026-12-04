@@ -164,7 +164,7 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.12
     - _Requirements: 21.4_
-  - [ ] 3.2 Tela Início
+  - [x] 3.2 Tela Início
     - Montar a saudação, até 4 Blocos_Indicador, as Secoes_Agente com prévia, até 3 Destaques_Agente na ordem de níveis recebida da API (caso escalado, severidade alta, mensagem a aprovar, oportunidade nova, sem reordenar no Painel), o estado vazio "Nada pendente por aqui" e o fundo alternado. Usar dados simulados até a principal 21.3.
     - Arquivos: `Prototipo/views/inicio.js`
     - Dono: dev-frontend

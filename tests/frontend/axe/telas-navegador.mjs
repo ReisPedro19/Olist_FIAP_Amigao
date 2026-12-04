@@ -250,7 +250,7 @@ for (const cenario of ["vazio", "erro"]) {
 {
   const p = await abrir("/index.html#/inicio");
   await pronta(p);
-  ok((await p.locator(".destaque-agente").count()) === 4, "Início: um destaque por agente");
+  ok((await p.locator(".destaque-agente").count()) <= 3 && (await p.locator("[data-secao-agente]").count()) === 4, "Início: até 3 destaques e uma seção por agente");
   await p.context().close();
 }
 

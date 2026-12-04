@@ -35,7 +35,21 @@ export function aoMontar(raiz, ctx) {
       const [resumo, fila] = await Promise.all([api.obterResumoReativacao({ sellerId }), api.listarFilaReativacao({ sellerId, status: sel.lista })]);
       mensagens.clear();
       ids = [];
-      return { ids, assinante: true, resumo, itens: fila.itens };
+      // Link de um Destaque_Agente da tela Início: abre a mensagem em foco (FE Req 6.7).
+      const idFoco = estado.consumirFoco();
+      let foco = null;
+      if (idFoco) {
+        const c = await api.obterCard(idFoco).catch(() => null);
+        if (c?.tipo === "reativacao_mensagem" && fila.itens.some((i) => i.cliente_pseudo === c.corpo.cliente_pseudo)) {
+          guardarCards(estado, [c]);
+          ids.push(c.card_id);
+          mensagens.set(c.corpo.cliente_pseudo, c);
+          sel.cliente = c.corpo.cliente_pseudo;
+          sel.vista = "detalhe";
+          foco = c.card_id;
+        }
+      }
+      return { ids, foco, assinante: true, resumo, itens: fila.itens };
     },
     desenhar(dados, { checks }) {
       if (ctx.contexto?.agentes?.reativacao === false) return estadoAgenteDesabilitado();

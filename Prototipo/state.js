@@ -27,6 +27,7 @@ export function criarEstado({ sellerId = null } = {}) {
   let persona = sellerId;
   const cards = new Map();
   const textos = new Map();
+  let foco = null; // card_id do item que a próxima tela deve abrir em foco (FE Req 6.7)
   const ouvintes = new Set();
   const avisar = (evento) => {
     for (const o of [...ouvintes]) o(evento);
@@ -57,12 +58,23 @@ export function criarEstado({ sellerId = null } = {}) {
     },
     textoEditado: (cardId) => textos.get(cardId) ?? null,
     limparTextoEditado: (cardId) => textos.delete(cardId),
+    /** Guarda o Card que a próxima tela abre em foco (link de um Destaque_Agente da tela Início, FE Req 6.7). */
+    definirFoco(cardId) {
+      foco = typeof cardId === "string" && cardId !== "" ? cardId : null;
+    },
+    /** Devolve o foco guardado e o apaga: vale uma vez só. */
+    consumirFoco() {
+      const f = foco;
+      foco = null;
+      return f;
+    },
     /** Troca a Persona_Seller. Limpa tudo e avisa para recarregar as telas (Req 37.4). */
     trocarPersona(novoSellerId) {
       if (novoSellerId === persona) return false;
       persona = novoSellerId;
       cards.clear();
       textos.clear();
+      foco = null;
       avisar({ tipo: "persona", sellerId: persona });
       return true;
     },

@@ -14,15 +14,24 @@ export const TEXTOS = {
   escalonamento_motivo: (motivo) => `Motivo: ${motivo}.`,
   // Início
   inicio: {
+    saudacao: (nome) => `Olá, ${nome}`,
+    contexto: "Veja o que pede a sua atenção hoje e siga para cada agente.",
     indicadores: "Indicadores do dia",
-    agentes: "Seus agentes",
     prioridades: "Prioridades do dia",
-    frases: {
-      amigao: "Confira o preço e o frete do seu produto antes de publicar.",
-      reviews: "Veja os casos que pedem resposta e decida com o rascunho pronto.",
-      mercado: "Descubra categorias e destinos com espaço para vender mais.",
-      reativacao: "Escolha quais clientes receber uma mensagem para a segunda compra.",
+    prioridades_descricao: "Os itens mais urgentes primeiro.",
+    agentes: "Seus agentes",
+    origem: (data) => `Origem: dados da Plataforma em ${data}`,
+    previa: "Prévia do Card mais recente",
+    sem_previa: "Ainda não há Card deste agente.",
+    desligado: "Agente desligado.",
+    descricoes: {
+      amigao: "Confira o preço e o frete do seu produto antes de publicar. Ele mostra a faixa de mercado e o risco de entrega.",
+      reviews: "Veja os casos que pedem resposta e decida com o rascunho pronto. Os casos delicados vão para atendimento humano.",
+      mercado: "Descubra categorias e destinos com espaço para vender mais. O relatório sai toda semana.",
+      reativacao: "Escolha quais clientes receber uma mensagem para a segunda compra. Você aprova cada texto antes de usar.",
     },
+    rotulos_prioridade: { reviews_alertas: "abrir o caso", reativacao: "ver a mensagem", mercado: "ver a oportunidade", amigao: "ver a análise" },
+    previas: { reativacao_cliente: (curto) => `Cliente ${curto}`, preco: "Preço sugerido" },
   },
   // Amigão
   amigao: {
