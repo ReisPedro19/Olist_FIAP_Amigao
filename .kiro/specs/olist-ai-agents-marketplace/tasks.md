@@ -292,7 +292,7 @@ Legenda:
     - Revisão: designer-ux-a11y, product-owner
     - Depende de: 6.2, 6.3, fe 2.4, fe 2.9
     - _Requirements: 45.5, 45.6, 45.7, 37.5, 37.6, 37.7, 37.8, 38.4, 38.5, 38.6, 38.8_
-  - [ ] 6.5 Roteiro de aceite do protótipo
+  - [x] 6.5 Roteiro de aceite do protótipo
     - Escrever o roteiro com os fluxos, os estados, a navegação por teclado e o checklist visual para o usuário executar.
     - Arquivos: `docs/aceite/roteiro-prototipo.md`
     - Dono: designer-ux-a11y
