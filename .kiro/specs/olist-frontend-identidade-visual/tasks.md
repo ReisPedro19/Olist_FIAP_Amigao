@@ -158,7 +158,7 @@ Legenda:
     - _Requirements: 25.1_
 
 - [ ] 3. Sprint 1: Catálogo, tela Início e aplicação no protótipo
-  - [ ] 3.1 Página de catálogo de componentes com todos os estados
+  - [x] 3.1 Página de catálogo de componentes com todos os estados
     - Arquivos: `Prototipo/catalogo.html`, `Prototipo/catalogo.js`
     - Dono: designer-ux-a11y
     - Revisão: dev-frontend
