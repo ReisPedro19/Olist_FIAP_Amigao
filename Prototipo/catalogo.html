@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Catálogo de componentes | Olist Intelligent Marketplace</title>
+    <link rel="stylesheet" href="theme/tokens.css" />
+    <link rel="stylesheet" href="theme/tipografia.css" />
+    <link rel="stylesheet" href="theme/base.css" />
+    <link rel="stylesheet" href="theme/movimento.css" />
+    <link rel="stylesheet" href="theme/agentes.css" />
+    <link rel="stylesheet" href="components/botao.css" />
+    <link rel="stylesheet" href="components/layout.css" />
+    <link rel="stylesheet" href="components/chip.css" />
+    <link rel="stylesheet" href="components/card.css" />
+    <link rel="stylesheet" href="components/formulario.css" />
+    <link rel="stylesheet" href="components/lista.css" />
+    <link rel="stylesheet" href="components/tabela.css" />
+    <link rel="stylesheet" href="components/acoes.css" />
+    <link rel="stylesheet" href="components/modal.css" />
+    <link rel="stylesheet" href="components/notificacao.css" />
+    <style>
+      /* Só a moldura da página de catálogo. Os componentes usam os próprios CSS. */
+      .catalogo { max-width: 72rem; margin: 0 auto; padding: var(--esp-6) var(--esp-4) var(--esp-16); display: grid; gap: var(--esp-8); }
+      .catalogo__indice ul { display: flex; flex-wrap: wrap; gap: var(--esp-2) var(--esp-4); padding: 0; margin: 0; list-style: none; }
+      .catalogo__indice a { display: inline-block; padding: var(--esp-3) 0; min-height: 24px; }
+      .catalogo__secao { display: grid; gap: var(--esp-4); }
+      .catalogo__grade { display: grid; gap: var(--esp-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); align-items: start; }
+      .catalogo__grade--larga { grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
+      .catalogo__estado { display: grid; gap: var(--esp-2); min-width: 0; }
+      .catalogo__estado-nome { margin: 0; }
+      .catalogo__linha { display: flex; flex-wrap: wrap; gap: var(--esp-3); align-items: center; }
+      .catalogo__aviso { max-width: 48rem; }
+      .estado-tela { display: grid; gap: var(--esp-3); justify-items: start; padding: var(--esp-6); border: 1px dashed var(--cor-borda-campo); border-radius: var(--raio-md); background: var(--cor-branco); }
+      .estado-tela__titulo { margin: 0; font-size: var(--texto-corpo); }
+      .estado-tela__texto { margin: 0; }
+      .estado-tela--erro { border-style: solid; border-color: var(--cor-erro); }
+      .catalogo .notificacao { box-shadow: var(--sombra-leve); }
+      .catalogo__tabela { overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <a class="pular-conteudo" href="#principal">pular para o conteúdo</a>
+    <main class="catalogo" id="principal"></main>
+    <script type="module" src="catalogo.js"></script>
+  </body>
+</html>
