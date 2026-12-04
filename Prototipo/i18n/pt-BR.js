@@ -284,6 +284,18 @@ export const CARD = {
   destaque: "Destaque",
   carregando: "Carregando o item",
 };
+// ---- Listas, tabelas e paginação (FE Req 11.1 a 11.7) ----
+export const LISTA = {
+  paginacao: "Paginação",
+  ver_anteriores: "ver anteriores",
+  ver_proximos: "ver próximos",
+  ver_mais: "ver mais",
+  pagina: (n, total) => `Página ${n.toLocaleString("pt-BR")} de ${total.toLocaleString("pt-BR")}`,
+  resumo: (de, ate, total, plural) => `Mostrando ${de.toLocaleString("pt-BR")} a ${ate.toLocaleString("pt-BR")} de ${total.toLocaleString("pt-BR")} ${plural}`,
+  substantivo_padrao: { singular: "item", plural: "itens" },
+  detalhe: "Detalhes",
+  tabela_rolavel: "tabela com rolagem",
+};
 // ---- Estados de tela (spec principal, Req 38.4 a 38.8) ----
 export const ESTADOS_TELA = {
   carregando: "Carregando…",

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amostra de listas e tabelas | Olist Intelligent Marketplace</title>
+    <link rel="stylesheet" href="../theme/tokens.css" />
+    <link rel="stylesheet" href="../theme/tipografia.css" />
+    <link rel="stylesheet" href="../theme/base.css" />
+    <link rel="stylesheet" href="../theme/movimento.css" />
+    <link rel="stylesheet" href="../components/botao.css" />
+    <link rel="stylesheet" href="../components/layout.css" />
+    <link rel="stylesheet" href="../theme/layout.css" />
+    <link rel="stylesheet" href="../components/lista.css" />
+    <link rel="stylesheet" href="../components/tabela.css" />
+  </head>
+  <body>
+    <!-- Amostra da tarefa fe 2.7, usada por tests/frontend/axe/lista-navegador.mjs. -->
+    <div class="app" data-modo="completa"><div class="conteudo"><main id="principal"></main></div></div>
+    <script type="module">
+      import { montar, el } from "../lib/elemento.js";
+      import { seloSeveridade } from "../components/selo.js";
+      import { lista, listaEDetalhe, ligarListaEDetalhe, paginacao, paginar, definirVista } from "../components/lista.js";
+      import { tabela } from "../components/tabela.js";
+      const total = Number(new URLSearchParams(location.search).get("n") ?? 25);
+      const todos = Array.from({ length: total }, (_, i) => ({
+        id: `caso-${i + 1}`,
+        titulo: `Caso ${i + 1}: entrega atrasada em Minas Gerais`,
+        resumo: "Cliente pede resposta sobre o prazo.",
+        meta: "29/08/2018",
+        selos: [seloSeveridade(["baixa", "media", "alta"][i % 3])],
+      }));
+      const janela = paginar(todos, 1);
+      const nos = [
+        listaEDetalhe({
+          id: "ld",
+          lista: lista({ id: "casos", rotulo: "Casos abertos", itens: janela.itens, selecionadoId: "caso-2" }),
+          paginacao: paginacao({ total, pagina: janela.pagina, substantivo: { singular: "caso", plural: "casos" } }),
+          detalhe: el("div", { id: "detalhe" }, el("h1", {}, "Caso 2"), el("p", {}, "Texto do detalhe.")),
+        }),
+        el("h2", {}, "Tabela"),
+        tabela({
+          id: "t",
+          legenda: "Oportunidades da semana",
+          colunas: [
+            { id: "produto", rotulo: "Produto" },
+            { id: "preco", rotulo: "Preço sugerido", numerica: true },
+            { id: "vendas", rotulo: "Vendas comparáveis", numerica: true },
+          ],
+          linhas: Array.from({ length: 30 }, (_, i) => ({ id: `l${i}`, celulas: { produto: `Produto ${i + 1}`, preco: `R$ ${(i + 1) * 10},50`, vendas: 100 + i } })),
+        }),
+      ];
+      const main = document.getElementById("principal");
+      for (const no of nos) main.appendChild(montar(document, no));
+      const raiz = main.querySelector(".lista-detalhe");
+      raiz.setAttribute("data-vista", "detalhe");
+      window.ligacao = ligarListaEDetalhe(document, raiz, { aoSelecionar: (id) => (window.selecionado = id) });
+      window.definirVista = (v) => definirVista(document, raiz, v);
+    </script>
+  </body>
+</html>

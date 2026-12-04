@@ -1,0 +1,106 @@
+/*
+ * Tabela (FE Req 11.5, 11.6, tarefa fe 2.7). Carregue depois de theme/tokens.css e theme/base.css.
+ * Só Tokens_Design. O `@media` usa 767 px: "abaixo de 768 px" (Req 11.6).
+ *
+ * A região rolável tem `tabindex="0"` para o teclado rolar a tabela e altura limitada em `rem`, o que
+ * mantém o cabeçalho fixo durante a rolagem (Req 11.5). Colunas numéricas à direita e com algarismos
+ * tabulares.
+ */
+.tabela {
+  max-height: 32rem;
+  overflow: auto;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-md);
+  background: var(--cor-branco);
+}
+.tabela__tabela {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--texto-apoio);
+}
+.tabela__legenda {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tabela__tabela th,
+.tabela__tabela td {
+  padding: var(--esp-3) var(--esp-4);
+  border-bottom: 1px solid var(--cor-borda);
+  text-align: left;
+  vertical-align: top;
+}
+.tabela__tabela thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--cor-fundo-neutro);
+  color: var(--cor-marinho);
+  font-weight: var(--peso-forte);
+}
+.tabela__tabela tbody th {
+  color: var(--cor-marinho);
+  font-weight: var(--peso-forte);
+}
+.tabela__tabela tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.tabela__tabela .tabela__num {
+  text-align: right;
+  font-variant-numeric: var(--numeros-tabulares);
+}
+@media (max-width: 767px) {
+  .tabela {
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+  .tabela__tabela,
+  .tabela__tabela tbody,
+  .tabela__tabela tr,
+  .tabela__tabela th,
+  .tabela__tabela td {
+    display: block;
+  }
+  /* O cabeçalho sai da vista e continua para leitores de tela; cada célula traz o próprio rótulo. */
+  .tabela__tabela thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tabela__tabela tbody tr {
+    margin-bottom: var(--esp-3);
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio-md);
+    background: var(--cor-branco);
+    overflow: hidden;
+  }
+  .tabela__tabela tbody th,
+  .tabela__tabela tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--esp-4);
+    padding: var(--esp-2) var(--esp-4);
+    text-align: right;
+  }
+  .tabela__tabela tbody th {
+    background: var(--cor-fundo-neutro);
+  }
+  .tabela__tabela tbody tr > *::before {
+    content: attr(data-rotulo);
+    flex: none;
+    color: var(--cor-texto-secundario);
+    font-weight: var(--peso-normal);
+    text-align: left;
+  }
+  .tabela__tabela tbody th::before {
+    color: var(--cor-marinho);
+  }
+}
