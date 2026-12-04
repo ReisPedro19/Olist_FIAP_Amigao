@@ -249,6 +249,17 @@ export const TERMOS = {
   },
 };
 
+// ---- Card e Destaque_Agente (FE Req 8.3, 8.4, 8.6, 8.8) ----
+export const CARD = {
+  metadados: "Informações do resultado",
+  data_referencia: "Data de referência",
+  amostra: (n) => pluralizar(n, "venda comparável", "vendas comparáveis"),
+  dados_insuficientes: "dados insuficientes",
+  feedback: "Este resultado ajudou?",
+  destino_padrao: "abre os detalhes",
+  destaque: "Destaque",
+  carregando: "Carregando o item",
+};
 // ---- Estados de tela (spec principal, Req 38.4 a 38.8) ----
 export const ESTADOS_TELA = {
   carregando: "Carregando…",

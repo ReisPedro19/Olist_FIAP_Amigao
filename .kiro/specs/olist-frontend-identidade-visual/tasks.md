@@ -79,7 +79,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 2.1
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7_
-  - [ ] 2.4 Card, Destaque_Agente e esqueleto de carregamento
+  - [x] 2.4 Card, Destaque_Agente e esqueleto de carregamento
     - Seguir a ordem interna do Card, colocar os metadados do principal Req 38 no rodapé e incluir os botões "útil" e "não útil", o acento e o nome do agente e o Card clicável e focável.
     - Arquivos: `Prototipo/components/card.js`, `Prototipo/components/card.css`
     - Dono: dev-frontend
