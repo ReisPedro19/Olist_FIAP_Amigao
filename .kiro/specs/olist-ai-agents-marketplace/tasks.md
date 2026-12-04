@@ -225,7 +225,7 @@ Legenda:
     - Revisão: engenheiro-dados
     - Depende de: 4.6
     - _Requirements: 27.3, 27.4, 27.5, 27.8, 27.10, 27.12, 27.13, 3.3_
-  - [ ] 4.9 Testes de fumaça e de exemplo da carga
+  - [x] 4.9 Testes de fumaça e de exemplo da carga
     - Cobrir a carga completa do Database_Olist, arquivo ausente, órfãos, conteúdo do relatório, geolocation com memória limitada e registros sintéticos marcados.
     - Arquivos: `tests/exemplos/test_carga_csv.py`
     - Dono: qa-testes

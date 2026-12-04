@@ -324,10 +324,17 @@ def _recriar(con: duckdb.DuckDBPyConnection, tabela: str, colunas: str) -> None:
     con.execute(f'CREATE TABLE "{tabela}" ({colunas})')
 
 
-def _inserir(con: duckdb.DuckDBPyConnection, tabela: str, linhas: list[tuple[Any, ...]]) -> None:
+def _anexar(con: duckdb.DuckDBPyConnection, tabela: str, linhas: list[tuple[Any, ...]]) -> None:
+    """Grava em lote pelo appender: ``executemany`` leva minutos com ~96 mil clientes."""
     if linhas:
-        marcas = ", ".join("?" * len(linhas[0]))
-        con.executemany(f"INSERT INTO \"{tabela}\" VALUES ({marcas}, '{ORIGEM}')", linhas)
+        appender = con.appender(tabela)
+        appender.append_rows(linhas)
+        appender.flush()
+
+
+def _inserir(con: duckdb.DuckDBPyConnection, tabela: str, linhas: list[tuple[Any, ...]]) -> None:
+    """Grava as linhas com ``origem = 'sintetico'`` na última coluna (o CHECK confere)."""
+    _anexar(con, tabela, [(*linha, ORIGEM) for linha in linhas])
 
 
 @dataclass(frozen=True)
@@ -367,7 +374,7 @@ def gravar_sinteticos(
     _recriar(con, "cliente_pseudonimo", DDL_PSEUDONIMO)
 
     pares = [(c, pseudonimo(c, chave)) for c in clientes]
-    con.executemany("INSERT INTO cliente_pseudonimo VALUES (?, ?)", pares)
+    _anexar(con, "cliente_pseudonimo", pares)
     validade = ref + timedelta(days=config.validade_dias)
     _inserir(
         con,
