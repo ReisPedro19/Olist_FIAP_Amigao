@@ -73,7 +73,7 @@ Legenda:
     - Revisão: designer-ux-a11y, seguranca-lgpd
     - Depende de: 2.1
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 15.1, 15.2, 15.7_
-  - [ ] 2.3 Grade responsiva e pontos de quebra
+  - [x] 2.3 Grade responsiva e pontos de quebra
     - Arquivos: `Prototipo/theme/layout.css`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y

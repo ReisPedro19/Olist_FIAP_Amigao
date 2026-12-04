@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amostra da grade responsiva | Olist Intelligent Marketplace</title>
+    <link rel="stylesheet" href="../theme/tokens.css" />
+    <link rel="stylesheet" href="../theme/tipografia.css" />
+    <link rel="stylesheet" href="../theme/base.css" />
+    <link rel="stylesheet" href="../components/botao.css" />
+    <link rel="stylesheet" href="../components/layout.css" />
+    <link rel="stylesheet" href="../theme/layout.css" />
+    <style>
+      /* Só da amostra: dá corpo visual aos blocos. */
+      .amostra-bloco { background: var(--cor-branco); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); padding: var(--esp-4); }
+    </style>
+  </head>
+  <body>
+    <div class="app" data-modo="completa">
+      <div class="conteudo">
+        <main id="principal">
+          <h1>Grade responsiva</h1>
+          <ul class="grade-cards" id="cards">
+            <li class="amostra-bloco">Card 1 com um texto bem comprido para testar a quebra de linha sem estourar a coluna: Supercalifragilisticoespialidosoextremamentelongo</li>
+            <li class="amostra-bloco">Card 2</li>
+            <li class="amostra-bloco">Card 3</li>
+            <li class="amostra-bloco">Card 4</li>
+            <li class="amostra-bloco">Card 5</li>
+            <li class="amostra-bloco">Card 6</li>
+          </ul>
+          <h2>Amigão</h2>
+          <div class="grade-amigao" id="amigao">
+            <form class="amostra-bloco" id="formulario" aria-label="Dados do produto">
+              <p>Formulário</p>
+              <div class="acao-fixa" id="acao">
+                <button class="botao botao--primario" type="submit"><span class="botao__rotulo">analisar produto</span></button>
+              </div>
+            </form>
+            <section class="amostra-bloco" id="analise" aria-label="Análise"><p>Card de análise</p></section>
+          </div>
+          <p style="height: 60rem">Espaço para rolagem.</p>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>
