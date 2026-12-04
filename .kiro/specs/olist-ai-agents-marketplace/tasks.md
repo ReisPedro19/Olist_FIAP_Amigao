@@ -273,7 +273,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 4.6
     - _Requirements: 45.3, 38.3_
-  - [ ] 6.2 `app.js`: roteador por `data-view`, barra lateral, cabeçalho e troca de Persona_Seller
+  - [x] 6.2 `app.js`: roteador por `data-view`, barra lateral, cabeçalho e troca de Persona_Seller
     - Arquivos: `Prototipo/app.js`, `Prototipo/views/*.js`, `Prototipo/state.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y

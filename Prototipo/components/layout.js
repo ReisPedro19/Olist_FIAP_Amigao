@@ -183,7 +183,7 @@ export function cabecalho({ tela = "inicio", vendedores = [], vendedorId, contex
       },
       icone(NAVEGACAO.menu.icone, { tamanho: 24 }),
     ),
-    el("p", { class: "cabecalho__tela", "data-tela-atual": "" }, nomeDaTela(tela)),
+    el("p", { class: "cabecalho__tela", "data-tela-atual": true }, nomeDaTela(tela)),
     el(
       "label",
       { class: "cabecalho__campo" },
