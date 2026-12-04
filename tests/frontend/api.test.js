@@ -229,9 +229,9 @@ test("Reativação: fila só por cliente_pseudo, resumo e mensagem; 404 sem mens
   const resumo = await api.obterResumoReativacao({ sellerId: SELLER });
   assert.equal(resumo.elegiveis, eleg.itens.length);
   assert.equal(resumo.excluidos, excl.itens.length);
-  for (const i of [...eleg.itens, ...excl.itens]) assert.match(i.cliente_pseudo, /^[0-9a-f]{32}$/);
+  for (const i of [...eleg.itens, ...excl.itens]) assert.match(i.cliente_pseudo, /^cp1_[0-9a-f]{32}$/);
   assert.ok(excl.itens.every((i) => typeof i.motivo_exclusao === "string"));
-  await rejeita(api.obterMensagemReativacao({ sellerId: SELLER, clientePseudo: "0".repeat(32) }), 404, "RECURSO_NAO_ENCONTRADO");
+  await rejeita(api.obterMensagemReativacao({ sellerId: SELLER, clientePseudo: "cp1_" + "0".repeat(32) }), 404, "RECURSO_NAO_ENCONTRADO");
 });
 
 test("cenários: vazio esvazia as listas, erro falha com 500 ERRO_INTERNO e fallback marca os Cards de IA", async () => {
@@ -264,7 +264,7 @@ test("propriedade: sequências aleatórias de ações respeitam as máquinas de 
       let atual = await cardDe(api, cardId);
       for (const tipo of acoes) {
         const payload = { texto_editado: "Olá! Seguimos acompanhando.", preco: "99.90" };
-        const permitida = atual.acoes_permitidas.includes(tipo);
+        const permitida = atual.acoes_permitidas.includes(tipo) || (tipo === "cancelar_preco_sugerido" && atual.acoes_permitidas.includes("aplicar_preco_sugerido"));
         try {
           const r = await api.enviarAcao(pedido(atual, tipo, payload));
           assert.ok(permitida, `${tipo} aceita fora de acoes_permitidas`);
@@ -300,4 +300,17 @@ test("propriedade: reenviar o mesmo id_acao devolve a mesma resposta e uma só e
     }),
     { numRuns: 100 },
   );
+});
+
+test("cancelar_preco_sugerido: aceita em POST /v1/acoes, fora de acoes_permitidas (ADR-005); sem preço sugerido é 422", async () => {
+  const api = novaApi();
+  const com = DADOS.cards.find((c) => c.acoes_permitidas.includes("aplicar_preco_sugerido"));
+  assert.ok(com && !com.acoes_permitidas.includes("cancelar_preco_sugerido"));
+  const atual = await cardDe(api, com.card_id);
+  const r = await api.enviarAcao(pedido(atual, "cancelar_preco_sugerido", { texto_editado: null, preco: null }));
+  assert.equal(r.aceita, true);
+  assert.equal(r.card.versao_card, atual.versao_card);
+  const sem = DADOS.cards.find((c) => c.tipo === "amigao" && !c.acoes_permitidas.includes("aplicar_preco_sugerido"));
+  const outro = await cardDe(novaApi(), sem.card_id);
+  await rejeita(novaApi().enviarAcao(pedido(outro, "cancelar_preco_sugerido", { texto_editado: null, preco: null })), 422, "ACAO_NAO_PERMITIDA");
 });

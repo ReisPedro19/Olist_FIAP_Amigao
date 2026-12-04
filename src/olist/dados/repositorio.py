@@ -19,6 +19,12 @@ import duckdb
 from olist.dados.visoes import VISOES_POR_AGENTE
 
 Registro = dict[str, Any]
+#: Colunas de texto livre por visão. Ficam fora da leitura padrão: o agente precisa pedi-las pelo
+#: nome, o que torna explícito o ponto em que o texto bruto entra (só o Mascarador_PII, Req 11.9,
+#: 11.12). Ler sem ``colunas`` devolve a visão sem elas.
+COLUNAS_TEXTO_LIVRE: Mapping[str, frozenset[str]] = {
+    "v_reviews_avaliacao": frozenset({"review_comment_title", "review_comment_message"}),
+}
 
 
 class ErroAcessoVisao(PermissionError):
@@ -77,10 +83,14 @@ class RepositorioDuckDB:
         colunas: Sequence[str] | None = None,
         filtros: Mapping[str, object] | None = None,
     ) -> list[Registro]:
-        """Linhas da ``visao`` com as ``colunas`` pedidas (todas, se omitidas), filtradas por
-        igualdade em ``filtros`` (valor ``None`` filtra por ``IS NULL``)."""
+        """Linhas da ``visao`` com as ``colunas`` pedidas, filtradas por igualdade em ``filtros``
+        (valor ``None`` filtra por ``IS NULL``). Sem ``colunas``, devolve todas, menos as de texto
+        livre (``COLUNAS_TEXTO_LIVRE``), que só saem quando pedidas pelo nome."""
         conhecidas = self.colunas(visao)
-        escolhidas = tuple(colunas) if colunas else conhecidas
+        texto_livre = COLUNAS_TEXTO_LIVRE.get(visao, frozenset())
+        escolhidas = (
+            tuple(colunas) if colunas else tuple(c for c in conhecidas if c not in texto_livre)
+        )
         filtros = dict(filtros or {})
         desconhecidas = [c for c in (*escolhidas, *filtros) if c not in conhecidas]
         if desconhecidas:

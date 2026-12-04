@@ -19,7 +19,6 @@
   "estado": "analisado",
   "acoes_permitidas": [
     "aplicar_preco_sugerido",
-    "cancelar_preco_sugerido",
     "ajustar_preco",
     "ignorar_recomendacao",
     "feedback_util"

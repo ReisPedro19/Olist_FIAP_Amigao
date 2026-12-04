@@ -139,3 +139,15 @@ def test_recarga_mantem_visoes_validas(banco: Path, tmp_path: Path) -> None:
     carregar(tmp_path, banco=banco)
     with RepositorioDuckDB("reviews_alertas", banco) as repo:
         assert len(repo.ler("v_reviews_pedido")) == 2
+
+
+def test_leitura_sem_colunas_omite_texto_livre(banco: Path) -> None:
+    """M1: o texto livre da avaliação só sai quando as colunas são pedidas pelo nome."""
+    texto = {"review_comment_title", "review_comment_message"}
+    with RepositorioDuckDB("reviews_alertas", banco) as repo:
+        linhas = repo.ler("v_reviews_avaliacao")
+        assert len(linhas) == 1
+        assert not texto & set(linhas[0])
+        assert {"review_id", "order_id", "review_score"} <= set(linhas[0])
+        explicito = repo.ler("v_reviews_avaliacao", ["review_id", "review_comment_message"])
+        assert explicito == [{"review_id": "r1", "review_comment_message": "ok"}]
