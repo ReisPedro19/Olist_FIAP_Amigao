@@ -1,0 +1,120 @@
+/**
+ * Microcopy das telas do protótipo (tarefa 6.4) que ainda não existe em `i18n/pt-BR.js`.
+ *
+ * Premissa: textos provisórios, em pt-BR e no tom do FE design, até o `designer-ux-a11y` incorporá-los
+ * ao glossário. Nenhum número de negócio aparece aqui: valores vêm da API.
+ */
+export const TEXTOS = {
+  tentar_de_novo: "tentar de novo",
+  carregando_tela: "Carregando…",
+  agente_desabilitado: "Este agente está desligado. Peça a quem administra a Plataforma para ativá-lo.",
+  dados_de_exemplo: "dados de exemplo",
+  titulos_secao: { amigao: "Suas análises", mercado: "Oportunidades da semana", caso: "Caso" },
+  mercado_metricas: { titulo: "Números da oportunidade", concorrentes: "Concorrentes", concentracao: "Concentração nos 10 maiores", frete: "Frete médio", prazo: "Prazo médio (dias)" },
+  escalonamento_motivo: (motivo) => `Motivo: ${motivo}.`,
+  // Início
+  inicio: {
+    indicadores: "Indicadores do dia",
+    agentes: "Seus agentes",
+    prioridades: "Prioridades do dia",
+    frases: {
+      amigao: "Confira o preço e o frete do seu produto antes de publicar.",
+      reviews: "Veja os casos que pedem resposta e decida com o rascunho pronto.",
+      mercado: "Descubra categorias e destinos com espaço para vender mais.",
+      reativacao: "Escolha quais clientes receber uma mensagem para a segunda compra.",
+    },
+  },
+  // Amigão
+  amigao: {
+    titulo_card: "Análise do preço",
+    rotulo_preco: "Preço sugerido",
+    campo_preco: "Preço que você vai usar",
+    dica_preco: "Digite com vírgula, por exemplo 92,50.",
+    resumo: "Em resumo",
+    resumo_rotulos: { preco_alvo: "Preço sugerido", faixa: "Faixa de preço", frete: "Frete estimado", risco: "Risco de entrega", confianca: "Confiança" },
+    decisao: "Decisão registrada",
+    vazio: "Nenhuma análise de preço por enquanto. Quando você cadastrar um produto, a análise aparece aqui.",
+  },
+  // Reviews + Alertas
+  reviews: {
+    filtros_tipo: "Tipo do caso",
+    filtros_status: "Situação do caso",
+    tipos: { atraso: "Atraso na entrega", iminente: "Entrega perto de atrasar", avaliacao: "Avaliação baixa", mensagem: "Mensagem do cliente" },
+    lista: "Casos",
+    detalhe_vazio: "Escolha um caso na lista para ver os detalhes.",
+    mensagem_cliente: "Mensagem do cliente (dados pessoais ocultados)",
+    resposta: "Resposta ao cliente",
+    sem_rascunho: "Ainda não há rascunho de resposta para este caso.",
+    escalado: "Este caso foi para atendimento humano.",
+    motivos_escalonamento: {
+      risco_alto: "risco alto",
+      termo_critico: "termo crítico na mensagem",
+      tom_severo: "tom severo do cliente",
+      atendimento_aberto: "atendimento já aberto",
+      duvida: "dúvida sobre como responder",
+    },
+    bloqueios: {
+      sem_opt_in: "O cliente não autorizou receber mensagens. Você pode editar o texto, mas não aprovar o uso.",
+      opt_out: "O cliente pediu para não receber mensagens. Você pode editar o texto, mas não aprovar o uso.",
+    },
+    cliente: (curto) => `Cliente ${curto}`,
+  },
+  // Olist Plus · Mercado
+  mercado: {
+    nao_assinante: "Este recurso é para assinantes do Olist Plus. Assine para ver as oportunidades do seu perfil.",
+    piso: (texto) => `${texto} atingiram o piso de qualidade.`,
+    relatorio: "Relatório semanal",
+    relatorio_gerado: (data) => `Gerado em ${data}.`,
+    relatorio_ausente: "O relatório semanal ainda não foi gerado. Ele sai às quintas-feiras.",
+    cadastro: "Cadastro guiado",
+    cadastro_aviso: "Preencha o preço, o peso e as medidas. O preço fica vazio até você decidir.",
+    cadastro_categoria: "Categoria",
+    cadastro_destino: "Destino da oportunidade",
+    cadastro_faixa: "Faixa de referência",
+  },
+  // Olist Plus · Reativação
+  reativacao: {
+    resumo: "Resumo da fila",
+    elegiveis: "Clientes elegíveis",
+    excluidos: "Clientes fora da fila",
+    filtros: "Lista",
+    lista_elegivel: "Elegíveis",
+    lista_excluido: "Excluídos",
+    vazio: "Nenhum cliente para reativar agora. A lista é atualizada a cada Data_Referencia.",
+    sem_mensagem: "Não há mensagem sugerida para este cliente.",
+    detalhe_vazio: "Escolha um cliente na lista para ver a mensagem sugerida.",
+    motivos_exclusao: {
+      sem_opt_in: "não autorizou receber mensagens",
+      opt_out: "pediu para não receber mensagens",
+      fora_da_janela: "fora da janela de contato",
+    },
+    janela: (de, ate) => `janela de ${de} a ${ate} dias`,
+    mensagem: "Mensagem sugerida",
+    nao_enviada: "A Plataforma não envia a mensagem. Você a usa no seu canal.",
+    cliente: (curto) => `Cliente ${curto}`,
+  },
+  // Log/Auditoria
+  log: {
+    filtros: "Agente",
+    todos: "todos",
+    tabela: "Registros do log",
+    colunas: { quando: "Quando", agente: "Agente", subagente: "Etapa", evento: "Evento", acao: "Ação", resultado: "Resultado", correlacao: "Código" },
+    vazio: "Nenhum registro para estes filtros.",
+    aviso: "Dados pessoais aparecem ocultados. A coluna Código reúne tudo o que aconteceu numa mesma decisão.",
+  },
+  // Configurações
+  config: {
+    contexto: "Ambiente",
+    perfil: "Modelo de IA em uso",
+    modo_simulado: "Modo simulado",
+    autenticacao: "Autenticação",
+    autenticacao_simulada: "simulada",
+    agentes: "Agentes",
+    colunas: { agente: "Agente", situacao: "Situação" },
+    ligado: "ligado",
+    desligado: "desligado",
+    somente_leitura: "No protótipo, esta tela só mostra o estado atual. A edição chega com o Painel final.",
+    sim: "ligado",
+    nao: "desligado",
+  },
+};

@@ -12,10 +12,13 @@
  * Determinismo: relógio, gerador de correlação e atraso são injetados. Nenhum cálculo usa a data atual
  * do sistema; a Data_Referencia vem do arquivo de exemplo.
  *
- * Cenários (para exibir os estados das telas sem back-end): "normal", "vazio" (listas sem itens) e
- * "erro" (leituras falham com 500 ERRO_INTERNO). Trocados por `definirCenario`.
+ * Cenários (para exibir os estados das telas sem back-end): "normal", "vazio" (listas sem itens),
+ * "erro" (leituras das telas falham com 500 ERRO_INTERNO; personas, sessão e contexto continuam
+ * respondendo, para o Painel abrir) e "fallback" (Cards com texto de IA vêm do perfil de reserva).
+ * Trocados por `definirCenario`.
  */
 const PERFIL_ATIVO = "simulado-padrao";
+const PERFIL_RESERVA = "simulado-reserva";
 
 /** Erro da API: `status` HTTP, `codigo` do erro padronizado (`contratos/erro.json`) e `detalhes`. */
 export class ErroDaApi extends Error {
@@ -42,6 +45,7 @@ const STATUS_DO_CODIGO = Object.freeze({
 });
 
 const FEEDBACK = ["feedback_util", "feedback_nao_util"];
+export const CENARIOS = Object.freeze(["normal", "vazio", "erro", "fallback"]);
 const clonar = (o) => structuredClone(o);
 
 // ---- Revisão de texto editado (S7 em Reviews, S6 em Reativação) ----
@@ -209,11 +213,21 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
   const esperar = () => (atrasoMs > 0 ? new Promise((r) => setTimeout(r, atrasoMs)) : Promise.resolve());
 
   /** Envolve uma leitura: atraso, cenário "erro" e cópia da resposta (quem chama não altera o servidor). */
-  async function ler(fn) {
+  async function ler(fn, { falhaNoCenarioErro = true } = {}) {
     await esperar();
-    if (cenarioAtual === "erro") throw erro("ERRO_INTERNO", "Erro simulado.");
+    if (falhaNoCenarioErro && cenarioAtual === "erro") throw erro("ERRO_INTERNO", "Erro simulado.");
     return clonar(fn());
   }
+  const lerSempre = (fn) => ler(fn, { falhaNoCenarioErro: false });
+  /** Cenário "fallback": o Cadeia_Fallback usou o perfil de reserva nos Cards com texto de IA (Req 38.6). */
+  const aplicarFallback = () => {
+    for (const c of cards.values()) {
+      if (c.usa_llm && !c.texto_padrao) {
+        c.fallback = true;
+        c.perfil_usado = PERFIL_RESERVA;
+      }
+    }
+  };
   const sellerValido = (sellerId) => {
     if (!dados.personas.some((p) => p.seller_id === sellerId)) throw erro("RECURSO_NAO_ENCONTRADO", "Seller não encontrado.");
   };
@@ -233,6 +247,9 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
   };
   // Sinal de exemplo na carga: o log nasce com uma entrada por Card, sem texto livre (Req 22.1).
   for (const c of cards.values()) registrarLog({ correlacao: c.correlacao, agente: c.agente, tipo_evento: "card.criado", resultado: c.estado });
+
+  if (!CENARIOS.includes(cenarioAtual)) throw new RangeError(`api-simulada: cenário "${cenarioAtual}" desconhecido.`);
+  if (cenarioAtual === "fallback") aplicarFallback();
 
   const contexto = (sellerId) => ({ seller_id: sellerId, data_referencia: meta.data_referencia, perfil_ativo: PERFIL_ATIVO, modo_simulado: meta.modo_simulado, modo_autenticacao: "simulado", agentes: Object.entries(habilitados).map(([agente, habilitado]) => ({ agente, habilitado })) });
 
@@ -268,8 +285,9 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
     modo: "simulada",
     meta: clonar(meta),
     definirCenario(nome) {
-      if (!["normal", "vazio", "erro"].includes(nome)) throw new RangeError(`api-simulada: cenário "${nome}" desconhecido.`);
+      if (!CENARIOS.includes(nome)) throw new RangeError(`api-simulada: cenário "${nome}" desconhecido.`);
       cenarioAtual = nome;
+      if (nome === "fallback") aplicarFallback();
     },
     cenario: () => cenarioAtual,
     definirAgenteHabilitado(agente, habilitado) {
@@ -277,11 +295,11 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
     },
 
     // ---- Contexto e sessão ----
-    listarSellers: () => ler(() => ({ itens: dados.personas })),
+    listarSellers: () => lerSempre(() => ({ itens: dados.personas })),
     obterSessao: ({ papel = "seller", sellerId = dados.personas[0].seller_id } = {}) =>
-      ler(() => (papel === "administrador" ? { usuario_id: "admin:demo", papel, seller_id: null, modo_autenticacao: "simulado" } : { usuario_id: `seller:${sellerId}`, papel, seller_id: sellerId, modo_autenticacao: "simulado" })),
+      lerSempre(() => (papel === "administrador" ? { usuario_id: "admin:demo", papel, seller_id: null, modo_autenticacao: "simulado" } : { usuario_id: `seller:${sellerId}`, papel, seller_id: sellerId, modo_autenticacao: "simulado" })),
     obterContexto: ({ sellerId }) =>
-      ler(() => {
+      lerSempre(() => {
         sellerValido(sellerId);
         return contexto(sellerId);
       }),

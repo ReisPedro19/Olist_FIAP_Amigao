@@ -60,3 +60,12 @@ test("index.html carrega app.js como módulo (Req 45.1)", () => {
   assert.match(html, /<html lang="pt-BR">/);
   assert.ok(!/styles\.css/.test(html));
 });
+
+// Tarefa 6.4 (Req 45.5, 38.4): toda tela começa em "carregando" e carrega os dados em `aoMontar`.
+test("toda tela começa no estado carregando e expõe aoMontar (Req 45.5, 38.4)", async () => {
+  for (const id of ID_DAS_TELAS) {
+    const modulo = await CARREGADORES[id]();
+    assert.equal(typeof modulo.aoMontar, "function", id);
+    assert.match(paraHtml(modulo.renderizar({ sellerId: "seller_001" })), /data-estado-tela="carregando"/, id);
+  }
+});

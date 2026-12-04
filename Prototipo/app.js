@@ -61,13 +61,17 @@ export async function iniciarApp(doc, { api, contexto, admin = true, estado = es
   let atual = null;
   let versao = 0;
   let primeira = true;
+  let desligarTela = () => {};
   /** Monta a tela `id` em `main`. Descarta o resultado se outra troca começou no meio do caminho. */
   async function mostrar(id, { focar }) {
     const minha = ++versao;
     const modulo = await carregadores[id]();
     if (minha !== versao) return;
-    const no = modulo.renderizar({ sellerId: estado.sellerId, estado, api, admin, contexto });
-    principal.replaceChildren(montar(doc, no));
+    const ctxDaTela = { sellerId: estado.sellerId, estado, api, admin, contexto };
+    desligarTela();
+    principal.replaceChildren(montar(doc, modulo.renderizar(ctxDaTela)));
+    // A tela carrega os dados pela API depois de montada e devolve a função que a desliga.
+    desligarTela = modulo.aoMontar?.(principal.firstElementChild, ctxDaTela) ?? (() => {});
     atual = id;
     if (focar) selecionarTela(doc, id, { primeira });
     primeira = false;
@@ -104,6 +108,7 @@ export async function iniciarApp(doc, { api, contexto, admin = true, estado = es
   await aoMudarHash();
   return {
     estado,
+    api,
     telaAtual: () => atual,
     irPara: (id) => {
       janela.location.hash = hashDaTela(id);
@@ -113,6 +118,7 @@ export async function iniciarApp(doc, { api, contexto, admin = true, estado = es
       janela.removeEventListener("hashchange", aoMudarHash);
       seletor.removeEventListener("change", aoTrocarSeletor);
       cancelar();
+      desligarTela();
       cancelarPersonaEventos();
       cancelarEventos();
       layout.desligar();

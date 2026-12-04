@@ -285,7 +285,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 2.4, 6.1
     - _Requirements: 45.2, 45.9, 46.11, 46.12, 46.14_
-  - [ ] 6.4 Telas do protótipo com os fluxos do Req 45.5 e todos os estados
+  - [x] 6.4 Telas do protótipo com os fluxos do Req 45.5 e todos os estados
     - Montar Início, Amigão, Reviews + Alertas, Mercado, Reativação, Log/Auditoria e Configurações, com os estados carregando, vazio, erro, fallback e dados insuficientes.
     - Arquivos: `Prototipo/views/*.js`
     - Dono: dev-frontend

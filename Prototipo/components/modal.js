@@ -41,7 +41,7 @@ export function modalDeConfirmacao({ id = "modal", titulo, texto, rotuloConfirma
   if (!titulo || !texto || !rotuloConfirmar) throw new TypeError("modalDeConfirmacao: informe `titulo`, `texto` e `rotuloConfirmar`.");
   return el(
     "div",
-    { class: "modal-fundo", "data-modal-fundo": "" },
+    { class: "modal-fundo", "data-modal-fundo": true },
     el(
       "div",
       { class: ["modal", "mov-modal-entrada"], id, role: "dialog", "aria-modal": "true", "aria-labelledby": `${id}-titulo`, "aria-describedby": `${id}-texto` },

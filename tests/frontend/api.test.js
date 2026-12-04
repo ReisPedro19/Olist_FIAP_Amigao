@@ -234,13 +234,17 @@ test("Reativação: fila só por cliente_pseudo, resumo e mensagem; 404 sem mens
   await rejeita(api.obterMensagemReativacao({ sellerId: SELLER, clientePseudo: "0".repeat(32) }), 404, "RECURSO_NAO_ENCONTRADO");
 });
 
-test("cenários: vazio esvazia as listas e erro falha com 500 ERRO_INTERNO e correlação", async () => {
+test("cenários: vazio esvazia as listas, erro falha com 500 ERRO_INTERNO e fallback marca os Cards de IA", async () => {
   const vazio = novaApi({ cenario: "vazio" });
   assert.equal((await vazio.listarCards({ sellerId: SELLER })).total, 0);
   assert.equal((await vazio.listarOportunidadesMercado({ sellerId: SELLER })).motivo_lista_vazia, "amostra_insuficiente");
   const erro = novaApi({ cenario: "erro", gerarCorrelacao: () => "c-teste" });
   await assert.rejects(erro.listarCards({ sellerId: SELLER }), (e) => e.status === 500 && e.codigo === "ERRO_INTERNO" && e.correlacao === "c-teste");
+  assert.equal((await erro.obterContexto({ sellerId: SELLER })).seller_id, SELLER, "o contexto responde para o Painel abrir");
   assert.throws(() => erro.definirCenario("outro"), RangeError);
+  const fb = novaApi({ cenario: "fallback" });
+  const comIa = (await fb.listarCards({ sellerId: SELLER })).itens.filter((c) => c.usa_llm && !c.texto_padrao);
+  assert.ok(comIa.length > 0 && comIa.every((c) => c.fallback && c.perfil_usado === "simulado-reserva"));
 });
 
 test("revisarTexto: texto cordial passa; PII, excesso de frases, termo proibido e tom agressivo reprovam", () => {
