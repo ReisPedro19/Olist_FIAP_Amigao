@@ -1,0 +1,223 @@
+/*
+ * Card, Destaque_Agente e esqueleto (FE Req 8.1 a 8.8, 22.4, tarefa fe 2.4). Carregue depois de
+ * theme/tokens.css, theme/base.css, theme/agentes.css e components/botao.css. Só Tokens_Design.
+ *
+ * Card: fundo branco, borda na Cor_Borda, raio de 16 px (--raio-md), espaçamento interno de 16 px
+ * (--esp-4) a 24 px (--esp-6) a partir de 1024 px (Req 8.1). A borda superior de 4 px com o acento do
+ * agente vem de theme/agentes.css (Req 22.5). Ordem: cabeçalho, título, dado-chave, texto,
+ * rodapé com metadados e ações (Req 8.2, 8.3).
+ */
+.card {
+  position: relative; /* âncora do link que cobre o Card clicável */
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  box-sizing: border-box;
+  padding: var(--esp-4);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-md);
+  background: var(--cor-branco);
+  color: var(--cor-texto);
+  transition: border-color var(--duracao-curta) ease;
+}
+.card > * {
+  margin: 0;
+}
+.card__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-3);
+  min-height: var(--esp-6);
+}
+.card__selos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1) var(--esp-2);
+}
+.card__titulo {
+  font-family: var(--fonte-titulo);
+  font-size: var(--titulo-card);
+  line-height: var(--altura-linha-titulo);
+}
+.card__dado-chave {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+.card__dado-valor {
+  font-family: var(--fonte-titulo);
+  font-size: var(--texto-indicador);
+  font-weight: var(--peso-forte);
+  line-height: var(--altura-linha-titulo);
+  color: var(--cor-marinho);
+  font-variant-numeric: var(--numeros-tabulares);
+}
+.card__texto {
+  font-size: var(--texto-corpo);
+  line-height: var(--altura-linha-corpo);
+}
+.card__rodape {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin-top: auto; /* rodapé na base, para Cards de alturas diferentes na mesma linha da grade */
+}
+.card__metadados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1) var(--esp-3);
+  line-height: var(--altura-linha-corpo);
+}
+/* Separador entre metadados: ponto médio por CSS, fora da árvore de acessibilidade. */
+.card__meta + .card__meta::before {
+  content: "·";
+  margin-right: var(--esp-3);
+}
+.card__acoes {
+  position: relative; /* fica acima do link que cobre o Card */
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+.card__feedback {
+  display: inline-flex;
+  gap: var(--esp-1);
+  margin-left: auto;
+}
+/* ---- Card clicável (Req 8.6) ---- */
+.card__link {
+  color: inherit;
+  text-decoration: none;
+}
+.card__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--raio-md);
+}
+.card__link:hover {
+  color: var(--cor-marca-escura);
+  text-decoration: underline;
+}
+/* O anel de foco rodeia o Card inteiro, não só o título. */
+.card__link:focus-visible {
+  outline: none;
+}
+.card__link:focus-visible::after {
+  outline: var(--foco-largura) solid var(--cor-foco);
+  outline-offset: var(--foco-afastamento);
+}
+.card--clicavel {
+  cursor: pointer;
+}
+/* Borda na Cor_Marca no hover e no foco; a borda superior mantém o acento do agente. */
+.card--clicavel:hover,
+.card--clicavel:has(.card__link:focus-visible) {
+  border-right-color: var(--cor-marca);
+  border-bottom-color: var(--cor-marca);
+  border-left-color: var(--cor-marca);
+}
+.card--selecionado {
+  background: var(--cor-info-fundo);
+  border-left: 4px solid var(--cor-marca);
+}
+/* ---- Esqueleto (Req 8.7) ----
+ * Mesmas dimensões do Card final: cada bloco tem a altura da linha que vai substituir
+ * (tamanho da fonte x altura da linha) e o Card usa o mesmo padding, gap e borda.
+ * Sem animação em laço (Req 18.2): os blocos são estáticos. */
+.esqueleto__bloco {
+  display: block;
+  border-radius: var(--raio-xs);
+  background: var(--cor-fundo-neutro);
+}
+.esqueleto__agente {
+  width: 40%;
+  height: var(--esp-6);
+}
+.esqueleto__selo {
+  width: 25%;
+  height: var(--esp-6);
+  border-radius: var(--raio-pilula);
+}
+.esqueleto__titulo {
+  width: 70%;
+  height: calc(var(--titulo-card) * var(--altura-linha-titulo));
+}
+.esqueleto__dado {
+  width: 45%;
+  height: calc(var(--texto-indicador) * var(--altura-linha-titulo));
+}
+.esqueleto__linha {
+  width: 100%;
+  height: calc(var(--texto-corpo) * var(--altura-linha-corpo));
+}
+.esqueleto__linha:nth-last-of-type(1) {
+  width: 60%;
+}
+.esqueleto__meta {
+  width: 80%;
+  height: calc(var(--texto-meta) * var(--altura-linha-corpo));
+}
+.esqueleto__acao {
+  width: 50%;
+  height: var(--alvo-minimo);
+  border-radius: var(--raio-pilula);
+}
+/* ---- Destaque_Agente (Req 8.4, 8.5) ---- */
+.destaque-agente {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-3);
+  box-sizing: border-box;
+  padding: var(--esp-4);
+  border-radius: var(--raio-md);
+}
+.destaque-agente p {
+  margin: 0;
+}
+.destaque-agente__corpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+.destaque-agente__agente {
+  font-size: var(--texto-meta);
+  font-weight: var(--peso-forte);
+}
+.destaque-agente__frase {
+  font-size: var(--texto-corpo);
+  line-height: var(--altura-linha-corpo);
+  overflow-wrap: anywhere;
+}
+.destaque-agente__acao {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  min-height: var(--alvo-minimo);
+  font-weight: var(--peso-forte);
+}
+/* O fundo neutro leva a borda de acento escura sobre claro, como o Card. */
+.destaque-agente.superficie-neutra[data-agente] {
+  border-top: 4px solid var(--agente-acento);
+}
+/* Ícone do agente sobre Cor_Marinho usa a variação clara do acento (theme/agentes.css). */
+.destaque-agente.superficie-escura .agente-icone {
+  color: var(--agente-acento-escuro);
+}
+.destaque-agente__acao:hover {
+  text-decoration-thickness: var(--foco-afastamento);
+}
+.app[data-modo="completa"] .card {
+  padding: var(--esp-6);
+}
+@media (max-width: 767px) {
+  .destaque-agente {
+    flex-wrap: wrap;
+  }
+}

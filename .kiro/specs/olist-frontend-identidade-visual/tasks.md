@@ -15,42 +15,42 @@ Legenda:
 ## Sprint 1: Tema_Olist, componentes base e protótipo
 
 - [ ] 1. Sprint 1: Tema_Olist
-  - [ ] 1.1 Auditoria de contraste e definição das Cores_Status
+  - [x] 1.1 Auditoria de contraste e definição das Cores_Status
     - Calcular a razão de contraste de cada combinação de cor usada e ajustar os tokens que não passam. Registrar a tabela de contraste no catálogo.
     - Arquivos: `Prototipo/theme/contraste.md`
     - Dono: designer-ux-a11y
     - Revisão: dev-frontend
     - Depende de: principal 1.5
     - _Requirements: 2.6, 2.8, 2.9_
-  - [ ] 1.2 Arquivo único `theme/tokens.css`
+  - [x] 1.2 Arquivo único `theme/tokens.css`
     - Definir cores, tipografia, espaçamento, raios, sombras e durações, com `prefers-reduced-motion` e a nota de que os tokens dependem de confirmação da Olist (F-D7). Substituir os tokens antigos de `Prototipo/styles.css`.
     - Arquivos: `Prototipo/theme/tokens.css`, `Prototipo/styles.css`
     - Dono: designer-ux-a11y
     - Revisão: dev-frontend
     - Depende de: 1.1
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 21.2, 21.3_
-  - [ ] 1.3 Regras de uso de cor por contexto
+  - [x] 1.3 Regras de uso de cor por contexto
     - Documentar e aplicar no CSS base o uso de marinho, marca, destaque, promocional e Cores_Status, sempre com um segundo elemento além da cor.
     - Arquivos: `Prototipo/theme/base.css`, `Prototipo/theme/uso-de-cor.md`
     - Dono: designer-ux-a11y
     - Revisão: dev-frontend
     - Depende de: 1.2
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.7_
-  - [ ] 1.4 Tipografia: fontes WOFF2, escalas e altura de linha
+  - [x] 1.4 Tipografia: fontes WOFF2, escalas e altura de linha
     - Usar Plus Jakarta Sans com no máximo 2 pesos e Soleil só com licença, `font-display: swap`, títulos fluidos, algarismos tabulares e zoom de 200%.
     - Arquivos: `Prototipo/theme/tipografia.css`, `Prototipo/fonts/`
     - Dono: designer-ux-a11y
     - Revisão: dev-frontend
     - Depende de: 1.2
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.9, 3.10, 19.5_
-  - [ ] 1.5 Glossário de interface e guia de microcopy
+  - [x] 1.5 Glossário de interface e guia de microcopy
     - Cobrir o tom de voz, os rótulos de ação, os termos sem jargão com dica e os modelos de mensagem de erro.
     - Arquivos: `Prototipo/docs/glossario.md`, `Prototipo/i18n/pt-BR.js`
     - Dono: designer-ux-a11y
     - Revisão: product-owner
     - Depende de: —
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7_
-  - [ ] 1.6 Biblioteca de ícones e identidade dos agentes
+  - [x] 1.6 Biblioteca de ícones e identidade dos agentes
     - Usar a biblioteca de ícones decidida no ADR-002 (Lucide, em sprite SVG local), definir o ícone e a cor de acento de cada agente e as regras de ícone decorativo e rotulado.
     - Arquivos: `Prototipo/icons/`, `Prototipo/theme/agentes.css`
     - Dono: designer-ux-a11y
@@ -59,7 +59,7 @@ Legenda:
     - _Requirements: 15.3, 15.4, 15.5, 22.1, 22.3, 22.5_
 
 - [ ] 2. Sprint 1: Componentes base
-  - [ ] 2.1 Estrutura da página
+  - [x] 2.1 Estrutura da página
     - Montar a barra lateral (marinho, recolhida de 768 a 1023 px, overlay abaixo de 768 px), o cabeçalho fixo, a Barra_Aviso, o link "pular para o conteúdo", as regiões semânticas, o título da aba e o foco no título ao trocar de tela.
     - Arquivos: `Prototipo/components/layout.js`, `Prototipo/components/layout.css`, `Prototipo/a11y.js`
     - Dono: dev-frontend
@@ -79,14 +79,14 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 2.1
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7_
-  - [ ] 2.4 Card, Destaque_Agente e esqueleto de carregamento
+  - [x] 2.4 Card, Destaque_Agente e esqueleto de carregamento
     - Seguir a ordem interna do Card, colocar os metadados do principal Req 38 no rodapé e incluir os botões "útil" e "não útil", o acento e o nome do agente e o Card clicável e focável.
     - Arquivos: `Prototipo/components/card.js`, `Prototipo/components/card.css`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 1.6, 2.5, 2.12
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 22.4_
-  - [ ] 2.5 Selos e chips
+  - [x] 2.5 Selos e chips
     - Cobrir confiança, severidade com 3 valores (baixa, media e alta; "leve" não existe mais), Selo_IA, "Modo simulado", "texto padrão, sem IA", "fallback: <perfil>" e o chip de filtro com `aria-pressed`.
     - Arquivos: `Prototipo/components/selo.js`, `Prototipo/components/chip.js`
     - Dono: dev-frontend
@@ -107,35 +107,35 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 2.3
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7_
-  - [ ] 2.8 Modais de confirmação e notificações
+  - [x] 2.8 Modais de confirmação e notificações
     - Prender o foco no modal, fechar com Esc, usar confirmação nas ações críticas e exibir notificação de pelo menos 5 s, com "desfazer" e pausa ao receber ponteiro ou foco.
     - Arquivos: `Prototipo/components/modal.js`, `Prototipo/components/notificacao.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 2.10, 2.12
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7_
-  - [ ] 2.9 Componente `acoes` e estado do Card
+  - [x] 2.9 Componente `acoes` e estado do Card
     - Renderizar só `acoes_permitidas`, mostrar o estado em texto e apenas feedback no estado terminal, gerar e reutilizar `id_acao` e tratar 409 `CONFLITO_VERSAO` e 422 `VALIDACAO_TEXTO`. No `state.js`, substituir o Card só quando a versão recebida for maior.
     - Arquivos: `Prototipo/components/acoes.js`, `Prototipo/state.js`
     - Dono: dev-frontend
     - Revisão: arquiteto-python, designer-ux-a11y
     - Depende de: 2.4, 2.8, principal 2.1
     - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7_
-  - [ ] 2.10 Movimento e animação
+  - [x] 2.10 Movimento e animação
     - Usar durações de 150 a 300 ms, sem laços automáticos nem paralaxe, com `prefers-reduced-motion` e nada que pisque mais de 3 vezes por segundo.
     - Arquivos: `Prototipo/theme/movimento.css`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 1.2
     - _Requirements: 18.1, 18.2, 18.3, 18.4_
-  - [ ] 2.11 Funções de formatação pt-BR
+  - [x] 2.11 Funções de formatação pt-BR
     - Formatar moeda, percentual e data e interpretar números com vírgula decimal, como funções puras.
     - Arquivos: `Prototipo/lib/formatacao.js`
     - Dono: dev-frontend
     - Revisão: qa-testes
     - Depende de: —
     - _Requirements: 3.8_
-  - [ ] 2.12 Botao_Pilula
+  - [x] 2.12 Botao_Pilula
     - Implementar as variantes primário, secundário, terciário e destrutivo, todos os estados, o carregando com largura mantida, alvos de 44×44 px, foco de 2 px e indicação de link externo.
     - Arquivos: `Prototipo/components/botao.js`, `Prototipo/components/botao.css`
     - Dono: dev-frontend
@@ -149,7 +149,7 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 2.11
     - _Requirements: 3.8, 10.8_
-  - [ ] 2.14 Teste de propriedade do componente `acoes`: Property F8
+  - [x] 2.14 Teste de propriedade do componente `acoes`: Property F8
     - Incluir `registrar_pedido_opt_out` entre as ações geradas, sem contar o diálogo de confirmação dele na comparação.
     - Arquivos: `tests/frontend/acoes.property.test.js`
     - Dono: qa-testes

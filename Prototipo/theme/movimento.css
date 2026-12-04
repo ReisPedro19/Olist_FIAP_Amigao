@@ -1,0 +1,90 @@
+/*
+ * Movimento e animação (FE Req 18.1 a 18.4, tarefa fe 2.10). Carregue depois de
+ * theme/tokens.css e theme/base.css. Os componentes usam estas classes em vez de
+ * escrever transition ou animation por conta própria.
+ *
+ * Regras:
+ *  - Duração só por token: --duracao-curta (150 ms) e --duracao-media (250 ms), ambos
+ *    entre 150 e 300 ms (Req 18.1). Nenhuma duração literal neste arquivo, com uma exceção
+ *    documentada: o giro do indicador de carregamento (.mov-girar).
+ *  - Sem animação automática em laço, carrossel com rotação automática ou paralaxe
+ *    (Req 18.2). O único `infinite` é o giro do indicador de carregamento, que existe
+ *    só enquanto uma operação está em andamento (Req 7.6). Premissa para o designer
+ *    confirmar: indicador de progresso não conta como "animação automática em laço".
+ *  - Movimento_Reduzido (Req 18.3): tokens de duração vão a 0 em theme/tokens.css e
+ *    theme/base.css limita toda animação e transição a 0,01 ms. Aqui, além disso,
+ *    deslocamento, escala e giro são removidos. A troca fica imediata, que o requisito
+ *    aceita no lugar de esmaecimento de até 150 ms.
+ *  - Nada pisca (Req 18.4): nenhuma animação alterna opacidade ou cor em ciclo. O giro
+ *    é uma volta por segundo e não muda a luminosidade.
+ *
+ * Uso:
+ *   .mov-transicao        transição de cor, borda e opacidade entre estados (hover, foco, selecionado)
+ *   .mov-esmaecer         entrada por esmaecimento (notificações, regiões que aparecem)
+ *   .mov-menu-entrada     menu suspenso ou barra lateral em overlay: esmaece e sobe um pouco
+ *   .mov-modal-entrada    modal: esmaece e cresce de 98% a 100%
+ *   .mov-girar            só o ícone `loader-circle` do botão carregando
+ */
+@keyframes movimento-esmaecer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes movimento-subir {
+  from {
+    opacity: 0;
+    transform: translateY(var(--esp-2));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes movimento-crescer {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes movimento-girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.mov-transicao {
+  transition:
+    background-color var(--duracao-curta) ease,
+    border-color var(--duracao-curta) ease,
+    color var(--duracao-curta) ease,
+    opacity var(--duracao-curta) ease;
+}
+.mov-esmaecer {
+  animation: movimento-esmaecer var(--duracao-curta) ease-out both;
+}
+.mov-menu-entrada {
+  animation: movimento-subir var(--duracao-media) ease-out both;
+}
+.mov-modal-entrada {
+  animation: movimento-crescer var(--duracao-media) ease-out both;
+}
+/* Exceção documentada ao Req 18.2: dura só enquanto a operação está em andamento. */
+.mov-girar {
+  animation: movimento-girar 1s linear infinite;
+}
+/* Movimento_Reduzido (Req 18.3): sem deslocamento, escala nem giro. */
+@media (prefers-reduced-motion: reduce) {
+  .mov-menu-entrada,
+  .mov-modal-entrada {
+    animation: none;
+  }
+  .mov-girar {
+    animation: none;
+  }
+}

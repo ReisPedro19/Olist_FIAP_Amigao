@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amostra de Cards | Olist Intelligent Marketplace</title>
+    <link rel="stylesheet" href="../theme/tokens.css" />
+    <link rel="stylesheet" href="../theme/tipografia.css" />
+    <link rel="stylesheet" href="../theme/base.css" />
+    <link rel="stylesheet" href="../theme/movimento.css" />
+    <link rel="stylesheet" href="../theme/agentes.css" />
+    <link rel="stylesheet" href="../components/botao.css" />
+    <link rel="stylesheet" href="../components/layout.css" />
+    <link rel="stylesheet" href="../theme/layout.css" />
+    <link rel="stylesheet" href="../components/card.css" />
+  </head>
+  <body>
+    <!-- Amostra da tarefa fe 2.4, usada por tests/frontend/axe/card-navegador.mjs. -->
+    <div class="app" data-modo="completa"><div class="conteudo"><main id="principal"></main></div></div>
+    <script type="module">
+      import { montar, el } from "../lib/elemento.js";
+      import { botao } from "../components/botao.js";
+      import { card, destaqueAgente, esqueletoDeCard } from "../components/card.js";
+      const base = { titulo: "Preço e frete antes de publicar", dadoChave: "R$ 1.234,56", rotuloDadoChave: "preço sugerido", texto: "A metade das vendas comparáveis aconteceu perto deste valor. Use como referência e decida com cuidado.", confianca: "alta", dataReferencia: "2018-08-29", n: 42 };
+      const acoes = [botao({ rotulo: "aplicar preço sugerido", variante: "primario" }), botao({ rotulo: "ajustar preço", variante: "secundario" })];
+      const nos = [
+        el("h1", {}, "Cards"),
+        el(
+          "div",
+          { class: "grade-cards", id: "grade" },
+          card({ ...base, agente: "amigao", id: "c-amigao", acoes, usaLlm: true, modoSimulado: true }),
+          card({ ...base, agente: "reviews", id: "c-reviews", titulo: "Entrega atrasada", confianca: "baixa", texto: "Texto padrão.", textoPadrao: true, fallbackPerfil: "perfil_local", dadosInsuficientes: true, href: "#/reviews/c-reviews", destino: "abre o caso" }),
+          card({ ...base, agente: "mercado", id: "c-mercado", dadoChave: undefined, n: 1, feedback: false }),
+          card({ ...base, agente: "reativacao", id: "c-reativacao", selecionado: true }),
+          esqueletoDeCard({ agente: "amigao" }),
+        ),
+        el("h2", {}, "Destaques"),
+        el(
+          "div",
+          { class: "grade-cards", id: "destaques" },
+          destaqueAgente({ agente: "amigao", frase: "Confira o preço antes de publicar o produto novo.", acao: { rotulo: "conhecer o Amigão", href: "#/amigao" } }),
+          destaqueAgente({ agente: "reviews", frase: "Há 3 casos com severidade alta esperando por você.", acao: { rotulo: "ver casos", href: "#/reviews" }, variante: "neutro", usaLlm: true }),
+        ),
+      ];
+      const main = document.getElementById("principal");
+      for (const no of nos) main.appendChild(montar(document, no));
+    </script>
+  </body>
+</html>

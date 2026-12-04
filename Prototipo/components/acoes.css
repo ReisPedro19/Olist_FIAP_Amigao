@@ -1,0 +1,34 @@
+/*
+ * Componente `acoes` (FE Req 25.1 a 25.6, tarefa fe 2.9). Carregue depois de components/card.css e
+ * components/botao.css. Só Tokens_Design. Os botões vêm de components/botao.css.
+ */
+.acoes__estado {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--cor-texto-secundario);
+}
+.acoes__grupo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2);
+}
+/* Checks reprovados junto ao campo de texto (Req 25.6): ícone de erro vem do texto "não passou", cor de erro e borda. */
+.acoes__checks {
+  margin-top: var(--esp-2);
+  padding: var(--esp-3) var(--esp-4);
+  border: 1px solid var(--cor-erro);
+  border-radius: var(--raio-sm);
+  background: var(--cor-erro-fundo);
+  color: var(--cor-texto);
+  font-size: var(--texto-apoio);
+}
+.acoes__checks-titulo {
+  margin: 0 0 var(--esp-1);
+  color: var(--cor-erro);
+  font-weight: var(--peso-forte);
+}
+.acoes__checks ul {
+  margin: 0;
+  padding-left: var(--esp-6);
+}

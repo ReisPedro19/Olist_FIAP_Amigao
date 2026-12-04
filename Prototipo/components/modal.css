@@ -1,0 +1,53 @@
+/*
+ * Modal de confirmação (FE Req 12.1, tarefa fe 2.8). Carregue depois de theme/tokens.css, theme/base.css,
+ * theme/movimento.css e components/botao.css. Só Tokens_Design.
+ *
+ * Caixa branca com raio de 20 px (--raio-lg) e sombra média. O fundo escurece a página com a Cor_Marinho
+ * em transparência, por uma camada própria (`::before`), para o modal em si ficar opaco.
+ */
+.modal-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--esp-4);
+  box-sizing: border-box;
+}
+.modal-fundo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--cor-marinho);
+  opacity: 0.6;
+}
+.modal {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 32rem;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--esp-6);
+  border-radius: var(--raio-lg);
+  background: var(--cor-branco);
+  color: var(--cor-texto);
+  box-shadow: var(--sombra-media);
+}
+.modal__titulo {
+  margin: 0 0 var(--esp-2);
+  font-family: var(--fonte-titulo);
+  font-size: var(--titulo-secao);
+  line-height: var(--altura-linha-titulo);
+}
+.modal__texto {
+  margin: 0 0 var(--esp-6);
+  line-height: var(--altura-linha-corpo);
+}
+.modal__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--esp-2);
+}

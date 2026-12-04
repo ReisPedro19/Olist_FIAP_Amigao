@@ -1,0 +1,234 @@
+/*
+ * CSS base do Tema_Olist: aplica as regras de uso de cor de theme/uso-de-cor.md
+ * (FE Req 2.1 a 2.5 e 2.7). Só usa Tokens_Design de theme/tokens.css, que deve ser
+ * carregado antes deste arquivo.
+ *
+ * Regra geral (FE Req 2.7): cada estado tem cor e um segundo elemento. Nos selos e avisos,
+ * o segundo elemento é o ícone (`.icone`) e o texto. O CSS não cria esses elementos.
+ */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--fonte-texto);
+  font-size: var(--texto-corpo);
+  line-height: var(--altura-linha-corpo);
+  color: var(--cor-texto);
+  background: var(--cor-fundo-app);
+}
+
+/* ---- Superfícies (FE Req 2.1, 2.3) ---- */
+.superficie-card {
+  background: var(--cor-branco);
+  color: var(--cor-texto);
+}
+
+.superficie-neutra {
+  background: var(--cor-fundo-neutro);
+  color: var(--cor-texto);
+}
+
+/* Fundo escuro: barra lateral, Barra_Aviso escura, Destaque_Agente escuro, notificação. */
+.superficie-escura {
+  background: var(--cor-marinho);
+  color: var(--cor-branco);
+}
+
+/* Títulos usam o marinho sobre fundo claro (FE Req 2.1). */
+h1,
+h2,
+h3,
+h4 {
+  color: var(--cor-marinho);
+}
+
+.superficie-escura :is(h1, h2, h3, h4) {
+  color: var(--cor-branco);
+}
+
+.texto-apoio {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-apoio);
+}
+
+.texto-meta {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-meta);
+}
+
+/* ---- Links e ações de texto (FE Req 2.2) ---- */
+a {
+  color: var(--cor-marca);
+  text-decoration: underline; /* o sublinhado é o segundo elemento além da cor */
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--cor-marca-escura);
+}
+
+/* ---- Cor_Destaque: só sobre fundo escuro (FE Req 2.4) ---- */
+.superficie-escura a,
+.barra-aviso--escura a,
+.sidebar a,
+.toast a,
+.realce-destaque {
+  color: var(--cor-destaque);
+}
+
+.superficie-escura a:hover,
+.barra-aviso--escura a:hover,
+.sidebar a:hover,
+.toast a:hover {
+  color: var(--cor-branco);
+}
+
+/* ---- Foco do teclado (FE Req 7.8): 3 px, 3:1 ou mais contra o fundo ---- */
+:focus-visible {
+  outline: var(--foco-largura) solid var(--cor-foco);
+  outline-offset: var(--foco-afastamento);
+}
+
+.superficie-escura :focus-visible,
+.barra-aviso--escura :focus-visible,
+.sidebar :focus-visible,
+.toast :focus-visible {
+  outline-color: var(--cor-foco-sobre-escuro);
+}
+
+/* Sobre a Barra_Aviso promocional o anel usa o marinho (contraste C08 em contraste.md). */
+.barra-aviso--promocional :focus-visible {
+  outline-color: var(--cor-marinho);
+}
+
+/* ---- Barra_Aviso (FE Req 4.4, 2.5) ---- */
+.barra-aviso--escura {
+  background: var(--cor-marinho);
+  color: var(--cor-branco);
+}
+
+/* Cor_Promocional só como fundo, sempre com texto marinho (FE Req 2.5). */
+.barra-aviso--promocional {
+  background: var(--cor-promocional);
+  color: var(--cor-marinho);
+}
+
+.barra-aviso--promocional a,
+.barra-aviso--promocional a:hover {
+  color: var(--cor-marinho);
+}
+
+/* ---- Cores_Status: selos e avisos (FE Req 2.6, 2.7, 9.1, 9.2) ----
+ * Estrutura esperada: <span class="selo selo--erro"><svg class="icone" aria-hidden="true">…</svg>texto</span>
+ * O ícone e o texto são obrigatórios: a cor sozinha nunca comunica o estado.
+ */
+.selo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+  padding: var(--esp-1) var(--esp-3);
+  border-radius: var(--raio-pilula);
+  font-size: var(--texto-meta);
+  font-weight: var(--peso-forte);
+  line-height: var(--altura-linha-titulo);
+}
+
+.selo--sucesso,
+.aviso-status--sucesso {
+  color: var(--cor-sucesso);
+  background: var(--cor-sucesso-fundo);
+}
+
+.selo--atencao,
+.aviso-status--atencao {
+  color: var(--cor-atencao);
+  background: var(--cor-atencao-fundo);
+}
+
+.selo--erro,
+.aviso-status--erro {
+  color: var(--cor-erro);
+  background: var(--cor-erro-fundo);
+}
+
+.selo--info,
+.aviso-status--info {
+  color: var(--cor-info);
+  background: var(--cor-info-fundo);
+}
+
+/* Selo_IA: cor própria, fora das Cores_Status (FE Req 9.3). */
+.selo--ia {
+  color: var(--cor-ia);
+  background: var(--cor-ia-fundo);
+}
+
+/* Bloco de aviso dentro de Card ou formulário: fundo do estado, borda lateral e ícone. */
+.aviso-status {
+  display: flex;
+  gap: var(--esp-3);
+  align-items: flex-start;
+  padding: var(--esp-3) var(--esp-4);
+  border-radius: var(--raio-sm);
+  border-left: 4px solid currentcolor;
+}
+
+.aviso-status > .icone {
+  flex-shrink: 0;
+}
+
+/* Mensagem de erro de campo: ícone e texto abaixo do campo (FE Req 10.6). */
+.texto-erro {
+  display: flex;
+  gap: var(--esp-1);
+  align-items: flex-start;
+  color: var(--cor-erro);
+  font-size: var(--texto-apoio);
+}
+
+/* Campo inválido: borda do estado mais o ícone e a mensagem do `.texto-erro`. */
+[aria-invalid="true"] {
+  border-color: var(--cor-erro);
+}
+
+/* ---- Ícones de traço herdam a cor do texto (ADR-002, FE Req 15.3) ---- */
+.icone {
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- Movimento reduzido (FE Req 18.3) ---- */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- Texto só para tecnologias assistivas ---- */
+.so-leitor-de-tela {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
