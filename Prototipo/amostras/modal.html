@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amostra de modal e notificações | Olist Intelligent Marketplace</title>
+    <link rel="stylesheet" href="../theme/tokens.css" />
+    <link rel="stylesheet" href="../theme/tipografia.css" />
+    <link rel="stylesheet" href="../theme/base.css" />
+    <link rel="stylesheet" href="../theme/movimento.css" />
+    <link rel="stylesheet" href="../components/botao.css" />
+    <link rel="stylesheet" href="../components/modal.css" />
+    <link rel="stylesheet" href="../components/notificacao.css" />
+  </head>
+  <body>
+    <!-- Amostra da tarefa fe 2.8, usada por tests/frontend/axe/modal-navegador.mjs. -->
+    <main id="principal" style="padding: 24px">
+      <h1>Confirmações e notificações</h1>
+      <p><a href="#fora">Link antes</a></p>
+      <button class="botao botao--primario" id="abrir" type="button"><span class="botao__rotulo">aplicar preço sugerido</span></button>
+      <button class="botao botao--destrutivo" id="abrir-rollback" type="button"><span class="botao__rotulo">reverter configuração</span></button>
+      <button class="botao botao--secundario" id="notificar" type="button"><span class="botao__rotulo">avisar sucesso</span></button>
+      <button class="botao botao--secundario" id="notificar-desfazer" type="button"><span class="botao__rotulo">avisar com desfazer</span></button>
+      <p id="resultado" role="status"></p>
+    </main>
+    <script type="module">
+      import { confirmar, opcoesDaConfirmacao } from "../components/modal.js";
+      import { criarNotificacoes } from "../components/notificacao.js";
+      const resultado = document.getElementById("resultado");
+      const avisos = criarNotificacoes(document);
+      window.avisos = avisos;
+      document.getElementById("abrir").addEventListener("click", async () => {
+        const ok = await confirmar(document, opcoesDaConfirmacao("aplicar_preco_sugerido"));
+        resultado.textContent = ok ? "confirmado" : "cancelado";
+        if (ok) avisos.notificar({ texto: "Preço aplicado.", tipo: "sucesso" });
+      });
+      document.getElementById("abrir-rollback").addEventListener("click", async () => {
+        resultado.textContent = (await confirmar(document, opcoesDaConfirmacao("rollback_configuracao"))) ? "confirmado" : "cancelado";
+      });
+      document.getElementById("notificar").addEventListener("click", () => avisos.notificar({ texto: "Rascunho salvo.", tipo: "sucesso" }));
+      document.getElementById("notificar-desfazer").addEventListener("click", () =>
+        avisos.notificar({ texto: "Oportunidade ignorada.", tipo: "info", aoDesfazer: () => (resultado.textContent = "desfeito") }),
+      );
+    </script>
+  </body>
+</html>

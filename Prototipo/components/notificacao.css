@@ -1,0 +1,56 @@
+/*
+ * Notificações temporárias (FE Req 12.5 a 12.7, tarefa fe 2.8). Só Tokens_Design.
+ * Fundo na Cor_Marinho com texto branco (`.superficie-escura` de theme/base.css). O estado vem do ícone
+ * e do texto, não só da cor (Req 2.7). Abaixo de 768 px a região ocupa a largura e sobe para não cobrir
+ * a ação fixa da base (theme/layout.css).
+ */
+.notificacoes {
+  position: fixed;
+  right: var(--esp-6);
+  bottom: var(--esp-6);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  width: min(24rem, calc(100% - var(--esp-8)));
+  pointer-events: none; /* só as notificações recebem cliques */
+}
+.notificacao {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  box-sizing: border-box;
+  padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-4);
+  border-radius: var(--raio-sm);
+  box-shadow: var(--sombra-media);
+}
+.notificacao__icone {
+  flex: none;
+}
+.notificacao__texto {
+  flex: 1;
+  margin: 0;
+  font-size: var(--texto-apoio);
+  line-height: var(--altura-linha-corpo);
+  overflow-wrap: anywhere;
+}
+/* Botões terciários sobre fundo escuro: texto branco e realce da barra lateral no hover. */
+.notificacao .botao--terciario {
+  color: var(--cor-branco);
+  padding-inline: var(--esp-3);
+}
+.notificacao .botao--terciario:hover,
+.notificacao .botao--terciario:active {
+  background: var(--cor-hover-barra);
+  color: var(--cor-branco);
+}
+.notificacao .botao--so-icone {
+  padding: var(--esp-2);
+}
+@media (max-width: 767px) {
+  .notificacoes {
+    right: var(--esp-4);
+    bottom: calc(var(--alvo-minimo) + var(--esp-16));
+  }
+}

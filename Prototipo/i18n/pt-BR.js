@@ -332,6 +332,19 @@ export const CHECKS_VALIDACAO = {
   tom_agressivo: "O tom do texto está agressivo. Reescreva de forma cordial.",
 };
 
+// ---- Confirmações fora de `acoes_permitidas` e notificações (FE Req 12.4 a 12.7) ----
+export const CONFIRMACOES = {
+  rollback_configuracao: {
+    rotulo: "reverter configuração",
+    destrutiva: true,
+    confirmacao: { titulo: "Reverter esta configuração?", texto: "A configuração volta para a versão anterior. Você pode aplicar a mais recente de novo depois." },
+  },
+};
+export const NOTIFICACAO = {
+  regiao: "Notificações",
+  desfeito: "Ação desfeita.",
+  falha_ao_desfazer: "Não foi possível desfazer. Tente de novo em alguns segundos.",
+};
 // ---- Avisos globais (FE Req 4.3) ----
 export const AVISOS = {
   modo_simulado: "Modo simulado ativo. Os textos de IA são de exemplo e nenhum modelo externo é chamado.",

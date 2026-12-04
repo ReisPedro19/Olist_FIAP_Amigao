@@ -107,7 +107,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 2.3
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7_
-  - [ ] 2.8 Modais de confirmação e notificações
+  - [x] 2.8 Modais de confirmação e notificações
     - Prender o foco no modal, fechar com Esc, usar confirmação nas ações críticas e exibir notificação de pelo menos 5 s, com "desfazer" e pausa ao receber ponteiro ou foco.
     - Arquivos: `Prototipo/components/modal.js`, `Prototipo/components/notificacao.js`
     - Dono: dev-frontend
