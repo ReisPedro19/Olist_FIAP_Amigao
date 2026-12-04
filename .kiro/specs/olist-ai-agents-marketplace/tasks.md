@@ -165,7 +165,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 1.3
     - _Requirements: 47.13, 47.2, 47.5, 47.6_
-  - [ ] 3.10 Matriz de decisão e níveis de autonomia por agente
+  - [x] 3.10 Matriz de decisão e níveis de autonomia por agente
     - Escrever a Matriz_Decisao de cada agente (decisão, subagente, tipo, critério, limiar, parâmetro de configuração e nível N0 a N3), os critérios de priorização (caixa de entrada, fila, destaques e ordem de eventos) e os critérios provisórios D-R1 a D-R5, D-M1, D-M2, D-A1 a D-A3, D-O1, D-O2 e D-I1, iguais aos do design principal.
     - Arquivos: `docs/governanca/decisoes-agentes.md`
     - Dono: product-owner
