@@ -67,7 +67,7 @@ test("lerCampoNumerico aceita vírgula decimal e milhar com ponto (Req 10.8)", (
   assert.deepEqual(lerCampoNumerico("12.5"), { erro: "numero_invalido" }, "ponto decimal não é aceito em pt-BR");
   fc.assert(
     fc.property(fc.integer({ min: 0, max: 10_000_000 }), fc.integer({ min: 0, max: 99 }), (i, c) => {
-      const v = i + c / 100;
+      const v = (i * 100 + c) / 100; // divisão única: igual a Number("i.cc"), sem erro de soma
       const texto = formatarNumero(v, 2);
       return lerCampoNumerico(texto).valor === v;
     }),
