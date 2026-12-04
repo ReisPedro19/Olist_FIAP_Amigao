@@ -151,7 +151,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 1.3, 3.5
     - _Requirements: 36.6, 48.9_
-  - [ ] 3.8 Política de privacidade e governança: ROPA, retenção, direitos do Titular, incidentes e RIPD
+  - [x] 3.8 Política de privacidade e governança: ROPA, retenção, direitos do Titular, incidentes e RIPD
     - Escrever o ROPA com base legal proposta por fluxo (a validar com o encarregado), a política de retenção por tabela, o procedimento de direitos do Titular por `cliente_pseudo`, o plano de resposta a incidentes com responsável, canal e prazo `<definir>`, o registro de transferência internacional por Perfil_LLM não local e o roteiro de RIPD exigido em ambiente `piloto`.
     - Arquivos: `docs/governanca/lgpd.md`
     - Dono: seguranca-lgpd
