@@ -12,6 +12,7 @@
 import { estado as estadoDoPainel } from "./state.js";
 import { estruturaDaPagina, ID_DAS_TELAS, ligarLayout, selecionarTela } from "./components/layout.js";
 import { montar } from "./lib/elemento.js";
+import { carregarContexto, criarApi } from "./api.js";
 export const TELA_INICIAL = "inicio";
 /** Carregadores explícitos (um `import()` por tela, para o navegador e para ferramentas estáticas). */
 export const CARREGADORES = Object.freeze({
@@ -22,20 +23,6 @@ export const CARREGADORES = Object.freeze({
   reativacao: () => import("./views/reativacao.js"),
   log: () => import("./views/log.js"),
   config: () => import("./views/config.js"),
-});
-/**
- * Contexto provisório do Prototipo_Navegavel. A tarefa 6.3 (`api.js` simulado) passa a fornecer
- * estes valores pelo contrato do Req 37.11. Premissa: nomes das personas do protótipo anterior.
- */
-export const CONTEXTO_PROVISORIO = Object.freeze({
-  vendedores: [
-    { id: "a", nome: "Loja Casa & Conforto (SP)" },
-    { id: "b", nome: "Esporte Total (MG)" },
-    { id: "c", nome: "Beleza Brasil (RJ)" },
-  ],
-  dataReferencia: "2018-08-29",
-  perfilLlm: "perfil_local",
-  modoSimulado: true,
 });
 /** Tela de um hash. `#/amigao` vira "amigao"; hash vazio vira a tela inicial; o resto é `null`. */
 export function telaDoHash(hash, { admin = true } = {}) {
@@ -51,9 +38,12 @@ export const hashDaTela = (id) => `#/${id}`;
 export const ehHashDeRota = (hash) => typeof hash === "string" && (hash === "" || hash === "#" || hash.startsWith("#/"));
 /**
  * Inicia o Painel em `doc`. Devolve `{ irPara, recarregar, desligar, estado }`.
- * Opções: `contexto` (ver CONTEXTO_PROVISORIO), `admin`, `estado`, `carregadores` (testes).
+ * Opções: `api` (obrigatória; contrato de api.js), `contexto` (padrão: `carregarContexto(api)`, Req 37.11),
+ * `admin`, `estado`, `carregadores` (testes).
  */
-export async function iniciarApp(doc, { contexto = CONTEXTO_PROVISORIO, admin = true, estado = estadoDoPainel, carregadores = CARREGADORES } = {}) {
+export async function iniciarApp(doc, { api, contexto, admin = true, estado = estadoDoPainel, carregadores = CARREGADORES } = {}) {
+  if (!api) throw new TypeError("iniciarApp: informe `api` (api.js).");
+  contexto ??= await carregarContexto(api);
   const janela = doc.defaultView;
   const corpo = doc.body;
   if (estado.sellerId === null) estado.trocarPersona(contexto.vendedores[0]?.id ?? null);
@@ -76,7 +66,7 @@ export async function iniciarApp(doc, { contexto = CONTEXTO_PROVISORIO, admin = 
     const minha = ++versao;
     const modulo = await carregadores[id]();
     if (minha !== versao) return;
-    const no = modulo.renderizar({ sellerId: estado.sellerId, estado });
+    const no = modulo.renderizar({ sellerId: estado.sellerId, estado, api, admin, contexto });
     principal.replaceChildren(montar(doc, no));
     atual = id;
     if (focar) selecionarTela(doc, id, { primeira });
@@ -97,6 +87,20 @@ export async function iniciarApp(doc, { contexto = CONTEXTO_PROVISORIO, admin = 
   const cancelar = estado.assinar((evento) => {
     if (evento.tipo === "persona" && atual) mostrar(atual, { focar: false });
   });
+  // SSE simulado: `card.atualizado` e `caso.novo` entram no estado, que só aceita versão maior (FE Req 25.7).
+  let cancelarEventos = () => {};
+  const assinarEventos = () => {
+    cancelarEventos();
+    if (estado.sellerId === null) return;
+    cancelarEventos = api.assinarEventos({
+      sellerId: estado.sellerId,
+      aoEvento: ({ tipo, dado }) => {
+        if (tipo === "card.atualizado" || tipo === "caso.novo") estado.aplicarCard(dado.card);
+      },
+    });
+  };
+  assinarEventos();
+  const cancelarPersonaEventos = estado.assinar((e) => e.tipo === "persona" && assinarEventos());
   await aoMudarHash();
   return {
     estado,
@@ -109,6 +113,8 @@ export async function iniciarApp(doc, { contexto = CONTEXTO_PROVISORIO, admin = 
       janela.removeEventListener("hashchange", aoMudarHash);
       seletor.removeEventListener("change", aoTrocarSeletor);
       cancelar();
+      cancelarPersonaEventos();
+      cancelarEventos();
       layout.desligar();
     },
   };
@@ -116,5 +122,7 @@ export async function iniciarApp(doc, { contexto = CONTEXTO_PROVISORIO, admin = 
 // Na página, `index.html` marca o corpo com `data-app`. `?papel=seller` simula quem não é Administrador.
 if (typeof document !== "undefined" && document.body?.hasAttribute("data-app")) {
   const admin = new URLSearchParams(document.defaultView.location.search).get("papel") !== "seller";
-  window.painel = await iniciarApp(document, { admin });
+  const cenario = new URLSearchParams(document.defaultView.location.search).get("cenario") ?? "normal";
+  const api = await criarApi({ modo: "simulada", cenario, atrasoMs: 150 });
+  window.painel = await iniciarApp(document, { api, admin });
 }

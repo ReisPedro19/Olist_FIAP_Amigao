@@ -1,0 +1,427 @@
+/**
+ * API simulada do Prototipo_Navegavel (tarefa 6.3; Req 45.2, 45.9, 46.11, 46.12, 46.14).
+ *
+ * Mesmo contrato do OpenAPI `contratos/openapi.yaml` (`/v1`), sem rede. Cada método corresponde a uma
+ * operação (`operationId`) e devolve o corpo da resposta 200. Os erros rejeitam com um `Error` que traz
+ * `{status, codigo, correlacao, detalhes}`, que é o que `components/acoes.js` espera.
+ *
+ * Os dados vêm de `dados/exemplo.json` (tarefa 6.1: mascarados, com selo "dados de exemplo"). Este módulo
+ * faz o papel do servidor: deriva `estado`, `acoes_permitidas` e `versao_card` pelas máquinas de estado do
+ * design (R-18, "Ciclos de vida dos Cards"). O Painel não repete essas regras: ele exibe o que recebe.
+ *
+ * Determinismo: relógio, gerador de correlação e atraso são injetados. Nenhum cálculo usa a data atual
+ * do sistema; a Data_Referencia vem do arquivo de exemplo.
+ *
+ * Cenários (para exibir os estados das telas sem back-end): "normal", "vazio" (listas sem itens) e
+ * "erro" (leituras falham com 500 ERRO_INTERNO). Trocados por `definirCenario`.
+ */
+const PERFIL_ATIVO = "simulado-padrao";
+
+/** Erro da API: `status` HTTP, `codigo` do erro padronizado (`contratos/erro.json`) e `detalhes`. */
+export class ErroDaApi extends Error {
+  constructor({ status, codigo, mensagem, correlacao, detalhes = [] }) {
+    super(mensagem ?? codigo);
+    this.name = "ErroDaApi";
+    this.status = status;
+    this.codigo = codigo;
+    this.correlacao = correlacao;
+    this.detalhes = detalhes;
+  }
+}
+
+const STATUS_DO_CODIGO = Object.freeze({
+  REQUISICAO_INVALIDA: 400,
+  NAO_AUTENTICADO: 401,
+  ACESSO_NEGADO: 403,
+  RECURSO_NAO_ENCONTRADO: 404,
+  CONFLITO_VERSAO: 409,
+  AGENTE_DESABILITADO: 409,
+  ACAO_NAO_PERMITIDA: 422,
+  VALIDACAO_TEXTO: 422,
+  ERRO_INTERNO: 500,
+});
+
+const FEEDBACK = ["feedback_util", "feedback_nao_util"];
+const clonar = (o) => structuredClone(o);
+
+// ---- Revisão de texto editado (S7 em Reviews, S6 em Reativação) ----
+const TERMOS_PROIBIDOS = ["garantido", "processo", "processar", "advogado", "indenização"];
+const LIMITE_DE_FRASES = 3;
+const LIMITE_DE_CARACTERES = 300;
+
+/** Checks reprovados de um texto editado. Vazio quando o texto passa. */
+export function revisarTexto(texto, { tipoDeCard } = {}) {
+  const motivos = [];
+  if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(texto) || /\(?\d{2}\)?\s?9?\d{4}-?\d{4}/.test(texto)) motivos.push("vazamento_pii");
+  const frases = texto.split(/[.!?]+/).filter((f) => f.trim() !== "");
+  if (frases.length > LIMITE_DE_FRASES) motivos.push("limite_frases");
+  if (tipoDeCard === "reativacao_mensagem" && texto.length > LIMITE_DE_CARACTERES && !motivos.includes("limite_frases")) motivos.push("limite_frases");
+  const minusculo = texto.toLowerCase();
+  if (TERMOS_PROIBIDOS.some((t) => minusculo.includes(t))) motivos.push("termo_proibido");
+  if (/[A-ZÁÉÍÓÚÃÕÇ]{4,}\s+[A-ZÁÉÍÓÚÃÕÇ]{4,}/.test(texto) || /!{2,}/.test(texto)) motivos.push("tom_agressivo");
+  return motivos;
+}
+
+// ---- Máquinas de estado: ações permitidas por estado (design, "Ciclos de vida dos Cards") ----
+function acoesAmigao(card) {
+  if (card.estado !== "analisado") return [];
+  const comAlvo = card.dados_insuficientes === false && typeof card.corpo.preco_alvo === "string";
+  return comAlvo ? ["aplicar_preco_sugerido", "cancelar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"] : ["ajustar_preco", "ignorar_recomendacao"];
+}
+function acoesReview(card) {
+  const c = card.corpo;
+  if (c.status !== "aberto" && c.status !== "em_tratamento") return [];
+  const utilizavel = c.rascunho && (c.rascunho.status === "proposto" || c.rascunho.status === "editado");
+  if (!utilizavel) return ["gerar_rascunho", "escalar"];
+  return c.contato?.bloqueio ? ["editar", "rejeitar", "escalar"] : ["aprovar", "editar", "rejeitar", "escalar"];
+}
+const acoesMercado = (card) => ({ nova: ["seguir", "ignorar", "registrar_interesse"], interesse: ["seguir", "ignorar"] })[card.corpo.status] ?? [];
+const acoesReativacao = (card) => ({ sugerida: ["aprovar", "editar", "rejeitar"], aprovada: ["confirmar_reativacao"] })[card.corpo.status] ?? [];
+const ACOES_POR_TIPO = Object.freeze({
+  amigao: acoesAmigao,
+  review_caso: acoesReview,
+  mercado_oportunidade: acoesMercado,
+  reativacao_mensagem: acoesReativacao,
+});
+/** `acoes_permitidas` de um Card: as do estado mais o feedback, sempre (R-18). */
+export const acoesPermitidasDe = (card) => [...ACOES_POR_TIPO[card.tipo](card), ...FEEDBACK];
+
+/** Mantém `estado` do Card igual ao `estado`/`status` do corpo (Esquema_Card 1.1). */
+function sincronizar(card) {
+  card.estado = card.tipo === "amigao" ? card.corpo.estado : card.corpo.status;
+  card.acoes_permitidas = acoesPermitidasDe(card);
+}
+
+const PRECO = /^\d+\.\d{2}$/;
+const exigir = (condicao, ctx, mensagem) => {
+  if (!condicao) throw ctx.erro("REQUISICAO_INVALIDA", mensagem);
+};
+
+/** Transições por ação. Cada uma altera o corpo e devolve `{extra}` opcional. Só roda se a ação é permitida. */
+const TRANSICOES = {
+  aplicar_preco_sugerido(card) {
+    card.corpo.estado = "decidido";
+    card.corpo.decisao = { acao: "aplicar_preco_sugerido", preco_final: card.corpo.preco_alvo };
+  },
+  ajustar_preco(card, { payload }, ctx) {
+    exigir(typeof payload?.preco === "string" && PRECO.test(payload.preco), ctx, "Informe o preço com duas casas decimais.");
+    card.corpo.estado = "decidido";
+    card.corpo.decisao = { acao: "ajustar_preco", preco_final: payload.preco };
+  },
+  ignorar_recomendacao(card) {
+    card.corpo.estado = "decidido";
+    card.corpo.decisao = { acao: "ignorar_recomendacao", preco_final: null };
+  },
+  // Desistir da confirmação do preço sugerido: o Card segue como está (só entra no log).
+  cancelar_preco_sugerido() {
+    return { semMudanca: true };
+  },
+  aprovar(card, { payload }, ctx) {
+    const c = card.corpo;
+    if (card.tipo === "review_caso") {
+      if (typeof payload?.texto_editado === "string") {
+        ctx.revisar(payload.texto_editado);
+        c.rascunho.resposta = payload.texto_editado;
+      }
+      c.rascunho.status = "aprovado";
+      c.status = "resolvido";
+      c.tempos.primeira_resposta_em ??= ctx.agora();
+    } else {
+      if (typeof payload?.texto_editado === "string") ctx.reescreverMensagem(card, payload.texto_editado);
+      c.status = "aprovada";
+    }
+  },
+  editar(card, { payload }, ctx) {
+    exigir(typeof payload?.texto_editado === "string" && payload.texto_editado.trim() !== "", ctx, "Informe o texto editado.");
+    ctx.revisar(payload.texto_editado);
+    if (card.tipo === "review_caso") {
+      card.corpo.rascunho = { ...card.corpo.rascunho, versao: card.corpo.rascunho.versao + 1, resposta: payload.texto_editado, checks: [], status: "editado" };
+      card.corpo.status = "em_tratamento";
+    } else {
+      ctx.reescreverMensagem(card, payload.texto_editado);
+    }
+  },
+  rejeitar(card) {
+    if (card.tipo === "review_caso") {
+      card.corpo.rascunho.status = "rejeitado";
+      card.corpo.status = "em_tratamento";
+    } else {
+      card.corpo.status = "rejeitada";
+    }
+  },
+  gerar_rascunho(card, _p, ctx) {
+    const antigo = card.corpo.rascunho;
+    card.corpo.rascunho = {
+      rascunho_id: antigo?.rascunho_id ?? `rasc-${card.corpo.caso_id}`,
+      versao: (antigo?.versao ?? 0) + 1,
+      resumo: antigo?.resumo ?? "Nova sugestão de resposta.",
+      resposta: ctx.textoDoRascunho,
+      tom: "empatico",
+      checks: [],
+      status: "proposto",
+    };
+    card.corpo.status = "em_tratamento";
+  },
+  escalar(card) {
+    card.corpo.status = "escalado";
+    delete card.corpo.rascunho; // caso escalado não leva rascunho (Req 41.8, 41.12)
+    card.corpo.escalonamento = { escalado: true, motivo: "duvida", juridico: false };
+  },
+  seguir(card, _p, ctx) {
+    card.corpo.status = "seguida";
+    return { rascunho_cadastro: ctx.rascunhoDeCadastro(card) };
+  },
+  ignorar(card) {
+    card.corpo.status = "ignorada";
+  },
+  registrar_interesse(card) {
+    card.corpo.status = "interesse";
+  },
+  confirmar_reativacao(card) {
+    card.corpo.status = "contato_confirmado";
+  },
+  feedback_util: () => ({ semMudanca: true }),
+  feedback_nao_util: () => ({ semMudanca: true }),
+};
+
+/**
+ * @param {object} o
+ * @param {object} o.dados conteúdo de `dados/exemplo.json`
+ * @param {()=>string} [o.relogio] ISO 8601; por padrão, a Data_Referencia dos dados às 12:00 UTC
+ * @param {()=>string} [o.gerarCorrelacao]
+ * @param {number} [o.atrasoMs] atraso de cada resposta (a tela de carregamento aparece)
+ * @param {string} [o.cenario] "normal" | "vazio" | "erro"
+ */
+export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0, cenario = "normal" } = {}) {
+  if (!dados?.cards) throw new TypeError("api-simulada: informe `dados` (Prototipo/dados/exemplo.json).");
+  const meta = dados.meta;
+  const agora = relogio ?? (() => `${meta.data_referencia}T12:00:00+00:00`);
+  let seq = 0;
+  const novaCorrelacao = gerarCorrelacao ?? (() => `c-sim-${String(++seq).padStart(4, "0")}`);
+  let cenarioAtual = cenario;
+  const cards = new Map(clonar(dados.cards).map((c) => [c.card_id, c]));
+  const log = [];
+  const respostas = new Map(); // id_acao -> resposta já dada (idempotência, R-15)
+  const ouvintes = new Set();
+  const habilitados = { amigao: true, reviews_alertas: true, mercado: true, reativacao: true };
+
+  const erro = (codigo, mensagem, detalhes = []) => new ErroDaApi({ status: STATUS_DO_CODIGO[codigo], codigo, mensagem, correlacao: novaCorrelacao(), detalhes });
+  const esperar = () => (atrasoMs > 0 ? new Promise((r) => setTimeout(r, atrasoMs)) : Promise.resolve());
+
+  /** Envolve uma leitura: atraso, cenário "erro" e cópia da resposta (quem chama não altera o servidor). */
+  async function ler(fn) {
+    await esperar();
+    if (cenarioAtual === "erro") throw erro("ERRO_INTERNO", "Erro simulado.");
+    return clonar(fn());
+  }
+  const sellerValido = (sellerId) => {
+    if (!dados.personas.some((p) => p.seller_id === sellerId)) throw erro("RECURSO_NAO_ENCONTRADO", "Seller não encontrado.");
+  };
+  const doSeller = (sellerId, filtro = () => true) => {
+    sellerValido(sellerId);
+    return [...cards.values()].filter((c) => c.seller_id === sellerId && filtro(c));
+  };
+  const lista = (itens) => {
+    const v = cenarioAtual === "vazio" ? [] : itens;
+    return { itens: v, total: v.length };
+  };
+  const registrarLog = (o) => {
+    log.push({ id: `log-${String(log.length + 1).padStart(4, "0")}`, ts: agora(), versao_config: 1, modelo: null, prompt: null, resposta: null, decisao_humana: null, acao: null, resultado: null, subagente: null, ...o });
+  };
+  const emitir = (tipo, dado) => {
+    for (const o of [...ouvintes]) if (o.sellerId === dado.card.seller_id) queueMicrotask(() => o.aoEvento({ tipo, dado: clonar(dado) }));
+  };
+  // Sinal de exemplo na carga: o log nasce com uma entrada por Card, sem texto livre (Req 22.1).
+  for (const c of cards.values()) registrarLog({ correlacao: c.correlacao, agente: c.agente, tipo_evento: "card.criado", resultado: c.estado });
+
+  const contexto = (sellerId) => ({ seller_id: sellerId, data_referencia: meta.data_referencia, perfil_ativo: PERFIL_ATIVO, modo_simulado: meta.modo_simulado, modo_autenticacao: "simulado", agentes: Object.entries(habilitados).map(([agente, habilitado]) => ({ agente, habilitado })) });
+
+  const ctxDaAcao = (card) => ({
+    erro,
+    agora,
+    textoDoRascunho: "Olá! Estamos acompanhando seu pedido e avisaremos sobre qualquer mudança.",
+    revisar(texto) {
+      const motivos = revisarTexto(texto, { tipoDeCard: card.tipo });
+      if (motivos.length > 0) throw erro("VALIDACAO_TEXTO", "O texto editado não passou na validação.", motivos.map((motivo) => ({ campo: "texto_editado", motivo })));
+    },
+    reescreverMensagem(c, texto) {
+      this.revisar(texto);
+      c.corpo.mensagem = { ...c.corpo.mensagem, versao: c.corpo.mensagem.versao + 1, texto, caracteres: texto.length };
+      c.corpo.validacao = { valida: true, motivo: null };
+    },
+    rascunhoDeCadastro: (c) => ({
+      id: `rc-${c.corpo.oportunidade_id}`,
+      origem: { tipo: "mercado_oportunidade", oportunidade_id: c.corpo.oportunidade_id },
+      categoria: c.corpo.categoria,
+      uf_vendedor: dados.personas.find((p) => p.seller_id === c.seller_id).uf,
+      uf_destino_oportunidade: c.corpo.uf,
+      referencia_faixa: { p25: c.corpo.metricas.preco_p25, p75: c.corpo.metricas.preco_p75, data_referencia: meta.data_referencia },
+      preco: null,
+      peso_g: null,
+      altura_cm: null,
+      largura_cm: null,
+      comprimento_cm: null,
+    }),
+  });
+
+  return {
+    modo: "simulada",
+    meta: clonar(meta),
+    definirCenario(nome) {
+      if (!["normal", "vazio", "erro"].includes(nome)) throw new RangeError(`api-simulada: cenário "${nome}" desconhecido.`);
+      cenarioAtual = nome;
+    },
+    cenario: () => cenarioAtual,
+    definirAgenteHabilitado(agente, habilitado) {
+      habilitados[agente] = Boolean(habilitado);
+    },
+
+    // ---- Contexto e sessão ----
+    listarSellers: () => ler(() => ({ itens: dados.personas })),
+    obterSessao: ({ papel = "seller", sellerId = dados.personas[0].seller_id } = {}) =>
+      ler(() => (papel === "administrador" ? { usuario_id: "admin:demo", papel, seller_id: null, modo_autenticacao: "simulado" } : { usuario_id: `seller:${sellerId}`, papel, seller_id: sellerId, modo_autenticacao: "simulado" })),
+    obterContexto: ({ sellerId }) =>
+      ler(() => {
+        sellerValido(sellerId);
+        return contexto(sellerId);
+      }),
+    obterInicio: ({ sellerId }) =>
+      ler(() => {
+        const meus = doSeller(sellerId);
+        const abertos = meus.filter((c) => c.tipo === "review_caso" && ["aberto", "em_tratamento"].includes(c.estado));
+        const habilitado = (a) => habilitados[a];
+        return {
+          seller_id: sellerId,
+          data_referencia: meta.data_referencia,
+          indicadores: [{ id: "casos_em_aberto", rotulo: "Casos em aberto", valor: abertos.length, origem: { data_referencia: meta.data_referencia, n: abertos.length } }],
+          prioridades: [],
+          agentes: Object.keys(habilitados).map((agente) => ({ agente, habilitado: habilitado(agente), previa: meus.filter((c) => c.agente === agente).at(-1) ?? null })),
+        };
+      }),
+
+    // ---- Cards ----
+    listarCards: ({ sellerId, agente } = {}) => ler(() => lista(doSeller(sellerId, (c) => !agente || c.agente === agente))),
+    obterCard: (cardId) =>
+      ler(() => {
+        const c = cards.get(cardId);
+        if (!c) throw erro("RECURSO_NAO_ENCONTRADO", "Card não encontrado.");
+        return c;
+      }),
+
+    /** `POST /v1/acoes`. Idempotente por `id_acao`; 409 por `versao_card`; 422 fora de `acoes_permitidas` (R-15, R-18). */
+    async enviarAcao(pedido) {
+      await esperar();
+      if (cenarioAtual === "erro") throw erro("ERRO_INTERNO", "Erro simulado.");
+      if (!pedido || typeof pedido.id_acao !== "string" || typeof pedido.tipo !== "string" || typeof pedido.card_id !== "string" || !Number.isInteger(pedido.versao_card) || pedido.versao_card < 1) {
+        throw erro("REQUISICAO_INVALIDA", "Pedido de ação incompleto.");
+      }
+      if (!pedido.ator?.usuario_id || pedido.ator.papel !== "seller") throw erro("ACESSO_NEGADO", "Ação sem ator humano seller.");
+      if (respostas.has(pedido.id_acao)) return clonar(respostas.get(pedido.id_acao));
+      const card = cards.get(pedido.card_id);
+      if (!card) throw erro("RECURSO_NAO_ENCONTRADO", "Card não encontrado.");
+      if (pedido.versao_card !== card.versao_card) throw erro("CONFLITO_VERSAO", "O Card mudou.", [{ card_atual: clonar(card) }]);
+      if (!card.acoes_permitidas.includes(pedido.tipo)) throw erro("ACAO_NAO_PERMITIDA", "Ação fora de acoes_permitidas.");
+      const ctx = ctxDaAcao(card);
+      const copia = clonar(card);
+      const efeito = TRANSICOES[pedido.tipo](copia, pedido, ctx) ?? {};
+      if (!efeito.semMudanca) {
+        copia.versao_card += 1;
+        sincronizar(copia);
+        cards.set(copia.card_id, copia);
+      }
+      const final = efeito.semMudanca ? card : copia;
+      registrarLog({ correlacao: card.correlacao, agente: card.agente, tipo_evento: "acao.humana", acao: pedido.tipo, decisao_humana: pedido.ator.usuario_id, resultado: final.estado });
+      const resposta = { aceita: true, id_acao: pedido.id_acao, card: clonar(final), validacao: { valida: true, checks: [] } };
+      if (efeito.rascunho_cadastro) resposta.rascunho_cadastro = efeito.rascunho_cadastro;
+      respostas.set(pedido.id_acao, resposta);
+      if (!efeito.semMudanca) emitir("card.atualizado", { card: final });
+      return clonar(resposta);
+    },
+
+    // ---- Reviews + Alertas ----
+    listarCasosReviews: ({ sellerId, tipo, severidade, status } = {}) =>
+      ler(() =>
+        lista(
+          doSeller(
+            sellerId,
+            (c) => c.tipo === "review_caso" && (!tipo || c.corpo.tipo === tipo) && (!severidade || c.corpo.classificacao.severidade === severidade) && (!status || c.corpo.status === status),
+          ),
+        ),
+      ),
+
+    // ---- Olist Plus · Mercado ----
+    listarOportunidadesMercado: ({ sellerId }) =>
+      ler(() => {
+        sellerValido(sellerId);
+        const persona = dados.personas.find((p) => p.seller_id === sellerId);
+        const base = { seller_id: sellerId, data_referencia: meta.data_referencia, assinante: persona.assinante_olist_plus };
+        if (!persona.assinante_olist_plus) return { ...base, motivo_lista_vazia: null, atingiram_piso: null, itens: [] };
+        const itens = cenarioAtual === "vazio" ? [] : doSeller(sellerId, (c) => c.tipo === "mercado_oportunidade").sort((a, b) => a.corpo.posicao_ranking - b.corpo.posicao_ranking);
+        return { ...base, motivo_lista_vazia: itens.length === 0 ? "amostra_insuficiente" : null, atingiram_piso: itens.length === 0 ? null : (itens[0].corpo.ranking?.atingiram_piso ?? null), itens };
+      }),
+    obterRelatorioSemanal: ({ sellerId }) =>
+      ler(() => {
+        const itens = doSeller(sellerId, (c) => c.tipo === "mercado_oportunidade");
+        if (itens.length === 0 || cenarioAtual === "vazio") throw erro("RECURSO_NAO_ENCONTRADO", "Sem relatório semanal gerado.");
+        return { seller_id: sellerId, data_referencia: meta.data_referencia, gerado_em: agora(), conteudo: { oportunidades: itens } };
+      }),
+
+    // ---- Olist Plus · Reativação ----
+    listarFilaReativacao: ({ sellerId, status = "elegivel" } = {}) =>
+      ler(() => {
+        sellerValido(sellerId);
+        const todos = dados.reativacao_fila.filter((i) => i.seller_id === sellerId);
+        const itens = cenarioAtual === "vazio" ? [] : todos.filter((i) => (status === "elegivel" ? i.elegivel : !i.elegivel));
+        return {
+          seller_id: sellerId,
+          data_referencia: meta.data_referencia,
+          status,
+          itens: itens.map((i) =>
+            status === "elegivel"
+              ? { cliente_pseudo: i.cliente_pseudo, cluster_rfm: i.cluster_rfm, categoria_principal: i.categoria_principal, score_propensao: i.score_propensao, janela: i.janela }
+              : { cliente_pseudo: i.cliente_pseudo, motivo_exclusao: i.contato?.bloqueio ?? "fora_da_janela", origem_exclusao: null },
+          ),
+        };
+      }),
+    obterResumoReativacao: ({ sellerId }) =>
+      ler(() => {
+        sellerValido(sellerId);
+        const todos = cenarioAtual === "vazio" ? [] : dados.reativacao_fila.filter((i) => i.seller_id === sellerId);
+        // Premissa: o exemplo não traz Grupo_Controle; o resumo informa 0 (R-16).
+        return { seller_id: sellerId, data_referencia: meta.data_referencia, elegiveis: todos.filter((i) => i.elegivel).length, excluidos: todos.filter((i) => !i.elegivel).length, controle: 0 };
+      }),
+    obterMensagemReativacao: ({ sellerId, clientePseudo }) =>
+      ler(() => {
+        const c = doSeller(sellerId, (x) => x.tipo === "reativacao_mensagem" && x.corpo.cliente_pseudo === clientePseudo)[0];
+        if (!c) throw erro("RECURSO_NAO_ENCONTRADO", "Sem mensagem sugerida para este cliente.");
+        return c;
+      }),
+
+    // ---- Log/Auditoria ----
+    consultarLog: ({ sellerId, agente, tipoEvento, correlacao } = {}) =>
+      ler(() => {
+        const ids = new Set(doSeller(sellerId).map((c) => c.correlacao));
+        const itens = log.filter((e) => ids.has(e.correlacao) && (!agente || e.agente === agente) && (!tipoEvento || e.tipo_evento === tipoEvento) && (!correlacao || e.correlacao === correlacao));
+        return { itens: cenarioAtual === "vazio" ? [] : itens };
+      }),
+
+    // ---- Eventos (SSE simulado) ----
+    /** Equivale a `GET /v1/stream/eventos`. Devolve a função que cancela a assinatura. */
+    assinarEventos({ sellerId, aoEvento }) {
+      const o = { sellerId, aoEvento };
+      ouvintes.add(o);
+      return () => ouvintes.delete(o);
+    },
+    /** Publica um Card em versão nova, como se outro processo o tivesse mudado (para demonstrar 409). */
+    simularAtualizacaoExterna(cardId) {
+      const c = cards.get(cardId);
+      if (!c) throw erro("RECURSO_NAO_ENCONTRADO", "Card não encontrado.");
+      const novo = clonar(c);
+      novo.versao_card += 1;
+      cards.set(cardId, novo);
+      emitir("card.atualizado", { card: novo });
+      return clonar(novo);
+    },
+  };
+}
+

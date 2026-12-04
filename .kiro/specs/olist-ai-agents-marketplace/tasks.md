@@ -279,7 +279,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 1.5, fe 1.2, fe 2.1
     - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.9, 37.10, 45.1, 45.4_
-  - [ ] 6.3 `api.js` simulado com o mesmo contrato do OpenAPI
+  - [x] 6.3 `api.js` simulado com o mesmo contrato do OpenAPI
     - Arquivos: `Prototipo/api.js`, `Prototipo/api-simulada.js`
     - Dono: dev-frontend
     - Revisão: arquiteto-python

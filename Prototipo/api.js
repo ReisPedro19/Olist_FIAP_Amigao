@@ -1,0 +1,74 @@
+/**
+ * Fachada da API do Painel (tarefa 6.3; Req 45.2, 45.9, 46.11, 46.12, 46.14).
+ *
+ * As telas só conhecem este contrato. Hoje há uma implementação: a simulada (`api-simulada.js`), sem rede
+ * e com os dados de exemplo mascarados. A implementação real (`fetch` na API_Painel `/v1` e `EventSource`)
+ * entra com o Painel final e precisa expor as mesmas operações de `OPERACOES`.
+ *
+ * Convenções do contrato:
+ *  - cada operação devolve o corpo da resposta 200 do OpenAPI (`contratos/openapi.yaml`);
+ *  - erros rejeitam com `{status, codigo, correlacao, detalhes}` (`ErroDaApi`);
+ *  - `enviarAcao` recebe o pedido de `POST /v1/acoes` (`id_acao`, `tipo`, `card_id`, `versao_card`, `payload`, `ator`).
+ */
+import { criarApiSimulada } from "./api-simulada.js";
+
+export { ErroDaApi } from "./api-simulada.js";
+
+/** Operações que toda implementação precisa ter. */
+export const OPERACOES = Object.freeze([
+  "listarSellers",
+  "obterSessao",
+  "obterContexto",
+  "obterInicio",
+  "listarCards",
+  "obterCard",
+  "enviarAcao",
+  "listarCasosReviews",
+  "listarOportunidadesMercado",
+  "obterRelatorioSemanal",
+  "listarFilaReativacao",
+  "obterResumoReativacao",
+  "obterMensagemReativacao",
+  "consultarLog",
+  "assinarEventos",
+]);
+
+/** Confere que `api` tem todas as operações do contrato. Lança `TypeError` com a que falta. */
+export function conferirContrato(api) {
+  for (const nome of OPERACOES) {
+    if (typeof api?.[nome] !== "function") throw new TypeError(`api: falta a operação "${nome}".`);
+  }
+  return api;
+}
+
+async function carregarDadosDeExemplo() {
+  const resposta = await fetch(new URL("./dados/exemplo.json", import.meta.url));
+  if (!resposta.ok) throw new Error("Não foi possível carregar dados/exemplo.json.");
+  return resposta.json();
+}
+
+/**
+ * Cria a API. `modo`: "simulada" (padrão). `dados` evita a leitura de `dados/exemplo.json` (testes).
+ * As demais opções (`relogio`, `atrasoMs`, `cenario`, `gerarCorrelacao`) vão para a simulada.
+ */
+export async function criarApi({ modo = "simulada", dados, ...opcoes } = {}) {
+  if (modo !== "simulada") throw new RangeError(`api: o modo "${modo}" ainda não existe; use "simulada".`);
+  return conferirContrato(criarApiSimulada({ dados: dados ?? (await carregarDadosDeExemplo()), ...opcoes }));
+}
+
+/**
+ * Contexto do Req 37.11 para o cabeçalho e a barra lateral: personas, Data_Referencia, Perfil_LLM e
+ * Modo_Simulado, mais o estado de cada agente. Vem da API, nunca de constantes do Painel.
+ */
+export async function carregarContexto(api, sellerId = null) {
+  const { itens } = await api.listarSellers();
+  const alvo = sellerId ?? itens[0]?.seller_id ?? null;
+  const ctx = alvo ? await api.obterContexto({ sellerId: alvo }) : null;
+  return {
+    vendedores: itens.map((p) => ({ id: p.seller_id, nome: p.nome_exibicao, assinante: p.assinante_olist_plus })),
+    dataReferencia: ctx?.data_referencia ?? null,
+    perfilLlm: ctx?.perfil_ativo ?? null,
+    modoSimulado: ctx?.modo_simulado ?? true,
+    agentes: Object.fromEntries((ctx?.agentes ?? []).map((a) => [a.agente, a.habilitado])),
+  };
+}
