@@ -59,7 +59,7 @@ Legenda:
     - _Requirements: 15.3, 15.4, 15.5, 22.1, 22.3, 22.5_
 
 - [ ] 2. Sprint 1: Componentes base
-  - [ ] 2.1 Estrutura da página
+  - [x] 2.1 Estrutura da página
     - Montar a barra lateral (marinho, recolhida de 768 a 1023 px, overlay abaixo de 768 px), o cabeçalho fixo, a Barra_Aviso, o link "pular para o conteúdo", as regiões semânticas, o título da aba e o foco no título ao trocar de tela.
     - Arquivos: `Prototipo/components/layout.js`, `Prototipo/components/layout.css`, `Prototipo/a11y.js`
     - Dono: dev-frontend

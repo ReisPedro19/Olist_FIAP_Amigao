@@ -1,0 +1,338 @@
+/*
+ * Estrutura da página (FE Req 4.1 a 4.7, 5.1 a 5.10, 20.1, 20.2, tarefa fe 2.1).
+ * Carregue depois de theme/tokens.css, theme/base.css e theme/movimento.css, e antes dos
+ * componentes de tela. Só Tokens_Design: sem cor, espaço ou duração literal. A única
+ * medida fixa é a largura da barra lateral, propriedade local de `.app`.
+ *
+ * Pontos de quebra (espelham PONTOS_QUEBRA em layout.js):
+ *   abaixo de 768 px   barra sobreposta (overlay), aberta pelo botão do cabeçalho  (Req 5.8)
+ *   768 a 1023 px      barra recolhida, só ícones                                  (Req 5.7)
+ *   1024 px ou mais    barra completa                                              (Req 5.1)
+ *
+ * A classe `.superficie-escura` (theme/base.css) dá o fundo marinho e o texto branco.
+ * O modo atual vem do atributo `data-modo` de `.app`, definido por `ligarLayout`.
+ * Sem JavaScript, o modo fica `completa`. Esta folha não usa `@media`: o modo vem de `ligarLayout`,
+ * que mede a janela e atualiza `data-modo` a cada `resize`.
+ */
+.app {
+  --barra-largura: 15rem;
+  --barra-largura-recolhida: var(--esp-16);
+  display: flex;
+  min-height: 100vh;
+}
+.conteudo {
+  flex: 1;
+  min-width: 0; /* deixa o conteúdo encolher: sem rolagem horizontal (Req 17.5) */
+  display: flex;
+  flex-direction: column;
+}
+/* ---- Link "pular para o conteúdo" (Req 5.10) ---- */
+.pular-conteudo {
+  position: absolute;
+  left: var(--esp-2);
+  top: var(--esp-2);
+  z-index: 100;
+  min-height: var(--alvo-minimo);
+  display: inline-flex;
+  align-items: center;
+  padding: var(--esp-2) var(--esp-4);
+  border-radius: var(--raio-sm);
+  background: var(--cor-branco);
+  color: var(--cor-marinho);
+  font-weight: var(--peso-forte);
+  transform: translateY(-300%);
+}
+.pular-conteudo:focus {
+  transform: none;
+}
+/* ---- Barra lateral (Req 5.1 a 5.8) ---- */
+.barra-lateral {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  flex: none;
+  width: var(--barra-largura);
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: var(--esp-4) var(--esp-3);
+  box-sizing: border-box;
+}
+.barra-lateral__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  padding: var(--esp-1) var(--esp-2) var(--esp-3);
+}
+.marca {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-weight: var(--peso-forte);
+  font-size: var(--texto-corpo);
+  line-height: var(--altura-linha-titulo);
+}
+.marca__sub {
+  display: block;
+  font-size: var(--texto-meta);
+  font-weight: var(--peso-normal);
+  color: var(--cor-texto-sobre-escuro);
+}
+.barra-lateral__fechar {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--alvo-minimo);
+  min-height: var(--alvo-minimo);
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-sm);
+  background: none;
+  color: var(--cor-branco);
+  cursor: pointer;
+}
+.nav-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+}
+.barra-lateral .nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  min-height: var(--alvo-minimo);
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--raio-sm);
+  color: var(--cor-texto-sobre-escuro);
+  font-weight: var(--peso-normal);
+  text-decoration: none;
+  transition: background-color var(--duracao-curta) ease;
+}
+.barra-lateral .nav-item:hover {
+  background: var(--cor-hover-barra);
+  color: var(--cor-branco);
+}
+/* Tela atual: fundo na Cor_Marca e peso forte, além de aria-current (Req 5.3, 2.7). */
+.barra-lateral .nav-item[aria-current="page"] {
+  background: var(--cor-marca);
+  color: var(--cor-branco);
+  font-weight: var(--peso-forte);
+}
+.barra-lateral .nav-item--sub {
+  padding-left: var(--esp-8);
+}
+.nav-item__rotulo {
+  flex: 1;
+}
+.nav-item__contador {
+  min-width: var(--esp-6);
+  padding: 0 var(--esp-2);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-destaque);
+  color: var(--cor-marinho);
+  font-size: var(--texto-meta);
+  font-weight: var(--peso-forte);
+  line-height: var(--esp-6);
+  text-align: center;
+  font-variant-numeric: var(--numeros-tabulares);
+}
+.nav-grupo__titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  min-height: var(--alvo-minimo);
+  margin: 0;
+  padding: var(--esp-2) var(--esp-3);
+  color: var(--cor-texto-sobre-escuro);
+  font-size: var(--texto-apoio);
+  font-weight: var(--peso-forte);
+}
+.barra-lateral__contexto {
+  display: none; /* nos modos completo e recolhido o contexto fica no cabeçalho */
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--esp-2);
+  margin-top: auto;
+  padding: var(--esp-3);
+  font-size: var(--texto-meta);
+  color: var(--cor-texto-sobre-escuro);
+}
+.barra-lateral__contexto p {
+  margin: 0;
+}
+/* Barra recolhida: só ícones. O rótulo sai da vista e continua para leitores de tela (Req 5.7). */
+.app[data-modo="recolhida"] .barra-lateral {
+  width: var(--barra-largura-recolhida);
+  padding-inline: var(--esp-2);
+}
+.app[data-modo="recolhida"] .barra-lateral .nav-item,
+.app[data-modo="recolhida"] .nav-grupo__titulo {
+  position: relative;
+  justify-content: center;
+  padding-inline: var(--esp-2);
+}
+.app[data-modo="recolhida"] .nav-item__rotulo,
+.app[data-modo="recolhida"] .marca__sub {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.app[data-modo="recolhida"] .nav-item__contador {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: var(--esp-4);
+  line-height: var(--esp-4);
+  padding: 0 var(--esp-1);
+}
+.app[data-modo="recolhida"] .barra-lateral .nav-item--sub {
+  padding-left: var(--esp-2);
+}
+/* ---- Barra sobreposta (abaixo de 768 px) (Req 5.8, 5.9) ---- */
+.app[data-modo="sobreposta"] .barra-lateral {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 60;
+  width: min(80vw, var(--barra-largura));
+  box-shadow: var(--sombra-media);
+  visibility: hidden;
+  transform: translateX(-100%);
+}
+.app[data-modo="sobreposta"][data-menu-aberto] .barra-lateral {
+  visibility: visible;
+  transform: none;
+}
+.app[data-modo="sobreposta"] .barra-lateral__fechar {
+  display: inline-flex;
+}
+.app[data-modo="sobreposta"] .barra-lateral__contexto {
+  display: flex;
+}
+.app[data-modo="sobreposta"] .cabecalho__contexto {
+  display: none;
+}
+.barra-lateral-fundo {
+  display: none;
+}
+.app[data-modo="sobreposta"][data-menu-aberto] .barra-lateral-fundo {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--cor-marinho);
+  opacity: 0.6;
+}
+/* ---- Barra_Aviso (Req 4.3 a 4.6) ---- */
+.avisos {
+  display: flex;
+  flex-direction: column;
+}
+.barra-aviso {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-2) var(--esp-6);
+  font-size: var(--texto-apoio);
+}
+.barra-aviso .icone {
+  flex: none;
+}
+.barra-aviso__texto {
+  flex: 1;
+  margin: 0;
+}
+.barra-aviso__fechar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--alvo-minimo);
+  min-height: var(--alvo-minimo);
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+/* ---- Cabeçalho fixo (Req 4.1, 4.2, 4.7) ---- */
+.cabecalho {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3) var(--esp-4);
+  padding: var(--esp-2) var(--esp-6);
+  background: var(--cor-branco);
+  border-bottom: 1px solid var(--cor-borda);
+}
+.cabecalho__menu {
+  display: none;
+}
+.app[data-modo="sobreposta"] .cabecalho__menu {
+  display: inline-flex;
+}
+.cabecalho__tela {
+  margin: 0;
+  margin-right: auto;
+  color: var(--cor-marinho);
+  font-family: var(--fonte-titulo);
+  font-weight: var(--peso-forte);
+}
+.cabecalho__campo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  font-size: var(--texto-apoio);
+}
+.cabecalho__rotulo {
+  color: var(--cor-texto-secundario);
+}
+.cabecalho__campo select {
+  min-height: var(--alvo-minimo);
+  max-width: 100%;
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-sm);
+  background: var(--cor-branco);
+  color: var(--cor-texto);
+  font: inherit;
+}
+.cabecalho__contexto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+  font-size: var(--texto-apoio);
+}
+.cabecalho__data {
+  margin: 0;
+}
+/* ---- Área principal e rodapé (Req 20.1) ---- */
+.conteudo > main {
+  flex: 1;
+  padding: var(--esp-6);
+}
+.app[data-modo="sobreposta"] .conteudo > main {
+  padding: var(--esp-4);
+}
+.app[data-modo="sobreposta"] .cabecalho,
+.app[data-modo="sobreposta"] .barra-aviso {
+  padding-inline: var(--esp-4);
+}
+.rodape {
+  padding: var(--esp-4) var(--esp-6);
+  border-top: 1px solid var(--cor-borda);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-apoio);
+}

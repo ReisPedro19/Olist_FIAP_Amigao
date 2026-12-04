@@ -37,6 +37,17 @@ export const NAVEGACAO = {
   pular: { rotulo: "pular para o conteúdo" },
 };
 
+// ---- Estrutura da página: barra lateral, cabeçalho e avisos (FE Req 4, 5, 20) ----
+export const PAGINA = {
+  navegacao: "Navegação principal",
+  menu_sobreposto: "Menu de navegação",
+  avisos: "Avisos",
+  contexto: "Contexto da sessão",
+  vendedor: "Vendedor",
+  data_referencia: "Data de referência",
+  modelo_de_ia: "Modelo de IA",
+  pendencias: (n) => pluralizar(n, "pendência", "pendências"),
+};
 // ---- Títulos de tela, com foco no benefício (FE Req 14.2) ----
 export const TITULOS = {
   inicio: "Seu dia em um só lugar",
@@ -93,6 +104,7 @@ export const CONTROLES = {
   confirmar: "confirmar",
   desfazer: "desfazer",
   fechar: "fechar aviso",
+  fechar_menu: "fechar menu",
   tentar_de_novo: "tentar de novo",
   voltar_para_lista: "voltar para a lista",
   ver_detalhes: "ver detalhes",

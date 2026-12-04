@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amostra da estrutura da página</title>
+    <link rel="stylesheet" href="../theme/tokens.css" />
+    <link rel="stylesheet" href="../theme/tipografia.css" />
+    <link rel="stylesheet" href="../theme/base.css" />
+    <link rel="stylesheet" href="../theme/movimento.css" />
+    <link rel="stylesheet" href="../theme/agentes.css" />
+    <link rel="stylesheet" href="../components/botao.css" />
+    <link rel="stylesheet" href="../components/layout.css" />
+  </head>
+  <body>
+    <!-- Página de amostra da tarefa fe 2.1. Usada por tests/frontend/axe/layout-navegador.mjs.
+         A estrutura é montada por components/layout.js; nenhum conteúdo vem de innerHTML. -->
+    <script type="module">
+      import { montar, el } from "../lib/elemento.js";
+      import { estruturaDaPagina, ligarLayout, selecionarTela } from "../components/layout.js";
+      const nos = estruturaDaPagina({
+        tela: "inicio",
+        contadores: { reviews: 3, reativacao: 12 },
+        vendedores: [
+          { id: "a", nome: "Loja Casa & Conforto (SP)" },
+          { id: "b", nome: "Esporte Total (MG)" },
+        ],
+        vendedorId: "a",
+        contexto: { dataReferencia: "2018-08-29", perfilLlm: "perfil_local", modoSimulado: true },
+        avisos: { modoSimulado: true, dadosDeExemplo: true },
+        conteudo: [el("h1", {}, "Seu dia em um só lugar"), el("p", {}, "Conteúdo de exemplo.")],
+      });
+      for (const no of nos) document.body.appendChild(montar(document, no));
+      window.layout = ligarLayout(document);
+      window.selecionarTela = (id, opcoes) => selecionarTela(document, id, opcoes);
+      selecionarTela(document, "inicio", { primeira: true });
+    </script>
+  </body>
+</html>
