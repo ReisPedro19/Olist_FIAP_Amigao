@@ -93,7 +93,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 1.3
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6_
-  - [ ] 2.6 Formulários
+  - [x] 2.6 Formulários
     - Usar rótulo visível, campos de 44 px, unidades, seleção com busca, erro com `aria-describedby`, resumo de erros, vírgula decimal e contador com região dinâmica.
     - Arquivos: `Prototipo/components/formulario.js`
     - Dono: dev-frontend
