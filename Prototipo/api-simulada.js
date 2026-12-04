@@ -66,7 +66,7 @@ export function revisarTexto(texto, { tipoDeCard } = {}) {
 function acoesAmigao(card) {
   if (card.estado !== "analisado") return [];
   const comAlvo = card.dados_insuficientes === false && typeof card.corpo.preco_alvo === "string";
-  return comAlvo ? ["aplicar_preco_sugerido", "cancelar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"] : ["ajustar_preco", "ignorar_recomendacao"];
+  return comAlvo ? ["aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"] : ["ajustar_preco", "ignorar_recomendacao"];
 }
 function acoesReview(card) {
   const c = card.corpo;
@@ -113,6 +113,7 @@ const TRANSICOES = {
     card.corpo.decisao = { acao: "ignorar_recomendacao", preco_final: null };
   },
   // Desistir da confirmação do preço sugerido: o Card segue como está (só entra no log).
+  // Aceita em POST /v1/acoes, mas fora de `acoes_permitidas` (ADR-005): quem a envia é o modal de confirmação.
   cancelar_preco_sugerido() {
     return { semMudanca: true };
   },
@@ -320,7 +321,9 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       const card = cards.get(pedido.card_id);
       if (!card) throw erro("RECURSO_NAO_ENCONTRADO", "Card não encontrado.");
       if (pedido.versao_card !== card.versao_card) throw erro("CONFLITO_VERSAO", "O Card mudou.", [{ card_atual: clonar(card) }]);
-      if (!card.acoes_permitidas.includes(pedido.tipo)) throw erro("ACAO_NAO_PERMITIDA", "Ação fora de acoes_permitidas.");
+      // `cancelar_preco_sugerido` não consta em `acoes_permitidas` (ADR-005); vale enquanto o preço sugerido pode ser aplicado.
+      const cancelaConfirmacao = pedido.tipo === "cancelar_preco_sugerido" && card.acoes_permitidas.includes("aplicar_preco_sugerido");
+      if (!cancelaConfirmacao && !card.acoes_permitidas.includes(pedido.tipo)) throw erro("ACAO_NAO_PERMITIDA", "Ação fora de acoes_permitidas.");
       const ctx = ctxDaAcao(card);
       const copia = clonar(card);
       const efeito = TRANSICOES[pedido.tipo](copia, pedido, ctx) ?? {};
