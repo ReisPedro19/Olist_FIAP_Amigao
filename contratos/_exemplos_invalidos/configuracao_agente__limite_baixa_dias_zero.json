@@ -1,0 +1,7 @@
+{
+  "agente": "reviews_alertas",
+  "tipo": "agente",
+  "severidade": {
+    "limite_baixa_dias": 0
+  }
+}

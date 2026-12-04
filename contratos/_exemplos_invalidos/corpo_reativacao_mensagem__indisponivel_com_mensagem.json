@@ -1,6 +1,6 @@
 {
   "mensagem_id": "msg-0002",
-  "cliente_pseudo": "1a2b3c4d5e6f708192a3b4c5d6e7f801",
+  "cliente_pseudo": "cp1_1a2b3c4d5e6f708192a3b4c5d6e7f801",
   "status": "indisponivel",
   "segmento": {
     "cluster_rfm": "antigo_baixo_valor",

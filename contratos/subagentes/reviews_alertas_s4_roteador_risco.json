@@ -69,6 +69,7 @@
         "severidade": "alta",
         "confianca_clf": 0.9,
         "contraditorio": false,
+        "tom_agressivo": false,
         "observacao_curta": "Cliente cita atraso e ameaça processar.",
         "origem": "ia"
       }
@@ -79,9 +80,10 @@
       "classificacao": {
         "motivo": "atraso",
         "sentimento": "neutro",
-        "severidade": "leve",
+        "severidade": "baixa",
         "confianca_clf": 1,
         "contraditorio": false,
+        "tom_agressivo": false,
         "observacao_curta": "",
         "origem": "regra_proativa"
       }

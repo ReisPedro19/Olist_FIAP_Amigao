@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/esquema_card/card.json",
   "title": "Card (Esquema_Card 1.1)",
-  "description": "Card entregue pela API_Painel ao Painel (Req 46.4, 46.5). Card que não satisfaz este esquema é descartado com o erro `CARD_INVALIDO` (Req 46.6). O servidor valida o Card antes de entregar, e o Painel só exibe o que recebe. Não há PII em nenhum campo: cliente só como `cliente_pseudo` ou `<mascarado>`. Não há segredo. Números de negócio vêm de SQL ou REGRA. Preços do Amigão são texto decimal com duas casas. O discriminador é `tipo`: ele fixa o `agente` e o esquema de `corpo`. `ciclo_de_vida.json` liga `estado`, `corpo` e `acoes_permitidas`. Premissa do ADR-001 a ADR-004 ainda no status Proposto (gate 1.5 pendente): este contrato não depende de escolha de stack.",
+  "description": "Card entregue pela API_Painel ao Painel (Req 46.4, 46.5). Card que não satisfaz este esquema é descartado com o erro `CARD_INVALIDO` (Req 46.6). O servidor valida o Card antes de entregar, e o Painel só exibe o que recebe. Não há PII em nenhum campo: cliente só como `cliente_pseudo` ou `<mascarado>`. Não há segredo. Números de negócio vêm de SQL ou REGRA. Preços do Amigão são texto decimal com duas casas. O discriminador é `tipo`: ele fixa o `agente` e o esquema de `corpo`. `ciclo_de_vida.json` liga `estado`, `corpo` e `acoes_permitidas`. Os campos `decisoes` e `dado_sensivel` são aditivos e opcionais: a versão do esquema continua 1.1 (Req 46.9, 48.3). Premissa do ADR-001 a ADR-004 ainda no status Proposto (gate 1.5 pendente): este contrato não depende de escolha de stack.",
   "type": "object",
   "properties": {
     "card_id": {
@@ -117,6 +117,16 @@
       "$ref": "sinais_contexto.json",
       "description": "Sinais de outros agentes que o Painel mostra como nota (FE Req 24). Pode ser vazio."
     },
+    "decisoes": {
+      "$ref": "decisoes.json",
+      "default": [],
+      "description": "Decisões aplicadas na montagem do Card: regra, valor medido, limiar e resultado, calculadas sem LLM (Req 48.3, Property 66). Opcional, com lista vazia como padrão."
+    },
+    "dado_sensivel": {
+      "type": "boolean",
+      "default": false,
+      "description": "Verdadeiro nos Cards do Reviews + Alertas cujo texto passou por fluxo `dado_sensivel` (Req 11.12), para o Painel exibir o aviso do FE Req 23.7. Só vale em `tipo = review_caso`. Opcional, falso por padrão."
+    },
     "corpo": {
       "type": "object",
       "description": "Corpo do Card. O esquema depende de `tipo`: `corpo_amigao.json`, `corpo_review_caso.json`, `corpo_mercado_oportunidade.json` ou `corpo_reativacao_mensagem.json`."
@@ -150,6 +160,26 @@
   "allOf": [
     {
       "$ref": "ciclo_de_vida.json"
+    },
+    {
+      "description": "`dado_sensivel = true` só existe no Card `review_caso`, porque só os fluxos S3 e S6 do Reviews são `dado_sensivel` (Req 11.12).",
+      "if": {
+        "properties": {
+          "dado_sensivel": {
+            "const": true
+          }
+        },
+        "required": [
+          "dado_sensivel"
+        ]
+      },
+      "then": {
+        "properties": {
+          "tipo": {
+            "const": "review_caso"
+          }
+        }
+      }
     },
     {
       "if": {
@@ -319,6 +349,20 @@
         }
       ],
       "sinais_contexto": [],
+      "decisoes": [
+        {
+          "regra": "risco_rota",
+          "valor": 0.16,
+          "limiar": 0.15,
+          "resultado": "alta"
+        },
+        {
+          "regra": "sinal_pesa",
+          "valor": 19.4,
+          "limiar": 20,
+          "resultado": "nao_pesa"
+        }
+      ],
       "corpo": {
         "estado": "analisado",
         "cadastro": {
@@ -460,6 +504,7 @@
         }
       ],
       "sinais_contexto": [],
+      "decisoes": [],
       "corpo": {
         "estado": "analisado",
         "cadastro": {
@@ -563,7 +608,9 @@
             "campo": "preco",
             "motivo": "preco_nao_positivo"
           }
-        ]
+        ],
+        "status": "invalido",
+        "motivo_invalido": "preco_nao_positivo"
       }
     },
     {
@@ -590,6 +637,7 @@
         "editar",
         "rejeitar",
         "escalar",
+        "registrar_pedido_opt_out",
         "feedback_util",
         "feedback_nao_util"
       ],
@@ -658,12 +706,21 @@
           "resumo": "Amigão indicou risco logístico alto nesta rota."
         }
       ],
+      "decisoes": [
+        {
+          "regra": "severidade_atraso",
+          "valor": 5,
+          "limiar": 7,
+          "resultado": "media"
+        }
+      ],
+      "dado_sensivel": true,
       "corpo": {
         "caso_id": "caso-0001",
         "modo": "proativo",
         "tipo": "atraso",
         "status": "aberto",
-        "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+        "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
         "order_id": "e481f51cbdc54678b7cc49136f2d6af7",
         "mensagem_cliente": "",
         "classificacao": {
@@ -693,6 +750,7 @@
         },
         "tempos": {
           "aberto_em": "2018-08-20T09:00:00+00:00",
+          "aberto_ha_dias": 0,
           "primeira_resposta_em": null
         }
       }
@@ -761,12 +819,21 @@
           "resumo": "Reviews + Alertas tem atendimento aberto para este cliente."
         }
       ],
+      "decisoes": [
+        {
+          "regra": "escalonamento",
+          "valor": "termo_critico",
+          "limiar": null,
+          "resultado": "escalar"
+        }
+      ],
+      "dado_sensivel": true,
       "corpo": {
         "caso_id": "caso-0002",
         "modo": "reativo",
         "tipo": "mensagem",
         "status": "escalado",
-        "cliente_pseudo": "1a2b3c4d5e6f708192a3b4c5d6e7f801",
+        "cliente_pseudo": "cp1_1a2b3c4d5e6f708192a3b4c5d6e7f801",
         "order_id": "53cdb2fc8bc7dce0b6741e2150273451",
         "mensagem_cliente": "Meu pedido não chegou e <mascarado> vai ser acionado.",
         "classificacao": {
@@ -787,6 +854,7 @@
         },
         "tempos": {
           "aberto_em": "2018-08-20T10:30:00+00:00",
+          "aberto_ha_dias": 0,
           "primeira_resposta_em": null
         }
       }
@@ -910,6 +978,7 @@
         "aprovar",
         "editar",
         "rejeitar",
+        "registrar_pedido_opt_out",
         "feedback_util",
         "feedback_nao_util"
       ],
@@ -966,7 +1035,7 @@
       "sinais_contexto": [],
       "corpo": {
         "mensagem_id": "msg-0001",
-        "cliente_pseudo": "9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
+        "cliente_pseudo": "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415",
         "status": "sugerida",
         "segmento": {
           "cluster_rfm": "recente_alto_valor",

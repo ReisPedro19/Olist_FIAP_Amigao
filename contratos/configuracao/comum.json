@@ -157,6 +157,43 @@
       "type": "integer",
       "minimum": 1
     },
+    "dias_retencao": {
+      "description": "Prazo de retenção em dias, contado a partir da Data_Referencia (nunca da data atual, Req 47.3). Nulo significa `<definir>`: o prazo depende do encarregado de dados da Olist, e o contrato não inventa valor. O Console_Admin mostra \"a definir\" e o Serviço de Configuração decide o comportamento enquanto o prazo é nulo (premissa em contratos/README.md).",
+      "oneOf": [
+        { "type": "integer", "minimum": 1 },
+        { "type": "null" }
+      ]
+    },
+    "retencao_dias": {
+      "description": "Retenção por tabela com dado pessoal ou `cliente_pseudo` (Req 47.3, 47.11). A rotina de expurgo roda no agendador diário e registra tabela, quantidade removida e Data_Referencia no Log_Estruturado.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "log_estruturado": { "$ref": "#/$defs/dias_retencao" },
+        "caso_review": { "$ref": "#/$defs/dias_retencao" },
+        "grupo_reativacao": { "$ref": "#/$defs/dias_retencao" },
+        "opt_out": { "$ref": "#/$defs/dias_retencao" }
+      }
+    },
+    "rate_limit": {
+      "description": "Limite de taxa da API_Painel por `usuario_id`, em janela deslizante (Req 47.6). Ao exceder, a API responde 429 `LIMITE_EXCEDIDO` no formato de erro padronizado (Req 46.8). Parametro_Calibravel.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requisicoes_por_minuto": {
+          "description": "Requisições por minuto por usuário. Nulo significa `<definir>`: o contrato não inventa o limite (design, seção Log append-only e rate limit).",
+          "oneOf": [
+            { "type": "integer", "minimum": 1 },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "regiao_processamento": {
+      "description": "Região de processamento informada pelo provedor do Perfil_LLM (Req 47.8), no identificador do próprio provedor (por exemplo `sa-east-1`) ou `br`. O valor `regiao-a-definir` é o marcador de região ainda não informada, como `modelo-a-definir` no modelo. O Serviço de Configuração compara a região com a tabela de regiões do Brasil e marca `transferencia_internacional` quando a região não é do Brasil ou não está na tabela (regra conservadora, premissa em contratos/README.md).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$"
+    },
     "idioma": {
       "description": "Código de idioma. O padrão é pt-BR (Req 28.7).",
       "type": "string",

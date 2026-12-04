@@ -1,0 +1,23 @@
+{
+  "status": "invalido",
+  "motivo_invalido": "preco_nao_positivo",
+  "erros": [
+    {
+      "campo": "peso_g",
+      "motivo": "preco_nao_positivo"
+    }
+  ],
+  "categoria_canonica": "cama_mesa_banho",
+  "preco_brl": "0.00",
+  "peso_g": 1200,
+  "dimensoes_cm": {
+    "a": 10,
+    "l": 20,
+    "c": 30
+  },
+  "volume_cm3": null,
+  "avisos": [],
+  "original": {
+    "preco": 0
+  }
+}

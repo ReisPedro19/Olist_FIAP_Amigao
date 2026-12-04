@@ -29,6 +29,12 @@ O Serviço de Configuração (tarefa 9.x) aplica estas regras depois do esquema.
 | Chave presente em `llm`, `prompt`, `guardrails` etc. de subagente SQL ou REGRA | `llm_nao_permitido` | 29.5 |
 | Segredo referenciado ausente no Cofre_Segredos | perfil `indisponivel` | 32.6 |
 | Teste de conexão falho | ativação impedida | 34.6 |
+| `ranking.pesos` do Mercado com soma diferente de 1 (o esquema só limita cada peso a 0 a 1) | `limiar_invalido` | 16.15 |
+| `severidade.limite_baixa_dias` maior ou igual a `limite_media_dias` | `limiar_invalido` | 10.3 |
+| Ativação de Perfil_LLM não local em ambiente `piloto` sem RIPD aprovado em `docs/governanca/lgpd.md` | `ripd_ausente` | 47.10 |
+| `regiao_processamento` fora do Brasil, ou fora da tabela de regiões do Brasil: o perfil é marcado `transferencia_internacional` | (sinalização, não rejeita) | 47.8 |
+| `retencao_dias` ou `rate_limit` com valor `null` (`<definir>`): o serviço define o comportamento e o Console mostra "a definir" | (a definir pelo dev-backend e pela seguranca-lgpd) | 47.3, 47.6 |
+| Mudança de `ia_habilitada`: grava no Log_Estruturado o responsável e o valor anterior | (registro) | 47.7 |
 
 ## Regras de segurança já aplicadas no esquema do Perfil_LLM
 
@@ -49,4 +55,4 @@ A chave de cada subagente é o nome em snake_case do enum `subagente` de `contra
 
 ## Exemplos inválidos
 
-`contratos/_exemplos_invalidos/perfil_llm__*.json` e `configuracao_agente__*.json` provam as regras acima: nuvem sem `segredo_ref` ou com `null`, endpoint `http` fora de loopback, `local: true` com endpoint externo, token no caminho do endpoint, chave de subagente fora do enum e subagente de outro agente.
+`contratos/_exemplos_invalidos/perfil_llm__*.json` e `configuracao_agente__*.json` provam as regras acima: nuvem sem `segredo_ref` ou com `null`, endpoint `http` fora de loopback, `local: true` com endpoint externo, token no caminho do endpoint, chave de subagente fora do enum e subagente de outro agente. Da tarefa 2.5: perfil de nuvem sem `regiao_processamento` (ausente, nula ou com espaço), `ia_habilitada` não booleano, `retencao_dias` zerado, fracionado ou com tabela desconhecida, `rate_limit` negativo ou com campo desconhecido, `ranking.pesos` negativo, acima de 1 ou incompleto, e `severidade` fora do Reviews_Alertas, com categorias repetidas ou em rótulo.

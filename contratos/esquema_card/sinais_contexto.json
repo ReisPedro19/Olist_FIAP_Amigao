@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/esquema_card/sinais_contexto.json",
   "title": "Sinais de contexto do Card",
-  "description": "Sinais do Barramento que o Painel mostra como nota no Card, com o nome do agente de origem (FE Req 24). Cada item resume o sinal em uma frase, sem payload e sem PII. Os quatro tipos são a enumeração fixa do Barramento (Req 20.1). A lista pode ser vazia.",
+  "description": "Sinais do Barramento que o Painel mostra como nota no Card, com o nome do agente de origem (FE Req 24). Cada item resume o sinal em uma frase, sem payload e sem PII. Aceita os quatro tipos da enumeração fixa do Barramento (Req 20.1, decisão A18), com a origem coerente com o tipo. A lista pode ser vazia.",
   "type": "array",
   "items": {
     "$ref": "#/$defs/sinal_contexto"
@@ -116,6 +116,20 @@
         "tipo": "atendimento_recentemente_aberto",
         "origem": "reviews_alertas",
         "resumo": "Reviews + Alertas tem atendimento aberto para este cliente."
+      }
+    ],
+    [
+      {
+        "tipo": "log_de_jornada",
+        "origem": "reviews_alertas",
+        "resumo": "Reviews + Alertas registrou atraso de entrega para esta categoria e destino."
+      }
+    ],
+    [
+      {
+        "tipo": "padrao_recorrente",
+        "origem": "amigao",
+        "resumo": "Amigão encontrou análises de risco alto repetidas para esta categoria."
       }
     ]
   ]

@@ -18,3 +18,8 @@ limites: {amostra_minima: 30, max_frases: 3}   # max_frases: premissa D8
 guardrails: {pii: true, termos_proibidos: true, emojis: false, limite_frases: true}
 orcamento_llm: {unidade: tokens, limite: 200000, periodo: mensal, alerta_pct: 80}   # premissa D8
 max_contexto_tokens: 1500      # premissa D8
+ia_habilitada: true            # Req 47.7: falso força Texto_Padrao em todos os agentes e grava a mudança no Log_Estruturado
+# Req 47.3: prazo em dias a partir da Data_Referencia. null = <definir> (a validar com o encarregado de dados da Olist; o Console mostra "a definir")
+retencao_dias: {log_estruturado: null, caso_review: null, grupo_reativacao: null, opt_out: null}
+# Req 47.6: limite por usuario_id; ao exceder a API responde 429 LIMITE_EXCEDIDO. null = <definir> (Parametro_Calibravel)
+rate_limit: {requisicoes_por_minuto: null}

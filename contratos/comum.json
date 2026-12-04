@@ -81,7 +81,7 @@
     },
     "classificacao": {
       "type": "object",
-      "description": "Classificação de um caso do Reviews + Alertas. Uma definição única, usada pelo S3 (origem `ia`) e pelo S4, que também recebe a classificação por regra do modo proativo (origem `regra_proativa`, Req 12.1 a 12.3, R-05). Unidades: `confianca_clf` é proporção de 0 a 1.",
+      "description": "Classificação de um caso do Reviews + Alertas. Uma definição única, usada pelo S3 (origem `ia`) e pelo S4, que também recebe a classificação por regra do modo proativo (origem `regra_proativa`, Req 12.1 a 12.3, R-05). Unidades: `confianca_clf` é proporção de 0 a 1. O vocabulário de severidade é único em toda a Plataforma: `baixa`, `media` e `alta` (Req 10.3, 12.3). O valor `leve` deixou de existir.",
       "properties": {
         "motivo": {
           "enum": [
@@ -104,12 +104,11 @@
         },
         "severidade": {
           "enum": [
-            "leve",
             "baixa",
             "media",
             "alta"
           ],
-          "description": "Severidade em quatro graus. `leve` só vem da regra do modo proativo (Detector_Atraso). A origem `ia` usa `baixa`, `media` ou `alta`."
+          "description": "Severidade em três graus (Req 10.3, 12.3). Na origem `regra_proativa` vem da severidade provisória do Detector_Atraso (1 a 3 dias baixa, 4 a 7 media, acima de 7 ou categoria crítica alta). Na origem `ia` vem do Classificador."
         },
         "confianca_clf": {
           "type": "number",
@@ -120,6 +119,10 @@
         "contraditorio": {
           "type": "boolean",
           "description": "Verdadeiro quando o texto é contraditório. Sempre falso na origem `regra_proativa`."
+        },
+        "tom_agressivo": {
+          "type": "boolean",
+          "description": "Verdadeiro quando o texto do cliente tem tom agressivo. Classificar linguagem é tarefa permitida ao LLM (Req 12.9). A decisão que usa o campo é do Decisor_Escalonamento (Req 13.7, 23.1): sozinho, escala com `tom_severo`; o opt-out preventivo exige também termo agressivo da lista de Dados_Sinteticos. Sempre falso na origem `regra_proativa`, que não tem texto do cliente."
         },
         "observacao_curta": {
           "type": "string",
@@ -139,34 +142,12 @@
         "severidade",
         "confianca_clf",
         "contraditorio",
+        "tom_agressivo",
         "observacao_curta",
         "origem"
       ],
       "additionalProperties": false,
       "allOf": [
-        {
-          "if": {
-            "properties": {
-              "origem": {
-                "const": "ia"
-              }
-            },
-            "required": [
-              "origem"
-            ]
-          },
-          "then": {
-            "properties": {
-              "severidade": {
-                "enum": [
-                  "baixa",
-                  "media",
-                  "alta"
-                ]
-              }
-            }
-          }
-        },
         {
           "if": {
             "properties": {
@@ -185,6 +166,9 @@
               },
               "contraditorio": {
                 "const": false
+              },
+              "tom_agressivo": {
+                "const": false
               }
             }
           }
@@ -197,15 +181,27 @@
           "severidade": "media",
           "confianca_clf": 0.82,
           "contraditorio": false,
+          "tom_agressivo": false,
           "observacao_curta": "Cliente reclama de entrega fora do prazo.",
           "origem": "ia"
         },
         {
           "motivo": "atraso",
+          "sentimento": "negativo",
+          "severidade": "alta",
+          "confianca_clf": 0.9,
+          "contraditorio": false,
+          "tom_agressivo": true,
+          "observacao_curta": "Cliente usa tom agressivo e ameaça processar.",
+          "origem": "ia"
+        },
+        {
+          "motivo": "atraso",
           "sentimento": "neutro",
-          "severidade": "leve",
+          "severidade": "baixa",
           "confianca_clf": 1,
           "contraditorio": false,
+          "tom_agressivo": false,
           "observacao_curta": "",
           "origem": "regra_proativa"
         }

@@ -1,0 +1,11 @@
+{
+  "estado": "invalido",
+  "erros": [
+    {
+      "campo": "cor",
+      "motivo": "preco_nao_positivo"
+    }
+  ],
+  "status": "invalido",
+  "motivo_invalido": "preco_nao_positivo"
+}

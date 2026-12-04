@@ -1,0 +1,10 @@
+{
+  "agente": "reviews_alertas",
+  "tipo": "agente",
+  "severidade": {
+    "categorias_criticas": [
+      "cama_mesa_banho",
+      "cama_mesa_banho"
+    ]
+  }
+}
