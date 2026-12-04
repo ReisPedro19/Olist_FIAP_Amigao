@@ -89,9 +89,9 @@ const axe = async (p, rotulo) => {
     new MutationObserver(() => window.__montagens++).observe(document.getElementById("principal"), { childList: true });
   });
   await p.focus("#vendedor");
-  await p.selectOption("#vendedor", "b");
+  await p.selectOption("#vendedor", "seller_002");
   await p.waitForFunction(() => window.__montagens > 0);
-  ok(antes === "a" && (await p.evaluate(() => window.painel.estado.sellerId)) === "b", "seletor chama estado.trocarPersona");
+  ok(antes === "seller_001" && (await p.evaluate(() => window.painel.estado.sellerId)) === "seller_002", "seletor chama estado.trocarPersona");
   ok(await p.evaluate(() => document.activeElement?.id === "vendedor"), "foco continua no seletor após recarregar");
   ok((await p.locator("main section[data-view='amigao']").count()) === 1, "mesma tela recarregada");
   await p.context().close();
