@@ -246,7 +246,7 @@ Legenda:
     - Revisão: seguranca-lgpd, arquiteto-python
     - Depende de: 5.1
     - _Requirements: 21.5, 21.6, 24.3, 9.3_
-  - [ ] 5.3 Visão `v_politica_contato` (R-08) e tabela `opt_out`
+  - [x] 5.3 Visão `v_politica_contato` (R-08) e tabela `opt_out`
     - Arquivos: `src/olist/dados/sql/politica_contato.sql`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd

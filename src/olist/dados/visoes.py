@@ -28,15 +28,24 @@ SCRIPTS: Final[tuple[str, ...]] = ("rota_pedido.sql", "visoes_amigao.sql", "viso
 
 #: visões com cliente_pseudo. Dependem da ponte ``cliente_pseudonimo`` dos Dados_Sinteticos e
 #: rodam ao fim de ``gravar_sinteticos`` (Req 21.5, 21.6; R-09).
-SCRIPTS_CLIENTE: Final[tuple[str, ...]] = ("visoes_reviews.sql", "visoes_reativacao.sql")
+SCRIPTS_CLIENTE: Final[tuple[str, ...]] = (
+    "visoes_reviews.sql",
+    "visoes_reativacao.sql",
+    "politica_contato.sql",  # opt_out e v_politica_contato (R-08)
+)
 
 #: visões que cada agente pode ler (Req 21.5; design, matriz de acesso). Fonte única do
 #: ``RepositorioLeitura``.
 VISOES_POR_AGENTE: Final[dict[str, tuple[str, ...]]] = {
     "amigao": ("v_amigao_vendas", "v_amigao_produto", "v_amigao_seller", "v_amigao_rota"),
-    "reviews_alertas": ("v_reviews_pedido", "v_reviews_item", "v_reviews_avaliacao"),
+    "reviews_alertas": (
+        "v_reviews_pedido",
+        "v_reviews_item",
+        "v_reviews_avaliacao",
+        "v_politica_contato",
+    ),
     "mercado": ("v_mercado_demanda", "v_mercado_seller"),
-    "reativacao": ("v_reativacao_pedido", "v_reativacao_item"),
+    "reativacao": ("v_reativacao_pedido", "v_reativacao_item", "v_politica_contato"),
 }
 
 AMOSTRA_MINIMA_PADRAO: Final = 30  # limites.amostra_minima (Req 10.4)
