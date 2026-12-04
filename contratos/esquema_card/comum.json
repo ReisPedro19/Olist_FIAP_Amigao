@@ -76,8 +76,8 @@
     },
     "cliente_pseudo": {
       "type": "string",
-      "pattern": "^[0-9a-f]+$",
-      "description": "Hash hexadecimal determinístico do customer_unique_id. Única chave de cliente permitida no Card (R-09). Nunca PII."
+      "pattern": "^cp1_[0-9a-f]{32}$",
+      "description": "Pseudônimo do cliente: prefixo `cp1_` seguido de 32 hexadecimais minúsculos, igual a `contratos/comum.json` (R-09). Única chave de cliente permitida no Card. Nunca PII. O id bruto de 32 hexadecimais não casa."
     },
     "decimal_brl": {
       "type": "string",
