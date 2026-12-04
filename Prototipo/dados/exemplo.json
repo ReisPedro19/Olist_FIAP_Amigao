@@ -1,0 +1,1368 @@
+{
+  "meta": {
+    "rotulo": "dados de exemplo",
+    "esquema_card": "1.1",
+    "data_referencia": "2018-10-17",
+    "modo_simulado": true,
+    "fonte": "Dataset_Olist, derivado e mascarado por scripts/extrair_exemplos.py",
+    "pseudonimizacao": "cliente_pseudo, pedido e seller_id são aliases por ordinal de aparição, sem relação com nenhum id do dataset",
+    "sinteticos": [
+      "mensagem do cliente no caso escalado",
+      "Opt_In e canal do cliente",
+      "cupom e Alçada",
+      "assinatura Olist Plus"
+    ],
+    "mercado": {
+      "candidatos_avaliados": 45,
+      "atingiram_piso": 45
+    }
+  },
+  "personas": [
+    {
+      "seller_id": "seller_001",
+      "nome_exibicao": "Seller de exemplo 001 (assinante com histórico completo)",
+      "uf": "SP",
+      "assinante_olist_plus": true
+    },
+    {
+      "seller_id": "seller_002",
+      "nome_exibicao": "Seller de exemplo 002 (categoria com poucas vendas)",
+      "uf": "SP",
+      "assinante_olist_plus": false
+    }
+  ],
+  "cards": [
+    {
+      "card_id": "card-amigao-0001",
+      "versao_card": 1,
+      "tipo": "amigao",
+      "versao_esquema": "1.1",
+      "agente": "amigao",
+      "seller_id": "seller_001",
+      "correlacao": "c-exemplo-0001",
+      "versao_config": 1,
+      "data_referencia": "2018-10-17",
+      "confianca": "alta",
+      "n": 574,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "analisado",
+      "acoes_permitidas": [
+        "aplicar_preco_sugerido",
+        "ajustar_preco",
+        "ignorar_recomendacao",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "normalizador",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 12,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "benchmark_preco",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 120,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "estimador_frete",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 95,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "risco_logistico",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 210,
+          "motivo": null
+        },
+        {
+          "etapa": "S5",
+          "subagente": "regras_confianca",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 8,
+          "motivo": null
+        },
+        {
+          "etapa": "S6",
+          "subagente": "explicador_amigao",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 640,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "decisoes": [
+        {
+          "regra": "risco_rota",
+          "valor": 0.16,
+          "limiar": 0.15,
+          "resultado": "alta"
+        },
+        {
+          "regra": "sinal_pesa",
+          "valor": 19.4,
+          "limiar": 20,
+          "resultado": "nao_pesa"
+        }
+      ],
+      "corpo": {
+        "estado": "analisado",
+        "cadastro": {
+          "categoria_canonica": "relogios_presentes",
+          "preco_brl": "123.93",
+          "uf_vendedor": "SP"
+        },
+        "erros": [],
+        "preco_alvo": "110.65",
+        "motivo_preco_alvo": null,
+        "base_preco_alvo": {
+          "n": 651,
+          "data_referencia": "2018-10-17"
+        },
+        "faixa": {
+          "p25": 55.0,
+          "p50": 110.65,
+          "p75": 169.9,
+          "posicao": "dentro_da_faixa",
+          "percentil_preco": 56.5
+        },
+        "frete": {
+          "frete_medio": 16.62,
+          "frete_sobre_preco_pct": 13.4,
+          "sinal_pesa": false
+        },
+        "risco": {
+          "classe": "media",
+          "confianca_rota": "alta",
+          "destinos_alto_risco": [
+            "AL",
+            "CE",
+            "ES",
+            "MA",
+            "MS",
+            "PA",
+            "PI",
+            "RJ",
+            "SE",
+            "TO"
+          ]
+        },
+        "confianca": {
+          "confianca_agente": "alta",
+          "motivos": [
+            "Amostra de 651 pedidos nos últimos 90 dias."
+          ]
+        },
+        "limites_ativos": {
+          "fora_faixa": false,
+          "sinal_pesa": false
+        },
+        "texto": {
+          "frases": [
+            "O preço pretendido está dentro da faixa dos últimos 90 dias."
+          ],
+          "bullets": [
+            "Preço sugerido: R$ 110,65."
+          ]
+        },
+        "card_resumo": {
+          "preco_alvo": "R$ 110,65",
+          "faixa": "R$ 55,00 a R$ 169,90",
+          "frete": "R$ 16,62",
+          "risco": "média",
+          "confianca": "alta"
+        },
+        "decisao": {
+          "acao": null,
+          "preco_final": null
+        }
+      }
+    },
+    {
+      "card_id": "card-amigao-0002",
+      "versao_card": 1,
+      "tipo": "amigao",
+      "versao_esquema": "1.1",
+      "agente": "amigao",
+      "seller_id": "seller_002",
+      "correlacao": "c-exemplo-0002",
+      "versao_config": 1,
+      "data_referencia": "2018-10-17",
+      "confianca": "baixa",
+      "n": 23,
+      "dados_insuficientes": true,
+      "usa_llm": false,
+      "perfil_usado": null,
+      "fallback": false,
+      "texto_padrao": true,
+      "modo_simulado": true,
+      "estado": "analisado",
+      "acoes_permitidas": [
+        "ajustar_preco",
+        "ignorar_recomendacao",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "normalizador",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 10,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "benchmark_preco",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 80,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "estimador_frete",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 70,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "risco_logistico",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 150,
+          "motivo": null
+        },
+        {
+          "etapa": "S5",
+          "subagente": "regras_confianca",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 6,
+          "motivo": null
+        },
+        {
+          "etapa": "S6",
+          "subagente": "explicador_amigao",
+          "tipo": "ia",
+          "status": "degradado",
+          "duracao_ms": 1200,
+          "motivo": "cadeia_fallback_esgotada"
+        }
+      ],
+      "sinais_contexto": [],
+      "decisoes": [],
+      "corpo": {
+        "estado": "analisado",
+        "cadastro": {
+          "categoria_canonica": "sinalizacao_e_seguranca",
+          "preco_brl": "75.00",
+          "uf_vendedor": "SP"
+        },
+        "erros": [],
+        "preco_alvo": null,
+        "motivo_preco_alvo": "dados_insuficientes",
+        "base_preco_alvo": {
+          "n": 28,
+          "data_referencia": "2018-10-17"
+        },
+        "faixa": {
+          "p25": 0,
+          "p50": 0,
+          "p75": 0,
+          "posicao": null,
+          "percentil_preco": null
+        },
+        "frete": {
+          "frete_medio": 0,
+          "frete_sobre_preco_pct": 0,
+          "sinal_pesa": false
+        },
+        "risco": {
+          "classe": "media",
+          "confianca_rota": "alta",
+          "destinos_alto_risco": [
+            "AL",
+            "CE",
+            "ES",
+            "MA",
+            "MS",
+            "PA",
+            "PI",
+            "RJ",
+            "SE",
+            "TO"
+          ]
+        },
+        "confianca": {
+          "confianca_agente": "baixa",
+          "motivos": [
+            "Dados insuficientes para estimar o preço."
+          ]
+        },
+        "limites_ativos": {
+          "fora_faixa": false,
+          "sinal_pesa": false
+        },
+        "texto": {
+          "frases": [
+            "Dados insuficientes: há poucas vendas comparáveis na categoria."
+          ],
+          "bullets": [
+            "Acumule vendas comparáveis antes de decidir o preço."
+          ]
+        },
+        "card_resumo": {
+          "preco_alvo": "dados insuficientes",
+          "faixa": "sem faixa",
+          "frete": "sem estimativa",
+          "risco": "média",
+          "confianca": "baixa"
+        },
+        "decisao": {
+          "acao": null,
+          "preco_final": null
+        }
+      }
+    },
+    {
+      "card_id": "card-review-0001",
+      "versao_card": 1,
+      "tipo": "review_caso",
+      "versao_esquema": "1.1",
+      "agente": "reviews_alertas",
+      "seller_id": "seller_001",
+      "correlacao": "c-exemplo-0001",
+      "versao_config": 1,
+      "data_referencia": "2018-10-17",
+      "confianca": "alta",
+      "n": 1,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "aberto",
+      "acoes_permitidas": [
+        "aprovar",
+        "editar",
+        "rejeitar",
+        "escalar",
+        "registrar_pedido_opt_out",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "detector_atraso",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 140,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "mascarador_pii",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 15,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "classificador",
+          "tipo": "ia",
+          "status": "pulado",
+          "duracao_ms": 0,
+          "motivo": "modo proativo sem texto do cliente"
+        },
+        {
+          "etapa": "S4",
+          "subagente": "roteador_risco",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 4,
+          "motivo": null
+        },
+        {
+          "etapa": "S5",
+          "subagente": "decisor_escalonamento",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 3,
+          "motivo": null
+        },
+        {
+          "etapa": "S6",
+          "subagente": "redator_review",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 700,
+          "motivo": null
+        },
+        {
+          "etapa": "S7",
+          "subagente": "validador_review",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 11,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "decisoes": [
+        {
+          "regra": "severidade_atraso",
+          "valor": 5,
+          "limiar": 7,
+          "resultado": "media"
+        }
+      ],
+      "dado_sensivel": true,
+      "corpo": {
+        "caso_id": "caso-0001",
+        "modo": "proativo",
+        "tipo": "atraso",
+        "status": "aberto",
+        "cliente_pseudo": "cp1_d8ca13f3d59b1e89301c38927358f651",
+        "order_id": "ped_001",
+        "mensagem_cliente": "",
+        "classificacao": {
+          "motivo": "atraso",
+          "sentimento": "neutro",
+          "severidade": "media",
+          "confianca_clf": 1.0,
+          "origem": "regra"
+        },
+        "escalonamento": {
+          "escalado": false,
+          "motivo": null,
+          "juridico": false
+        },
+        "rascunho": {
+          "rascunho_id": "rasc-0001",
+          "versao": 1,
+          "resumo": "Pedido está 83 dias após a estimativa de entrega.",
+          "resposta": "Oi! Vimos que o pedido ped_001 ainda não chegou. Já estamos acompanhando a entrega com a transportadora.",
+          "tom": "empatico",
+          "checks": [],
+          "status": "proposto"
+        },
+        "contato": {
+          "opt_in": true,
+          "bloqueio": null
+        },
+        "tempos": {
+          "aberto_em": "2018-10-17T09:00:00+00:00",
+          "aberto_ha_dias": 0,
+          "primeira_resposta_em": null
+        }
+      }
+    },
+    {
+      "card_id": "card-review-0002",
+      "versao_card": 1,
+      "tipo": "review_caso",
+      "versao_esquema": "1.1",
+      "agente": "reviews_alertas",
+      "seller_id": "seller_001",
+      "correlacao": "c-exemplo-0002",
+      "versao_config": 1,
+      "data_referencia": "2018-10-17",
+      "confianca": "alta",
+      "n": 1,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "escalado",
+      "acoes_permitidas": [
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S2",
+          "subagente": "mascarador_pii",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 15,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "classificador",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 520,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "roteador_risco",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 4,
+          "motivo": null
+        },
+        {
+          "etapa": "S5",
+          "subagente": "decisor_escalonamento",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 3,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "decisoes": [
+        {
+          "regra": "escalonamento",
+          "valor": "termo_critico",
+          "limiar": null,
+          "resultado": "escalar"
+        }
+      ],
+      "dado_sensivel": true,
+      "corpo": {
+        "caso_id": "caso-0002",
+        "modo": "reativo",
+        "tipo": "mensagem",
+        "status": "escalado",
+        "cliente_pseudo": "cp1_04bd8f5666278f09e6fa71fc8a049d4e",
+        "order_id": "ped_002",
+        "mensagem_cliente": "Isso é um absurdo, já esperei demais pelo meu pedido.",
+        "classificacao": {
+          "motivo": "atraso",
+          "sentimento": "negativo",
+          "severidade": "alta",
+          "confianca_clf": 0.91,
+          "origem": "ia"
+        },
+        "escalonamento": {
+          "escalado": true,
+          "motivo": "tom_severo",
+          "juridico": false
+        },
+        "contato": {
+          "opt_in": true,
+          "bloqueio": null
+        },
+        "tempos": {
+          "aberto_em": "2018-10-17T09:00:00+00:00",
+          "aberto_ha_dias": 0,
+          "primeira_resposta_em": null
+        }
+      }
+    },
+    {
+      "card_id": "card-review-0003",
+      "versao_card": 1,
+      "tipo": "review_caso",
+      "versao_esquema": "1.1",
+      "agente": "reviews_alertas",
+      "seller_id": "seller_001",
+      "correlacao": "c-exemplo-0003",
+      "versao_config": 1,
+      "data_referencia": "2018-10-17",
+      "confianca": "alta",
+      "n": 1,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "aberto",
+      "acoes_permitidas": [
+        "editar",
+        "rejeitar",
+        "escalar",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "detector_atraso",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 140,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "mascarador_pii",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 15,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "classificador",
+          "tipo": "ia",
+          "status": "pulado",
+          "duracao_ms": 0,
+          "motivo": "modo proativo sem texto do cliente"
+        },
+        {
+          "etapa": "S4",
+          "subagente": "roteador_risco",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 4,
+          "motivo": null
+        },
+        {
+          "etapa": "S5",
+          "subagente": "decisor_escalonamento",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 3,
+          "motivo": null
+        },
+        {
+          "etapa": "S6",
+          "subagente": "redator_review",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 700,
+          "motivo": null
+        },
+        {
+          "etapa": "S7",
+          "subagente": "validador_review",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 11,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "decisoes": [
+        {
+          "regra": "severidade_atraso",
+          "valor": 5,
+          "limiar": 7,
+          "resultado": "media"
+        }
+      ],
+      "dado_sensivel": true,
+      "corpo": {
+        "caso_id": "caso-0003",
+        "modo": "proativo",
+        "tipo": "atraso",
+        "status": "aberto",
+        "cliente_pseudo": "cp1_9feefd4b7f3c56b2b0e0c4721595a226",
+        "order_id": "ped_003",
+        "mensagem_cliente": "",
+        "classificacao": {
+          "motivo": "atraso",
+          "sentimento": "neutro",
+          "severidade": "media",
+          "confianca_clf": 1.0,
+          "origem": "regra"
+        },
+        "escalonamento": {
+          "escalado": false,
+          "motivo": null,
+          "juridico": false
+        },
+        "rascunho": {
+          "rascunho_id": "rasc-0001",
+          "versao": 1,
+          "resumo": "Pedido está 174 dias após a estimativa de entrega.",
+          "resposta": "Olá! Sobre o pedido ped_003: estamos acompanhando a entrega e retornamos assim que houver novidade.",
+          "tom": "empatico",
+          "checks": [],
+          "status": "proposto"
+        },
+        "contato": {
+          "opt_in": false,
+          "bloqueio": "sem_opt_in"
+        },
+        "tempos": {
+          "aberto_em": "2018-10-17T09:00:00+00:00",
+          "aberto_ha_dias": 0,
+          "primeira_resposta_em": null
+        }
+      }
+    },
+    {
+      "card_id": "card-mercado-0001",
+      "versao_card": 1,
+      "tipo": "mercado_oportunidade",
+      "versao_esquema": "1.1",
+      "agente": "mercado",
+      "seller_id": "seller_001",
+      "correlacao": "c-exemplo-0001",
+      "versao_config": 1,
+      "data_referencia": "2018-10-17",
+      "confianca": "alta",
+      "n": 462,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "nova",
+      "acoes_permitidas": [
+        "seguir",
+        "ignorar",
+        "registrar_interesse",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "atualidade",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 30,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "perfil_assinante",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 90,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "concorrencia_ranking",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 400,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "explicador_mercado",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 800,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "corpo": {
+        "oportunidade_id": "op-cama_mesa_banho-SP-2018-10-17",
+        "posicao_ranking": 1,
+        "status": "nova",
+        "categoria": "cama_mesa_banho",
+        "uf": "SP",
+        "score": 0.74,
+        "metricas": {
+          "concorrentes": 88,
+          "concentracao_top10": 0.5019,
+          "preco_p25": 43.99,
+          "preco_p75": 99.99,
+          "frete_medio": 17.9,
+          "prazo_medio": 6.5
+        },
+        "texto": {
+          "titulo": "Cama mesa banho em SP",
+          "dado_chave": "88 concorrentes e 50% da receita nos maiores sellers.",
+          "frases": [
+            "A categoria teve 462 pedidos entregues em 90 dias neste destino."
+          ],
+          "bullets": [
+            "Avalie seguir a oportunidade."
+          ],
+          "proximo_passo": "Seguir para abrir o cadastro guiado."
+        },
+        "origem": {
+          "data_referencia": "2018-10-17",
+          "n_amostra": 462
+        },
+        "ranking": {
+          "atingiram_piso": 45
+        }
+      }
+    },
+    {
+      "card_id": "card-mercado-0002",
+      "versao_card": 1,
+      "tipo": "mercado_oportunidade",
+      "versao_esquema": "1.1",
+      "agente": "mercado",
+      "seller_id": "seller_001",
+      "correlacao": "c-exemplo-0002",
+      "versao_config": 1,
+      "data_referencia": "2018-10-17",
+      "confianca": "alta",
+      "n": 420,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "nova",
+      "acoes_permitidas": [
+        "seguir",
+        "ignorar",
+        "registrar_interesse",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "atualidade",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 30,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "perfil_assinante",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 90,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "concorrencia_ranking",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 400,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "explicador_mercado",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 800,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "corpo": {
+        "oportunidade_id": "op-utilidades_domesticas-SP-2018-10-17",
+        "posicao_ranking": 2,
+        "status": "nova",
+        "categoria": "utilidades_domesticas",
+        "uf": "SP",
+        "score": 0.62,
+        "metricas": {
+          "concorrentes": 158,
+          "concentracao_top10": 0.427,
+          "preco_p25": 27.99,
+          "preco_p75": 89.99,
+          "frete_medio": 18.04,
+          "prazo_medio": 6.0
+        },
+        "texto": {
+          "titulo": "Utilidades domesticas em SP",
+          "dado_chave": "158 concorrentes e 43% da receita nos maiores sellers.",
+          "frases": [
+            "A categoria teve 420 pedidos entregues em 90 dias neste destino."
+          ],
+          "bullets": [
+            "Avalie seguir a oportunidade."
+          ],
+          "proximo_passo": "Seguir para abrir o cadastro guiado."
+        },
+        "origem": {
+          "data_referencia": "2018-10-17",
+          "n_amostra": 420
+        },
+        "ranking": {
+          "atingiram_piso": 45
+        }
+      }
+    },
+    {
+      "card_id": "card-mercado-0003",
+      "versao_card": 1,
+      "tipo": "mercado_oportunidade",
+      "versao_esquema": "1.1",
+      "agente": "mercado",
+      "seller_id": "seller_001",
+      "correlacao": "c-exemplo-0003",
+      "versao_config": 1,
+      "data_referencia": "2018-10-17",
+      "confianca": "alta",
+      "n": 314,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "nova",
+      "acoes_permitidas": [
+        "seguir",
+        "ignorar",
+        "registrar_interesse",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "atualidade",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 30,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "perfil_assinante",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 90,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "concorrencia_ranking",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 400,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "explicador_mercado",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 800,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "corpo": {
+        "oportunidade_id": "op-esporte_lazer-SP-2018-10-17",
+        "posicao_ranking": 3,
+        "status": "nova",
+        "categoria": "esporte_lazer",
+        "uf": "SP",
+        "score": 0.55,
+        "metricas": {
+          "concorrentes": 115,
+          "concentracao_top10": 0.4646,
+          "preco_p25": 35.9,
+          "preco_p75": 119.0,
+          "frete_medio": 13.87,
+          "prazo_medio": 5.5
+        },
+        "texto": {
+          "titulo": "Esporte lazer em SP",
+          "dado_chave": "115 concorrentes e 46% da receita nos maiores sellers.",
+          "frases": [
+            "A categoria teve 314 pedidos entregues em 90 dias neste destino."
+          ],
+          "bullets": [
+            "Avalie seguir a oportunidade."
+          ],
+          "proximo_passo": "Seguir para abrir o cadastro guiado."
+        },
+        "origem": {
+          "data_referencia": "2018-10-17",
+          "n_amostra": 314
+        },
+        "ranking": {
+          "atingiram_piso": 45
+        }
+      }
+    },
+    {
+      "card_id": "card-mercado-0004",
+      "versao_card": 1,
+      "tipo": "mercado_oportunidade",
+      "versao_esquema": "1.1",
+      "agente": "mercado",
+      "seller_id": "seller_001",
+      "correlacao": "c-exemplo-0004",
+      "versao_config": 1,
+      "data_referencia": "2018-10-17",
+      "confianca": "alta",
+      "n": 255,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "nova",
+      "acoes_permitidas": [
+        "seguir",
+        "ignorar",
+        "registrar_interesse",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "atualidade",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 30,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "perfil_assinante",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 90,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "concorrencia_ranking",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 400,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "explicador_mercado",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 800,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "corpo": {
+        "oportunidade_id": "op-informatica_acessorios-SP-2018-10-17",
+        "posicao_ranking": 4,
+        "status": "nova",
+        "categoria": "informatica_acessorios",
+        "uf": "SP",
+        "score": 0.52,
+        "metricas": {
+          "concorrentes": 76,
+          "concentracao_top10": 0.5037,
+          "preco_p25": 24.99,
+          "preco_p75": 112.21,
+          "frete_medio": 14.43,
+          "prazo_medio": 7.3
+        },
+        "texto": {
+          "titulo": "Informatica acessorios em SP",
+          "dado_chave": "76 concorrentes e 50% da receita nos maiores sellers.",
+          "frases": [
+            "A categoria teve 255 pedidos entregues em 90 dias neste destino."
+          ],
+          "bullets": [
+            "Avalie seguir a oportunidade."
+          ],
+          "proximo_passo": "Seguir para abrir o cadastro guiado."
+        },
+        "origem": {
+          "data_referencia": "2018-10-17",
+          "n_amostra": 255
+        },
+        "ranking": {
+          "atingiram_piso": 45
+        }
+      }
+    },
+    {
+      "card_id": "card-mercado-0005",
+      "versao_card": 1,
+      "tipo": "mercado_oportunidade",
+      "versao_esquema": "1.1",
+      "agente": "mercado",
+      "seller_id": "seller_001",
+      "correlacao": "c-exemplo-0005",
+      "versao_config": 1,
+      "data_referencia": "2018-10-17",
+      "confianca": "alta",
+      "n": 232,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "nova",
+      "acoes_permitidas": [
+        "seguir",
+        "ignorar",
+        "registrar_interesse",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "atualidade",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 30,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "perfil_assinante",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 90,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "concorrencia_ranking",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 400,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "explicador_mercado",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 800,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "corpo": {
+        "oportunidade_id": "op-automotivo-SP-2018-10-17",
+        "posicao_ranking": 5,
+        "status": "nova",
+        "categoria": "automotivo",
+        "uf": "SP",
+        "score": 0.47,
+        "metricas": {
+          "concorrentes": 82,
+          "concentracao_top10": 0.553,
+          "preco_p25": 29.29,
+          "preco_p75": 108.9,
+          "frete_medio": 12.78,
+          "prazo_medio": 5.4
+        },
+        "texto": {
+          "titulo": "Automotivo em SP",
+          "dado_chave": "82 concorrentes e 55% da receita nos maiores sellers.",
+          "frases": [
+            "A categoria teve 232 pedidos entregues em 90 dias neste destino."
+          ],
+          "bullets": [
+            "Avalie seguir a oportunidade."
+          ],
+          "proximo_passo": "Seguir para abrir o cadastro guiado."
+        },
+        "origem": {
+          "data_referencia": "2018-10-17",
+          "n_amostra": 232
+        },
+        "ranking": {
+          "atingiram_piso": 45
+        }
+      }
+    },
+    {
+      "card_id": "card-reativacao-0001",
+      "versao_card": 1,
+      "tipo": "reativacao_mensagem",
+      "versao_esquema": "1.1",
+      "agente": "reativacao",
+      "seller_id": "seller_001",
+      "correlacao": "c-exemplo-0001",
+      "versao_config": 1,
+      "data_referencia": "2018-10-17",
+      "confianca": "media",
+      "n": 179,
+      "dados_insuficientes": false,
+      "usa_llm": true,
+      "perfil_usado": "simulado-padrao",
+      "fallback": false,
+      "texto_padrao": false,
+      "modo_simulado": true,
+      "estado": "sugerida",
+      "acoes_permitidas": [
+        "aprovar",
+        "editar",
+        "rejeitar",
+        "registrar_pedido_opt_out",
+        "feedback_util",
+        "feedback_nao_util"
+      ],
+      "trilha": [
+        {
+          "etapa": "S1",
+          "subagente": "elegibilidade",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 20,
+          "motivo": null
+        },
+        {
+          "etapa": "S2",
+          "subagente": "segmentacao",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 110,
+          "motivo": null
+        },
+        {
+          "etapa": "S3",
+          "subagente": "agendador",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 5,
+          "motivo": null
+        },
+        {
+          "etapa": "S4",
+          "subagente": "oferta",
+          "tipo": "sql",
+          "status": "ok",
+          "duracao_ms": 60,
+          "motivo": null
+        },
+        {
+          "etapa": "S5",
+          "subagente": "redator_mensagem",
+          "tipo": "ia",
+          "status": "ok",
+          "duracao_ms": 650,
+          "motivo": null
+        },
+        {
+          "etapa": "S6",
+          "subagente": "validador_mensagem",
+          "tipo": "regra",
+          "status": "ok",
+          "duracao_ms": 9,
+          "motivo": null
+        }
+      ],
+      "sinais_contexto": [],
+      "corpo": {
+        "mensagem_id": "msg-0001",
+        "cliente_pseudo": "cp1_c835f91cd1f8afcb36c7d4685d64b670",
+        "status": "sugerida",
+        "segmento": {
+          "cluster_rfm": "recente_alto_valor",
+          "categoria_principal": "relogios_presentes",
+          "score_propensao": 0.004,
+          "janela": {
+            "inicio_dias": 4,
+            "fim_dias": 120
+          }
+        },
+        "oferta": {
+          "tipo": "cupom",
+          "categoria_sugerida": null,
+          "coocorrencia_n": 0,
+          "cupom": {
+            "valor_pct": 10,
+            "piso": 10.0,
+            "teto": 50.0
+          },
+          "motivo": null
+        },
+        "mensagem": {
+          "versao": 1,
+          "texto": "Olá! Que tal aproveitar um cupom de 10% na sua próxima compra de relogios presentes?",
+          "caracteres": 84,
+          "limite": 300
+        },
+        "validacao": {
+          "valida": true,
+          "motivo": null
+        }
+      }
+    }
+  ],
+  "reativacao_fila": [
+    {
+      "cliente_pseudo": "cp1_275379c2eac80538b2575058117a5d67",
+      "seller_id": "seller_001",
+      "cluster_rfm": "recente_alto_valor",
+      "categoria_principal": "relogios_presentes",
+      "score_propensao": 0.004,
+      "janela": {
+        "inicio_dias": 4,
+        "fim_dias": 120
+      },
+      "janela_abre_em": "2018-08-26",
+      "elegivel": false,
+      "contato": {
+        "opt_in": false,
+        "bloqueio": "sem_opt_in"
+      },
+      "card_id": null
+    },
+    {
+      "cliente_pseudo": "cp1_55fcf37c7c3dd252741238f24985a849",
+      "seller_id": "seller_001",
+      "cluster_rfm": "recente_alto_valor",
+      "categoria_principal": "relogios_presentes",
+      "score_propensao": 0.004,
+      "janela": {
+        "inicio_dias": 4,
+        "fim_dias": 120
+      },
+      "janela_abre_em": "2018-08-26",
+      "elegivel": false,
+      "contato": {
+        "opt_in": false,
+        "bloqueio": "sem_opt_in"
+      },
+      "card_id": null
+    },
+    {
+      "cliente_pseudo": "cp1_c835f91cd1f8afcb36c7d4685d64b670",
+      "seller_id": "seller_001",
+      "cluster_rfm": "recente_alto_valor",
+      "categoria_principal": "relogios_presentes",
+      "score_propensao": 0.004,
+      "janela": {
+        "inicio_dias": 4,
+        "fim_dias": 120
+      },
+      "janela_abre_em": "2018-08-28",
+      "elegivel": true,
+      "contato": {
+        "opt_in": true,
+        "bloqueio": null
+      },
+      "card_id": "card-reativacao-0001"
+    }
+  ]
+}

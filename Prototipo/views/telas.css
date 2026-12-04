@@ -1,0 +1,46 @@
+/*
+ * Estilos das telas (tarefa 6.4). Só Tokens_Design de theme/tokens.css: nenhum valor literal de cor,
+ * fonte, espaço, raio, sombra ou duração (FE Req 1.3). Carregue depois de components/*.css.
+ */
+.tela__conteudo { display: flex; flex-direction: column; gap: var(--esp-4); }
+.tela__secao { display: flex; flex-direction: column; gap: var(--esp-3); }
+.tela__grade { display: grid; gap: var(--esp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+.tela__card { display: flex; flex-direction: column; gap: var(--esp-2); min-width: 0; }
+.tela__barra { display: flex; flex-wrap: wrap; gap: var(--esp-3); }
+.tela__filtros { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
+.tela__estado { padding: var(--esp-4); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); background: var(--cor-fundo-neutro); color: var(--cor-texto); }
+.tela__estado[data-estado-tela="carregando"] { display: grid; gap: var(--esp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); border: 0; padding: 0; background: none; }
+.tela__estado[data-estado-tela="erro"] { border-color: var(--cor-erro); background: var(--cor-erro-fundo); display: flex; flex-direction: column; align-items: flex-start; gap: var(--esp-3); }
+.tela__estado > p { margin: 0; }
+.tela__aviso { margin: 0; padding: var(--esp-2) var(--esp-3); border-radius: var(--raio-sm); background: var(--cor-atencao-fundo); color: var(--cor-texto); }
+.tela__citacao { margin: 0; padding: var(--esp-2) var(--esp-3); border-left: var(--esp-1) solid var(--cor-borda); }
+.tela__citacao p { margin: 0; }
+.tela__resumo { display: grid; grid-template-columns: max-content 1fr; gap: var(--esp-1) var(--esp-4); margin: 0; }
+.tela__resumo dt { color: var(--cor-texto-secundario); }
+.tela__resumo dd { margin: 0; }
+.tela__detalhes > summary { min-height: var(--alvo-minimo); display: flex; align-items: center; cursor: pointer; }
+.tela__decisao { margin: 0; font-weight: var(--peso-forte); }
+.tela__cadastro { padding: var(--esp-3); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); }
+.trilha > summary { min-height: var(--alvo-minimo); display: flex; align-items: center; cursor: pointer; }
+.trilha__etapas { margin: 0; padding-left: var(--esp-6); color: var(--cor-texto-secundario); }
+
+/* ---- Tela Início (FE Req 6) ---- */
+.inicio { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--cor-borda); border-radius: var(--raio-lg); overflow: hidden; }
+.inicio__bloco { display: flex; flex-direction: column; gap: var(--esp-4); padding: var(--esp-6); }
+.inicio__bloco > :is(h2, p) { margin: 0; }
+.inicio__bloco[data-fundo="neutro"] { background: var(--cor-fundo-neutro); }
+.inicio__bloco[data-fundo="branco"] { background: var(--cor-branco); }
+.inicio__data { color: var(--cor-texto-secundario); }
+.indicadores { display: grid; gap: var(--esp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin: 0; padding: 0; list-style: none; }
+.indicador { display: flex; flex-direction: column; gap: var(--esp-1); padding: var(--esp-4); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); background: var(--cor-branco); }
+.indicador__numero { margin: 0; font-family: var(--fonte-titulo); font-size: var(--texto-indicador); font-weight: var(--peso-forte); line-height: 1.1; color: var(--cor-marinho); }
+.indicador__rotulo { margin: 0; color: var(--cor-texto); }
+.indicador__origem { margin: 0; }
+.destaques { display: grid; gap: var(--esp-3); margin: 0; padding: 0; list-style: none; }
+.secoes-agente { display: grid; gap: var(--esp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.secao-agente { display: flex; flex-direction: column; gap: var(--esp-3); min-width: 0; padding: var(--esp-4); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); background: var(--cor-branco); }
+.secao-agente > :is(h3, p) { margin: 0; }
+.secao-agente__acao { margin-top: auto; }
+.previa { display: flex; flex-direction: column; gap: var(--esp-2); padding: var(--esp-3); border: 1px dashed var(--cor-borda); border-radius: var(--raio-sm); background: var(--cor-fundo-neutro); overflow-wrap: anywhere; }
+.previa > p { margin: 0; }
+.previa__titulo { font-weight: var(--peso-forte); }

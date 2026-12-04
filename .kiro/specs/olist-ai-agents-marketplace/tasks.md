@@ -267,25 +267,25 @@ Legenda:
     - _Requirements: 25.9, 25.10, 25.11, 25.12, 25.13, 25.14, 25.15, 25.16, 25.17, 25.19, 6.2, 10.2_
 
 - [ ] 6. Sprint 1: Protótipo navegável em Modo_Simulado
-  - [ ] 6.1 Extrair dados de exemplo mascarados do dataset para o protótipo
+  - [x] 6.1 Extrair dados de exemplo mascarados do dataset para o protótipo
     - Arquivos: `Prototipo/dados/exemplo.json`, `scripts/extrair_exemplos.py`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd
     - Depende de: 4.6
     - _Requirements: 45.3, 38.3_
-  - [ ] 6.2 `app.js`: roteador por `data-view`, barra lateral, cabeçalho e troca de Persona_Seller
+  - [x] 6.2 `app.js`: roteador por `data-view`, barra lateral, cabeçalho e troca de Persona_Seller
     - Arquivos: `Prototipo/app.js`, `Prototipo/views/*.js`, `Prototipo/state.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 1.5, fe 1.2, fe 2.1
     - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.9, 37.10, 45.1, 45.4_
-  - [ ] 6.3 `api.js` simulado com o mesmo contrato do OpenAPI
+  - [x] 6.3 `api.js` simulado com o mesmo contrato do OpenAPI
     - Arquivos: `Prototipo/api.js`, `Prototipo/api-simulada.js`
     - Dono: dev-frontend
     - Revisão: arquiteto-python
     - Depende de: 2.4, 6.1
     - _Requirements: 45.2, 45.9, 46.11, 46.12, 46.14_
-  - [ ] 6.4 Telas do protótipo com os fluxos do Req 45.5 e todos os estados
+  - [x] 6.4 Telas do protótipo com os fluxos do Req 45.5 e todos os estados
     - Montar Início, Amigão, Reviews + Alertas, Mercado, Reativação, Log/Auditoria e Configurações, com os estados carregando, vazio, erro, fallback e dados insuficientes.
     - Arquivos: `Prototipo/views/*.js`
     - Dono: dev-frontend

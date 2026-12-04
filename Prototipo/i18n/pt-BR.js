@@ -284,6 +284,18 @@ export const CARD = {
   destaque: "Destaque",
   carregando: "Carregando o item",
 };
+// ---- Listas, tabelas e paginação (FE Req 11.1 a 11.7) ----
+export const LISTA = {
+  paginacao: "Paginação",
+  ver_anteriores: "ver anteriores",
+  ver_proximos: "ver próximos",
+  ver_mais: "ver mais",
+  pagina: (n, total) => `Página ${n.toLocaleString("pt-BR")} de ${total.toLocaleString("pt-BR")}`,
+  resumo: (de, ate, total, plural) => `Mostrando ${de.toLocaleString("pt-BR")} a ${ate.toLocaleString("pt-BR")} de ${total.toLocaleString("pt-BR")} ${plural}`,
+  substantivo_padrao: { singular: "item", plural: "itens" },
+  detalhe: "Detalhes",
+  tabela_rolavel: "tabela com rolagem",
+};
 // ---- Estados de tela (spec principal, Req 38.4 a 38.8) ----
 export const ESTADOS_TELA = {
   carregando: "Carregando…",
@@ -329,6 +341,18 @@ export function mensagemDeErro(codigo, { correlacao = null } = {}) {
   return correlacao ? `${base} ${SUPORTE(correlacao)}` : base;
 }
 
+// ---- Formulários (FE Req 10.3, 10.5, 10.9) ----
+export const FORMULARIO = {
+  obrigatorio: "(obrigatório)",
+  contador_caracteres: (usado, limite) => `${usado.toLocaleString("pt-BR")} de ${limite.toLocaleString("pt-BR")} caracteres`,
+  contador_frases: (usado, limite) => `${usado.toLocaleString("pt-BR")} de ${limite.toLocaleString("pt-BR")} frases`,
+  limite_caracteres: "Limite de caracteres atingido.",
+  limite_frases: "Limite de frases atingido.",
+  busca_dica: "Digite para buscar na lista.",
+  opcoes_encontradas: (n) => (n === 0 ? "Nenhuma opção encontrada." : pluralizar(n, "opção encontrada.", "opções encontradas.")),
+  resumo_titulo: "Revise o formulário",
+  ir_para_campo: "ir para o campo",
+};
 // ---- Erros por campo do formulário do Amigão (S1 devolve `erros[{campo, motivo}]`) ----
 export const ERROS_CAMPO = {
   obrigatorio: "Preencha este campo.",
@@ -376,6 +400,14 @@ export const AVISOS = {
   prototipo: "Protótipo acadêmico com dados de exemplo derivados da base pública da Olist (2016–2018)",
 };
 
+// ---- Rodapé institucional (FE Req 16.1 a 16.3) ----
+export const RODAPE = {
+  rotulo: "Informações institucionais",
+  links: { privacidade: "política de privacidade", encarregado: "encarregado de dados pessoais", termos: "termos de uso" },
+  versao_painel: (v) => `Painel ${v}`,
+  versao_contrato: (v) => `Contrato da API ${v}`,
+  data_referencia: "Data de referência",
+};
 // ---- Formatos (FE Req 3.8) ----
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 

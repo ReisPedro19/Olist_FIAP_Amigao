@@ -66,14 +66,14 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 1.3, 1.6
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 20.1, 20.2, 20.3, 20.4_
-  - [ ] 2.2 Rodapé institucional e marca
+  - [x] 2.2 Rodapé institucional e marca
     - Incluir os links de privacidade, as versões do Painel e do contrato, a Data_Referencia, o aviso de protótipo e o nome da Plataforma em texto enquanto o uso do logotipo não estiver autorizado.
     - Arquivos: `Prototipo/components/rodape.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y, seguranca-lgpd
     - Depende de: 2.1
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 15.1, 15.2, 15.7_
-  - [ ] 2.3 Grade responsiva e pontos de quebra
+  - [x] 2.3 Grade responsiva e pontos de quebra
     - Arquivos: `Prototipo/theme/layout.css`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
@@ -93,14 +93,14 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 1.3
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6_
-  - [ ] 2.6 Formulários
+  - [x] 2.6 Formulários
     - Usar rótulo visível, campos de 44 px, unidades, seleção com busca, erro com `aria-describedby`, resumo de erros, vírgula decimal e contador com região dinâmica.
     - Arquivos: `Prototipo/components/formulario.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 1.3, 2.11
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9_
-  - [ ] 2.7 Listas, tabelas e caixa de entrada
+  - [x] 2.7 Listas, tabelas e caixa de entrada
     - Usar linhas de 56 px, lista e detalhe a partir de 1024 px, tabela semântica com cabeçalho fixo, linhas como Cards abaixo de 768 px e paginação acima de 20 itens.
     - Arquivos: `Prototipo/components/lista.js`, `Prototipo/components/tabela.js`
     - Dono: dev-frontend
@@ -142,7 +142,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 1.3
     - _Requirements: 7.1, 7.2, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9_
-  - [ ] 2.13 Testes de propriedade das funções de formatação com fast-check
+  - [x] 2.13 Testes de propriedade das funções de formatação com fast-check
     - Cobrir o round-trip de moeda e número com vírgula e os formatos "R$ 1.234,56", "12,5%" e "dd/mm/aaaa".
     - Arquivos: `tests/frontend/formatacao.property.test.js`
     - Dono: qa-testes
@@ -158,20 +158,20 @@ Legenda:
     - _Requirements: 25.1_
 
 - [ ] 3. Sprint 1: Catálogo, tela Início e aplicação no protótipo
-  - [ ] 3.1 Página de catálogo de componentes com todos os estados
+  - [x] 3.1 Página de catálogo de componentes com todos os estados
     - Arquivos: `Prototipo/catalogo.html`, `Prototipo/catalogo.js`
     - Dono: designer-ux-a11y
     - Revisão: dev-frontend
     - Depende de: 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.12
     - _Requirements: 21.4_
-  - [ ] 3.2 Tela Início
+  - [x] 3.2 Tela Início
     - Montar a saudação, até 4 Blocos_Indicador, as Secoes_Agente com prévia, até 3 Destaques_Agente na ordem de níveis recebida da API (caso escalado, severidade alta, mensagem a aprovar, oportunidade nova, sem reordenar no Painel), o estado vazio "Nada pendente por aqui" e o fundo alternado. Usar dados simulados até a principal 21.3.
     - Arquivos: `Prototipo/views/inicio.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y, product-owner
     - Depende de: 2.3, 2.4, principal 6.3
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 15.6_
-  - [ ] 3.3 Aplicar o Tema_Olist e os componentes em todas as telas do protótipo
+  - [x] 3.3 Aplicar o Tema_Olist e os componentes em todas as telas do protótipo
     - Garantir no máximo uma ação primária por contexto e os nomes de subagentes só na trilha, no log e no console.
     - Arquivos: `Prototipo/index.html`, `Prototipo/views/*.js`
     - Dono: dev-frontend

@@ -1,0 +1,210 @@
+/**
+ * Montagem dos Cards por tipo (tarefa 6.4; Req 38, 40, 41, 42, 43; Esquema_Card 1.1).
+ *
+ * Cada função recebe o Card da API (e o estado do seller) e devolve nós. Só dá forma ao que veio da
+ * API: textos, rótulos e formatação. Nenhum número de negócio é calculado aqui. As ações vêm de
+ * `acoes_permitidas` pelo componente `acoes` (Property F8).
+ */
+import { acoesDoCard, blocoDeChecks } from "../components/acoes.js";
+import { card as cardBase } from "../components/card.js";
+import { campo, lerCampoNumerico } from "../components/formulario.js";
+import { ACAO_CONCLUIDA, ESTADOS_CARD } from "../i18n/pt-BR.js";
+import { formatarData, formatarMoeda, formatarNumero, formatarPercentual } from "../lib/formatacao.js";
+import { el } from "../lib/elemento.js";
+import { TEXTOS } from "./_textos.js";
+import { avisoDadosInsuficientes, cardInvalido, clienteCurto, envolverCard, trilhaDoCard } from "./_comum.js";
+
+const AGENTE_DO_CARD = { amigao: "amigao", reviews_alertas: "reviews", mercado: "mercado", reativacao: "reativacao" };
+
+/** Propriedades comuns do componente `card` a partir dos campos comuns do Esquema_Card. */
+function comuns(c) {
+  return {
+    agente: AGENTE_DO_CARD[c.agente],
+    id: `cartao-${c.card_id}`,
+    confianca: c.confianca,
+    dataReferencia: c.data_referencia,
+    n: c.n,
+    dadosInsuficientes: c.dados_insuficientes,
+    usaLlm: c.usa_llm,
+    textoPadrao: c.texto_padrao,
+    modoSimulado: c.modo_simulado,
+    fallbackPerfil: c.fallback ? c.perfil_usado : null,
+    feedback: false,
+  };
+}
+
+/** Monta o Card, ou a mensagem de Card inválido se o contrato for violado (Req 46.6). */
+function seguro(c, montarCard) {
+  try {
+    return montarCard();
+  } catch (e) {
+    if (e instanceof RangeError || e instanceof TypeError) {
+      console.warn(`Card ${c.card_id} inválido: ${e.message}`);
+      return cardInvalido(c.card_id);
+    }
+    throw e;
+  }
+}
+
+const dl = (itens) =>
+  el(
+    "dl",
+    { class: "tela__resumo" },
+    itens.flatMap(([rotulo, valor]) => [el("dt", {}, rotulo), el("dd", {}, valor)]),
+  );
+
+/** Texto editável: guarda o que o seller digitou e mostra os checks do 422 junto ao campo (Req 25.6). */
+function campoDeTexto(c, { valor, rotulo, limiteFrases, motivos }) {
+  const id = `texto-${c.card_id}`;
+  const no = campo({ id, rotulo, tipo: "area", valor, contador: limiteFrases ? { limite: limiteFrases, tipo: "frases" } : undefined, linhas: 4 });
+  // O componente `acoes` lê o texto pelo `data-card-id` do campo.
+  const comId = (n) => (n.tag === "textarea" ? { ...n, attrs: { ...n.attrs, "data-card-id": c.card_id } } : { ...n, filhos: n.filhos.map((f) => (typeof f === "string" ? f : comId(f))) });
+  return [comId(no), motivos?.length ? blocoDeChecks({ id: `checks-${c.card_id}`, motivos }) : null];
+}
+
+// ---- Amigão ----
+export function cardAmigao(c, { checks }) {
+  void checks;
+  return seguro(c, () => {
+    const corpo = c.corpo;
+    const permiteAjuste = c.acoes_permitidas.includes("ajustar_preco");
+    const preco = permiteAjuste
+      ? campo({ id: `preco-${c.card_id}`, rotulo: TEXTOS.amigao.campo_preco, tipo: "numero", unidade: "R$", dica: TEXTOS.amigao.dica_preco })
+      : null;
+    const decisao = corpo.decisao?.acao
+      ? el(
+          "p",
+          { class: "tela__decisao" },
+          `${TEXTOS.amigao.decisao}: ${ACAO_CONCLUIDA[corpo.decisao.acao].replace(/\.$/, "")}`,
+          corpo.decisao.preco_final ? ` (${formatarMoeda(Number(corpo.decisao.preco_final))})` : "",
+        )
+      : null;
+    return envolverCard(
+      c.card_id,
+      cardBase({
+        ...comuns(c),
+        titulo: TEXTOS.amigao.titulo_card,
+        dadoChave: corpo.card_resumo.preco_alvo,
+        rotuloDadoChave: TEXTOS.amigao.rotulo_preco,
+        texto: [...corpo.texto.frases, ...corpo.texto.bullets].join(" "),
+        acoes: [preco, ...acoesDoCard(c)],
+      }),
+      decisao,
+      c.dados_insuficientes ? avisoDadosInsuficientes() : null,
+      el("details", { class: "tela__detalhes" }, el("summary", {}, TEXTOS.amigao.resumo), dl(Object.entries(corpo.card_resumo).map(([k, v]) => [TEXTOS.amigao.resumo_rotulos[k] ?? k, v]))),
+      trilhaDoCard(c),
+    );
+  });
+}
+
+/** Payload do Amigão: preço digitado com vírgula vira o decimal da API (formatação, não regra). */
+export function precoDoCampo(doc, cardId) {
+  const entrada = doc.getElementById(`preco-${cardId}`);
+  const r = lerCampoNumerico(entrada?.value ?? "", { obrigatorio: true });
+  return r.erro || typeof r.valor !== "number" ? null : r.valor.toFixed(2);
+}
+
+// ---- Reviews + Alertas ----
+export const tituloDoCaso = (c) => TEXTOS.reviews.tipos[c.corpo.tipo] ?? c.corpo.tipo;
+
+export function cardCaso(c, { checks, textoEditado }) {
+  return seguro(c, () => {
+    const corpo = c.corpo;
+    const rascunho = corpo.rascunho;
+    const utilizavel = rascunho && ["proposto", "editado"].includes(rascunho.status);
+    const editavel = c.acoes_permitidas.some((a) => ["editar", "aprovar"].includes(a));
+    const campoTexto = editavel && utilizavel ? campoDeTexto(c, { valor: textoEditado ?? rascunho.resposta, rotulo: TEXTOS.reviews.resposta, limiteFrases: 3, motivos: checks.get(c.card_id) }) : [];
+    return envolverCard(
+      c.card_id,
+      cardBase({
+        ...comuns(c),
+        titulo: tituloDoCaso(c),
+        texto: rascunho?.resumo ?? (corpo.status === "escalado" ? TEXTOS.reviews.escalado : TEXTOS.reviews.sem_rascunho),
+        acoes: [...campoTexto, ...acoesDoCard(c)],
+      }),
+      corpo.mensagem_cliente ? el("blockquote", { class: "tela__citacao" }, el("p", { class: "texto-apoio" }, TEXTOS.reviews.mensagem_cliente), el("p", {}, corpo.mensagem_cliente)) : null,
+      corpo.escalonamento?.escalado ? el("p", { class: "tela__aviso", role: "note" }, `${TEXTOS.reviews.escalado} ${TEXTOS.escalonamento_motivo(TEXTOS.reviews.motivos_escalonamento[corpo.escalonamento.motivo] ?? corpo.escalonamento.motivo)}`) : null,
+      corpo.contato?.bloqueio ? el("p", { class: "tela__aviso", role: "note" }, TEXTOS.reviews.bloqueios[corpo.contato.bloqueio] ?? "") : null,
+      trilhaDoCard(c),
+    );
+  });
+}
+
+// ---- Olist Plus · Mercado ----
+export function cardOportunidade(c, { cadastro }) {
+  return seguro(c, () => {
+    const corpo = c.corpo;
+    const r = cadastro?.get(c.card_id);
+    return envolverCard(
+      c.card_id,
+      cardBase({
+        ...comuns(c),
+        titulo: corpo.texto.titulo,
+        dadoChave: corpo.texto.dado_chave,
+        texto: [...corpo.texto.frases, corpo.texto.proximo_passo].filter(Boolean).join(" "),
+        acoes: acoesDoCard(c),
+      }),
+      el(
+        "details",
+        { class: "tela__detalhes" },
+        el("summary", {}, TEXTOS.mercado_metricas.titulo),
+        dl([
+          [TEXTOS.mercado_metricas.concorrentes, formatarNumero(corpo.metricas.concorrentes)],
+          [TEXTOS.mercado_metricas.concentracao, formatarPercentual(corpo.metricas.concentracao_top10 * 100)],
+          [TEXTOS.mercado_metricas.frete, formatarMoeda(corpo.metricas.frete_medio)],
+          [TEXTOS.mercado_metricas.prazo, formatarNumero(corpo.metricas.prazo_medio, 1)],
+        ]),
+      ),
+      r ? cadastroGuiado(r) : null,
+      trilhaDoCard(c),
+    );
+  });
+}
+
+function cadastroGuiado(r) {
+  return el(
+    "section",
+    { class: "tela__cadastro", "aria-label": TEXTOS.mercado.cadastro },
+    el("h3", {}, TEXTOS.mercado.cadastro),
+    el("p", { class: "texto-apoio" }, TEXTOS.mercado.cadastro_aviso),
+    dl([
+      [TEXTOS.mercado.cadastro_categoria, r.categoria],
+      [TEXTOS.mercado.cadastro_destino, r.uf_destino_oportunidade],
+      [TEXTOS.mercado.cadastro_faixa, `${formatarMoeda(r.referencia_faixa.p25)} a ${formatarMoeda(r.referencia_faixa.p75)} (${formatarData(r.referencia_faixa.data_referencia)})`],
+    ]),
+  );
+}
+
+// ---- Olist Plus · Reativação ----
+export function cardMensagem(c, { checks, textoEditado }) {
+  return seguro(c, () => {
+    const corpo = c.corpo;
+    const editavel = c.acoes_permitidas.includes("editar") || c.acoes_permitidas.includes("aprovar");
+    const campoTexto = editavel ? campoDeTexto(c, { valor: textoEditado ?? corpo.mensagem?.texto ?? "", rotulo: TEXTOS.reativacao.mensagem, motivos: checks.get(c.card_id) }) : [];
+    return envolverCard(
+      c.card_id,
+      cardBase({
+        ...comuns(c),
+        titulo: TEXTOS.reativacao.cliente(clienteCurto(corpo.cliente_pseudo)),
+        nivelTitulo: 3,
+        texto: corpo.status === "indisponivel" ? ESTADOS_CARD.indisponivel : TEXTOS.reativacao.nao_enviada,
+        acoes: [...campoTexto, ...acoesDoCard(c)],
+      }),
+      trilhaDoCard(c),
+    );
+  });
+}
+
+/**
+ * Payload de uma ação a partir dos campos da tela (Req 25.6). Só lê e formata: texto digitado e preço
+ * com vírgula. O `aprovar` só leva o texto se o seller o mudou.
+ */
+export function payloadDoCard(doc, card, acao) {
+  const vazio = { texto_editado: null, preco: null };
+  if (acao === "ajustar_preco") return { ...vazio, preco: precoDoCampo(doc, card.card_id) };
+  if (acao !== "editar" && acao !== "aprovar") return vazio;
+  const campoTexto = doc.getElementById(`texto-${card.card_id}`);
+  if (!campoTexto) return vazio;
+  const original = card.corpo.rascunho?.resposta ?? card.corpo.mensagem?.texto ?? "";
+  return acao === "aprovar" && campoTexto.value === original ? vazio : { ...vazio, texto_editado: campoTexto.value };
+}

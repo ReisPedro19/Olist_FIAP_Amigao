@@ -1,0 +1,133 @@
+/*
+ * Lista, lista e detalhe e paginação (FE Req 11.1 a 11.4, 11.7, tarefa fe 2.7). Carregue depois de
+ * theme/tokens.css, theme/base.css e components/botao.css. Só Tokens_Design.
+ *
+ * Linhas de 56 px no mínimo, divisores na Cor_Borda. A linha selecionada tem borda lateral na Cor_Marca,
+ * fundo de realce e `aria-current="true"` (Req 11.2, 2.7). O `@media` usa 1024 px, o ponto de quebra
+ * da lista e detalhe (Req 11.3, 11.4).
+ */
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--cor-branco);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-md);
+  overflow: hidden;
+}
+.lista__item + .lista__item {
+  border-top: 1px solid var(--cor-borda);
+}
+.lista__linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  padding: var(--esp-3) var(--esp-4);
+  border: 0;
+  border-left: var(--esp-1) solid transparent;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--duracao-curta) ease;
+}
+.lista__linha:hover {
+  background: var(--cor-fundo-app);
+}
+.lista__linha--selecionada,
+.lista__linha[aria-current="true"] {
+  border-left-color: var(--cor-marca);
+  background: var(--cor-info-fundo);
+}
+.lista__principal {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--esp-1);
+}
+.lista__titulo {
+  color: var(--cor-marinho);
+  font-weight: var(--peso-forte);
+  overflow-wrap: anywhere;
+}
+.lista__resumo {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-apoio);
+  overflow-wrap: anywhere;
+}
+.lista__lateral {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--esp-1) var(--esp-2);
+}
+.lista__meta {
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-meta);
+  font-variant-numeric: var(--numeros-tabulares);
+}
+/* ---- Paginação (Req 11.7) ---- */
+.paginacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-4);
+  margin-top: var(--esp-3);
+}
+.paginacao p {
+  margin: 0;
+}
+.paginacao__botoes {
+  display: flex;
+  gap: var(--esp-2);
+}
+/* ---- Lista e detalhe ----
+ * Abaixo de 1024 px mostra uma vista por vez; a partir de 1024 px, as duas lado a lado (Req 11.3, 11.4). */
+.lista-detalhe {
+  display: block;
+}
+.lista-detalhe__detalhe {
+  display: none;
+  flex-direction: column;
+  gap: var(--esp-4);
+  min-width: 0;
+}
+.lista-detalhe__detalhe > .botao {
+  align-self: flex-start;
+}
+.lista-detalhe[data-vista="detalhe"] .lista-detalhe__lista {
+  display: none;
+}
+.lista-detalhe[data-vista="detalhe"] .lista-detalhe__detalhe {
+  display: flex;
+}
+@media (min-width: 1024px) {
+  .lista-detalhe {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--esp-6);
+    align-items: start;
+  }
+  .lista-detalhe .lista-detalhe__lista,
+  .lista-detalhe[data-vista="detalhe"] .lista-detalhe__lista {
+    display: block;
+    min-width: 0;
+  }
+  .lista-detalhe .lista-detalhe__detalhe,
+  .lista-detalhe[data-vista="detalhe"] .lista-detalhe__detalhe {
+    display: flex;
+  }
+  /* Lado a lado não precisa de "voltar para a lista". */
+  .lista-detalhe__detalhe > .botao {
+    display: none;
+  }
+}

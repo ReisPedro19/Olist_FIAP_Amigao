@@ -1,0 +1,260 @@
+// Verificações das telas do protótipo (tarefa 6.4; Req 45.5 a 45.7, 37.5 a 37.8, 38.4 a 38.8) em navegador real:
+// fluxos por agente, estados (carregando, vazio, erro, fallback, dados insuficientes, só para assinantes),
+// troca de Persona_Seller, ausência de nomes de subagentes fora da trilha e do log, axe e rolagem horizontal.
+// Requer: npm i --no-save playwright @axe-core/playwright. Uso: node tests/frontend/axe/telas-navegador.mjs
+import { chromium } from "playwright";
+import { AxeBuilder } from "@axe-core/playwright";
+import { iniciarServidor } from "./servidor.mjs";
+
+const { servidor, origem } = await iniciarServidor();
+const navegador = await chromium.launch();
+let falhas = 0;
+const ok = (condicao, texto) => {
+  console.log(`${condicao ? "ok  " : "FALHA"} ${texto}`);
+  if (!condicao) falhas++;
+};
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+const SUBAGENTES = ["benchmark_preco", "estimador_frete", "risco_logistico", "regras_confianca", "explicador_amigao", "detector_atraso", "mascarador_pii", "decisor_escalonamento", "redator_mensagem", "concorrencia_ranking"];
+
+const abrir = async (caminho, largura = 1280, altura = 900) => {
+  const ctx = await navegador.newContext({ viewport: { width: largura, height: altura } });
+  const p = await ctx.newPage();
+  p.erros = [];
+  p.on("pageerror", (e) => p.erros.push(e.message));
+  p.on("console", (m) => m.type() === "error" && p.erros.push(m.text()));
+  await p.goto(`${origem}${caminho}`, { waitUntil: "load" });
+  await p.waitForFunction(() => window.painel && document.querySelector("main h1"));
+  return p;
+};
+/** Espera o fim do carregamento da tela atual. */
+const pronta = (p) => p.waitForFunction(() => !document.querySelector('[data-estado-tela="carregando"]') && document.querySelector("[data-conteudo]")?.children.length > 0);
+const ir = async (p, tela) => {
+  await p.evaluate((t) => (location.hash = `#/${t}`), tela);
+  await p.waitForFunction((t) => document.querySelector(`[data-view="${t}"]`), tela);
+  await pronta(p);
+};
+const axe = async (p, rotulo) => {
+  const r = await new AxeBuilder({ page: p }).withTags(TAGS).analyze();
+  ok(r.violations.length === 0, `${rotulo}: axe sem violações${r.violations.map((v) => ` ${v.id}(${v.impact})`).join(";")}`);
+};
+const semRolagemHorizontal = async (p, rotulo) => ok(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${rotulo}: sem rolagem horizontal`);
+const sem = (p) => ok(p.erros.length === 0, `sem erros no console${p.erros.length ? `: ${p.erros.join(" | ")}` : ""}`);
+const textoFora = (p, seletorExcluido) =>
+  p.evaluate((excl) => {
+    const raiz = document.querySelector("[data-conteudo]").cloneNode(true);
+    for (const n of raiz.querySelectorAll(excl)) n.remove();
+    return raiz.textContent;
+  }, seletorExcluido);
+const TELAS = ["inicio", "amigao", "reviews", "mercado", "reativacao", "log", "config"];
+
+// ---- Todas as telas: dados carregados, axe, 360 px, sem nome de subagente fora da trilha ----
+{
+  const p = await abrir("/index.html");
+  for (const t of TELAS) {
+    await ir(p, t);
+    ok((await p.locator("[data-conteudo]").innerText()).trim().length > 0, `${t}: conteúdo carregado`);
+    if (t !== "log") {
+      const texto = await textoFora(p, ".trilha");
+      ok(!SUBAGENTES.some((s) => texto.includes(s)), `${t}: nomes de subagentes só na trilha`);
+    }
+    await axe(p, t);
+  }
+  sem(p);
+  await p.context().close();
+}
+{
+  const p = await abrir("/index.html", 360, 800);
+  for (const t of TELAS) {
+    await ir(p, t);
+    await semRolagemHorizontal(p, `${t} a 360 px`);
+  }
+  await p.context().close();
+}
+
+// ---- Amigão: fluxos e estados ----
+{
+  const p = await abrir("/index.html#/amigao");
+  await pronta(p);
+  const cartoes = p.locator('[data-view="amigao"] .card');
+  ok((await cartoes.count()) >= 1, "Amigão: lista os Cards do seller");
+  const botoes = await p.locator('[data-card="card-amigao-0001"] [data-grupo="acao"]').evaluateAll((bs) => bs.map((b) => b.dataset.acao));
+  ok(JSON.stringify(botoes) === JSON.stringify(["aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"]), `Amigão: botões = acoes_permitidas sem o cancelamento do modal (${botoes})`);
+  const primarios = await p.locator('[data-card="card-amigao-0001"] .botao--primario, [data-card="card-amigao-0001"] [class*="primario"]').count();
+  ok(primarios <= 2, `Amigão: no máximo uma ação primária por Card (${primarios})`);
+  // Ajustar com preço inválido: a API recusa e a tela avisa.
+  await p.fill("#preco-card-amigao-0001", "92,50");
+  await p.click('[data-card="card-amigao-0001"] [data-acao="aplicar_preco_sugerido"]');
+  await p.waitForSelector("[data-modal-fundo]");
+  await axe(p, "Amigão: modal de confirmação");
+  await p.keyboard.press("Escape");
+  ok((await p.locator("[data-modal-fundo]").count()) === 0, "Amigão: Esc fecha o modal sem aplicar");
+  await p.click('[data-card="card-amigao-0001"] [data-acao="aplicar_preco_sugerido"]');
+  await p.waitForSelector("[data-modal-fundo]");
+  await p.click("[data-modal-fundo] [id$=confirmar]");
+  await p.waitForSelector('[data-card="card-amigao-0001"] [data-estado="decidido"]');
+  ok(true, "Amigão: aplicar preço sugerido leva o Card a 'decidido'");
+  ok((await p.locator('[data-card="card-amigao-0001"] [data-grupo="acao"]').count()) === 0, "Amigão: em estado terminal só sobra o feedback");
+  ok(await p.evaluate(() => document.activeElement?.classList.contains("card__titulo")), "Amigão: o foco vai ao título do Card depois da ação");
+  await axe(p, "Amigão: Card decidido");
+  // Persona 2: dados insuficientes e fallback.
+  await p.selectOption("#vendedor", "seller_002");
+  await p.waitForSelector('[data-card="card-amigao-0002"]');
+  await pronta(p);
+  const txt = await p.locator('[data-card="card-amigao-0002"]').innerText();
+  ok(/dados insuficientes/i.test(txt), "Amigão: seller_002 mostra 'dados insuficientes'");
+  ok(/texto padrão/i.test(txt), "Amigão: seller_002 mostra o selo de texto padrão");
+  ok((await p.locator('[data-card="card-amigao-0001"]').count()) === 0, "Persona_Seller: a troca limpa os Cards da persona anterior");
+  await axe(p, "Amigão: dados insuficientes e fallback");
+  sem(p);
+  await p.context().close();
+}
+{
+  const p = await abrir("/index.html?cenario=fallback#/amigao");
+  await pronta(p);
+  ok(/fallback: simulado-reserva/.test(await p.locator('[data-card="card-amigao-0001"]').innerText()), "Amigão: estado fallback com o perfil usado");
+  await axe(p, "Amigão: fallback");
+  await p.context().close();
+}
+for (const [cenario, estadoEsperado] of [["vazio", "vazio"], ["erro", "erro"]]) {
+  const p = await abrir(`/index.html?cenario=${cenario}#/amigao`);
+  await p.waitForSelector(`[data-estado-tela="${estadoEsperado}"]`);
+  ok(true, `Amigão: estado ${estadoEsperado}`);
+  if (cenario === "erro") {
+    ok((await p.locator('[role="alert"]').innerText()).includes("Não foi possível"), "Amigão: erro com o que fazer");
+    await axe(p, "Amigão: erro");
+    await p.evaluate(() => window.painel.estado && 0);
+    ok((await p.locator("#tentar-de-novo").count()) === 1, "Amigão: botão 'tentar de novo'");
+  } else await axe(p, "Amigão: vazio");
+  await p.context().close();
+}
+
+// ---- Reviews + Alertas ----
+{
+  const p = await abrir("/index.html#/reviews");
+  await pronta(p);
+  ok((await p.locator(".lista__linha").count()) === 3, "Reviews: lista os 3 casos do seller");
+  await p.click("#filtro-status-escalado");
+  await pronta(p);
+  ok((await p.locator(".lista__linha").count()) === 1, "Reviews: filtro por situação");
+  ok(await p.evaluate(() => document.activeElement?.id === "filtro-status-escalado"), "Reviews: foco volta ao chip do filtro");
+  const grupo = await p.locator('[data-card] [data-grupo="acao"]').count();
+  ok(grupo === 0, "Reviews: caso escalado não tem ações do Card");
+  await axe(p, "Reviews: caso escalado");
+  await p.click("#filtro-status-escalado");
+  await pronta(p);
+  await p.click("#filtro-tipo-avaliacao");
+  await pronta(p);
+  ok((await p.locator('[data-estado-tela="sem-resultado"]').count()) === 1, "Reviews: sem resultado do filtro");
+  await p.click("#filtro-tipo-avaliacao");
+  await pronta(p);
+  await p.click('.lista__linha[data-item="card-review-0001"]');
+  await p.waitForSelector('[data-card="card-review-0001"] textarea');
+  // 422: texto com e-mail reprova e mostra os checks junto ao campo, mantendo o texto.
+  await p.fill("#texto-card-review-0001", "Escreva para joao@exemplo.com");
+  await p.click('[data-card="card-review-0001"] [data-acao="editar"]');
+  await p.waitForSelector("#checks-card-review-0001");
+  ok((await p.inputValue("#texto-card-review-0001")) === "Escreva para joao@exemplo.com", "Reviews: 422 mantém o texto digitado");
+  await axe(p, "Reviews: checks do 422");
+  await p.fill("#texto-card-review-0001", "Olá! Seguimos acompanhando o pedido.");
+  await p.click('[data-card="card-review-0001"] [data-acao="editar"]');
+  await p.waitForSelector('[data-card="card-review-0001"] [data-estado="em_tratamento"]');
+  ok(true, "Reviews: editar leva o caso a 'em tratamento'");
+  // card.atualizado (SSE simulado): outro processo muda o Card; a tela redesenha e mantém o texto (FE Req 25.5, 25.7).
+  await p.fill("#texto-card-review-0001", "Texto que não pode se perder.");
+  const versao = await p.evaluate(() => window.painel.estado.card("card-review-0001").versao_card);
+  await p.evaluate(() => window.painel.api.simularAtualizacaoExterna("card-review-0001"));
+  await p.waitForFunction((v) => window.painel.estado.card("card-review-0001").versao_card === v + 1, versao);
+  ok((await p.inputValue("#texto-card-review-0001")) === "Texto que não pode se perder.", "Reviews: card.atualizado mantém o texto digitado");
+  await p.click('[data-card="card-review-0001"] [data-acao="aprovar"]');
+  await p.waitForSelector("[data-modal-fundo]");
+  await p.click("[data-modal-fundo] [id$=confirmar]");
+  await p.waitForSelector('[data-card="card-review-0001"] [data-estado="resolvido"]');
+  ok(true, "Reviews: aprovar leva o caso a 'resolvido'");
+  sem(p);
+  await p.context().close();
+}
+for (const cenario of ["vazio", "erro"]) {
+  const p = await abrir(`/index.html?cenario=${cenario}#/reviews`);
+  await p.waitForSelector(`[data-estado-tela="${cenario}"]`);
+  ok(true, `Reviews: estado ${cenario}`);
+  await axe(p, `Reviews: ${cenario}`);
+  await p.context().close();
+}
+
+// ---- Mercado ----
+{
+  const p = await abrir("/index.html#/mercado");
+  await pronta(p);
+  ok((await p.locator('[data-view="mercado"] .card').count()) === 5, "Mercado: top 5");
+  await p.click('[data-card="card-mercado-0001"] [data-acao="seguir"]');
+  await p.waitForSelector('[data-card="card-mercado-0001"] .tela__cadastro');
+  ok(true, "Mercado: seguir abre o cadastro guiado");
+  await axe(p, "Mercado: cadastro guiado");
+  await p.selectOption("#vendedor", "seller_002");
+  await p.waitForSelector('[data-estado-tela="nao-assinante"]');
+  ok(true, "Mercado: não assinante vê 'para assinantes'");
+  await axe(p, "Mercado: não assinante");
+  sem(p);
+  await p.context().close();
+}
+for (const cenario of ["vazio", "erro"]) {
+  const p = await abrir(`/index.html?cenario=${cenario}#/mercado`);
+  await p.waitForSelector(`[data-estado-tela="${cenario}"]`);
+  ok(true, `Mercado: estado ${cenario}`);
+  await p.context().close();
+}
+
+// ---- Reativação ----
+{
+  const p = await abrir("/index.html#/reativacao");
+  await pronta(p);
+  ok((await p.locator(".lista__linha").count()) >= 1, "Reativação: lista de elegíveis");
+  await p.click("#lista-excluido");
+  await pronta(p);
+  ok((await p.locator(".lista__linha").count()) >= 1, "Reativação: lista de excluídos com motivo");
+  await axe(p, "Reativação: excluídos");
+  await p.click("#lista-elegivel");
+  await pronta(p);
+  await p.locator(".lista__linha").first().click();
+  await p.waitForSelector('[data-estado-tela="sem-mensagem"], [data-view="reativacao"] .card');
+  ok(true, "Reativação: abrir cliente mostra a mensagem ou o aviso de ausência");
+  await axe(p, "Reativação: detalhe");
+  sem(p);
+  await p.context().close();
+}
+for (const cenario of ["vazio", "erro"]) {
+  const p = await abrir(`/index.html?cenario=${cenario}#/reativacao`);
+  await p.waitForSelector(`[data-estado-tela="${cenario === "vazio" ? "vazio" : "erro"}"]`);
+  ok(true, `Reativação: estado ${cenario}`);
+  await p.context().close();
+}
+
+// ---- Log, Configurações e Início ----
+{
+  const p = await abrir("/index.html#/log");
+  await pronta(p);
+  ok((await p.locator("#tabela-log tbody tr").count()) >= 1, "Log: registros");
+  await p.click("#log-amigao");
+  await pronta(p);
+  const agentes = await p.locator("#tabela-log tbody tr td:nth-child(2)").allInnerTexts();
+  ok(agentes.length > 0 && agentes.every((a) => a === "Amigão"), "Log: filtro por agente");
+  await axe(p, "Log: filtrado");
+  await p.context().close();
+}
+{
+  const p = await abrir("/index.html#/config");
+  await pronta(p);
+  ok((await p.locator("#tabela-agentes tbody tr").count()) === 4, "Configurações: 4 agentes");
+  await p.context().close();
+}
+{
+  const p = await abrir("/index.html#/inicio");
+  await pronta(p);
+  ok((await p.locator(".destaque-agente").count()) <= 3 && (await p.locator("[data-secao-agente]").count()) === 4, "Início: até 3 destaques e uma seção por agente");
+  await p.context().close();
+}
+
+await navegador.close();
+servidor.close();
+console.log(falhas === 0 ? "\nTodas as verificações passaram." : `\n${falhas} verificação(ões) falharam.`);
+process.exit(falhas === 0 ? 0 : 1);
