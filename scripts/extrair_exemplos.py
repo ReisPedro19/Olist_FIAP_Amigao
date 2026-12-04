@@ -1116,7 +1116,7 @@ def montar_exemplos(con: duckdb.DuckDBPyConnection, ref: date) -> dict[str, Any]
             "fonte": "Dataset_Olist, derivado e mascarado por scripts/extrair_exemplos.py",
             "pseudonimizacao": (
                 "cliente_pseudo, pedido e seller_id são aliases por ordinal de aparição, "
-                "sem relação com nenhum id do dataset (nem hash, nem HMAC)"
+                "sem relação com nenhum id do dataset"
             ),
             "sinteticos": [
                 "mensagem do cliente no caso escalado",
