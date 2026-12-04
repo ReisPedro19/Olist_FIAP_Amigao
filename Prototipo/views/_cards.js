@@ -63,13 +63,6 @@ function campoDeTexto(c, { valor, rotulo, limiteFrases, motivos }) {
 }
 
 // ---- Amigão ----
-/**
- * O design de front-end (FE, "Contrato de ações revisado") diz que `cancelar_preco_sugerido` não é botão do
- * Card: é o "cancelar" do modal de "aplicar preço sugerido". O contrato atual (ciclo_de_vida.json) ainda a
- * lista em `acoes_permitidas`. Até o `arquiteto-python` alinhar os dois, a tela não a desenha.
- */
-const semCancelamento = (c) => ({ ...c, acoes_permitidas: c.acoes_permitidas.filter((a) => a !== "cancelar_preco_sugerido") });
-
 export function cardAmigao(c, { checks }) {
   void checks;
   return seguro(c, () => {
@@ -94,7 +87,7 @@ export function cardAmigao(c, { checks }) {
         dadoChave: corpo.card_resumo.preco_alvo,
         rotuloDadoChave: TEXTOS.amigao.rotulo_preco,
         texto: [...corpo.texto.frases, ...corpo.texto.bullets].join(" "),
-        acoes: [preco, ...acoesDoCard(semCancelamento(c))],
+        acoes: [preco, ...acoesDoCard(c)],
       }),
       decisao,
       c.dados_insuficientes ? avisoDadosInsuficientes() : null,

@@ -85,7 +85,6 @@
                         "items": {
                           "enum": [
                             "aplicar_preco_sugerido",
-                            "cancelar_preco_sugerido",
                             "ajustar_preco",
                             "ignorar_recomendacao",
                             "feedback_util",
@@ -96,11 +95,6 @@
                           {
                             "contains": {
                               "const": "aplicar_preco_sugerido"
-                            }
-                          },
-                          {
-                            "contains": {
-                              "const": "cancelar_preco_sugerido"
                             }
                           },
                           {
