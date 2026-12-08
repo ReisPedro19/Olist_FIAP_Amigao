@@ -10,7 +10,9 @@ Cada passagem de um perfil a outro e cada Degradacao_Graciosa vira um evento com
 e motivo (Req 33.9). O evento nunca leva texto de prompt, texto de saída, mensagem de exceção
 nem segredo: só ids de perfil, o motivo e os nomes das regras de guardrail violadas.
 O relógio e a espera são injetados. Nada aqui lê a data atual nem dorme de verdade nos testes.
-O registro usa a porta ``RegistroEventos``. A ligação com o Log_Estruturado é da tarefa 8.8.
+O registro usa a porta ``RegistroEventos``. Cada saída descartada por esquema ou guardrail vira o
+evento ``llm_saida_descartada`` com o nome das regras violadas, os tokens gastos e a latência, e a
+ligação com o Log_Estruturado é ``olist.llm.registro_log`` (tarefa 8.8; Req 34.1, 2.7).
 """
 
 from __future__ import annotations
@@ -52,6 +54,9 @@ MOTIVO_CONTEXTO_EXCEDIDO: Final = "contexto_excedido"
 
 EVENTO_FALLBACK: Final = "llm_fallback"
 EVENTO_DEGRADACAO: Final = "llm_degradacao"
+#: Saída reprovada pelo esquema ou pelos guardrails e descartada (comportamento fora do esperado,
+#: Req 2.7). Leva só o nome das regras violadas, nunca o texto descartado.
+EVENTO_SAIDA_DESCARTADA: Final = "llm_saida_descartada"
 
 #: ``destino`` da Degradacao_Graciosa.
 DESTINO_TEXTO_PADRAO: Final = "texto_padrao"
@@ -63,8 +68,9 @@ ORIGEM_NENHUMA: Final = "nenhum"
 class EventoLLM:
     """Evento do Gateway_LLM para o Log_Estruturado (Req 33.9, 34.1).
     Os nomes dos campos seguem as colunas de ``EntradaLog`` (``evento``, ``agente``,
-    ``subagente``, ``correlacao``, ``detalhes``). A tarefa 8.8 converte para ``EntradaLog``,
-    acrescentando ``id`` e ``ts``. Este módulo não importa o Log_Estruturado.
+    ``subagente``, ``correlacao``, ``modelo``, ``detalhes``). ``olist.llm.registro_log`` converte
+    para ``EntradaLog``, acrescentando ``id`` e ``ts``. Este módulo não importa o Log_Estruturado.
+    ``prompt_ref`` é só a referência ``{"id", "versao"}`` do prompt, nunca o texto (Req 34.1).
     """
 
     evento: str
@@ -72,6 +78,8 @@ class EventoLLM:
     subagente: str | None = None
     correlacao: str | None = None
     detalhes: Mapping[str, Any] = field(default_factory=dict)
+    modelo: str | None = None
+    prompt_ref: Mapping[str, Any] | None = None
 
 
 class RegistroEventos(Protocol):
@@ -163,13 +171,19 @@ def montar_cadeia(
 
 @dataclass(frozen=True)
 class Tentativa:
-    """Uma tentativa de chamada. Sem texto de prompt nem de saída."""
+    """Uma tentativa de chamada. Sem texto de prompt nem de saída.
+
+    Os tokens só existem quando o provedor respondeu, aceita ou descartada: é o que o
+    Orcamento_LLM soma (Req 34.2).
+    """
 
     perfil: str
     numero: int
     sucesso: bool
     motivo: str | None
     duracao_ms: int
+    tokens_entrada: int = 0
+    tokens_saida: int = 0
 
 
 @dataclass(frozen=True)
@@ -318,14 +332,18 @@ class ExecutorCadeia:
                     validacao = ResultadoValidacao(False)
                 else:
                     validacao = validar(resposta)
+                tokens = (resposta.tokens_entrada, resposta.tokens_saida)
                 if validacao.aprovado:
-                    estado.tentativas.append(Tentativa(perfil.id, numero, True, None, duracao))
+                    estado.tentativas.append(
+                        Tentativa(perfil.id, numero, True, None, duracao, *tokens)
+                    )
                     return "", _Aceita(resposta, validacao, indice)
                 # Saída inválida: descarta e passa ao próximo perfil, sem retentativa.
                 estado.regras_ultimo_perfil = validacao.regras
                 estado.tentativas.append(
-                    Tentativa(perfil.id, numero, False, MOTIVO_SAIDA_INVALIDA, duracao)
+                    Tentativa(perfil.id, numero, False, MOTIVO_SAIDA_INVALIDA, duracao, *tokens)
                 )
+                self._emitir_descarte(estado, perfil, base, resposta, validacao, numero, duracao)
                 return MOTIVO_SAIDA_INVALIDA, None
             estado.tentativas.append(Tentativa(perfil.id, numero, False, motivo, duracao))
         return motivo, None
@@ -356,6 +374,40 @@ class ExecutorCadeia:
         if resposta.motivo_termino == "erro":
             return None, MOTIVO_ERRO, duracao
         return resposta, "", duracao
+
+    def _emitir_descarte(
+        self,
+        estado: _Estado,
+        perfil: PerfilLLM,
+        base: RequisicaoAdaptador,
+        resposta: RespostaNormalizada,
+        validacao: ResultadoValidacao,
+        numero: int,
+        duracao: int,
+    ) -> None:
+        """Registra a saída descartada (Req 2.7). Sem o texto: só metadados e nomes de regra."""
+        detalhes: dict[str, Any] = {
+            "perfil": perfil.id,
+            "provedor": perfil.provedor,
+            "motivo": MOTIVO_SAIDA_INVALIDA,
+            "regras": list(validacao.regras),
+            "motivo_termino": resposta.motivo_termino,
+            "tentativa": numero,
+            "latencia_ms": duracao,
+            "tokens_entrada": resposta.tokens_entrada,
+            "tokens_saida": resposta.tokens_saida,
+        }
+        evento = EventoLLM(
+            EVENTO_SAIDA_DESCARTADA,
+            estado.agente,
+            estado.subagente,
+            estado.correlacao,
+            detalhes,
+            modelo=perfil.modelo,
+            prompt_ref={"id": base.prompt_id, "versao": base.prompt_versao},
+        )
+        estado.eventos.append(evento)
+        self._registro.anexar(evento)
 
     def _sucesso(
         self, estado: _Estado, indice: int, elemento: ElementoCadeia, aceita: _Aceita

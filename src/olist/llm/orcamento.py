@@ -7,7 +7,9 @@ Degradacao_Graciosa com o motivo ``orcamento_atingido`` (Req 34.3, ``ExecutorCad
 A chamada que ultrapassa o limite termina normalmente, porque o gasto só é conhecido depois dela.
 Ao chegar a ``alerta_pct`` o orçamento emite o evento ``llm_orcamento_alerta`` uma vez por
 agente e período, para o Console_Admin notificar o Administrador (Req 34.4, 34.9). O evento usa a
-porta ``RegistroEventos`` do módulo ``fallback``. A ligação com o Log_Estruturado é da tarefa 8.8.
+porta ``RegistroEventos`` do módulo ``fallback``, ligada ao Log_Estruturado por
+``olist.llm.registro_log`` (tarefa 8.8). O Gateway_LLM verifica o orçamento no passo 2 e soma os
+tokens de cada resposta no passo 8.
 O consumo fica num ``ArmazemConsumo``. A implementação padrão é em memória. A persistência entra
 quando a plataforma ligar o estado (ADR-006).
 """

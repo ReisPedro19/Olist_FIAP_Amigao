@@ -16,8 +16,15 @@ Algoritmo de ``completar`` (design, "Gateway_LLM"), no que esta versão cobre:
 * o prompt tem instrução de sistema fixa e versionada e o texto de terceiro em bloco delimitado e
   marcado como dado, com identificador novo por chamada (Req 47.2, 47.12).
 
-O orçamento (passo 2) e o log de cada chamada
-(passo 8, tarefa 8.8) entram em tarefas próprias.
+* o Orcamento_LLM atingido (passo 2) devolve a Degradacao_Graciosa com o motivo
+  ``orcamento_atingido``, e os tokens de cada resposta, aceita ou descartada, entram no consumo do
+  agente (Req 34.2, 34.3, 34.4);
+* o log (passo 8) recebe um evento ``llm_chamada`` por chamada concluída, com provedor, modelo,
+  versão do prompt, latência e tokens (Req 34.1), e um ``llm_saida_descartada`` por saída
+  reprovada, com o nome das regras violadas (Req 2.7). Texto de prompt, de cliente e de resposta
+  nunca vão ao log;
+* toda saída aceita de texto (tarefa diferente de ``classificar``) recebe ``rascunho_id`` e versão
+  (Req 2.7). Com ``rascunho_id`` na requisição a saída é a versão seguinte do mesmo rascunho.
 O Gateway não calcula número de negócio: os números vêm do contexto estruturado (SQL e REGRA).
 """
 
@@ -49,14 +56,19 @@ from olist.llm.delimitacao import (
 from olist.llm.fallback import (
     MOTIVO_CONTEXTO_EXCEDIDO,
     MOTIVO_IA_DESABILITADA,
+    MOTIVO_ORCAMENTO,
     MOTIVO_SEM_PERFIL_LOCAL,
     EventoLLM,
     ExecutorCadeia,
     ParametrosCadeia,
+    RegistroEventos,
+    RegistroNulo,
     ResultadoCadeia,
     montar_cadeia,
 )
 from olist.llm.guardrails import ConfigGuardrails, ResultadoValidacao, validar_saida
+from olist.llm.orcamento import ConfigOrcamento, OrcamentoLLM
+from olist.llm.rascunhos import Rascunho, VersionadorRascunhos, validar_rascunho_id
 
 TEXTO_PADRAO_GENERICO: Final = "Os números foram calculados. Este resumo é um texto padrão, sem IA."
 
@@ -64,6 +76,11 @@ TEXTO_PADRAO_GENERICO: Final = "Os números foram calculados. Este resumo é um 
 CLASSIFICACAO_NORMAL: Final = "normal"
 CLASSIFICACAO_SENSIVEL: Final = "dado_sensivel"
 CLASSIFICACOES_DADO: Final = (CLASSIFICACAO_NORMAL, CLASSIFICACAO_SENSIVEL)
+#: Evento de uma chamada concluída, com o que o critério 34.1 manda registrar.
+EVENTO_CHAMADA: Final = "llm_chamada"
+#: Tarefas cuja saída é um texto para revisão humana e, por isso, um rascunho (Req 2.7). A saída
+#: de ``classificar`` é um rótulo, não um texto.
+TAREFAS_SEM_RASCUNHO: Final = ("classificar",)
 
 
 def estimar_tokens(texto: str) -> int:
@@ -104,6 +121,8 @@ class ConfigLLM:
     max_contexto_tokens: int | None = None
     ia_habilitada: bool = True
     guardrails: ConfigGuardrails = field(default_factory=ConfigGuardrails)
+    #: ``orcamento_llm`` do agente. ``None`` significa sem limite (Req 34.2).
+    orcamento: ConfigOrcamento | None = None
 
     def __post_init__(self) -> None:
         if self.classificacao_dado not in CLASSIFICACOES_DADO:
@@ -159,6 +178,7 @@ class ConfigLLM:
                 valores.get("limites") or {},
                 termos_proibidos,
             ),
+            orcamento=ConfigOrcamento.de_valores(valores),
         )
 
 
@@ -179,6 +199,10 @@ class RequisicaoLLM:
     #: Campos numéricos da saída que o subagente deixa o modelo produzir (nome da folha), como
     #: ``confianca_clf``. Todo outro número da saída precisa existir em ``contexto`` (Req 2.4).
     campos_numericos_livres: tuple[str, ...] = ()
+    #: Identificador da execução, para reconstituir a chamada no Log_Estruturado (Req 22.8).
+    correlacao: str | None = None
+    #: Rascunho que esta chamada reescreve. Ausente, a saída aceita abre um rascunho novo.
+    rascunho_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -197,6 +221,8 @@ class RespostaLLM:
     motivo_degradacao: str | None = None
     saida: Any = None
     eventos: tuple[EventoLLM, ...] = ()
+    #: ``rascunho_id`` e versão da saída aceita. ``None`` na degradação e em ``classificar``.
+    rascunho: Rascunho | None = None
 
     @property
     def texto_padrao(self) -> bool:
@@ -236,17 +262,31 @@ class GatewayLLM:
         cofre: CofreSegredos | None = None,
         executor: ExecutorCadeia | None = None,
         fonte_id: FonteIdentificador | None = None,
+        registro: RegistroEventos | None = None,
+        orcamento: OrcamentoLLM | None = None,
+        rascunhos: VersionadorRascunhos | None = None,
     ) -> None:
+        """``registro`` recebe os eventos do Gateway e, por padrão, os do executor e do orçamento.
+
+        Quem injeta um ``executor`` ou um ``orcamento`` próprio liga neles o mesmo registro.
+        """
         self._adaptadores = dict(adaptadores)
         self._cofre: CofreSegredos = cofre or CofreAmbiente()
-        self._executor = executor or ExecutorCadeia()
+        self._registro: RegistroEventos = registro or RegistroNulo()
+        self._executor = executor or ExecutorCadeia(self._registro)
+        self._orcamento = orcamento or OrcamentoLLM(registro=self._registro)
+        self._rascunhos = rascunhos or VersionadorRascunhos()
         self._fonte_id: FonteIdentificador = fonte_id or FonteAleatoria()
 
     def completar(self, req: RequisicaoLLM, config: ConfigLLM) -> RespostaLLM:
         tarefa: Tarefa = validar_tarefa(req.tarefa)
+        validar_rascunho_id(req.rascunho_id)
         # Passo 1: interruptor global ``ia_habilitada`` (Req 47.7).
         if not config.ia_habilitada:
             return self._degradar(req, config, MOTIVO_IA_DESABILITADA)
+        # Passo 2: Orcamento_LLM atingido interrompe as chamadas do agente (Req 34.3).
+        if self._orcamento.atingido(req.agente_id, config.orcamento, req.data_referencia):
+            return self._degradar(req, config, MOTIVO_ORCAMENTO)
         config.perfil_ativo()
 
         # Passo 3: fluxo dado_sensivel só usa Perfis_Locais (Req 35.5, 35.6, 11.12).
@@ -314,8 +354,80 @@ class GatewayLLM:
             config.texto_padrao,
             validar=validar,
             agente=req.agente_id,
+            correlacao=req.correlacao,
         )
-        return _resposta(resultado)
+        # Passo 8: log da chamada, rascunho versionado e consumo do orçamento (Req 34.1, 2.7).
+        perfis = {perfil.id: perfil for perfil in config.perfis.values()}
+        rascunho: Rascunho | None = None
+        eventos = resultado.eventos
+        if not resultado.degradado:
+            if tarefa not in TAREFAS_SEM_RASCUNHO:
+                rascunho = self._rascunhos.registrar(req.rascunho_id)
+            eventos = (*eventos, self._registrar_chamada(req, resultado, perfis, rascunho))
+        self._registrar_consumo(req, config, resultado, perfis)
+        return _resposta(resultado, rascunho, eventos)
+
+    def _registrar_chamada(
+        self,
+        req: RequisicaoLLM,
+        resultado: ResultadoCadeia,
+        perfis: Mapping[str, PerfilLLM],
+        rascunho: Rascunho | None,
+    ) -> EventoLLM:
+        """Evento ``llm_chamada``: só metadados da chamada aceita (Req 34.1)."""
+        resposta = resultado.resposta
+        if resposta is None or resultado.perfil_usado is None:  # pragma: no cover
+            raise AssertionError("chamada concluída sem resposta")
+        perfil = perfis[resultado.perfil_usado]
+        aceita = resultado.tentativas[-1]
+        detalhes: dict[str, Any] = {
+            "perfil": perfil.id,
+            "provedor": perfil.provedor,
+            "tarefa": req.tarefa,
+            "latencia_ms": aceita.duracao_ms,
+            "tokens_entrada": resposta.tokens_entrada,
+            "tokens_saida": resposta.tokens_saida,
+            "motivo_termino": resposta.motivo_termino,
+            "fallback": resultado.fallback,
+            "tentativas": len(resultado.tentativas),
+            "tempo_total_ms": resultado.tempo_total_ms,
+        }
+        if rascunho is not None:
+            detalhes["rascunho_id"] = rascunho.rascunho_id
+            detalhes["rascunho_versao"] = rascunho.versao
+        evento = EventoLLM(
+            EVENTO_CHAMADA,
+            req.agente_id,
+            req.subagente_id,
+            req.correlacao,
+            detalhes,
+            modelo=perfil.modelo,
+            prompt_ref={"id": INSTRUCAO_ID, "versao": INSTRUCAO_VERSAO},
+        )
+        self._registro.anexar(evento)
+        return evento
+
+    def _registrar_consumo(
+        self,
+        req: RequisicaoLLM,
+        config: ConfigLLM,
+        resultado: ResultadoCadeia,
+        perfis: Mapping[str, PerfilLLM],
+    ) -> None:
+        """Soma ao orçamento os tokens de toda resposta, aceita ou descartada (Req 34.2)."""
+        for tentativa in resultado.tentativas:
+            if not (tentativa.tokens_entrada or tentativa.tokens_saida):
+                continue
+            self._orcamento.registrar_consumo(
+                req.agente_id,
+                config.orcamento,
+                req.data_referencia,
+                perfil=perfis[tentativa.perfil],
+                tokens_entrada=tentativa.tokens_entrada,
+                tokens_saida=tentativa.tokens_saida,
+                subagente=req.subagente_id,
+                correlacao=req.correlacao,
+            )
 
     def _degradar(self, req: RequisicaoLLM, config: ConfigLLM, motivo: str) -> RespostaLLM:
         resultado = self._executor.degradar(
@@ -323,11 +435,14 @@ class GatewayLLM:
             config.texto_padrao,
             agente=req.agente_id,
             subagente=req.subagente_id,
+            correlacao=req.correlacao,
         )
-        return _resposta(resultado)
+        return _resposta(resultado, None, resultado.eventos)
 
 
-def _resposta(resultado: ResultadoCadeia) -> RespostaLLM:
+def _resposta(
+    resultado: ResultadoCadeia, rascunho: Rascunho | None, eventos: tuple[EventoLLM, ...]
+) -> RespostaLLM:
     validacao = resultado.validacao
     return RespostaLLM(
         texto=resultado.texto,
@@ -337,5 +452,6 @@ def _resposta(resultado: ResultadoCadeia) -> RespostaLLM:
         fallback=resultado.fallback,
         motivo_degradacao=resultado.motivo_degradacao,
         saida=validacao.saida if validacao is not None else None,
-        eventos=resultado.eventos,
+        eventos=eventos,
+        rascunho=rascunho,
     )

@@ -21,6 +21,7 @@ from olist.llm.fallback import (
     DESTINO_TEXTO_PADRAO,
     EVENTO_DEGRADACAO,
     EVENTO_FALLBACK,
+    EVENTO_SAIDA_DESCARTADA,
     MOTIVO_CADEIA_VAZIA,
     MOTIVO_ERRO,
     MOTIVO_INDISPONIVEL,
@@ -227,7 +228,8 @@ def test_saida_invalida_vai_ao_proximo_perfil_sem_retentativa() -> None:
         validar=_somente("limpo"),
     )
     assert r.perfil_usado == "b" and len(a.chamadas) == 1
-    assert reg.eventos[0].detalhes == {
+    (fallback,) = [e for e in reg.eventos if e.evento == EVENTO_FALLBACK]
+    assert fallback.detalhes == {
         "origem": "a",
         "destino": "b",
         "motivo": MOTIVO_SAIDA_INVALIDA,
@@ -508,4 +510,6 @@ def test_propriedade_tempo_total_limitado_e_resultado_sempre_definido(
     else:
         assert r.texto == "ok"
     for ev in reg.eventos:
+        if ev.evento == EVENTO_SAIDA_DESCARTADA:
+            continue
         assert {"origem", "destino", "motivo"} <= set(ev.detalhes)

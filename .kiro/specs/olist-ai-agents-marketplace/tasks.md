@@ -410,9 +410,9 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 8.5
     - _Requirements: 35.1, 35.5, 35.6, 2.3, 11.12_
-  - [ ] 8.8 Log de cada chamada e versionamento de rascunhos
+  - [x] 8.8 Log de cada chamada e versionamento de rascunhos
     - Registrar provedor, modelo, versão do prompt, latência e tokens, dar `rascunho_id` e versão aos rascunhos e registrar as saídas descartadas.
-    - Arquivos: `src/olist/llm/gateway.py`
+    - Arquivos: `src/olist/llm/gateway.py`, `src/olist/llm/fallback.py`, `src/olist/llm/rascunhos.py`, `src/olist/llm/registro_log.py`
     - Dono: engenheiro-ia
     - Revisão: dev-backend
     - Depende de: 8.5, 9.4
