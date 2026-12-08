@@ -384,7 +384,7 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: 8.1
     - _Requirements: 36.1, 36.2, 36.3, 36.6_
-  - [ ] 8.4 Validação de esquema da saída e guardrails comuns
+  - [x] 8.4 Validação de esquema da saída e guardrails comuns
     - Cobrir PII, termos proibidos, emojis, limite de frases e omissão de números ausentes da entrada.
     - Arquivos: `src/olist/llm/guardrails.py`
     - Dono: engenheiro-ia
