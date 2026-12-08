@@ -366,7 +366,7 @@ Legenda:
     - _Requirements: 48.2, 22.12, 16.14, 16.15, 19.14, 10.3, 13.9, 20.14, 47.3, 47.6, 47.7_
 
 - [ ] 8. Sprint 2: Gateway_LLM em Modo_Simulado
-  - [ ] 8.1 Interface `AdaptadorLLM`, `RespostaNormalizada` e restrição às 4 tarefas de linguagem
+  - [x] 8.1 Interface `AdaptadorLLM`, `RespostaNormalizada` e restrição às 4 tarefas de linguagem
     - Arquivos: `src/olist/llm/adaptador.py`, `src/olist/llm/gateway.py`
     - Dono: engenheiro-ia
     - Revisão: arquiteto-python
