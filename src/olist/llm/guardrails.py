@@ -244,6 +244,9 @@ class ConfigGuardrails:
     max_caracteres_por_campo: Mapping[str, int] = field(default_factory=dict)
     #: Números aceitos além dos da entrada (por exemplo, partes da Data_Referencia).
     numeros_extras: Sequence[int | float | Decimal] = ()
+    #: Campos numéricos da saída JSON que o modelo pode produzir (nome da folha), como uma
+    #: confiança de classificação. Todo outro número da saída precisa existir na entrada.
+    campos_numericos_livres: Sequence[str] = ()
 
     @classmethod
     def de_configuracao(
@@ -302,6 +305,34 @@ def _textos(no: object, caminho: str = "") -> Iterator[tuple[str, str]]:
     elif isinstance(no, list):
         for i, item in enumerate(no):
             yield from _textos(item, f"{caminho}/{i}" if caminho else str(i))
+
+
+def _numeros_json(no: object, caminho: str = "") -> Iterator[tuple[str, Decimal]]:
+    """Gera ``(caminho, valor)`` para cada número JSON (não booleano) da saída."""
+    if isinstance(no, bool):
+        return
+    if isinstance(no, int | float):
+        valor = _decimal(str(no))
+        if valor is not None and valor.is_finite():
+            yield caminho or "numero", valor
+    elif isinstance(no, Mapping):
+        for chave, valor in no.items():
+            yield from _numeros_json(valor, f"{caminho}/{chave}" if caminho else str(chave))
+    elif isinstance(no, list):
+        for i, item in enumerate(no):
+            yield from _numeros_json(item, f"{caminho}/{i}" if caminho else str(i))
+
+
+def _falhas_de_numeros_json(
+    objeto: object, config: ConfigGuardrails, permitidos: frozenset[Decimal]
+) -> list[FalhaGuardrail]:
+    """Número JSON fora da entrada reprova, salvo campo declarado livre (Req 2.4, 35.3)."""
+    livres = set(config.campos_numericos_livres)
+    return [
+        FalhaGuardrail(NUMERO_AUSENTE, caminho, "1 número(s) fora da entrada")
+        for caminho, valor in _numeros_json(objeto)
+        if _folha(caminho) not in livres and _normalizado(valor) not in permitidos
+    ]
 
 
 def _sem_indices(caminho: str) -> str:
@@ -411,5 +442,6 @@ def validar_saida(
     falhas: list[FalhaGuardrail] = []
     for caminho, valor in textos:
         falhas += _falhas_do_texto(valor, caminho, cfg, permitidos)
+    falhas += _falhas_de_numeros_json(objeto, cfg, permitidos)
     falhas += _falhas_de_tamanho(textos, cfg)
     return ResultadoValidacao(not falhas, tuple(falhas), objeto if not falhas else None)

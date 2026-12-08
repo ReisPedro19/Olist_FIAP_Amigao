@@ -342,9 +342,27 @@ def test_saida_do_modo_simulado_passa_pelos_mesmos_validadores(nome: str) -> Non
     resposta = AdaptadorSimulado().chamar(PERFIL, req)
     global_ = yaml.safe_load((RAIZ / "config" / "global.yaml").read_text(encoding="utf-8"))
     config = ConfigGuardrails.de_configuracao(
-        global_["guardrails"], global_["limites"], _termos_proibidos()
+        global_["guardrails"],
+        global_["limites"],
+        _termos_proibidos(),
+        campos_numericos_livres=("confianca_clf",),
     )
     resultado = validar_saida(
         resposta.texto, esquema=esquema, entrada=contexto, config=config, recursos_esquema=recursos
     )
     assert resultado.aprovado, resultado.falhas
+
+
+def test_numero_json_fora_da_entrada_reprova_e_campo_livre_aceita() -> None:
+    esquema = {"type": "object", "properties": {"n": {"type": "number"}}}
+    texto = '{"n": 0.82}'
+    reprovado = validar_saida(texto, esquema=esquema, entrada={"total": 5})
+    assert reprovado.regras == (NUMERO_AUSENTE,)
+    assert validar_saida(texto, esquema=esquema, entrada={"x": 0.82}).aprovado
+    livre = ConfigGuardrails(campos_numericos_livres=("n",))
+    assert validar_saida(texto, esquema=esquema, entrada={}, config=livre).aprovado
+
+
+def test_booleano_json_nao_conta_como_numero() -> None:
+    esquema = {"type": "object", "properties": {"ok": {"type": "boolean"}}}
+    assert validar_saida('{"ok": true}', esquema=esquema, entrada={}).aprovado

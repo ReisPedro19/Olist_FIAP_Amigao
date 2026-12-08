@@ -12,7 +12,11 @@ Algoritmo de ``completar`` (design, "Gateway_LLM"), no que esta versão cobre:
 * a cadeia, as retentativas e os timeouts ficam no ``ExecutorCadeia`` (Req 33), e cada saída passa
   pelo esquema do subagente e pelos guardrails antes de ser aceita (Req 35.2, 35.3, 35.7).
 
-O orçamento (passo 2), o prompt delimitado (passo 4, tarefa 8.10) e o log de cada chamada
+* ``ia_habilitada`` falso (passo 1) devolve a Degradacao_Graciosa sem chamar provedor (Req 47.7);
+* o prompt tem instrução de sistema fixa e versionada e o texto de terceiro em bloco delimitado e
+  marcado como dado, com identificador novo por chamada (Req 47.2, 47.12).
+
+O orçamento (passo 2) e o log de cada chamada
 (passo 8, tarefa 8.8) entram em tarefas próprias.
 O Gateway não calcula número de negócio: os números vêm do contexto estruturado (SQL e REGRA).
 """
@@ -22,7 +26,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, Final
 
@@ -35,8 +39,16 @@ from olist.llm.adaptador import (
     validar_tarefa,
 )
 from olist.llm.cofre import CofreAmbiente, CofreSegredos
+from olist.llm.delimitacao import (
+    INSTRUCAO_ID,
+    INSTRUCAO_VERSAO,
+    FonteAleatoria,
+    FonteIdentificador,
+    montar_prompt,
+)
 from olist.llm.fallback import (
     MOTIVO_CONTEXTO_EXCEDIDO,
+    MOTIVO_IA_DESABILITADA,
     MOTIVO_SEM_PERFIL_LOCAL,
     EventoLLM,
     ExecutorCadeia,
@@ -90,6 +102,7 @@ class ConfigLLM:
     texto_padrao: str = TEXTO_PADRAO_GENERICO
     classificacao_dado: str = CLASSIFICACAO_NORMAL
     max_contexto_tokens: int | None = None
+    ia_habilitada: bool = True
     guardrails: ConfigGuardrails = field(default_factory=ConfigGuardrails)
 
     def __post_init__(self) -> None:
@@ -125,6 +138,9 @@ class ConfigLLM:
     ) -> ConfigLLM:
         llm = valores.get("llm") or {}
         limite = valores.get("max_contexto_tokens")
+        habilitada = valores.get("ia_habilitada", True)
+        if not isinstance(habilitada, bool):
+            raise ValueError("ia_habilitada precisa ser verdadeiro ou falso")
         return cls(
             perfil=str(llm["perfil"]),
             perfis={pid: PerfilLLM.de_documento(doc) for pid, doc in perfis.items()},
@@ -137,6 +153,7 @@ class ConfigLLM:
             texto_padrao=str(valores.get("texto_padrao") or TEXTO_PADRAO_GENERICO),
             classificacao_dado=str(llm.get("classificacao_dado", CLASSIFICACAO_NORMAL)),
             max_contexto_tokens=None if limite is None else int(limite),
+            ia_habilitada=habilitada,
             guardrails=ConfigGuardrails.de_configuracao(
                 valores.get("guardrails") or {},
                 valores.get("limites") or {},
@@ -157,6 +174,11 @@ class RequisicaoLLM:
     esquema_saida: Mapping[str, Any] | None = field(default=None, repr=False)
     #: Esquemas auxiliares por ``$id`` para resolver ``$ref`` do esquema de saída.
     recursos_esquema: Mapping[str, Mapping[str, Any]] = field(default_factory=dict, repr=False)
+    #: Texto de cliente, seller ou chat por nome do campo. Vai ao prompt só em bloco de dado.
+    textos_terceiros: Mapping[str, str] = field(default_factory=dict, repr=False)
+    #: Campos numéricos da saída que o subagente deixa o modelo produzir (nome da folha), como
+    #: ``confianca_clf``. Todo outro número da saída precisa existir em ``contexto`` (Req 2.4).
+    campos_numericos_livres: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -188,8 +210,15 @@ def entrada_canonica(req: RequisicaoLLM) -> str:
     O Modo_Simulado deriva a saída daqui (Req 36.2). Chaves ordenadas, então a mesma entrada
     gera o mesmo texto em qualquer ordem de montagem do contexto.
     """
+    campos: dict[str, Any] = {
+        "subagente": req.subagente_id,
+        "tarefa": req.tarefa,
+        "contexto": req.contexto,
+    }
+    if req.textos_terceiros:
+        campos["textos"] = dict(req.textos_terceiros)
     return json.dumps(
-        {"subagente": req.subagente_id, "tarefa": req.tarefa, "contexto": req.contexto},
+        campos,
         sort_keys=True,
         ensure_ascii=False,
         separators=(",", ":"),
@@ -206,13 +235,18 @@ class GatewayLLM:
         *,
         cofre: CofreSegredos | None = None,
         executor: ExecutorCadeia | None = None,
+        fonte_id: FonteIdentificador | None = None,
     ) -> None:
         self._adaptadores = dict(adaptadores)
         self._cofre: CofreSegredos = cofre or CofreAmbiente()
         self._executor = executor or ExecutorCadeia()
+        self._fonte_id: FonteIdentificador = fonte_id or FonteAleatoria()
 
     def completar(self, req: RequisicaoLLM, config: ConfigLLM) -> RespostaLLM:
         tarefa: Tarefa = validar_tarefa(req.tarefa)
+        # Passo 1: interruptor global ``ia_habilitada`` (Req 47.7).
+        if not config.ia_habilitada:
+            return self._degradar(req, config, MOTIVO_IA_DESABILITADA)
         config.perfil_ativo()
 
         # Passo 3: fluxo dado_sensivel só usa Perfis_Locais (Req 35.5, 35.6, 11.12).
@@ -233,11 +267,19 @@ class GatewayLLM:
         if limite is not None and estimar_tokens(entrada) > limite:
             return self._degradar(req, config, MOTIVO_CONTEXTO_EXCEDIDO)
 
+        prompt_sistema, prompt_usuario = montar_prompt(
+            tarefa=tarefa,
+            contexto=req.contexto,
+            textos_terceiros=req.textos_terceiros,
+            identificador=self._fonte_id.novo(),
+        )
         chamada = RequisicaoAdaptador(
             subagente_id=req.subagente_id,
             tarefa=tarefa,
-            prompt_sistema="",
-            prompt_usuario="",
+            prompt_sistema=prompt_sistema,
+            prompt_usuario=prompt_usuario,
+            prompt_id=INSTRUCAO_ID,
+            prompt_versao=INSTRUCAO_VERSAO,
             entrada=entrada,
             data_referencia=req.data_referencia,
             temperatura=config.temperatura,
@@ -248,12 +290,20 @@ class GatewayLLM:
             contexto=req.contexto,
         )
 
+        guardrails = replace(
+            config.guardrails,
+            campos_numericos_livres=(
+                *config.guardrails.campos_numericos_livres,
+                *req.campos_numericos_livres,
+            ),
+        )
+
         def validar(resposta: RespostaNormalizada) -> ResultadoValidacao:
             return validar_saida(
                 resposta.texto,
                 esquema=req.esquema_saida,
                 entrada=req.contexto,
-                config=config.guardrails,
+                config=guardrails,
                 recursos_esquema=req.recursos_esquema,
             )
 

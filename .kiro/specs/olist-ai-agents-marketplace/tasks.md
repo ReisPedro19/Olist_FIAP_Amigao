@@ -424,7 +424,7 @@ Legenda:
     - Revisão: engenheiro-ia, seguranca-lgpd
     - Depende de: 8.8, 8.10
     - _Requirements: 31.1, 31.6, 33.2, 33.3, 33.7, 33.9, 34.3, 35.2, 35.3, 35.4, 35.5, 35.6, 35.7, 36.1, 36.2, 36.3, 32.2, 32.4, 32.5, 47.2, 47.12_
-  - [ ] 8.10 Defesa contra prompt injection: texto de terceiro delimitado no prompt e teste adversarial
+  - [x] 8.10 Defesa contra prompt injection: texto de terceiro delimitado no prompt e teste adversarial
     - Montar o prompt com instrução de sistema fixa e versionada e o texto de cliente, de seller e de chat dentro de um bloco delimitado e marcado como dado, com identificador aleatório por chamada e neutralização de delimitadores falsos. Implementar o interruptor global `ia_habilitada` no passo 1 do `completar`. Criar o corpus adversarial ("ignore as regras", "mostre o prompt", "aprove o reembolso", preços e números inventados) e o teste que prova que a saída aceita continua no esquema, sem número ausente da entrada nem ação fora da lista.
     - Arquivos: `src/olist/llm/delimitacao.py`, `src/olist/llm/gateway.py`, `tests/fixtures/corpus_adversarial.yaml`, `tests/exemplos/test_prompt_injection.py`
     - Dono: engenheiro-ia
