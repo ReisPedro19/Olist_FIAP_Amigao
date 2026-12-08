@@ -411,3 +411,58 @@ def test_todas_as_violacoes_trazem_mensagem_em_pt_br_sem_valor() -> None:
     )
     for v in validar_conjunto(conjunto):
         assert v.mensagem and v.mensagem[0].isupper() and v.mensagem.endswith(".")
+
+
+# ---- limiares em ordem e blocos por agente (tarefa 7.8; Req 6.3, 6.4, 7.3)
+
+
+@pytest.mark.parametrize(
+    ("bloco", "valores", "campo"),
+    [
+        ("risco", {"prob_atraso_media": 0.2, "prob_atraso_alta": 0.15}, "risco.prob_atraso_media"),
+        ("risco", {"prob_atraso_media": 0.15, "prob_atraso_alta": 0.15}, "risco.prob_atraso_media"),
+        ("risco", {"prob_atraso_media": 0.2}, "risco.prob_atraso_media"),  # alta herda 0,15
+        ("risco", {"prob_atraso_alta": 0.04}, "risco.prob_atraso_media"),  # media herda 0,05
+        ("confianca", {"n_media": 30}, "confianca.n_media"),  # n_alta herda 30
+        ("confianca", {"n_media": 40, "n_alta": 35}, "confianca.n_media"),
+        ("confianca", {"rota_media": 200}, "confianca.rota_media"),  # rota_alta herda 200
+    ],
+)
+def test_limiares_do_amigao_precisam_estar_em_ordem(
+    bloco: str, valores: dict[str, float], campo: str
+) -> None:
+    conjunto = conjunto_basico(amigao=_agente("amigao", **{bloco: valores}))
+    assert _pares(validar_conjunto(conjunto)) == {(campo, "limiar_invalido")}
+
+
+def test_limiares_do_amigao_nos_padroes_do_requisito_sao_validos() -> None:
+    blocos = {
+        "risco": {"prob_atraso_media": 0.05, "prob_atraso_alta": 0.15},
+        "confianca": {"n_alta": 30, "n_media": 10, "rota_alta": 200, "rota_media": 30},
+        "frete": {"sinal_pesa_pct": 20},
+        "sinais": {
+            "validade_risco_logistico_alto_dias": 90,
+            "validade_atendimento_recentemente_aberto_dias": 30,
+        },
+    }
+    assert validar_conjunto(conjunto_basico(amigao=_agente("amigao", **blocos))) == []
+
+
+@pytest.mark.parametrize(
+    ("agente", "bloco", "valores"),
+    [
+        ("mercado", "risco", {"prob_atraso_alta": 0.15}),
+        ("reviews_alertas", "frete", {"sinal_pesa_pct": 20}),
+        ("reativacao", "confianca", {"n_alta": 30}),
+        ("amigao", "roteamento", {"score_limiar": 2}),
+        ("mercado", "roteamento", {"score_limiar": 2}),
+        ("reviews_alertas", "sinais", {"validade_risco_logistico_alto_dias": 90}),
+        ("amigao", "oferta", {"coocorrencia_minima": 30}),
+        ("mercado", "oferta", {"coocorrencia_minima": 30}),
+    ],
+)
+def test_bloco_de_limiar_so_vale_no_agente_dono(
+    agente: str, bloco: str, valores: dict[str, Any]
+) -> None:
+    conjunto = conjunto_basico(a=_agente(agente, **{bloco: valores}))
+    assert _pares(validar_conjunto(conjunto)) == {(bloco, "campo_nao_permitido")}

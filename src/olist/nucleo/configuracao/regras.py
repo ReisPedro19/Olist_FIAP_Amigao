@@ -2,8 +2,9 @@
 
 O JSON Schema confere o formato de cada campo. Estas regras olham mais de um campo, o valor
 já herdado ou o arquivo de perfis, e devolvem o motivo de rejeição do design:
-``llm_nao_permitido`` (29.4, 29.5, 4.10, 13.11), ``limiar_invalido`` (29.6, 10.3, 16.15),
-``provedor_nao_suportado`` (31.7), ``segredo_em_configuracao`` (32.3),
+``llm_nao_permitido`` (29.4, 29.5, 4.10, 13.11),
+``limiar_invalido`` (29.6, 10.3, 16.15, 6.3, 6.4, 7.3), ``provedor_nao_suportado`` (31.7),
+``segredo_em_configuracao`` (32.3),
 ``perfil_externo_nao_permitido`` (35.5, 35.6) e ``orcamento_latencia_excedido`` (33.4, 33.5).
 Os motivos ``perfil_inexistente``, ``perfil_repetido_na_cadeia``, ``perfil_duplicado`` e
 ``timeout_total_menor_que_timeout`` completam as regras que o README de contratos deixou
@@ -74,6 +75,14 @@ CHAVES_DE_LLM: Final = (
     "max_contexto_tokens",
     "texto_padrao",
     "subagentes",
+)
+# Pares (bloco, limiar menor, limiar maior) que precisam estar em ordem estrita, nos blocos do
+# agente: severidade (10.3), risco logístico (6.3) e confiança do agente e da rota (7.3, 6.4).
+LIMIARES_EM_ORDEM: Final = (
+    ("severidade", "limite_baixa_dias", "limite_media_dias"),
+    ("risco", "prob_atraso_media", "prob_atraso_alta"),
+    ("confianca", "n_media", "n_alta"),
+    ("confianca", "rota_media", "rota_alta"),
 )
 SUBAGENTE_DO_ORCAMENTO: Final = "explicador_amigao"  # S6 do Amigão (Req 33.4)
 AGENTE_DO_ORCAMENTO: Final = "amigao"
@@ -339,25 +348,13 @@ def _regra_orcamento_do_amigao(
 
 
 def _regra_limiares(conjunto: ConjuntoConfiguracao, pasta_contratos: Path) -> list[Violacao]:
-    """Coerência entre limiares do mesmo bloco (10.3, 16.15, 29.6)."""
+    """Coerência entre limiares do mesmo bloco (10.3, 16.15, 29.6, 6.3, 6.4, 7.3)."""
     achados: list[Violacao] = []
     for agente_id, doc in sorted(conjunto.agentes.items()):
         rotulo = rotulo_do_agente(agente_id)
         achados += _limites_de_amostra(doc, rotulo)
-        severidade = doc.get("severidade")
-        if isinstance(severidade, Mapping):
-            baixa = _numero(
-                severidade.get("limite_baixa_dias")
-                if "limite_baixa_dias" in severidade
-                else _padrao_do_esquema(pasta_contratos, "severidade", "limite_baixa_dias")
-            )
-            media = _numero(
-                severidade.get("limite_media_dias")
-                if "limite_media_dias" in severidade
-                else _padrao_do_esquema(pasta_contratos, "severidade", "limite_media_dias")
-            )
-            if baixa is not None and media is not None and baixa >= media:
-                achados.append(_v("severidade.limite_baixa_dias", "limiar_invalido", rotulo))
+        for bloco, menor, maior in LIMIARES_EM_ORDEM:
+            achados += _limiares_em_ordem(doc, bloco, menor, maior, rotulo, pasta_contratos)
         ranking = doc.get("ranking")
         pesos = ranking.get("pesos") if isinstance(ranking, Mapping) else None
         if isinstance(pesos, Mapping):
@@ -368,6 +365,27 @@ def _regra_limiares(conjunto: ConjuntoConfiguracao, pasta_contratos: Path) -> li
                 achados.append(_v("ranking.pesos", "limiar_invalido", rotulo))
     achados += _limites_de_amostra(conjunto.global_, ROTULO_GLOBAL)
     return achados
+
+
+def _limiares_em_ordem(
+    doc: Mapping[str, Any],
+    bloco: str,
+    menor: str,
+    maior: str,
+    arquivo: str,
+    pasta_contratos: Path,
+) -> list[Violacao]:
+    """``bloco.menor`` deve ser menor que ``bloco.maior``. Ausente vale o padrão."""
+    valores = doc.get(bloco)
+    if not isinstance(valores, Mapping):
+        return []
+    dois = [
+        _numero(valores[c] if c in valores else _padrao_do_esquema(pasta_contratos, bloco, c))
+        for c in (menor, maior)
+    ]
+    if dois[0] is None or dois[1] is None or dois[0] < dois[1]:
+        return []
+    return [_v(f"{bloco}.{menor}", "limiar_invalido", arquivo)]
 
 
 def _limites_de_amostra(doc: Mapping[str, Any], arquivo: str) -> list[Violacao]:

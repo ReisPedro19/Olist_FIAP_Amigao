@@ -357,7 +357,7 @@ Legenda:
     - Depende de: 7.5
     - _Requirements: 28.1, 28.2, 28.4, 28.7, 30.3_
 
-  - [ ] 7.8 `config/agentes/*.yaml` com todos os limiares de decisão como Parametros_Calibraveis
+  - [x] 7.8 `config/agentes/*.yaml` com todos os limiares de decisão como Parametros_Calibraveis
     - Criar um arquivo por agente com os limiares da Matriz_Decisao, sem nenhum literal de limiar no código: risco 0,05 e 0,15, frete 20%, confiança 30 e 10, rota 200 e 30, severidade 3 e 7 dias, `categorias_criticas` vazia, score de risco, dúvida 0,6, pesos do `score_comb` 0,5, 0,3 e 0,2, `frequencia_mensal_max`, `proporcao_controle`, validades dos sinais, `retencao_dias`, `rate_limit` e `ia_habilitada`. Registrar cada um na revisão mensal do PDCA.
     - Arquivos: `config/agentes/amigao.yaml`, `config/agentes/reviews_alertas.yaml`, `config/agentes/mercado.yaml`, `config/agentes/reativacao.yaml`, `config/global.yaml`
     - Dono: dev-backend
