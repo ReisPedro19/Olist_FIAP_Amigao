@@ -372,7 +372,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 7.3
     - _Requirements: 31.1, 31.6, 2.2_
-  - [ ] 8.2 Cofre_Segredos por variáveis de ambiente e perfil `indisponivel`
+  - [x] 8.2 Cofre_Segredos por variáveis de ambiente e perfil `indisponivel`
     - Arquivos: `src/olist/llm/cofre.py`
     - Dono: engenheiro-ia
     - Revisão: seguranca-lgpd
