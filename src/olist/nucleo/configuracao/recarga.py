@@ -1,0 +1,126 @@
+"""Recarga_Quente com troca atômica e versão fixa por requisição (tarefa 7.5).
+
+Requisitos: 30.3, 30.7 e 30.8.
+
+A configuração em uso é um ``ConfiguracaoVigente``: uma fotografia imutável com o número da
+versão, o conjunto completo e a configuração efetiva de cada agente e subagente, já resolvida.
+``ConfiguracaoViva`` guarda um único ponteiro para a fotografia vigente.
+
+- Troca atômica (30.3): uma alteração aceita grava a versão nova, monta a fotografia nova
+  inteira e só então troca o ponteiro. A troca é uma atribuição de referência, então quem lê
+  vê a fotografia antiga ou a nova, nunca uma mistura. A Plataforma não reinicia.
+- Versão fixa (30.7, 30.8): quem começa uma requisição chama ``vigente()`` uma vez e usa só
+  essa fotografia até o fim. Uma recarga no meio não a altera, e ``versao`` é o valor que vai
+  ao ``versao_config`` do envelope, do Card e do Log_Estruturado.
+- Falha (30.4): alteração inválida levanta ``ErroConfiguracao`` antes de qualquer troca, e o
+  ponteiro continua na fotografia anterior.
+
+A leitura não usa trava. As escritas se serializam em uma trava própria. O repositório de
+versões é a fonte da verdade depois da primeira carga: os arquivos de ``config/`` só dão a
+primeira versão (``iniciar``).
+"""
+
+from __future__ import annotations
+
+import copy
+import threading
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from olist.nucleo.configuracao.heranca import ConfiguracaoEfetiva, resolver_todas
+from olist.nucleo.configuracao.modelos import ConjuntoConfiguracao, Documento
+from olist.nucleo.configuracao.versoes import ServicoVersoes, VersaoConfiguracao
+
+
+@dataclass(frozen=True)
+class ConfiguracaoVigente:
+    """Fotografia imutável da configuração em uma versão. Toda leitura devolve uma cópia."""
+
+    versao: int
+    _conjunto: ConjuntoConfiguracao = field(repr=False)
+    _efetivas: Mapping[str, ConfiguracaoEfetiva] = field(repr=False)
+
+    @classmethod
+    def montar(cls, versao: int, conjunto: ConjuntoConfiguracao) -> ConfiguracaoVigente:
+        copia = copy.deepcopy(conjunto)
+        return cls(versao, copia, resolver_todas(copia))
+
+    def efetiva(self, id_config: str) -> ConfiguracaoEfetiva:
+        """Configuração efetiva de ``global``, de um agente ou de um subagente (``KeyError``)."""
+        return copy.deepcopy(self._efetivas[id_config])
+
+    def perfis(self) -> list[Documento]:
+        """Perfis_LLM da versão (só nomes de segredo, nunca valores)."""
+        return copy.deepcopy(self._conjunto.perfis)
+
+    def conjunto(self) -> ConjuntoConfiguracao:
+        return copy.deepcopy(self._conjunto)
+
+    def ids(self) -> list[str]:
+        return sorted(self._efetivas)
+
+
+class ConfiguracaoViva:
+    """Ponteiro atômico para a configuração vigente e as operações que o trocam."""
+
+    def __init__(self, versoes: ServicoVersoes) -> None:
+        self._versoes = versoes
+        self._trava = threading.Lock()
+        self._vigente: ConfiguracaoVigente | None = None
+
+    # ---------------------------------------------------------------- leitura
+
+    def vigente(self) -> ConfiguracaoVigente:
+        """A fotografia vigente agora. Chame uma vez por requisição e guarde (Req 30.7).
+
+        ``RuntimeError`` se a configuração ainda não foi iniciada.
+        """
+        atual = self._vigente  # uma única leitura da referência
+        if atual is None:
+            raise RuntimeError(
+                "Configuração não iniciada: chame iniciar() na criação da aplicação."
+            )
+        return atual
+
+    # ---------------------------------------------------------------- escrita
+
+    def iniciar(self, conjunto: ConjuntoConfiguracao, responsavel: str) -> ConfiguracaoVigente:
+        """Registra a primeira versão, se o repositório está vazio, e publica a fotografia.
+
+        Com versões já gravadas, vale o estado do repositório e ``conjunto`` é ignorado.
+        """
+        with self._trava:
+            self._versoes.registrar_inicial(conjunto, responsavel)
+            return self._publicar()
+
+    def aplicar(
+        self, agente_id: str, conteudo: Mapping[str, Any], responsavel: str
+    ) -> VersaoConfiguracao:
+        """Valida, registra a versão e troca a fotografia vigente (Req 30.2, 30.3, 30.4).
+
+        Alteração inválida levanta ``ErroConfiguracao`` e o ponteiro não muda.
+        """
+        with self._trava:
+            versao = self._versoes.aplicar(agente_id, conteudo, responsavel)
+            self._publicar()
+            return versao
+
+    def reverter(self, agente_id: str, versao: int, responsavel: str) -> VersaoConfiguracao:
+        """Rollback (Req 30.5) com a mesma troca atômica de ``aplicar``."""
+        with self._trava:
+            nova = self._versoes.reverter(agente_id, versao, responsavel)
+            self._publicar()
+            return nova
+
+    def _publicar(self) -> ConfiguracaoVigente:
+        versao = self._versoes.versao_atual()
+        conjunto = self._versoes.conjunto_em(versao)
+        if conjunto is None:
+            raise RuntimeError("Nenhuma versão de configuração registrada.")
+        atual = self._vigente
+        if atual is not None and atual.versao == versao:
+            return atual
+        nova = ConfiguracaoVigente.montar(versao, conjunto)  # monta tudo antes de trocar
+        self._vigente = nova  # troca atômica do ponteiro
+        return nova

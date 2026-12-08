@@ -337,7 +337,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 7.3
     - _Requirements: 30.1, 30.2, 30.4, 30.5, 30.6, 22.5, 7.8_
-  - [ ] 7.5 Recarga_Quente com troca atômica e versão fixa por requisição
+  - [x] 7.5 Recarga_Quente com troca atômica e versão fixa por requisição
     - Arquivos: `src/olist/nucleo/configuracao/recarga.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
