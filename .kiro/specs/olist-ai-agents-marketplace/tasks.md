@@ -311,7 +311,7 @@ Legenda:
 ## Sprint 2: Núcleo da Plataforma
 
 - [ ] 7. Sprint 2: Serviço de Configuração
-  - [ ] 7.1 Carregar YAML e JSON, validar contra o esquema e aplicar a Configuracao_Global
+  - [x] 7.1 Carregar YAML e JSON, validar contra o esquema e aplicar a Configuracao_Global
     - Rejeitar a configuração inválida mantendo a versão em uso e informar o campo e o motivo.
     - Arquivos: `src/olist/nucleo/configuracao/carregador.py`, `config/global.yaml`, `config/agentes/*.yaml`
     - Dono: dev-backend
