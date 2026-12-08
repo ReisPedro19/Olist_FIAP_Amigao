@@ -378,7 +378,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 8.1
     - _Requirements: 32.1, 32.2, 32.6_
-  - [ ] 8.3 AdaptadorSimulado determinístico, sem rede
+  - [x] 8.3 AdaptadorSimulado determinístico, sem rede
     - Arquivos: `src/olist/llm/adaptadores/simulado.py`
     - Dono: engenheiro-ia
     - Revisão: qa-testes

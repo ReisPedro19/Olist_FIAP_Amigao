@@ -7,6 +7,7 @@ O Gateway não calcula número de negócio: os números vêm do contexto estrutu
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
@@ -87,6 +88,21 @@ class RespostaLLM:
     resposta: RespostaNormalizada
 
 
+def entrada_canonica(req: RequisicaoLLM) -> str:
+    """Texto estável que identifica a chamada: subagente, tarefa e contexto estruturado.
+
+    O Modo_Simulado deriva a saída daqui (Req 36.2). Chaves ordenadas, então a mesma entrada
+    gera o mesmo texto em qualquer ordem de montagem do contexto.
+    """
+    return json.dumps(
+        {"subagente": req.subagente_id, "tarefa": req.tarefa, "contexto": req.contexto},
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        default=str,
+    )
+
+
 class GatewayLLM:
     """Resolve o perfil pela configuração e chama o adaptador do provedor (Req 31.3)."""
 
@@ -102,7 +118,7 @@ class GatewayLLM:
             tarefa=tarefa,
             prompt_sistema="",
             prompt_usuario="",
-            entrada="",
+            entrada=entrada_canonica(req),
             data_referencia=req.data_referencia,
             temperatura=config.temperatura,
             max_tokens=config.max_tokens,
