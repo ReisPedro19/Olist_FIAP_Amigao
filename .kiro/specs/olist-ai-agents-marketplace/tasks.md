@@ -445,7 +445,7 @@ Legenda:
     - Revisão: arquiteto-python, seguranca-lgpd
     - Depende de: 9.1
     - _Requirements: 20.1, 20.6, 20.7, 20.8_
-  - [ ] 9.3 Agendador por Data_Referencia (R-04)
+  - [x] 9.3 Agendador por Data_Referencia (R-04)
     - Reproduzir de forma determinística `prazo_vencido`, `avaliacao_registrada`, `mensagem_recebida`, `pedido_entregue`, `agendador_diario`, `relatorio_semanal` e `base_atualizada`.
     - Arquivos: `src/olist/nucleo/agendador.py`
     - Dono: dev-backend
