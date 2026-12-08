@@ -343,7 +343,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 7.4
     - _Requirements: 30.3, 30.7, 30.8_
-  - [ ] 7.6 Testes de propriedade da configuração: Properties 34, 35, 36 e 37
+  - [x] 7.6 Testes de propriedade da configuração: Properties 34, 35, 36 e 37
     - Arquivos: `tests/propriedades/test_configuracao.py`
     - Dono: qa-testes
     - Revisão: dev-backend
