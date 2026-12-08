@@ -74,6 +74,8 @@ _MENSAGENS: Final = {
         "Todo arquivo de agente tem tipo 'agente'. Subagentes ficam em 'subagentes'."
     ),
     "agente_duplicado": "O mesmo agente aparece em mais de um arquivo.",
+    "agente_divergente": "O campo 'agente' deve ser igual ao id do agente alterado.",
+    "responsavel_obrigatorio": "Informe o responsável pela alteração.",
 }
 
 _MOTIVO_POR_VALIDADOR: Final = {

@@ -331,7 +331,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 7.1
     - _Requirements: 29.2, 29.3, 29.8, 31.5_
-  - [ ] 7.4 Versionamento em `config_versao`, comparação de versões e rollback
+  - [x] 7.4 Versionamento em `config_versao`, comparação de versões e rollback
     - Arquivos: `src/olist/nucleo/configuracao/versoes.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
