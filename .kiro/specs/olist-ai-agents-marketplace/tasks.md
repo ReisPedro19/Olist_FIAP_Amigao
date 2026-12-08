@@ -398,7 +398,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 8.3, 8.4
     - _Requirements: 33.2, 33.3, 33.7, 33.9, 35.4_
-  - [ ] 8.6 Orcamento_LLM por agente e período, com alerta em 80%
+  - [x] 8.6 Orcamento_LLM por agente e período, com alerta em 80%
     - Arquivos: `src/olist/llm/orcamento.py`
     - Dono: engenheiro-ia
     - Revisão: dev-backend
