@@ -19,8 +19,9 @@ O histórico nunca é apagado. O conteúdo é revalidado contra o estado atual, 
 podem ter mudado desde então.
 
 Persistência. O núcleo não importa ``duckdb`` (ADR-003). O armazenamento entra pela porta
-``RepositorioVersoes``. Há uma implementação em memória, e a de DuckDB com a tabela
-``config_versao`` fica na camada de dados, ligada na criação da aplicação.
+``RepositorioVersoes``. Há uma implementação em memória. O armazém DuckDB da tabela
+``config_versao`` fica em ``dados/estado.py`` e um conversor fino no núcleo o liga à porta
+(ADR-006, Proposto). A montagem é feita na criação da aplicação.
 
 O relógio é injetado e devolve data e hora com fuso. O ``ts`` é o instante da alteração, para
 auditoria. Nenhum cálculo de negócio usa a data atual (a Data_Referencia não entra aqui).
