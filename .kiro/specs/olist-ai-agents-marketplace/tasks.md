@@ -439,7 +439,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 2.2, 7.5
     - _Requirements: 1.2, 1.3, 1.4, 1.5, 1.6, 29.7_
-  - [ ] 9.2 Barramento de Sinais com os 4 tipos autorizados e Fila de Análise Humana (R-09, R-10)
+  - [x] 9.2 Barramento de Sinais com os 4 tipos autorizados e Fila de Análise Humana (R-09, R-10)
     - Arquivos: `src/olist/nucleo/barramento.py`, `src/olist/nucleo/analise_humana.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python, seguranca-lgpd
