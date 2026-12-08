@@ -1,0 +1,9 @@
+{
+  "tipo": "pedido_entregue",
+  "identificador": "ped_001",
+  "seller_id": "seller_001",
+  "payload": {
+    "order_id": "ped_001",
+    "cliente_pseudo": "0123456789abcdef0123456789abcdef"
+  }
+}

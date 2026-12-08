@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/eventos/avaliacao_registrada.json",
+  "title": "Evento avaliacao_registrada",
+  "description": "Emitido pelo Agendador para cada avaliação com `review_creation_date` na Data_Referencia (Req 1.3). Reviews_Alertas. Ordem 2 de 6 (identificador = review_id).",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "const": "avaliacao_registrada",
+      "description": "Tipo do evento, igual ao da tabela de roteamento do Orquestrador."
+    },
+    "identificador": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "description": "Igual a `payload.review_id`. Desempata a ordem dentro do tipo (Req 48.6)."
+    },
+    "seller_id": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "not": {
+        "const": "plataforma"
+      },
+      "description": "Seller do evento. O valor reservado `plataforma` não é seller."
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "review_id": {
+          "$ref": "../comum.json#/$defs/identificador"
+        },
+        "order_id": {
+          "$ref": "../comum.json#/$defs/identificador"
+        }
+      },
+      "required": [
+        "review_id",
+        "order_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "tipo",
+    "identificador",
+    "seller_id",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "tipo": "avaliacao_registrada",
+      "identificador": "rev_001",
+      "seller_id": "seller_001",
+      "payload": {
+        "review_id": "rev_001",
+        "order_id": "ped_001"
+      }
+    }
+  ]
+}

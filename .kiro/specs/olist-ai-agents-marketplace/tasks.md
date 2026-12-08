@@ -465,7 +465,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 9.2, 9.6
     - _Requirements: 1.2, 1.3, 1.4, 1.5, 29.7, 20.1, 20.5, 48.6, 48.11_
-  - [ ] 9.6 Esquemas dos 10 eventos e ordem fixa de processamento por Data_Referencia
+  - [x] 9.6 Esquemas dos 10 eventos e ordem fixa de processamento por Data_Referencia
     - Escrever o JSON Schema de cada evento do Orquestrador (`prazo_vencido`, `avaliacao_registrada`, `mensagem_recebida`, `pedido_entregue`, `agendador_diario`, `relatorio_semanal`, `base_atualizada` e os eventos do Painel) e fixar no Orquestrador e no Agendador a ordem do critério 48.6, com desempate por identificador crescente dentro de cada tipo.
     - Arquivos: `contratos/eventos/*.json`, `src/olist/nucleo/ordem_eventos.py`
     - Dono: arquiteto-python

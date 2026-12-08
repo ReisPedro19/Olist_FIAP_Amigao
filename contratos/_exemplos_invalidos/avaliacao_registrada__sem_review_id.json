@@ -1,0 +1,8 @@
+{
+  "tipo": "avaliacao_registrada",
+  "identificador": "rev_001",
+  "seller_id": "seller_001",
+  "payload": {
+    "order_id": "ped_001"
+  }
+}

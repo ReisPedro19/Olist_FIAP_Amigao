@@ -15,6 +15,7 @@ from referencing import Registry, Resource
 from olist.nucleo.configuracao.carregador import carregar_conjunto
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.configuracao.versoes import RepositorioVersoesEmMemoria, ServicoVersoes
+from olist.nucleo.ordem_eventos import ordenar_eventos
 from olist.nucleo.orquestrador import (
     AGENTE_POR_EVENTO,
     AgenteNaoRegistrado,
@@ -23,7 +24,6 @@ from olist.nucleo.orquestrador import (
     EventoDesconhecido,
     FalhaNaExecucao,
     Orquestrador,
-    ordenar_eventos,
 )
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 

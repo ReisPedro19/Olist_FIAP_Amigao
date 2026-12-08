@@ -17,9 +17,8 @@ Em cada chamada ele:
 A Data_Referencia chega como argumento. O relógio, sempre injetado (ADR-003, regra 8), só
 preenche ``iniciado_em``. O agente recebe também a função de emitir sinais (ADR-003, regra 3).
 
-A ordem de processamento do critério 48.6 fica em ``ORDEM_DE_PROCESSAMENTO`` e em
-``ordenar_eventos``, ponto único usado pelo Orquestrador e pelo Agendador. A tarefa 9.6
-(arquiteto-python) a move para ``nucleo/ordem_eventos.py`` e a ajusta aos esquemas dos eventos.
+A ordem de processamento do critério 48.6 fica em ``nucleo/ordem_eventos.py``, ponto único
+usado pelo Orquestrador e pelo Agendador (tarefa 9.6).
 """
 
 from __future__ import annotations
@@ -31,6 +30,7 @@ from datetime import UTC, date, datetime
 from typing import Any, Final, Literal, Protocol
 
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
+from olist.nucleo.ordem_eventos import ordenar_eventos
 from olist.observabilidade.log_estruturado import LogEstruturado
 
 AGENTE_POR_EVENTO: Final[Mapping[str, str]] = {
@@ -45,17 +45,6 @@ AGENTE_POR_EVENTO: Final[Mapping[str, str]] = {
     "pedido_entregue": "reativacao",
     "agendador_diario": "reativacao",
 }
-
-# Critério 48.6: ordem fixa dos eventos de uma mesma Data_Referencia. Eventos fora desta lista
-# (do Painel e ``base_atualizada``) vêm depois, por nome, até a 9.6 fixar o lugar deles.
-ORDEM_DE_PROCESSAMENTO: Final[tuple[str, ...]] = (
-    "prazo_vencido",
-    "avaliacao_registrada",
-    "mensagem_recebida",
-    "pedido_entregue",
-    "agendador_diario",
-    "relatorio_semanal",
-)
 
 EventoDesabilitado = Literal["agente_desabilitado"]
 
@@ -139,20 +128,6 @@ class ResultadoEncaminhamento:
     envelope: Envelope | None = None
     saida: Any = None
     codigo: EventoDesabilitado | None = None
-
-
-def chave_de_ordem(evento: Evento) -> tuple[int, str, str]:
-    """Chave de ordenação do critério 48.6: tipo na ordem fixa, depois identificador."""
-    try:
-        posicao = ORDEM_DE_PROCESSAMENTO.index(evento.tipo)
-    except ValueError:
-        return (len(ORDEM_DE_PROCESSAMENTO), evento.tipo, evento.identificador)
-    return (posicao, "", evento.identificador)
-
-
-def ordenar_eventos(eventos: Iterable[Evento]) -> list[Evento]:
-    """Ordem determinística de processamento, igual para qualquer permutação da entrada."""
-    return sorted(eventos, key=chave_de_ordem)
 
 
 def _nova_correlacao() -> str:

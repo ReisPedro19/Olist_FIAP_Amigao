@@ -1,0 +1,8 @@
+{
+  "tipo": "relatorio_semanal",
+  "identificador": "20/08/2018",
+  "seller_id": "plataforma",
+  "payload": {
+    "data_referencia": "20/08/2018"
+  }
+}

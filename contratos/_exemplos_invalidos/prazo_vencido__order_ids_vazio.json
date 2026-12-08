@@ -1,0 +1,9 @@
+{
+  "tipo": "prazo_vencido",
+  "identificador": "seller_001",
+  "seller_id": "seller_001",
+  "payload": {
+    "order_ids": [],
+    "data_referencia": "2018-08-20"
+  }
+}

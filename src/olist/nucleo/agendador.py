@@ -20,8 +20,8 @@ Sete eventos nascem aqui, com o payload do design ("Fontes de eventos e Agendado
 
 Premissa: eventos que valem para a Plataforma toda (``agendador_diario``, ``relatorio_semanal``
 e ``base_atualizada``) usam ``seller_id`` igual a ``SELLER_DA_PLATAFORMA``, porque o envelope
-exige um seller. A ordem do critério 48.6 vem de ``orquestrador.ordenar_eventos``, ponto único
-e substituível (a tarefa 9.6 o move).
+exige um seller. A ordem do critério 48.6 vem de ``ordem_eventos.ordenar_eventos``, ponto único
+e substituível.
 """
 
 from __future__ import annotations
@@ -32,7 +32,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Final, Protocol
 
-from olist.nucleo.orquestrador import Evento, Orquestrador, ResultadoEncaminhamento, ordenar_eventos
+from olist.nucleo.ordem_eventos import ordenar_eventos
+from olist.nucleo.orquestrador import Evento, Orquestrador, ResultadoEncaminhamento
 
 SELLER_DA_PLATAFORMA: Final = "plataforma"
 DIA_ISO_DO_RELATORIO_SEMANAL: Final = 4
