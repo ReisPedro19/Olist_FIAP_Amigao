@@ -404,7 +404,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 8.5
     - _Requirements: 34.2, 34.3, 34.4_
-  - [ ] 8.7 Fluxos `dado_sensivel` só com Perfis_Locais (Reviews S3 e S6 por padrão) e limite `max_contexto_tokens`
+  - [x] 8.7 Fluxos `dado_sensivel` só com Perfis_Locais (Reviews S3 e S6 por padrão) e limite `max_contexto_tokens`
     - Arquivos: `src/olist/llm/gateway.py`
     - Dono: engenheiro-ia
     - Revisão: seguranca-lgpd

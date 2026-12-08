@@ -1,13 +1,26 @@
 """Gateway_LLM: ponto único de chamada a LLM (Req 31, 2.2).
 
-Esta versão cobre a interface e a restrição às quatro tarefas de linguagem. Cadeia_Fallback,
-guardrails, orçamento e fluxos sensíveis entram nas tarefas 8.5, 8.6, 8.7 e 8.10.
+Algoritmo de ``completar`` (design, "Gateway_LLM"), no que esta versão cobre:
+
+* tarefa fora da lista de linguagem é rejeitada (Req 2.2);
+* fluxo ``dado_sensivel`` filtra a cadeia para Perfis_Locais por ``montar_cadeia(...,
+  somente_locais=True)``. Sem Perfil_Local o resultado é a Degradacao_Graciosa com o motivo
+  ``sem_perfil_local``, nunca uma chamada a perfil externo (Req 35.1, 35.5, 35.6, 11.12);
+* contexto acima de ``max_contexto_tokens`` não é enviado a provedor algum: cortar o contexto
+  estruturado apagaria números, então o resultado é a Degradacao_Graciosa com o motivo
+  ``contexto_excedido`` (Req 35.1);
+* a cadeia, as retentativas e os timeouts ficam no ``ExecutorCadeia`` (Req 33), e cada saída passa
+  pelo esquema do subagente e pelos guardrails antes de ser aceita (Req 35.2, 35.3, 35.7).
+
+O orçamento (passo 2), o prompt delimitado (passo 4, tarefa 8.10) e o log de cada chamada
+(passo 8, tarefa 8.8) entram em tarefas próprias.
 O Gateway não calcula número de negócio: os números vêm do contexto estruturado (SQL e REGRA).
 """
 
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
@@ -21,8 +34,33 @@ from olist.llm.adaptador import (
     Tarefa,
     validar_tarefa,
 )
+from olist.llm.cofre import CofreAmbiente, CofreSegredos
+from olist.llm.fallback import (
+    MOTIVO_CONTEXTO_EXCEDIDO,
+    MOTIVO_SEM_PERFIL_LOCAL,
+    EventoLLM,
+    ExecutorCadeia,
+    ParametrosCadeia,
+    ResultadoCadeia,
+    montar_cadeia,
+)
+from olist.llm.guardrails import ConfigGuardrails, ResultadoValidacao, validar_saida
 
 TEXTO_PADRAO_GENERICO: Final = "Os números foram calculados. Este resumo é um texto padrão, sem IA."
+
+#: Classificações de fluxo da configuração (``llm.classificacao_dado``, Req 35.5).
+CLASSIFICACAO_NORMAL: Final = "normal"
+CLASSIFICACAO_SENSIVEL: Final = "dado_sensivel"
+CLASSIFICACOES_DADO: Final = (CLASSIFICACAO_NORMAL, CLASSIFICACAO_SENSIVEL)
+
+
+def estimar_tokens(texto: str) -> int:
+    """Estimativa de 1 token a cada 4 caracteres, a mesma do Modo_Simulado.
+
+    Serve ao limite ``max_contexto_tokens``. Para texto em português é uma estimativa
+    conservadora, e o Gateway não conhece o tokenizador de cada provedor.
+    """
+    return math.ceil(len(texto) / 4)
 
 
 class PerfilNaoConfigurado(LookupError):
@@ -35,15 +73,35 @@ class ConfigLLM:
 
     Não importa ``nucleo``: o chamador entrega os valores resolvidos (``ConfiguracaoEfetiva
     .valores``) e os perfis, e ``de_valores`` extrai o que interessa.
+
+    ``classificacao_dado`` vem de ``llm.classificacao_dado`` do agente ou subagente: um valor
+    desconhecido é erro, para que um erro de digitação nunca deixe um fluxo sensível passar por
+    perfil externo. ``max_contexto_tokens`` ``None`` significa sem limite (Req 35.1).
     """
 
     perfil: str
     perfis: Mapping[str, PerfilLLM]
+    fallback: tuple[str, ...] = ()
     temperatura: float = 0.2
     max_tokens: int = 400
     timeout_ms: int = 1500
     timeout_total_ms: int = 2000
+    retentativas: int = 1
     texto_padrao: str = TEXTO_PADRAO_GENERICO
+    classificacao_dado: str = CLASSIFICACAO_NORMAL
+    max_contexto_tokens: int | None = None
+    guardrails: ConfigGuardrails = field(default_factory=ConfigGuardrails)
+
+    def __post_init__(self) -> None:
+        if self.classificacao_dado not in CLASSIFICACOES_DADO:
+            raise ValueError(f"classificacao_dado desconhecida: {self.classificacao_dado!r}")
+        if self.max_contexto_tokens is not None and self.max_contexto_tokens < 1:
+            raise ValueError("max_contexto_tokens precisa ser positivo")
+
+    @property
+    def dado_sensivel(self) -> bool:
+        """Fluxo que só aceita Perfis_Locais (Req 35.5)."""
+        return self.classificacao_dado == CLASSIFICACAO_SENSIVEL
 
     def perfil_ativo(self) -> PerfilLLM:
         try:
@@ -51,19 +109,39 @@ class ConfigLLM:
         except KeyError:
             raise PerfilNaoConfigurado(self.perfil) from None
 
+    def parametros_da_cadeia(self) -> ParametrosCadeia:
+        return ParametrosCadeia(
+            retentativas=self.retentativas,
+            timeout_ms=self.timeout_ms,
+            timeout_total_ms=self.timeout_total_ms,
+        )
+
     @classmethod
     def de_valores(
-        cls, valores: Mapping[str, Any], perfis: Mapping[str, Mapping[str, Any]]
+        cls,
+        valores: Mapping[str, Any],
+        perfis: Mapping[str, Mapping[str, Any]],
+        termos_proibidos: tuple[str, ...] = (),
     ) -> ConfigLLM:
         llm = valores.get("llm") or {}
+        limite = valores.get("max_contexto_tokens")
         return cls(
             perfil=str(llm["perfil"]),
             perfis={pid: PerfilLLM.de_documento(doc) for pid, doc in perfis.items()},
+            fallback=tuple(str(pid) for pid in llm.get("fallback") or ()),
             temperatura=float(llm.get("temperatura", 0.2)),
             max_tokens=int(llm.get("max_tokens", 400)),
             timeout_ms=int(llm.get("timeout_ms", 1500)),
             timeout_total_ms=int(llm.get("timeout_total_ms", 2000)),
+            retentativas=int(llm.get("retentativas", 1)),
             texto_padrao=str(valores.get("texto_padrao") or TEXTO_PADRAO_GENERICO),
+            classificacao_dado=str(llm.get("classificacao_dado", CLASSIFICACAO_NORMAL)),
+            max_contexto_tokens=None if limite is None else int(limite),
+            guardrails=ConfigGuardrails.de_configuracao(
+                valores.get("guardrails") or {},
+                valores.get("limites") or {},
+                termos_proibidos,
+            ),
         )
 
 
@@ -77,15 +155,31 @@ class RequisicaoLLM:
     contexto: Mapping[str, Any]
     data_referencia: date
     esquema_saida: Mapping[str, Any] | None = field(default=None, repr=False)
+    #: Esquemas auxiliares por ``$id`` para resolver ``$ref`` do esquema de saída.
+    recursos_esquema: Mapping[str, Mapping[str, Any]] = field(default_factory=dict, repr=False)
 
 
 @dataclass(frozen=True)
 class RespostaLLM:
-    """Resultado de ``completar`` com o que o Card precisa (Req 33.10)."""
+    """Resultado de ``completar`` com o que o Card precisa (Req 33.10).
+
+    Com ``degradado`` verdadeiro, ``texto`` é o Texto_Padrao, ``perfil_usado`` e ``resposta`` são
+    ``None`` e ``motivo_degradacao`` diz por quê. ``saida`` é a saída já convertida de JSON.
+    """
 
     texto: str
-    perfil_usado: str
-    resposta: RespostaNormalizada
+    perfil_usado: str | None
+    resposta: RespostaNormalizada | None
+    degradado: bool = False
+    fallback: bool = False
+    motivo_degradacao: str | None = None
+    saida: Any = None
+    eventos: tuple[EventoLLM, ...] = ()
+
+    @property
+    def texto_padrao(self) -> bool:
+        """Indica "texto padrão, sem IA" (Req 33.8)."""
+        return self.degradado
 
 
 def entrada_canonica(req: RequisicaoLLM) -> str:
@@ -104,27 +198,94 @@ def entrada_canonica(req: RequisicaoLLM) -> str:
 
 
 class GatewayLLM:
-    """Resolve o perfil pela configuração e chama o adaptador do provedor (Req 31.3)."""
+    """Resolve a cadeia pela configuração e chama os adaptadores dos provedores (Req 31.3)."""
 
-    def __init__(self, adaptadores: Mapping[str, AdaptadorLLM]) -> None:
+    def __init__(
+        self,
+        adaptadores: Mapping[str, AdaptadorLLM],
+        *,
+        cofre: CofreSegredos | None = None,
+        executor: ExecutorCadeia | None = None,
+    ) -> None:
         self._adaptadores = dict(adaptadores)
+        self._cofre: CofreSegredos = cofre or CofreAmbiente()
+        self._executor = executor or ExecutorCadeia()
 
     def completar(self, req: RequisicaoLLM, config: ConfigLLM) -> RespostaLLM:
         tarefa: Tarefa = validar_tarefa(req.tarefa)
-        perfil = config.perfil_ativo()
-        adaptador = self._adaptadores[perfil.provedor]
+        config.perfil_ativo()
+
+        # Passo 3: fluxo dado_sensivel só usa Perfis_Locais (Req 35.5, 35.6, 11.12).
+        cadeia = montar_cadeia(
+            config.perfil,
+            config.fallback,
+            config.perfis,
+            self._adaptadores,
+            self._cofre,
+            somente_locais=config.dado_sensivel,
+        )
+        if config.dado_sensivel and not cadeia:
+            return self._degradar(req, config, MOTIVO_SEM_PERFIL_LOCAL)
+
+        # Req 35.1: o contexto estruturado não é cortado, porque cortar apaga números.
+        entrada = entrada_canonica(req)
+        limite = config.max_contexto_tokens
+        if limite is not None and estimar_tokens(entrada) > limite:
+            return self._degradar(req, config, MOTIVO_CONTEXTO_EXCEDIDO)
+
         chamada = RequisicaoAdaptador(
             subagente_id=req.subagente_id,
             tarefa=tarefa,
             prompt_sistema="",
             prompt_usuario="",
-            entrada=entrada_canonica(req),
+            entrada=entrada,
             data_referencia=req.data_referencia,
             temperatura=config.temperatura,
             max_tokens=config.max_tokens,
             timeout_ms=config.timeout_ms,
             esquema_saida=req.esquema_saida,
+            recursos_esquema=req.recursos_esquema,
             contexto=req.contexto,
         )
-        resposta = adaptador.chamar(perfil, chamada)
-        return RespostaLLM(texto=resposta.texto, perfil_usado=perfil.id, resposta=resposta)
+
+        def validar(resposta: RespostaNormalizada) -> ResultadoValidacao:
+            return validar_saida(
+                resposta.texto,
+                esquema=req.esquema_saida,
+                entrada=req.contexto,
+                config=config.guardrails,
+                recursos_esquema=req.recursos_esquema,
+            )
+
+        resultado = self._executor.executar(
+            cadeia,
+            chamada,
+            config.parametros_da_cadeia(),
+            config.texto_padrao,
+            validar=validar,
+            agente=req.agente_id,
+        )
+        return _resposta(resultado)
+
+    def _degradar(self, req: RequisicaoLLM, config: ConfigLLM, motivo: str) -> RespostaLLM:
+        resultado = self._executor.degradar(
+            motivo,
+            config.texto_padrao,
+            agente=req.agente_id,
+            subagente=req.subagente_id,
+        )
+        return _resposta(resultado)
+
+
+def _resposta(resultado: ResultadoCadeia) -> RespostaLLM:
+    validacao = resultado.validacao
+    return RespostaLLM(
+        texto=resultado.texto,
+        perfil_usado=resultado.perfil_usado,
+        resposta=resultado.resposta,
+        degradado=resultado.degradado,
+        fallback=resultado.fallback,
+        motivo_degradacao=resultado.motivo_degradacao,
+        saida=validacao.saida if validacao is not None else None,
+        eventos=resultado.eventos,
+    )

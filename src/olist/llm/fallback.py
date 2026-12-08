@@ -45,6 +45,10 @@ MOTIVO_TEMPO_ESGOTADO: Final = "tempo_total_esgotado"
 MOTIVO_CADEIA_VAZIA: Final = "cadeia_vazia"
 MOTIVO_ORCAMENTO: Final = "orcamento_atingido"
 MOTIVO_IA_DESABILITADA: Final = "ia_desabilitada"
+#: Fluxo ``dado_sensivel`` sem nenhum Perfil_Local na cadeia (Req 35.5, 35.6).
+MOTIVO_SEM_PERFIL_LOCAL: Final = "sem_perfil_local"
+#: Contexto acima de ``max_contexto_tokens`` (Req 35.1).
+MOTIVO_CONTEXTO_EXCEDIDO: Final = "contexto_excedido"
 
 EVENTO_FALLBACK: Final = "llm_fallback"
 EVENTO_DEGRADACAO: Final = "llm_degradacao"
