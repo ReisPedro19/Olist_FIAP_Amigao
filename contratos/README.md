@@ -7,6 +7,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `esquema_card/` | Esquema_Card 1.1: `card.json`, corpos por tipo, `trilha`, `sinais_contexto`, `decisoes`, `acoes_permitidas` e `ciclo_de_vida` |
 | `subagentes/` | Saída de cada subagente (S1 a S7) |
 | `sinais/` | Payloads dos quatro sinais do Barramento |
+| `eventos/` | Os 10 eventos do Orquestrador: `{tipo, identificador, seller_id, payload}`. Ordem de processamento em `src/olist/nucleo/ordem_eventos.py` (Req 48.6) |
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |

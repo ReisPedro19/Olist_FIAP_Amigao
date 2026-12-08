@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/eventos/base_atualizada.json",
+  "title": "Evento base_atualizada",
+  "description": "Emitido ao fim de uma Carga_CSV com sucesso (Req 1.5). Mercado. Fica fora da ordem fixa do critério 48.6: o Orquestrador a processa depois dos seis tipos ordenados (identificador = carga_id). Vale para a Plataforma toda.",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "const": "base_atualizada",
+      "description": "Tipo do evento, igual ao da tabela de roteamento do Orquestrador."
+    },
+    "identificador": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "description": "Igual a `payload.carga_id`."
+    },
+    "seller_id": {
+      "const": "plataforma",
+      "description": "Evento da Plataforma toda: o envelope exige um seller, e o Agendador usa `plataforma`."
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "carga_id": {
+          "$ref": "../comum.json#/$defs/identificador"
+        },
+        "data_referencia": {
+          "$ref": "../comum.json#/$defs/data_referencia"
+        }
+      },
+      "required": [
+        "carga_id",
+        "data_referencia"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "tipo",
+    "identificador",
+    "seller_id",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "tipo": "base_atualizada",
+      "identificador": "carga-2018-08-20",
+      "seller_id": "plataforma",
+      "payload": {
+        "carga_id": "carga-2018-08-20",
+        "data_referencia": "2018-08-20"
+      }
+    }
+  ]
+}

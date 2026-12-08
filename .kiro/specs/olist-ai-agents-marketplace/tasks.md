@@ -433,26 +433,26 @@ Legenda:
     - _Requirements: 47.2, 47.7, 47.12, 35.2, 35.3, 35.4_
 
 - [ ] 9. Sprint 2: Orquestrador, Barramento de Sinais, Agendador e Log_Estruturado
-  - [ ] 9.1 Envelope de execução e Orquestrador por tabela de roteamento
+  - [x] 9.1 Envelope de execução e Orquestrador por tabela de roteamento
     - Arquivos: `src/olist/nucleo/orquestrador.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
     - Depende de: 2.2, 7.5
     - _Requirements: 1.2, 1.3, 1.4, 1.5, 1.6, 29.7_
-  - [ ] 9.2 Barramento de Sinais com os 4 tipos autorizados e Fila de Análise Humana (R-09, R-10)
+  - [x] 9.2 Barramento de Sinais com os 4 tipos autorizados e Fila de Análise Humana (R-09, R-10)
     - Arquivos: `src/olist/nucleo/barramento.py`, `src/olist/nucleo/analise_humana.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python, seguranca-lgpd
     - Depende de: 9.1
     - _Requirements: 20.1, 20.6, 20.7, 20.8_
-  - [ ] 9.3 Agendador por Data_Referencia (R-04)
+  - [x] 9.3 Agendador por Data_Referencia (R-04)
     - Reproduzir de forma determinística `prazo_vencido`, `avaliacao_registrada`, `mensagem_recebida`, `pedido_entregue`, `agendador_diario`, `relatorio_semanal` e `base_atualizada`.
     - Arquivos: `src/olist/nucleo/agendador.py`
     - Dono: dev-backend
     - Revisão: engenheiro-dados
     - Depende de: 9.1, 5.1
     - _Requirements: 1.3, 1.4, 1.5, 18.1_
-  - [ ] 9.4 Log_Estruturado com reconstituição por correlação e omissão de segredos
+  - [x] 9.4 Log_Estruturado com reconstituição por correlação e omissão de segredos
     - Arquivos: `src/olist/observabilidade/log_estruturado.py`
     - Dono: dev-backend
     - Revisão: seguranca-lgpd
@@ -465,7 +465,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 9.2, 9.6
     - _Requirements: 1.2, 1.3, 1.4, 1.5, 29.7, 20.1, 20.5, 48.6, 48.11_
-  - [ ] 9.6 Esquemas dos 10 eventos e ordem fixa de processamento por Data_Referencia
+  - [x] 9.6 Esquemas dos 10 eventos e ordem fixa de processamento por Data_Referencia
     - Escrever o JSON Schema de cada evento do Orquestrador (`prazo_vencido`, `avaliacao_registrada`, `mensagem_recebida`, `pedido_entregue`, `agendador_diario`, `relatorio_semanal`, `base_atualizada` e os eventos do Painel) e fixar no Orquestrador e no Agendador a ordem do critério 48.6, com desempate por identificador crescente dentro de cada tipo.
     - Arquivos: `contratos/eventos/*.json`, `src/olist/nucleo/ordem_eventos.py`
     - Dono: arquiteto-python

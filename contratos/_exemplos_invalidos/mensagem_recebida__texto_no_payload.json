@@ -1,0 +1,10 @@
+{
+  "tipo": "mensagem_recebida",
+  "identificador": "msg_001",
+  "seller_id": "seller_001",
+  "payload": {
+    "mensagem_id": "msg_001",
+    "order_id": "ped_001",
+    "texto": "Meu CPF é 123.456.789-09"
+  }
+}

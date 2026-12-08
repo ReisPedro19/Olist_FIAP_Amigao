@@ -1,0 +1,9 @@
+{
+  "tipo": "consulta_chat_assinante",
+  "identificador": "c-7f3a",
+  "seller_id": "seller_001",
+  "payload": {
+    "seller_id": "seller_001",
+    "mensagem": ""
+  }
+}

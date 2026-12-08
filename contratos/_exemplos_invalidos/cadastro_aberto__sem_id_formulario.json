@@ -1,0 +1,16 @@
+{
+  "tipo": "cadastro_aberto",
+  "identificador": "x",
+  "seller_id": "seller_001",
+  "payload": {
+    "seller_id": "seller_001",
+    "categoria": "cama_mesa_banho",
+    "preco": 89.9,
+    "peso_g": 1200,
+    "altura_cm": 10,
+    "largura_cm": 30,
+    "comprimento_cm": 40,
+    "uf_vendedor": "SP",
+    "rascunho_cadastro_id": null
+  }
+}

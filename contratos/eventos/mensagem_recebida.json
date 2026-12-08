@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/eventos/mensagem_recebida.json",
+  "title": "Evento mensagem_recebida",
+  "description": "Emitido pelo Agendador para cada mensagem sintética datada na Data_Referencia (Req 1.3). Reviews_Alertas. Ordem 3 de 6 (identificador = mensagem_id). O payload leva só identificadores: o texto da mensagem fica em `sinteticos_mensagem` e passa pelo Mascarador_PII antes de qualquer uso (Req 11).",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "const": "mensagem_recebida",
+      "description": "Tipo do evento, igual ao da tabela de roteamento do Orquestrador."
+    },
+    "identificador": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "description": "Igual a `payload.mensagem_id`. Desempata a ordem dentro do tipo (Req 48.6)."
+    },
+    "seller_id": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "not": {
+        "const": "plataforma"
+      },
+      "description": "Seller do evento. O valor reservado `plataforma` não é seller."
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "mensagem_id": {
+          "$ref": "../comum.json#/$defs/identificador"
+        },
+        "order_id": {
+          "$ref": "../comum.json#/$defs/identificador"
+        }
+      },
+      "required": [
+        "mensagem_id",
+        "order_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "tipo",
+    "identificador",
+    "seller_id",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "tipo": "mensagem_recebida",
+      "identificador": "msg_001",
+      "seller_id": "seller_001",
+      "payload": {
+        "mensagem_id": "msg_001",
+        "order_id": "ped_001"
+      }
+    }
+  ]
+}
