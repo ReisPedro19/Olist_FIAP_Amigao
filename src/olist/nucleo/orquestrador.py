@@ -46,7 +46,7 @@ AGENTE_POR_EVENTO: Final[Mapping[str, str]] = {
     "agendador_diario": "reativacao",
 }
 
-EventoDesabilitado = Literal["agente_desabilitado"]
+CodigoResultado = Literal["agente_desabilitado", "erro_interno"]
 
 
 class ErroOrquestrador(Exception):
@@ -67,6 +67,12 @@ class AgenteNaoRegistrado(ErroOrquestrador):
 
 class FalhaNaExecucao(ErroOrquestrador):
     """O agente levantou exceção. A API traduz em ``ERRO_INTERNO``, sem estimativa (R-21)."""
+
+    def __init__(
+        self, mensagem: str, correlacao: str | None = None, versao_config: int | None = None
+    ) -> None:
+        super().__init__(mensagem, correlacao)
+        self.versao_config = versao_config
 
 
 @dataclass(frozen=True)
@@ -120,14 +126,14 @@ class Agente(Protocol):
 class ResultadoEncaminhamento:
     """O que o Orquestrador devolve à API_Painel. ``saida`` é opaca para ele."""
 
-    status: Literal["encaminhado", "agente_desabilitado"]
+    status: Literal["encaminhado", "agente_desabilitado", "falhou"]
     evento: str
     agente: str
     correlacao: str
     versao_config: int
     envelope: Envelope | None = None
     saida: Any = None
-    codigo: EventoDesabilitado | None = None
+    codigo: CodigoResultado | None = None
 
 
 def _nova_correlacao() -> str:
@@ -184,7 +190,7 @@ class Orquestrador:
         correlacao = correlacao or self._gerar_correlacao()
         vigente = self._configuracao.vigente()  # versão fixa até o fim da execução (Req 30.7)
         versao = vigente.versao
-        if not self._habilitado(vigente.efetiva, agente_id):
+        if not vigente.esta_habilitado(agente_id):
             self._log.registrar(
                 correlacao=correlacao,
                 evento="evento_ignorado",
@@ -203,6 +209,14 @@ class Orquestrador:
             )
         agente = self._agentes.get(agente_id)
         if agente is None:
+            self._log.registrar(
+                correlacao=correlacao,
+                evento="evento_ignorado",
+                agente=agente_id,
+                versao_config=versao,
+                resultado={"motivo": "agente_nao_registrado"},
+                detalhes={"tipo_evento": evento.tipo, "identificador": evento.identificador},
+            )
             raise AgenteNaoRegistrado(f"Agente {agente_id!r} não registrado.", correlacao)
         envelope = self._abrir_envelope(evento, agente_id, data_referencia, versao, correlacao)
         try:
@@ -215,7 +229,7 @@ class Orquestrador:
                 versao_config=versao,
                 resultado={"erro": type(erro).__name__},
             )
-            raise FalhaNaExecucao(f"Falha ao executar {agente_id}.", correlacao) from erro
+            raise FalhaNaExecucao(f"Falha ao executar {agente_id}.", correlacao, versao) from erro
         self._log.registrar(
             correlacao=correlacao,
             evento="execucao_concluida",
@@ -235,8 +249,27 @@ class Orquestrador:
     def processar_dia(
         self, eventos: Iterable[Evento], data_referencia: date
     ) -> list[ResultadoEncaminhamento]:
-        """Processa os eventos de uma Data_Referencia na ordem fixa do critério 48.6."""
-        return [self.encaminhar(e, data_referencia) for e in self._ordenar(eventos)]
+        """Processa os eventos de uma Data_Referencia na ordem fixa do critério 48.6.
+
+        Falha de um agente para só a execução dele (R-21): o evento entra no resultado com
+        ``status="falhou"`` e ``codigo="erro_interno"``, sem saída, e os demais seguem.
+        """
+        resultados: list[ResultadoEncaminhamento] = []
+        for evento in self._ordenar(eventos):
+            try:
+                resultados.append(self.encaminhar(evento, data_referencia))
+            except FalhaNaExecucao as falha:
+                resultados.append(
+                    ResultadoEncaminhamento(
+                        status="falhou",
+                        evento=evento.tipo,
+                        agente=self.agente_do_evento(evento.tipo),
+                        correlacao=falha.correlacao or "",
+                        versao_config=falha.versao_config or 0,
+                        codigo="erro_interno",
+                    )
+                )
+        return resultados
 
     def _abrir_envelope(
         self, evento: Evento, agente_id: str, data: date, versao: int, correlacao: str
@@ -267,10 +300,3 @@ class Orquestrador:
             },
         )
         return envelope
-
-    @staticmethod
-    def _habilitado(efetiva: Callable[[str], Any], agente_id: str) -> bool:
-        try:
-            return bool(efetiva(agente_id).valores.get("habilitado", False))
-        except KeyError:
-            return False  # agente sem configuração não recebe eventos

@@ -52,7 +52,7 @@ AGENTE_DO_DESTINO: Final[Mapping[str, str]] = {
 CORRELACAO_DESCONHECIDA: Final = "c-sem-correlacao"
 
 StatusSinal = Literal[
-    "entregue", "fila_analise_humana", "rejeitado", "descartado", "sem_consumidor"
+    "entregue", "fila_analise_humana", "rejeitado", "descartado", "sem_consumidor", "falhou"
 ]
 Consumidor = Callable[[Mapping[str, Any]], None]
 
@@ -161,7 +161,7 @@ class Barramento:
         destino = str(sinal["destino"])
         agente = AGENTE_DO_DESTINO[destino]
         versao = self._configuracao.vigente()
-        if not self._habilitado(versao.efetiva, agente):
+        if not versao.esta_habilitado(agente):
             self._registrar(
                 correlacao, "sinal_descartado", tipo, sinal, agente, "agente_desabilitado"
             )
@@ -172,7 +172,19 @@ class Barramento:
                 correlacao, "sinal_sem_consumidor", tipo, sinal, agente, "sem_consumidor"
             )
             return ResultadoSinal("sem_consumidor", tipo, "sem_consumidor")
-        consumidor(sinal)
+        try:
+            consumidor(sinal)
+        except Exception as erro:
+            # Só o nome da exceção: nem o sinal nem a mensagem vão ao log (LGPD, R-09).
+            self._log.registrar(
+                correlacao=correlacao,
+                evento="sinal_falha_entrega",
+                agente=agente,
+                versao_config=int(sinal["versao_config"]),
+                resultado={"motivo": "falha_na_entrega", "erro": type(erro).__name__},
+                detalhes={"tipo": tipo, "origem": sinal["origem"], "destino": sinal["destino"]},
+            )
+            return ResultadoSinal("falhou", tipo, "falha_na_entrega")
         self._registrar(correlacao, "sinal_entregue", tipo, sinal, agente, None)
         return ResultadoSinal("entregue", tipo)
 
@@ -184,7 +196,7 @@ class Barramento:
             evento="sinal_rejeitado",
             resultado={"motivo": motivo},
             detalhes={
-                "tipo": tipo if isinstance(tipo, str) and len(tipo) <= 60 else "(ilegível)",
+                "tipo": tipo if tipo in TIPOS_AUTORIZADOS else "(desconhecido)",
                 "problemas": problemas,
             },
         )
@@ -212,10 +224,3 @@ class Barramento:
     def _correlacao(sinal: Any) -> str:
         valor = sinal.get("correlacao") if isinstance(sinal, Mapping) else None
         return valor if isinstance(valor, str) and valor else CORRELACAO_DESCONHECIDA
-
-    @staticmethod
-    def _habilitado(efetiva: Callable[[str], Any], agente: str) -> bool:
-        try:
-            return bool(efetiva(agente).valores.get("habilitado", False))
-        except KeyError:
-            return False

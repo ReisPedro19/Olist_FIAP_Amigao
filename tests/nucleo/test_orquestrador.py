@@ -182,3 +182,38 @@ def test_processar_dia_usa_a_ordem_substituivel() -> None:
     orq, _, _ = _montar({"reativacao": agente, "reviews_alertas": AgenteFalso()})
     resultados = orq.processar_dia([_evento("agendador_diario"), _evento("prazo_vencido")], DATA)
     assert [r.evento for r in resultados] == ["prazo_vencido", "agendador_diario"]
+
+
+def test_falha_de_um_agente_nao_interrompe_o_resto_do_dia() -> None:
+    """R-21: só o pipeline do agente que falhou para. A ordem é a do 48.6."""
+    reativacao = AgenteFalso()
+    orq, viva, log = _montar({"reviews_alertas": AgenteQueFalha(), "reativacao": reativacao})
+    eventos = [
+        _evento("agendador_diario"),
+        _evento("prazo_vencido"),
+        _evento("pedido_entregue"),
+    ]
+    resultados = orq.processar_dia(eventos, DATA)
+    assert [r.evento for r in resultados] == [
+        "prazo_vencido",
+        "pedido_entregue",
+        "agendador_diario",
+    ]
+    assert [r.status for r in resultados] == ["falhou", "encaminhado", "encaminhado"]
+    assert resultados[0].codigo == "erro_interno"
+    assert resultados[0].saida is None
+    assert resultados[0].versao_config == viva.vigente().versao
+    assert len(reativacao.chamadas) == 2
+    falhas = [e for e in log.reconstituir("c-1") if e.evento == "execucao_falhou"]
+    assert falhas and "segredo" not in json.dumps([e.resultado for e in falhas])
+
+
+def test_agente_nao_registrado_e_registrado_no_log() -> None:
+    orq, _, log = _montar({})
+    with pytest.raises(AgenteNaoRegistrado):
+        orq.encaminhar(_evento("cadastro_aberto"), DATA)
+    entrada = log.reconstituir("c-1")[0]
+    assert (entrada.evento, entrada.resultado) == (
+        "evento_ignorado",
+        {"motivo": "agente_nao_registrado"},
+    )

@@ -50,6 +50,13 @@ class ConfiguracaoVigente:
         """Configuração efetiva de ``global``, de um agente ou de um subagente (``KeyError``)."""
         return copy.deepcopy(self._efetivas[id_config])
 
+    def esta_habilitado(self, id_config: str) -> bool:
+        """Se o agente está habilitado. Sem configuração (``KeyError``) vale como desabilitado."""
+        try:
+            return bool(self._efetivas[id_config].valores.get("habilitado", False))
+        except KeyError:
+            return False
+
     def perfis(self) -> list[Documento]:
         """Perfis_LLM da versão (só nomes de segredo, nunca valores)."""
         return copy.deepcopy(self._conjunto.perfis)

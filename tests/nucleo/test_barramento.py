@@ -171,3 +171,29 @@ def test_decisao_humana_e_registrada_e_nao_se_repete() -> None:
     novo = fila.registrar({**sinal, "payload": {**sinal["payload"], "valor": "RJ"}}).item
     with pytest.raises(DecisaoInvalida):
         fila.decidir(novo.id, "enviar_mensagem", "admin")
+
+
+def test_falha_do_consumidor_e_registrada_sem_conteudo_e_marcada_como_falha() -> None:
+    barramento, _, log, _ = _montar()
+    sinal = _exemplos()["log_de_jornada"]
+
+    def consumidor(_s: Any) -> None:
+        raise ValueError("segredo=abc " + sinal["payload"]["caso_id"])
+
+    barramento.registrar_consumidor(sinal["destino"], consumidor)
+    resultado = barramento.emitir(sinal)
+    assert (resultado.status, resultado.motivo) == ("falhou", "falha_na_entrega")
+    entradas = log.reconstituir(sinal["correlacao"])
+    assert [e.evento for e in entradas] == ["sinal_falha_entrega"]
+    texto = json.dumps([(e.resultado, e.detalhes) for e in entradas])
+    assert "ValueError" in texto
+    assert "segredo" not in texto and "caso-0001" not in texto
+
+
+def test_tipo_desconhecido_nao_vai_ao_log_com_o_valor_enviado() -> None:
+    barramento, _, log, _ = _montar()
+    sinal = {**_exemplos()["log_de_jornada"], "tipo": "cp1_" + "a" * 32}
+    barramento.emitir(sinal)
+    entrada = log.reconstituir(sinal["correlacao"])[0]
+    assert entrada.detalhes["tipo"] == "(desconhecido)"
+    assert "cp1_" not in json.dumps(entrada.detalhes)
