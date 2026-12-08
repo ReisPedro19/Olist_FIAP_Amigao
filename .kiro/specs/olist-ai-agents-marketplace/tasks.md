@@ -325,7 +325,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 7.1
     - _Requirements: 29.4, 29.5, 29.6, 31.7, 32.3, 33.4, 33.5, 35.5, 35.6, 4.10, 13.11_
-  - [ ] 7.3 Herança global → agente → subagente e configuração efetiva com a origem de cada valor
+  - [x] 7.3 Herança global → agente → subagente e configuração efetiva com a origem de cada valor
     - Arquivos: `src/olist/nucleo/configuracao/heranca.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
