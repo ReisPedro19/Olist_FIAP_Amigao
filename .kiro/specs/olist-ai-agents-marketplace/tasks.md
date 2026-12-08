@@ -433,7 +433,7 @@ Legenda:
     - _Requirements: 47.2, 47.7, 47.12, 35.2, 35.3, 35.4_
 
 - [ ] 9. Sprint 2: Orquestrador, Barramento de Sinais, Agendador e Log_Estruturado
-  - [ ] 9.1 Envelope de execução e Orquestrador por tabela de roteamento
+  - [x] 9.1 Envelope de execução e Orquestrador por tabela de roteamento
     - Arquivos: `src/olist/nucleo/orquestrador.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
