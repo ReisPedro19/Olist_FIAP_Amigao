@@ -2124,20 +2124,43 @@ components:
       required: [id, sinal, status, decisao, responsavel, ts]
       additionalProperties: false
 
+    ValorParametroCalibravel:
+      description: >-
+        Valor de um Parametro_Calibravel, em JSON. Numérico (limiares, pesos), inteiro (dias, contagens),
+        booleano (`ia_habilitada`), texto (`oferta.cupom`), lista de textos (`severidade.categorias_criticas`)
+        ou nulo (`<definir>`, como `retencao_dias.*` e `rate_limit.*`). Nunca objeto: cada folha do catálogo é um item.
+      oneOf:
+        - {type: number}
+        - {type: boolean}
+        - {type: string}
+        - {type: array, items: {type: string}}
+        - {type: "null"}
+
     ParametroCalibravelRevisao:
       type: object
+      description: >-
+        Um item do catálogo `docs/governanca/parametros-calibraveis.md`, que o checkpoint PDCA lista inteiro
+        (Req 22.12, 48.2). O contrato não enumera os nomes: o catálogo vive em `src/olist/nucleo/configuracao/parametros.py`
+        e o servidor responde 422 `CONFIG_INVALIDA` para nome fora dele.
       properties:
         nome:
-          enum: [limiar_concentracao, corte_por_categoria, exposicao_minima, frequencia_mensal_max, proporcao_controle, amostra_minima]
-        valor_efetivo: {type: number}
+          type: string
+          pattern: "^(global|amigao|reviews_alertas|mercado|reativacao)(\\.[a-z][a-z0-9_]*)+$"
+          description: >-
+            Caminho completo `<id da configuração>.<caminho no YAML>`, por exemplo `mercado.ranking.limiar_concentracao`,
+            `reativacao.grupo_controle.proporcao_controle` ou `global.limites.amostra_minima`. O prefixo é obrigatório
+            porque o mesmo caminho pode existir em mais de uma configuração (`limites.amostra_minima`).
+          examples: [mercado.ranking.limiar_concentracao, global.ia_habilitada]
+        valor_efetivo:
+          $ref: "#/components/schemas/ValorParametroCalibravel"
         decisao:
           oneOf:
             - {enum: [mantido, alterado]}
             - {type: "null"}
           description: Nulo enquanto a revisão não foi registrada.
         novo_valor:
-          type: [number, "null"]
-          description: Preenchido quando `decisao = alterado`.
+          $ref: "#/components/schemas/ValorParametroCalibravel"
+          description: Preenchido (não nulo) quando `decisao = alterado`. Nulo nos demais casos.
       required: [nome, valor_efetivo, decisao, novo_valor]
       additionalProperties: false
 
@@ -2188,9 +2211,15 @@ components:
             properties:
               nome: {$ref: "#/components/schemas/ParametroCalibravelRevisao/properties/nome"}
               decisao: {enum: [mantido, alterado]}
-              novo_valor: {type: [number, "null"]}
+              novo_valor: {$ref: "#/components/schemas/ValorParametroCalibravel"}
             required: [nome, decisao]
             additionalProperties: false
+            if:
+              properties: {decisao: {const: alterado}}
+            then:
+              required: [novo_valor]
+              properties:
+                novo_valor: {not: {type: "null"}}
         fechar: {type: boolean, default: false}
       required: [checkpoint_id]
       additionalProperties: false

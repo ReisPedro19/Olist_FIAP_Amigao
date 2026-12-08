@@ -14,7 +14,7 @@ Os `$id` seguem `https://olist-amigao.example/contratos/configuracao/<arquivo>.j
 
 ## Parâmetros calibráveis dos limiares de decisão (tarefa 7.8)
 
-Extensão aditiva do `configuracao_agente.json` (proposta do `dev-backend`, a confirmar pelo `arquiteto-python`). Cada bloco só vale no agente dono e é recusado nos outros (`campo_nao_permitido`). Os padrões vêm dos requisitos e da Matriz_Decisao (`docs/governanca/decisoes-agentes.md`). A tabela completa para o PDCA está em `docs/governanca/parametros-calibraveis.md`.
+Extensão aditiva do `configuracao_agente.json`, proposta pelo `dev-backend` e confirmada pelo `arquiteto-python` na revisão do grupo 7. Cada bloco só vale no agente dono e é recusado nos outros (`campo_nao_permitido`). Os padrões vêm dos requisitos e da Matriz_Decisao (`docs/governanca/decisoes-agentes.md`). A tabela completa para o PDCA está em `docs/governanca/parametros-calibraveis.md`.
 
 | Agente | Bloco | Campos (padrão) | Req. |
 |---|---|---|---|
@@ -43,7 +43,7 @@ oferta: {coocorrencia_minima: 30, cupom: piso_da_alcada}
 
 ## Regras que o JSON Schema não expressa
 
-O Serviço de Configuração (tarefa 9.x) aplica estas regras depois do esquema. A coluna Motivo traz o código de rejeição do design.
+O Serviço de Configuração (`src/olist/nucleo/configuracao`, tarefas 7.x) aplica estas regras depois do esquema. A coluna Motivo traz o código de rejeição do design.
 
 | Regra | Motivo | Req. |
 |---|---|---|
@@ -85,4 +85,4 @@ A chave de cada subagente é o nome em snake_case do enum `subagente` de `contra
 
 ## Exemplos inválidos
 
-`contratos/_exemplos_invalidos/perfil_llm__*.json` e `configuracao_agente__*.json` provam as regras acima: nuvem sem `segredo_ref` ou com `null`, endpoint `http` fora de loopback, `local: true` com endpoint externo, token no caminho do endpoint, chave de subagente fora do enum e subagente de outro agente. Da tarefa 2.5: perfil de nuvem sem `regiao_processamento` (ausente, nula ou com espaço), `ia_habilitada` não booleano, `retencao_dias` zerado, fracionado ou com tabela desconhecida, `rate_limit` negativo ou com campo desconhecido, `ranking.pesos` negativo, acima de 1 ou incompleto, e `severidade` fora do Reviews_Alertas, com categorias repetidas ou em rótulo.
+`contratos/_exemplos_invalidos/perfil_llm__*.json` e `configuracao_agente__*.json` provam as regras acima: nuvem sem `segredo_ref` ou com `null`, endpoint `http` fora de loopback, `local: true` com endpoint externo, token no caminho do endpoint, chave de subagente fora do enum e subagente de outro agente. Da tarefa 2.5: perfil de nuvem sem `regiao_processamento` (ausente, nula ou com espaço), `ia_habilitada` não booleano, `retencao_dias` zerado, fracionado ou com tabela desconhecida, `rate_limit` negativo ou com campo desconhecido, `ranking.pesos` negativo, acima de 1 ou incompleto, e `severidade` fora do Reviews_Alertas, com categorias repetidas ou em rótulo. Da tarefa 7.8: `risco`, `roteamento` e os demais blocos de limiar fora do agente dono, `confianca` com campo desconhecido, `cupom` fora de `piso_da_alcada`, `frete.sinal_pesa_pct` acima de 100, `limiar_duvida_confianca` acima de 1 e validade de sinal zerada.
