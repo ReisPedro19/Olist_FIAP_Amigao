@@ -1,0 +1,7 @@
+{
+  "agente": "amigao",
+  "tipo": "agente",
+  "frete": {
+    "sinal_pesa_pct": 120
+  }
+}

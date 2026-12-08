@@ -1,0 +1,8 @@
+{
+  "agente": "mercado",
+  "tipo": "agente",
+  "risco": {
+    "prob_atraso_media": 0.05,
+    "prob_atraso_alta": 0.15
+  }
+}

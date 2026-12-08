@@ -1,0 +1,8 @@
+{
+  "agente": "reativacao",
+  "tipo": "agente",
+  "oferta": {
+    "coocorrencia_minima": 30,
+    "cupom": "livre"
+  }
+}

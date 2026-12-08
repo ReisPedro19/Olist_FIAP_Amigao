@@ -1,0 +1,7 @@
+{
+  "agente": "reviews_alertas",
+  "tipo": "agente",
+  "roteamento": {
+    "limiar_duvida_confianca": 1.5
+  }
+}
