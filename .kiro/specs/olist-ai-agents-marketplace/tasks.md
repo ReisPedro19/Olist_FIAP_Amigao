@@ -391,7 +391,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 8.1, 4.7
     - _Requirements: 35.2, 35.3, 35.7, 2.4_
-  - [ ] 8.5 Cadeia_Fallback com retentativas, timeouts e Texto_Padrao
+  - [x] 8.5 Cadeia_Fallback com retentativas, timeouts e Texto_Padrao
     - Registrar no log cada fallback e cada Degradacao_Graciosa, com origem, destino e motivo.
     - Arquivos: `src/olist/llm/fallback.py`
     - Dono: engenheiro-ia
