@@ -452,7 +452,7 @@ Legenda:
     - Revisão: engenheiro-dados
     - Depende de: 9.1, 5.1
     - _Requirements: 1.3, 1.4, 1.5, 18.1_
-  - [ ] 9.4 Log_Estruturado com reconstituição por correlação e omissão de segredos
+  - [x] 9.4 Log_Estruturado com reconstituição por correlação e omissão de segredos
     - Arquivos: `src/olist/observabilidade/log_estruturado.py`
     - Dono: dev-backend
     - Revisão: seguranca-lgpd
