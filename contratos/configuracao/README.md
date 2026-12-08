@@ -18,11 +18,11 @@ O Serviço de Configuração (tarefa 9.x) aplica estas regras depois do esquema.
 
 | Regra | Motivo | Req. |
 |---|---|---|
-| `llm.perfil` e cada item de `llm.fallback` existem em `perfis_llm`, sem repetir o perfil ativo | (a definir pelo dev-backend) | 33.1 |
+| `llm.perfil` e cada item de `llm.fallback` existem em `perfis_llm`, sem repetir o perfil ativo | `perfil_inexistente`, `perfil_repetido_na_cadeia` (tarefa 7.2) | 33.1 |
 | Fluxo com `classificacao_dado: dado_sensivel` só aceita perfil e fallback com `local: true`. O esquema do perfil impede que provedor de nuvem se declare local | `perfil_externo_nao_permitido` | 35.5, 35.6 |
-| `timeout_total_ms >= timeout_ms` | (a definir) | 33.3 |
+| `timeout_total_ms >= timeout_ms` | `timeout_total_menor_que_timeout` (tarefa 7.2) | 33.3 |
 | Amigão: soma de `timeout_total_ms` da cadeia do S6 mais `tempo_estimado_sql_regra_ms` <= 3000 ms | `orcamento_latencia_excedido` | 33.4, 33.5 |
-| Ids de `perfis` únicos | (a definir) | 31.4 |
+| Ids de `perfis` únicos | `perfil_duplicado` (tarefa 7.2) | 31.4 |
 | Varredura de todos os valores do arquivo por padrão de chave de API (o esquema cobre só os campos de texto livre e de referência) | `segredo_em_configuracao` | 32.3 |
 | Falha de `minimum` em `limites.amostra_minima` | `limiar_invalido` | 29.6 |
 | Provedor fora do `enum` | `provedor_nao_suportado` | 31.7 |

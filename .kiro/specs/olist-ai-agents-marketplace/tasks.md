@@ -318,7 +318,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 2.3, 3.2
     - _Requirements: 28.1, 28.2, 28.5, 28.6, 28.7, 29.1_
-  - [ ] 7.2 Regras cruzadas de validação da configuração
+  - [x] 7.2 Regras cruzadas de validação da configuração
     - Implementar `llm_nao_permitido`, `limiar_invalido`, `provedor_nao_suportado`, `segredo_em_configuracao`, `perfil_externo_nao_permitido` e `orcamento_latencia_excedido`.
     - Arquivos: `src/olist/nucleo/configuracao/regras.py`
     - Dono: dev-backend
