@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -27,11 +27,16 @@ def _registro() -> Registry[Any]:
     return registro
 
 
+@cache
+def validador_de_esquema(arquivo: str) -> Draft202012Validator:
+    """Validador de ``contratos/<arquivo>``, com os ``$ref`` entre contratos resolvidos."""
+    doc = json.loads((RAIZ_CONTRATOS / arquivo).read_text(encoding="utf-8"))
+    return Draft202012Validator(doc, registry=_registro())
+
+
 def erros_de_esquema(arquivo: str, instancia: Any) -> list[str]:
     """Mensagens de violação de ``instancia`` contra ``contratos/<arquivo>`` (vazio se válida)."""
-    doc = json.loads((RAIZ_CONTRATOS / arquivo).read_text(encoding="utf-8"))
-    validador = Draft202012Validator(doc, registry=_registro())
-    return [e.message for e in validador.iter_errors(instancia)]
+    return [e.message for e in validador_de_esquema(arquivo).iter_errors(instancia)]
 
 
 BASE_COMPONENTES = "https://olist-amigao.example/contratos/_componente.json"
