@@ -1,0 +1,213 @@
+"""Aplicação FastAPI da API_Painel, base ``/v1`` (tarefa 10.1; Req 46.8, 46.9, 46.10, 32.5).
+
+- **Contrato publicado.** ``GET /v1/openapi.json`` entrega ``contratos/openapi.yaml`` como está
+  (YAML lido com ``safe_load`` e devolvido em JSON). O FastAPI não gera outro documento: a
+  geração própria fica desligada (``openapi_url=None``), então o contrato do ``arquiteto-python``
+  é o único publicado. O documento mantém os ``$ref`` de arquivo (``erro.json``,
+  ``esquema_card/*.json``), como no arquivo versionado.
+- **Correlação.** O middleware gera um identificador por requisição, devolve-o em ``X-Correlacao``
+  e o grava no Log_Estruturado junto de cada erro. O cliente não escolhe a correlação.
+- **Erros.** Todo erro sai no formato de ``contratos/erro.json``, inclusive 404, 405, erro de
+  validação (400) e exceção não prevista (500 ``ERRO_INTERNO``, sem pilha e sem a mensagem da
+  exceção, que pode trazer dado sensível).
+- **Autenticação.** Simulada por ``X-Demo-Usuario``, só em ``demo`` e ``sandbox`` (ADR-004). A
+  subida falha fechada nas demais combinações.
+- **Log de erros.** Registra método, rota (o modelo ``/v1/x/{id}``, nunca o caminho real, que pode
+  ter ``cliente_pseudo``), status, código e identidade. Nunca o corpo nem os cabeçalhos.
+
+Nenhum cálculo usa a data atual. O relógio do log é injetado em ``LogEstruturado``.
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+from collections.abc import Awaitable, Callable, Collection, MutableMapping
+from pathlib import Path
+from typing import Any, Final
+
+import yaml
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.datastructures import MutableHeaders
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope
+
+from olist.api.erros import (
+    MENSAGEM_ERRO_INTERNO,
+    CodigoErro,
+    ErroApi,
+    resposta_de_erro,
+    tratar_erro_api,
+    tratar_http,
+    tratar_validacao,
+)
+from olist.api.identidade import Principal, criar_autenticador
+from olist.observabilidade.log_estruturado import (
+    LogEstruturado,
+    RepositorioLogEmMemoria,
+)
+
+CONTRATO_OPENAPI: Final = Path(__file__).resolve().parents[3] / "contratos" / "openapi.yaml"
+CABECALHO_CORRELACAO: Final = "X-Correlacao"
+EVENTO_ERRO: Final = "api_erro"
+EVENTO_SUBIDA: Final = "api_subida"
+
+RegistrarErro = Callable[[Request, ErroApi, str], None]
+# Canal de saída do ASGI. Alias próprio porque o verificador N3 (ADR-003) barra o identificador
+# ``Send`` do Starlette, que aqui só escreve a resposta HTTP e não envia nada ao cliente final.
+CanalSaida = Callable[[Message], Awaitable[None]]
+
+
+def correlacao_aleatoria() -> str:
+    """Identificador de correlação no formato dos exemplos do contrato (``c-<hex>``)."""
+    return f"c-{secrets.token_hex(8)}"
+
+
+def carregar_contrato(caminho: Path = CONTRATO_OPENAPI) -> dict[str, Any]:
+    """Lê o OpenAPI versionado. Falha na subida se faltar ou não for um mapa."""
+    documento = yaml.safe_load(caminho.read_text(encoding="utf-8"))
+    if not isinstance(documento, dict) or "openapi" not in documento:
+        raise ValueError(f"{caminho} não é um documento OpenAPI")
+    return documento
+
+
+class CorrelacaoMiddleware:
+    """ASGI puro: gera a correlação, devolve ``X-Correlacao`` e fecha o 500 sem pilha.
+
+    Fica por fora do tratamento de exceções do Starlette. Assim a exceção não prevista vira
+    resposta padronizada aqui e não chega ao servidor, que a imprimiria com pilha no log dele.
+    """
+
+    def __init__(self, app: ASGIApp, gerar_correlacao: Callable[[], str]) -> None:
+        self.app = app
+        self._gerar = gerar_correlacao
+
+    async def __call__(self, scope: Scope, receive: Receive, saida: CanalSaida) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, saida)
+            return
+        correlacao = self._gerar()
+        estado: MutableMapping[str, Any] = scope.setdefault("state", {})
+        estado["correlacao"] = correlacao
+        iniciou = False
+
+        async def emitir(mensagem: Message) -> None:
+            nonlocal iniciou
+            if mensagem["type"] == "http.response.start":
+                iniciou = True
+                MutableHeaders(scope=mensagem)[CABECALHO_CORRELACAO] = correlacao
+            await saida(mensagem)
+
+        try:
+            await self.app(scope, receive, emitir)
+        except Exception as excecao:
+            erro = ErroApi(CodigoErro.ERRO_INTERNO, MENSAGEM_ERRO_INTERNO)
+            erro.__cause__ = excecao
+            resposta = resposta_de_erro(Request(scope, receive), erro)
+            if iniciou:  # a resposta já começou, só resta fechar o corpo
+                await emitir({"type": "http.response.body", "body": b"", "more_body": False})
+                return
+            await resposta(scope, receive, emitir)
+
+
+def _registrador_de_erros(log: LogEstruturado) -> RegistrarErro:
+    def registrar(request: Request, erro: ErroApi, correlacao: str) -> None:
+        estado = request.scope.get("state", {})
+        principal: Principal | None = estado.get("principal")
+        rota = getattr(request.scope.get("route"), "path", None) or "(sem rota)"
+        detalhes: dict[str, Any] = {
+            "metodo": request.method,
+            "rota": rota,
+            "usuario_id": principal.usuario_id if principal else "desconhecido",
+            "papel": principal.papel.value if principal else None,
+            "motivos": [
+                {"campo": d.get("campo"), "motivo": d.get("motivo")} for d in erro.detalhes
+            ],
+        }
+        if erro.__cause__ is not None:
+            detalhes["excecao"] = type(erro.__cause__).__name__
+        log.registrar(
+            correlacao=correlacao,
+            evento=EVENTO_ERRO,
+            resultado={"status": erro.status, "codigo": erro.codigo.value},
+            detalhes=detalhes,
+        )
+
+    return registrar
+
+
+def criar_app(
+    *,
+    ambiente: str,
+    auth_modo: str,
+    log: LogEstruturado,
+    sellers_demo: Collection[str] = (),
+    gerar_correlacao: Callable[[], str] = correlacao_aleatoria,
+    contrato: Path = CONTRATO_OPENAPI,
+) -> FastAPI:
+    """Monta a aplicação. Levanta ``ErroConfiguracaoApp`` se o ambiente e o modo não combinam.
+
+    ``sellers_demo`` são as Personas_Seller aceitas em ``X-Demo-Usuario`` (lista de
+    ``GET /v1/sellers``, tarefa 10.3). Vazia, só o Administrador simulado entra.
+    """
+    autenticador = criar_autenticador(ambiente, auth_modo, sellers_demo)
+    documento = carregar_contrato(contrato)
+    corpo_contrato = JSONResponse(documento).body
+
+    app = FastAPI(
+        title=str(documento["info"]["title"]),
+        version=str(documento["info"]["version"]),
+        openapi_url=None,
+        docs_url=None,
+        redoc_url=None,
+    )
+    app.state.autenticador = autenticador
+    app.state.log = log
+    app.state.registrar_erro = _registrador_de_erros(log)
+    app.state.ambiente = ambiente
+    app.state.auth_modo = auth_modo
+
+    app.add_exception_handler(ErroApi, tratar_erro_api)
+    app.add_exception_handler(RequestValidationError, tratar_validacao)
+    app.add_exception_handler(StarletteHTTPException, tratar_http)
+    app.add_middleware(CorrelacaoMiddleware, gerar_correlacao=gerar_correlacao)
+
+    @app.get("/v1/openapi.json", include_in_schema=False)
+    async def obter_openapi() -> Response:
+        return Response(corpo_contrato, media_type="application/json")
+
+    # ADR-004 (seção 5, item 5): cada subida registra o ambiente e o modo de autenticação.
+    log.registrar(
+        correlacao=gerar_correlacao(),
+        evento=EVENTO_SUBIDA,
+        detalhes={"ambiente": ambiente, "auth_modo": auth_modo},
+    )
+    return app
+
+
+def app_do_ambiente(sellers_demo: Collection[str] = ()) -> FastAPI:
+    """Fábrica para o servidor (``uvicorn olist.api.app:app_do_ambiente --factory``).
+
+    Os padrões são os restritivos do ADR-004: sem ``OLIST_AMBIENTE`` e ``OLIST_AUTH_MODO``
+    explícitos (``demo`` e ``simulado``, como no ``.env.example``), a subida é recusada.
+    O log é em memória até o armazém de ``dados.estado`` existir (ADR-006): o registro se perde
+    quando o processo termina.
+    """
+    return criar_app(
+        ambiente=os.environ.get("OLIST_AMBIENTE", "piloto"),
+        auth_modo=os.environ.get("OLIST_AUTH_MODO", "oidc"),
+        log=LogEstruturado(RepositorioLogEmMemoria()),
+        sellers_demo=sellers_demo,
+    )
+
+
+__all__ = [
+    "CONTRATO_OPENAPI",
+    "CorrelacaoMiddleware",
+    "app_do_ambiente",
+    "carregar_contrato",
+    "correlacao_aleatoria",
+    "criar_app",
+]

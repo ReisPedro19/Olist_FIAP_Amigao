@@ -481,7 +481,7 @@ Legenda:
     - _Requirements: 47.3, 47.4, 47.5, 47.11_
 
 - [ ] 10. Sprint 2: API_Painel base
-  - [ ] 10.1 Aplicação FastAPI `/v1`, erros padronizados, correlação e OpenAPI publicado
+  - [x] 10.1 Aplicação FastAPI `/v1`, erros padronizados, correlação e OpenAPI publicado
     - Arquivos: `src/olist/api/app.py`, `src/olist/api/erros.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
