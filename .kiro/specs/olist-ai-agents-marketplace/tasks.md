@@ -499,7 +499,7 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 10.1
     - _Requirements: 37.11, 29.9_
-  - [ ] 10.4 SSE `/v1/stream/eventos` com o evento `card.atualizado`
+  - [x] 10.4 SSE `/v1/stream/eventos` com o evento `card.atualizado`
     - Arquivos: `src/olist/api/rotas/stream.py`
     - Dono: dev-backend
     - Revisão: dev-frontend

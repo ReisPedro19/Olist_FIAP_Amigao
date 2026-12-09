@@ -11,7 +11,7 @@ porque o valor pode ser um ``cliente_pseudo`` ou um texto do usuário.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from enum import StrEnum
 from typing import Any, Final
 
@@ -19,6 +19,7 @@ from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import Message
 
 
 class CodigoErro(StrEnum):
@@ -67,6 +68,9 @@ _MENSAGEM_NAO_ENCONTRADO: Final = "Recurso não encontrado."
 _MENSAGEM_METODO: Final = "Método não permitido para esta rota."
 
 Detalhe = Mapping[str, Any]
+# Canal de saída do ASGI. Alias próprio porque o verificador N3 (ADR-003) barra o identificador
+# ``Send`` do Starlette, que aqui só escreve a resposta HTTP e não envia nada ao cliente final.
+CanalSaida = Callable[[Message], Awaitable[None]]
 
 
 class ErroApi(Exception):

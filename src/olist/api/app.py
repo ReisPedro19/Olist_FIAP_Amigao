@@ -22,7 +22,8 @@ from __future__ import annotations
 
 import os
 import secrets
-from collections.abc import Awaitable, Callable, Collection, MutableMapping
+import time
+from collections.abc import Callable, Collection, MutableMapping
 from pathlib import Path
 from typing import Any, Final
 
@@ -36,6 +37,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope
 
 from olist.api.erros import (
     MENSAGEM_ERRO_INTERNO,
+    CanalSaida,
     CodigoErro,
     ErroApi,
     resposta_de_erro,
@@ -44,8 +46,9 @@ from olist.api.erros import (
     tratar_validacao,
 )
 from olist.api.identidade import Principal, criar_autenticador
-from olist.api.rotas import contexto, titulares
+from olist.api.rotas import contexto, stream, titulares
 from olist.api.rotas.contexto import FontesDeContexto
+from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
 from olist.observabilidade.log_estruturado import (
     LogEstruturado,
@@ -58,9 +61,6 @@ EVENTO_ERRO: Final = "api_erro"
 EVENTO_SUBIDA: Final = "api_subida"
 
 RegistrarErro = Callable[[Request, ErroApi, str], None]
-# Canal de saída do ASGI. Alias próprio porque o verificador N3 (ADR-003) barra o identificador
-# ``Send`` do Starlette, que aqui só escreve a resposta HTTP e não envia nada ao cliente final.
-CanalSaida = Callable[[Message], Awaitable[None]]
 
 
 def correlacao_aleatoria() -> str:
@@ -151,6 +151,9 @@ def criar_app(
     contrato: Path = CONTRATO_OPENAPI,
     servico_eliminacao: ServicoEliminacao | None = None,
     fontes_contexto: FontesDeContexto | None = None,
+    fonte_eventos: FonteEventos | None = None,
+    intervalo_keepalive_s: float = INTERVALO_KEEPALIVE_PADRAO_S,
+    relogio_monotonico: Callable[[], float] = time.monotonic,
 ) -> FastAPI:
     """Monta a aplicação. Levanta ``ErroConfiguracaoApp`` se o ambiente e o modo não combinam.
 
@@ -161,7 +164,13 @@ def criar_app(
     respondem 500 ``ERRO_INTERNO``.
     ``servico_eliminacao`` atende ``POST /v1/admin/titulares/{cliente_pseudo}/eliminacao``
     (tarefa 9.7). Sem ele, a rota responde 500 ``ERRO_INTERNO``.
+
+    ``fonte_eventos`` atende ``GET /v1/stream/eventos`` (tarefa 10.4). Sem ela, a rota responde 500
+    ``ERRO_INTERNO``. ``intervalo_keepalive_s`` e ``relogio_monotonico`` (que só mede intervalos,
+    nunca data) são injetados para o teste não depender de espera real.
     """
+    if intervalo_keepalive_s <= 0:
+        raise ValueError("intervalo_keepalive_s deve ser positivo")
     aceitos = set(sellers_demo)
     if fontes_contexto is not None:
         aceitos |= {p.seller_id for p in fontes_contexto.personas.listar()}
@@ -183,6 +192,9 @@ def criar_app(
     app.state.auth_modo = auth_modo
     app.state.servico_eliminacao = servico_eliminacao
     app.state.contexto = fontes_contexto
+    app.state.fonte_eventos = fonte_eventos
+    app.state.intervalo_keepalive_s = intervalo_keepalive_s
+    app.state.relogio_monotonico = relogio_monotonico
 
     app.add_exception_handler(ErroApi, tratar_erro_api)
     app.add_exception_handler(RequestValidationError, tratar_validacao)
@@ -191,6 +203,7 @@ def criar_app(
 
     app.include_router(contexto.router)
     app.include_router(titulares.router)
+    app.include_router(stream.router)
 
     @app.get("/v1/openapi.json", include_in_schema=False)
     async def obter_openapi() -> Response:
