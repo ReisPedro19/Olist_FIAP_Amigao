@@ -328,8 +328,16 @@ def saidas_de_provedor(draw: st.DrawFn) -> SaidaGerada:
 
 _ALFABETO_SEGREDO: Final = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
 
+#: Marcador que fecha todo segredo opaco. A Property 44 procura o valor do segredo no texto
+#: serializado do log, dos eventos e da resposta. Sem o marcador, o Hypothesis gera um "segredo"
+#: igual a um pedaço de nome de campo legítimo (``regiao_processam``) e o teste reprova sem que
+#: nada tenha vazado. Nenhum nome de campo ou mensagem do sistema contém este marcador.
+MARCADOR_SEGREDO_OPACO: Final = "-Xq9Zk7"
+
 #: Segredo opaco, sem prefixo reconhecível: só a omissão por nome de campo o protege no log.
-segredos_opacos = st.text(alphabet=_ALFABETO_SEGREDO, min_size=16, max_size=64)
+segredos_opacos = st.text(alphabet=_ALFABETO_SEGREDO, min_size=16, max_size=64).map(
+    lambda s: s + MARCADOR_SEGREDO_OPACO
+)
 
 _ALFANUM: Final = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
