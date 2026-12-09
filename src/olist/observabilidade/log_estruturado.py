@@ -12,8 +12,10 @@ Requisitos: 22.1, 22.8, 30.8 e 32.4. Tarefa 9.4.
   textos que casam com os padrões de chave de API do contrato de configuração viram
   ``VALOR_OMITIDO``. Nomes de segredo (``segredo_ref``) continuam visíveis.
 - O repositório só expõe ``anexar`` e ``consultar`` (design, "Privacidade"). Alterar ou excluir
-  entradas existe apenas na rotina de retenção e na anonimização (tarefa 9.7), por um caminho
-  interno separado que não faz parte desta porta.
+  entradas existe apenas na rotina de retenção e na anonimização (tarefa 9.7, Req 47.5), por um
+  caminho interno separado, a porta ``ManutencaoLog`` (``ManutencaoLogEmMemoria``), que não faz
+  parte de ``RepositorioLog`` e não é exposta por ``LogEstruturado``. Só ``dados.retencao`` a
+  recebe.
 
 A persistência é uma porta (``RepositorioLog``) com implementação em memória, conforme o
 ADR-006. O adaptador DuckDB entra depois, em ``dados/estado.py``. O relógio é injetado: o log é
@@ -28,7 +30,7 @@ import json
 import re
 import threading
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -170,6 +172,79 @@ class RepositorioLogEmMemoria:
     def consultar(self, filtro: FiltroLog | None = None) -> list[EntradaLog]:
         with self._trava:
             return [copy.deepcopy(e) for e in self._entradas if filtro is None or filtro.aceita(e)]
+
+
+class ManutencaoLogEmMemoria:
+    """``ManutencaoLog`` sobre um ``RepositorioLogEmMemoria``. Fica fora do repositório, que só
+    expõe ``anexar`` e ``consultar``. Só ``dados.retencao`` recebe uma instância (Req 47.5).
+    """
+
+    def __init__(self, repositorio: RepositorioLogEmMemoria) -> None:
+        self._repo = repositorio
+
+    def remover_antes_de(self, corte: date) -> int:
+        with self._repo._trava:
+            antes = len(self._repo._entradas)
+            self._repo._entradas = [e for e in self._repo._entradas if e.ts.date() >= corte]
+            return antes - len(self._repo._entradas)
+
+    def anonimizar_titular(self, cliente_pseudo: str, descartavel: str) -> int:
+        """Troca o pseudônimo, apaga prompt e resposta e zera ``entrada_hash`` das entradas dele.
+        O ``entrada_hash`` sai porque deriva de uma entrada que continha o pseudônimo.
+        """
+        mudou = 0
+        with self._repo._trava:
+            for i, e in enumerate(self._repo._entradas):
+                if not _cita(e, cliente_pseudo):
+                    continue
+                campos: dict[str, Any] = dict.fromkeys(_CAMPOS_TEXTO_APAGADOS)
+                for c in _CAMPOS_COM_PSEUDONIMO:
+                    campos[c] = _trocar_pseudonimo(getattr(e, c), cliente_pseudo, descartavel)
+                self._repo._entradas[i] = replace(e, entrada_hash=None, **campos)
+                mudou += 1
+        return mudou
+
+
+class ManutencaoLog(Protocol):
+    """Caminho interno da retenção (Req 47.3, 47.4, 47.5), separado da porta ``RepositorioLog``.
+    Só a rotina de expurgo e a anonimização de um Titular usam esta porta. Nada mais altera ou
+    exclui entrada do log.
+    """
+
+    def remover_antes_de(self, corte: date) -> int:
+        """Remove as entradas com data (``ts``) anterior a ``corte``. Devolve quantas."""
+        ...
+
+    def anonimizar_titular(self, cliente_pseudo: str, descartavel: str) -> int:
+        """Anonimiza as entradas que citam ``cliente_pseudo``. Devolve quantas mudaram."""
+        ...
+
+
+# Campos de texto livre apagados na anonimização (prompt e resposta já chegam mascarados).
+_CAMPOS_TEXTO_APAGADOS: Final = ("prompt", "resposta")
+_CAMPOS_COM_PSEUDONIMO: Final = ("decisao_humana", "acao", "resultado", "detalhes")
+
+
+def _trocar_pseudonimo(valor: Any, antigo: str, novo: str) -> Any:
+    """Cópia de ``valor`` com ``antigo`` trocado por ``novo`` em textos e em chaves."""
+    if isinstance(valor, str):
+        return valor.replace(antigo, novo)
+    if isinstance(valor, Mapping):
+        return {
+            str(_trocar_pseudonimo(str(k), antigo, novo)): _trocar_pseudonimo(v, antigo, novo)
+            for k, v in valor.items()
+        }
+    if isinstance(valor, (list, tuple)):
+        return [_trocar_pseudonimo(i, antigo, novo) for i in valor]
+    return copy.deepcopy(valor)
+
+
+def _cita(entrada: EntradaLog, pseudonimo: str) -> bool:
+    campos = (
+        *(getattr(entrada, c) for c in _CAMPOS_TEXTO_APAGADOS),
+        *(getattr(entrada, c) for c in _CAMPOS_COM_PSEUDONIMO),
+    )
+    return pseudonimo in json.dumps(campos, ensure_ascii=False, default=str)
 
 
 def _agora_utc() -> datetime:
