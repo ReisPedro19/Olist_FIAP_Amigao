@@ -93,15 +93,18 @@ def exigir_acesso_seller(principal: Principal, seller_id: str) -> None:
         raise ErroApi(CodigoErro.ACESSO_NEGADO, MENSAGEM_ACESSO_NEGADO)
 
 
-def compilar_modelos(modelos: Iterable[str]) -> list[tuple[str, re.Pattern[str]]]:
+def compilar_modelos(
+    modelos: Iterable[str], *, so_administrativos: bool = True
+) -> list[tuple[str, re.Pattern[str]]]:
     """Modelos de caminho do contrato (``/v1/x/{id}``) com a expressão que casa o caminho real.
 
-    Só entram os modelos que o prefixo administrativo cobre. O modelo vem do contrato publicado
-    e não dos internos do FastAPI, que mudam entre versões.
+    Por padrão só entram os modelos que o prefixo administrativo cobre. O limite de taxa
+    (``limite_taxa``) pede todos. O modelo vem do contrato publicado e não dos internos do
+    FastAPI, que mudam entre versões.
     """
     saida: list[tuple[str, re.Pattern[str]]] = []
     for modelo in modelos:
-        if prefixo_administrativo(modelo) is None:
+        if so_administrativos and prefixo_administrativo(modelo) is None:
             continue
         partes = re.split(r"\{[^/{}]+\}", modelo)
         saida.append((modelo, re.compile("[^/]+".join(re.escape(p) for p in partes))))

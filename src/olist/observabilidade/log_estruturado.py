@@ -16,6 +16,8 @@ Requisitos: 22.1, 22.8, 30.8 e 32.4. Tarefa 9.4.
   caminho interno separado, a porta ``ManutencaoLog`` (``ManutencaoLogEmMemoria``), que não faz
   parte de ``RepositorioLog`` e não é exposta por ``LogEstruturado``. Só ``dados.retencao`` a
   recebe.
+  ``tests/observabilidade/test_log_sem_alteracao.py`` prova isso por inspeção da API pública
+  (tarefa 10.9, Req 47.5).
 
 A persistência é uma porta (``RepositorioLog``) com implementação em memória, conforme o
 ADR-006. O adaptador DuckDB entra depois, em ``dados/estado.py``. O relógio é injetado: o log é

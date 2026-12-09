@@ -532,7 +532,7 @@ Legenda:
     - Depende de: 10.4
     - _Requirements: 46.11, 46.4_
 
-  - [ ] 10.9 Rate limit da API, Log_Estruturado sem operação de alteração e interruptor global da IA
+  - [x] 10.9 Rate limit da API, Log_Estruturado sem operação de alteração e interruptor global da IA
     - Limitar a taxa por `usuario_id` com erro 429 `LIMITE_EXCEDIDO`, expor no repositório do log só `anexar` e `consultar` (alteração e exclusão só pela rotina de retenção da 9.7) e ler `ia_habilitada` da Configuracao_Global, registrando cada mudança do interruptor.
     - Arquivos: `src/olist/api/limite_taxa.py`, `src/olist/observabilidade/log_estruturado.py`, `src/olist/api/rotas/admin.py`
     - Dono: dev-backend

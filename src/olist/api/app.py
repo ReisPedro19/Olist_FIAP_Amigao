@@ -14,6 +14,9 @@
   subida falha fechada nas demais combinações.
 - **Autorização.** ``autorizacao.py``: o seller não acessa ``/v1/admin/*`` nem as demais rotas só
   do Administrador (403 ``ACESSO_NEGADO``, antes do roteamento, tarefa 10.6).
+- **Limite de taxa.** ``limite_taxa.py``: 429 ``LIMITE_EXCEDIDO`` por ``usuario_id``, antes da
+  autorização por papel (tarefa 10.9). O limite vem da Configuracao_Global vigente, e limite nulo
+  falha fechado fora de ``demo`` e ``sandbox``.
 - **Log de erros.** Registra método, rota (o modelo ``/v1/x/{id}``, nunca o caminho real, que pode
   ter ``cliente_pseudo``), status, código e identidade. Nunca o corpo nem os cabeçalhos.
 
@@ -49,11 +52,18 @@ from olist.api.erros import (
     tratar_validacao,
 )
 from olist.api.identidade import Principal, criar_autenticador
-from olist.api.rotas import acoes, contexto, stream, titulares
+from olist.api.limite_taxa import (
+    FonteLimite,
+    LimitadorTaxa,
+    LimiteTaxaMiddleware,
+    exigir_limite_definido,
+)
+from olist.api.rotas import acoes, admin, contexto, stream, titulares
 from olist.api.rotas.contexto import FontesDeContexto
 from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
 from olist.nucleo.acoes import ServicoAcoes
+from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.observabilidade.log_estruturado import (
     LogEstruturado,
     RepositorioLogEmMemoria,
@@ -161,6 +171,7 @@ def criar_app(
     fontes_contexto: FontesDeContexto | None = None,
     fonte_eventos: FonteEventos | None = None,
     servico_acoes: ServicoAcoes | None = None,
+    configuracao: ConfiguracaoViva | None = None,
     intervalo_keepalive_s: float = INTERVALO_KEEPALIVE_PADRAO_S,
     relogio_monotonico: Callable[[], float] = time.monotonic,
 ) -> FastAPI:
@@ -174,6 +185,10 @@ def criar_app(
     ``servico_eliminacao`` atende ``POST /v1/admin/titulares/{cliente_pseudo}/eliminacao``
     (tarefa 9.7). Sem ele, a rota responde 500 ``ERRO_INTERNO``.
 
+    ``configuracao`` é a Configuração viva: dela saem o limite de taxa (``rate_limit``, Req 47.6) e
+    a rota ``PUT /v1/admin/agentes/{id}/config`` (interruptor ``ia_habilitada``, Req 47.7). Sem ela
+    não há limite, o que a subida só aceita em ``demo`` e ``sandbox``: nos demais ambientes o
+    limite nulo recusa a subida com ``ErroConfiguracaoApp``. A rota responde 500 ``ERRO_INTERNO``.
     ``fonte_eventos`` atende ``GET /v1/stream/eventos`` (tarefa 10.4). Sem ela, a rota responde 500
     ``ERRO_INTERNO``. ``servico_acoes`` atende ``POST /v1/acoes`` (tarefa 10.5), e sem ele a rota
     responde 500 ``ERRO_INTERNO``. Quem monta o Serviço liga o publicador dele à ``fonte_eventos``
@@ -186,6 +201,12 @@ def criar_app(
     if fontes_contexto is not None:
         aceitos |= {p.seller_id for p in fontes_contexto.personas.listar()}
     autenticador = criar_autenticador(ambiente, auth_modo, aceitos)
+    fonte_limite: FonteLimite = (
+        (lambda: configuracao.vigente().limite_requisicoes_por_minuto())
+        if configuracao is not None
+        else (lambda: None)
+    )
+    exigir_limite_definido(ambiente, fonte_limite())
     documento = carregar_contrato(contrato)
     corpo_contrato = JSONResponse(documento).body
 
@@ -205,20 +226,30 @@ def criar_app(
     app.state.contexto = fontes_contexto
     app.state.fonte_eventos = fonte_eventos
     app.state.servico_acoes = servico_acoes
+    app.state.configuracao = configuracao
     app.state.intervalo_keepalive_s = intervalo_keepalive_s
     app.state.relogio_monotonico = relogio_monotonico
 
     app.add_exception_handler(ErroApi, tratar_erro_api)
     app.add_exception_handler(RequestValidationError, tratar_validacao)
     app.add_exception_handler(StarletteHTTPException, tratar_http)
-    # A última adicionada fica por fora: a correlação nasce antes da autorização por prefixo.
+    # A última adicionada fica por fora: a correlação nasce antes do limite de taxa, que conta
+    # também as requisições que a autorização por prefixo negará depois.
     app.add_middleware(AutorizacaoAdminMiddleware, modelos=list(documento["paths"]))
+    app.add_middleware(
+        LimiteTaxaMiddleware,
+        limitador=LimitadorTaxa(relogio_monotonico),
+        fonte_limite=fonte_limite,
+        ambiente=ambiente,
+        modelos=list(documento["paths"]),
+    )
     app.add_middleware(CorrelacaoMiddleware, gerar_correlacao=gerar_correlacao)
 
     app.include_router(contexto.router)
     app.include_router(titulares.router)
     app.include_router(stream.router)
     app.include_router(acoes.router)
+    app.include_router(admin.router)
 
     @app.get("/v1/openapi.json", include_in_schema=False)
     async def obter_openapi() -> Response:

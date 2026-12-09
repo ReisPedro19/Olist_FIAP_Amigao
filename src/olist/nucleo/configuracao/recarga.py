@@ -28,8 +28,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from olist.nucleo.configuracao.heranca import ConfiguracaoEfetiva, resolver_todas
-from olist.nucleo.configuracao.modelos import ConjuntoConfiguracao, Documento
+from olist.nucleo.configuracao.heranca import ID_GLOBAL, ConfiguracaoEfetiva, resolver_todas
+from olist.nucleo.configuracao.modelos import (
+    ConjuntoConfiguracao,
+    Documento,
+    ia_habilitada_do_global,
+)
 from olist.nucleo.configuracao.versoes import ServicoVersoes, VersaoConfiguracao
 
 
@@ -57,6 +61,35 @@ class ConfiguracaoVigente:
         except KeyError:
             return False
 
+    def ia_habilitada(self) -> bool:
+        """Interruptor global da IA (Req 47.7), lido da Configuracao_Global desta versão.
+        A herança não leva ``ia_habilitada`` aos agentes (``CHAVES_SO_GLOBAIS``), então os valores
+        efetivos de um agente nunca o trazem. Quem monta o ``ConfigLLM`` usa ``valores_llm``.
+        """
+        return ia_habilitada_do_global(self._efetivas[ID_GLOBAL].valores)
+
+    def limite_requisicoes_por_minuto(self) -> int | None:
+        """``rate_limit.requisicoes_por_minuto`` da Configuracao_Global (Req 47.6).
+        ``None`` é o ``<definir>`` do contrato. Lê sem copiar, porque a API consulta a cada
+        requisição.
+        """
+        bloco = self._efetivas[ID_GLOBAL].valores.get("rate_limit") or {}
+        limite = bloco.get("requisicoes_por_minuto")
+        if limite is None:
+            return None
+        if isinstance(limite, bool) or not isinstance(limite, int) or limite < 1:
+            raise ValueError("rate_limit.requisicoes_por_minuto precisa ser inteiro positivo")
+        return limite
+
+    def valores_llm(self, id_config: str) -> Documento:
+        """Valores efetivos de ``id_config`` mais o interruptor global, para o ``ConfigLLM``.
+        Sem o interruptor, ``ConfigLLM.de_valores`` assumiria ``ia_habilitada`` verdadeiro para
+        todo agente e o Req 47.7 não valeria.
+        """
+        valores = self.efetiva(id_config).valores
+        valores["ia_habilitada"] = self.ia_habilitada()
+        return valores
+
     def perfis(self) -> list[Documento]:
         """Perfis_LLM da versão (só nomes de segredo, nunca valores)."""
         return copy.deepcopy(self._conjunto.perfis)
@@ -77,6 +110,11 @@ class ConfiguracaoViva:
         self._vigente: ConfiguracaoVigente | None = None
 
     # ---------------------------------------------------------------- leitura
+
+    @property
+    def versoes(self) -> ServicoVersoes:
+        """Serviço de Versões por trás do ponteiro. A API o usa só para ler o histórico."""
+        return self._versoes
 
     def vigente(self) -> ConfiguracaoVigente:
         """A fotografia vigente agora. Chame uma vez por requisição e guarde (Req 30.7).

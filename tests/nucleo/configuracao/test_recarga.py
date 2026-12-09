@@ -12,7 +12,11 @@ from typing import Any
 
 import pytest
 
-from olist.nucleo.configuracao.modelos import ConjuntoConfiguracao, ErroConfiguracao
+from olist.nucleo.configuracao.modelos import (
+    ConjuntoConfiguracao,
+    ErroConfiguracao,
+    ia_habilitada_do_global,
+)
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.configuracao.versoes import RepositorioVersoesEmMemoria, ServicoVersoes
 from tests.nucleo.configuracao.conftest import conjunto_basico
@@ -220,3 +224,29 @@ def test_timestamp_vem_do_relogio_injetado() -> None:
     relogio.avancar(days=3)
     versao = viva.aplicar("amigao", _amigao(viva, 2), "ana")
     assert versao.ts == datetime(2018, 9, 1, 12, 0, tzinfo=UTC)
+
+
+# ---------------------------------------------------------------- interruptor e limite (10.9)
+def test_ia_habilitada_ausente_vale_verdadeiro_e_valor_nao_booleano_e_erro() -> None:
+    assert ia_habilitada_do_global({}) is True
+    assert ia_habilitada_do_global({"ia_habilitada": False}) is False
+    with pytest.raises(ValueError, match="ia_habilitada"):
+        ia_habilitada_do_global({"ia_habilitada": "nao"})
+
+
+def test_vigente_le_interruptor_e_limite_da_global_e_valores_llm_os_leva_ao_agente(
+    viva: ConfiguracaoViva,
+) -> None:
+    atual = viva.vigente()
+    assert atual.ia_habilitada() is True
+    assert atual.limite_requisicoes_por_minuto() is None  # <definir> em config/global.yaml
+    assert "ia_habilitada" not in atual.efetiva("amigao").valores
+    assert atual.valores_llm("amigao")["ia_habilitada"] is True
+    glob = viva.vigente().conjunto().global_
+    glob.update(ia_habilitada=False, rate_limit={"requisicoes_por_minuto": 90})
+    viva.aplicar("global", glob, "admin")
+    novo = viva.vigente()
+    assert novo.ia_habilitada() is False
+    assert novo.limite_requisicoes_por_minuto() == 90
+    assert novo.valores_llm("amigao")["ia_habilitada"] is False
+    assert atual.ia_habilitada() is True  # a fotografia anterior não muda (Req 30.7)

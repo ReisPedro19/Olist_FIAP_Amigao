@@ -64,6 +64,16 @@ CHAVES_DE_ESTRUTURA: Final = frozenset({"versao_esquema", "agente", "tipo", "sub
 CHAVES_SO_GLOBAIS: Final = frozenset({"ia_habilitada", "retencao_dias", "rate_limit"})
 
 
+def ia_habilitada_do_global(documento: Mapping[str, Any]) -> bool:
+    """Interruptor global da IA de um documento da Configuracao_Global (Req 47.7).
+    Ausente vale verdadeiro. Valor que não é booleano é erro, nunca "ligado por engano".
+    """
+    valor = documento.get("ia_habilitada", True)
+    if not isinstance(valor, bool):
+        raise ValueError("ia_habilitada precisa ser verdadeiro ou falso")
+    return valor
+
+
 class _Ausente:
     """Marca "o campo não existe em nenhum nível" (nulo é um valor válido)."""
 
