@@ -505,7 +505,7 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 10.2
     - _Requirements: 46.3, 1.7_
-  - [ ] 10.5 Serviço de Ações (R-15)
+  - [x] 10.5 Serviço de Ações (R-15)
     - Implementar `id_acao` idempotente, `versao_card`, ator humano obrigatório, máquinas de estado, `acoes_permitidas` e feedback útil e não útil.
     - Arquivos: `src/olist/nucleo/acoes.py`, `src/olist/nucleo/estados_card.py`, `src/olist/api/rotas/acoes.py`
     - Dono: dev-backend

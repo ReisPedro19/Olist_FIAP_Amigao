@@ -18,8 +18,8 @@ Subagente_Regra, do corpo que o agente montou ou da configuração da ``versao_c
   ``resultado`` por uma função pura. Saída de etapa IA nunca alimenta uma decisão. A regra de uma
   etapa ausente ou pulada não gera item (por exemplo, o Amigão ``invalido`` não roda S2 a S6).
 - **``acoes_permitidas``** (Property F8). Derivadas do estado e do corpo, na mesma tabela do
-  ``ciclo_de_vida.json``. O Serviço de Ações (tarefa 10.5) confere a ação pedida contra a lista
-  do Card.
+  ``ciclo_de_vida.json``, por ``nucleo.estados_card.acoes_permitidas``: a tabela tem uma só
+  fonte, que o Serviço de Ações (tarefa 10.5) também usa para conferir a ação pedida.
 - **PII.** Além do esquema, todo texto do Card passa pelo padrão de PII evidente do
   ``comum.json``. Dado de cliente só entra como ``cliente_pseudo`` (``^cp1_[0-9a-f]{32}$``).
 
@@ -42,6 +42,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
 from olist.api.erros import MENSAGEM_ERRO_INTERNO, CodigoErro, ErroApi
+from olist.nucleo.estados_card import acoes_permitidas, estado_do_corpo
 from olist.observabilidade.log_estruturado import LogEstruturado
 
 PASTA_ESQUEMA_CARD: Final = Path(__file__).resolve().parents[3] / "contratos" / "esquema_card"
@@ -62,7 +63,6 @@ AGENTE_POR_TIPO: Final[Mapping[str, str]] = {
     "mercado_oportunidade": "mercado",
     "reativacao_mensagem": "reativacao",
 }
-FEEDBACK: Final = ("feedback_util", "feedback_nao_util")
 _CAMPOS_DA_TRILHA: Final = ("etapa", "subagente", "tipo", "status", "duracao_ms", "motivo")
 _TIPOS_SEM_LLM: Final = frozenset({"sql", "regra"})
 _PADRAO_REGRA: Final = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -162,80 +162,6 @@ def violacoes_do_card(card: Any) -> list[Detalhe]:
     _detalhes_de_pii(card, [], achados)
     ordenados = sorted(achados)[:LIMITE_DETALHES]
     return [{"campo": campo, "motivo": motivo} for campo, motivo in ordenados]
-
-
-# --------------------------------------------------------------------------- ações do estado
-
-
-def _bloqueado(corpo: Mapping[str, Any]) -> bool:
-    contato = corpo.get("contato")
-    return isinstance(contato, Mapping) and isinstance(contato.get("bloqueio"), str)
-
-
-def _rascunho_ativo(corpo: Mapping[str, Any]) -> bool:
-    rascunho = corpo.get("rascunho")
-    return isinstance(rascunho, Mapping) and rascunho.get("status") in {"proposto", "editado"}
-
-
-def _acoes_do_amigao(estado: str, corpo: Mapping[str, Any], dados_insuficientes: bool) -> list[str]:
-    if estado != "analisado":
-        return []
-    com_preco = not dados_insuficientes and isinstance(corpo.get("preco_alvo"), str)
-    return [
-        *(["aplicar_preco_sugerido"] if com_preco else []),
-        "ajustar_preco",
-        "ignorar_recomendacao",
-    ]
-
-
-def _acoes_do_review(estado: str, corpo: Mapping[str, Any]) -> list[str]:
-    if estado not in {"aberto", "em_tratamento"}:
-        return []
-    bloqueado = _bloqueado(corpo)
-    if _rascunho_ativo(corpo):
-        return (
-            ["editar", "rejeitar", "escalar"]
-            if bloqueado
-            else ["aprovar", "editar", "rejeitar", "escalar", "registrar_pedido_opt_out"]
-        )
-    return ["gerar_rascunho", "escalar", *([] if bloqueado else ["registrar_pedido_opt_out"])]
-
-
-_ACOES_DO_MERCADO: Final[Mapping[str, tuple[str, ...]]] = {
-    "nova": ("seguir", "ignorar", "registrar_interesse"),
-    "interesse": ("seguir", "ignorar"),
-}
-_ACOES_DA_REATIVACAO: Final[Mapping[str, tuple[str, ...]]] = {
-    "sugerida": ("aprovar", "editar", "rejeitar", "registrar_pedido_opt_out"),
-    "aprovada": ("confirmar_reativacao", "registrar_pedido_opt_out"),
-}
-
-
-def acoes_permitidas(
-    tipo: str, estado: str | None, corpo: Mapping[str, Any], *, dados_insuficientes: bool
-) -> list[str]:
-    """Ações que o estado do Card admite, na tabela de ``ciclo_de_vida.json`` (R-18).
-
-    Todo Card traz ``feedback_util`` e ``feedback_nao_util``. Estado desconhecido só traz o
-    feedback, e o esquema reprova o Card pelo ``estado``. Nenhuma ação envia nada ao cliente.
-    """
-    especificas: list[str] = []
-    if estado is not None:
-        if tipo == "amigao":
-            especificas = _acoes_do_amigao(estado, corpo, dados_insuficientes)
-        elif tipo == "review_caso":
-            especificas = _acoes_do_review(estado, corpo)
-        elif tipo == "mercado_oportunidade":
-            especificas = list(_ACOES_DO_MERCADO.get(estado, ()))
-        elif tipo == "reativacao_mensagem":
-            especificas = list(_ACOES_DA_REATIVACAO.get(estado, ()))
-    return [*especificas, *FEEDBACK]
-
-
-def estado_do_corpo(tipo: str, corpo: Mapping[str, Any]) -> str | None:
-    """Estado do Card: ``corpo.estado`` no Amigão e ``corpo.status`` nos demais tipos."""
-    valor = corpo.get("estado" if tipo == "amigao" else "status")
-    return valor if isinstance(valor, str) else None
 
 
 # --------------------------------------------------------------------------- decisões

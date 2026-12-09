@@ -49,10 +49,11 @@ from olist.api.erros import (
     tratar_validacao,
 )
 from olist.api.identidade import Principal, criar_autenticador
-from olist.api.rotas import contexto, stream, titulares
+from olist.api.rotas import acoes, contexto, stream, titulares
 from olist.api.rotas.contexto import FontesDeContexto
 from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
+from olist.nucleo.acoes import ServicoAcoes
 from olist.observabilidade.log_estruturado import (
     LogEstruturado,
     RepositorioLogEmMemoria,
@@ -159,6 +160,7 @@ def criar_app(
     servico_eliminacao: ServicoEliminacao | None = None,
     fontes_contexto: FontesDeContexto | None = None,
     fonte_eventos: FonteEventos | None = None,
+    servico_acoes: ServicoAcoes | None = None,
     intervalo_keepalive_s: float = INTERVALO_KEEPALIVE_PADRAO_S,
     relogio_monotonico: Callable[[], float] = time.monotonic,
 ) -> FastAPI:
@@ -173,8 +175,10 @@ def criar_app(
     (tarefa 9.7). Sem ele, a rota responde 500 ``ERRO_INTERNO``.
 
     ``fonte_eventos`` atende ``GET /v1/stream/eventos`` (tarefa 10.4). Sem ela, a rota responde 500
-    ``ERRO_INTERNO``. ``intervalo_keepalive_s`` e ``relogio_monotonico`` (que só mede intervalos,
-    nunca data) são injetados para o teste não depender de espera real.
+    ``ERRO_INTERNO``. ``servico_acoes`` atende ``POST /v1/acoes`` (tarefa 10.5), e sem ele a rota
+    responde 500 ``ERRO_INTERNO``. Quem monta o Serviço liga o publicador dele à ``fonte_eventos``
+    com ``PublicadorCardSse``. ``intervalo_keepalive_s`` e ``relogio_monotonico`` (que só mede
+    intervalos, nunca data) são injetados para o teste não depender de espera real.
     """
     if intervalo_keepalive_s <= 0:
         raise ValueError("intervalo_keepalive_s deve ser positivo")
@@ -200,6 +204,7 @@ def criar_app(
     app.state.servico_eliminacao = servico_eliminacao
     app.state.contexto = fontes_contexto
     app.state.fonte_eventos = fonte_eventos
+    app.state.servico_acoes = servico_acoes
     app.state.intervalo_keepalive_s = intervalo_keepalive_s
     app.state.relogio_monotonico = relogio_monotonico
 
@@ -213,6 +218,7 @@ def criar_app(
     app.include_router(contexto.router)
     app.include_router(titulares.router)
     app.include_router(stream.router)
+    app.include_router(acoes.router)
 
     @app.get("/v1/openapi.json", include_in_schema=False)
     async def obter_openapi() -> Response:
