@@ -417,7 +417,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 8.5, 9.4
     - _Requirements: 34.1, 2.7_
-  - [ ] 8.9 Testes de propriedade do Gateway_LLM: Properties 38, 39, 41, 42, 43, 44 e 64
+  - [x] 8.9 Testes de propriedade do Gateway_LLM: Properties 38, 39, 41, 42, 43, 44 e 64
     - A Property 64 usa o corpus adversarial da tarefa 8.10 com os geradores de texto de avaliação, mensagem e chat.
     - Arquivos: `tests/propriedades/test_gateway_llm.py`
     - Dono: qa-testes
