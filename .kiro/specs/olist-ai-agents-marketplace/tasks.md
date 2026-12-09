@@ -518,8 +518,9 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 10.1, 1.4
     - _Requirements: 44.9, 44.11, 37.10_
-  - [ ] 10.7 Testes de propriedade da API e das ações: Properties 29, 45, 46, 56 e 66
+  - [x] 10.7 Testes de propriedade da API e das ações: Properties 29, 45, 46, 56 e 66
     - Os testes das Properties 56 e 66 recebem os geradores de ação e de decisão de cada agente à medida que as sprints 3 a 6 os adicionam.
+    - Entregue com as Properties F2 a F5 do Serviço de Ações em `tests/propriedades/test_acoes.py`. A Property 46 cobre o Card que o back-end entrega; o teste de propriedade (fast-check) da exibição dos selos no Painel fica pendente com o `dev-frontend`.
     - Arquivos: `tests/propriedades/test_api_cards.py`, `tests/propriedades/test_acoes.py`
     - Dono: qa-testes
     - Revisão: dev-backend

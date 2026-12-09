@@ -225,8 +225,10 @@ def passos_de_acao(
 ) -> tuple[str, PassoDeAcao]:
     """Próximo passo da sequência, a partir do estado atual dos Cards do ``ambiente``.
 
-    Devolve o rótulo e o passo. ``enviados`` são os passos já enviados, para o reenvio e o
-    ``id_acao`` reutilizado. Sem passo anterior, esses dois rótulos viram ``permitida``.
+    Devolve o rótulo e o passo. ``enviados`` são os passos **aceitos** até agora, para o reenvio e
+    o ``id_acao`` reutilizado (uma ação recusada não consome o ``id_acao``). Sem passo anterior,
+    esses dois rótulos viram ``permitida``. ``rotulos`` restringe os rótulos sorteados, e a
+    repetição de um rótulo na sequência dá o peso dele.
     """
     rotulo = draw(st.sampled_from(rotulos))
     if rotulo in {"reenvio", "id_reutilizado"} and not enviados:
