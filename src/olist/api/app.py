@@ -12,6 +12,8 @@
   exceção, que pode trazer dado sensível).
 - **Autenticação.** Simulada por ``X-Demo-Usuario``, só em ``demo`` e ``sandbox`` (ADR-004). A
   subida falha fechada nas demais combinações.
+- **Autorização.** ``autorizacao.py``: o seller não acessa ``/v1/admin/*`` nem as demais rotas só
+  do Administrador (403 ``ACESSO_NEGADO``, antes do roteamento, tarefa 10.6).
 - **Log de erros.** Registra método, rota (o modelo ``/v1/x/{id}``, nunca o caminho real, que pode
   ter ``cliente_pseudo``), status, código e identidade. Nunca o corpo nem os cabeçalhos.
 
@@ -35,6 +37,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope
 
+from olist.api.autorizacao import AutorizacaoAdminMiddleware
 from olist.api.erros import (
     MENSAGEM_ERRO_INTERNO,
     CanalSaida,
@@ -119,7 +122,11 @@ def _registrador_de_erros(log: LogEstruturado) -> RegistrarErro:
     def registrar(request: Request, erro: ErroApi, correlacao: str) -> None:
         estado = request.scope.get("state", {})
         principal: Principal | None = estado.get("principal")
-        rota = getattr(request.scope.get("route"), "path", None) or "(sem rota)"
+        rota = (
+            getattr(request.scope.get("route"), "path", None)
+            or estado.get("rota_modelo")  # negado pela autorização, antes do roteamento
+            or "(sem rota)"
+        )
         detalhes: dict[str, Any] = {
             "metodo": request.method,
             "rota": rota,
@@ -199,6 +206,8 @@ def criar_app(
     app.add_exception_handler(ErroApi, tratar_erro_api)
     app.add_exception_handler(RequestValidationError, tratar_validacao)
     app.add_exception_handler(StarletteHTTPException, tratar_http)
+    # A última adicionada fica por fora: a correlação nasce antes da autorização por prefixo.
+    app.add_middleware(AutorizacaoAdminMiddleware, modelos=list(documento["paths"]))
     app.add_middleware(CorrelacaoMiddleware, gerar_correlacao=gerar_correlacao)
 
     app.include_router(contexto.router)

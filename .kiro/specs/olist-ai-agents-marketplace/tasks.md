@@ -512,7 +512,7 @@ Legenda:
     - Revisão: arquiteto-python, seguranca-lgpd
     - Depende de: 10.2
     - _Requirements: 2.5, 2.6, 2.9, 22.2, 22.13, 23.5, 38.7_
-  - [ ] 10.6 RBAC simulado em `/v1/admin/*`, com log das tentativas negadas
+  - [x] 10.6 RBAC simulado em `/v1/admin/*`, com log das tentativas negadas
     - Arquivos: `src/olist/api/autorizacao.py`
     - Dono: dev-backend
     - Revisão: seguranca-lgpd

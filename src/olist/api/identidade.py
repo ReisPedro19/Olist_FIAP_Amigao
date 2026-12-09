@@ -1,7 +1,7 @@
 """Identidade da requisição: autenticação simulada por ``X-Demo-Usuario`` (ADR-004; Req 44.9).
 
-Só a autenticação e uma verificação mínima de papel ficam aqui. A tabela completa de permissões
-por rota e o log das tentativas negadas com papel e ``usuario_id`` são da tarefa 10.6.
+Só a autenticação fica aqui. As regras de papel (``exigir_papel``, ``exigir_administrador``,
+``exigir_acesso_seller``) e o bloqueio de ``/v1/admin/*`` ficam em ``autorizacao`` (tarefa 10.6).
 
 - ``AutenticadorSimulado`` aceita ``seller:<seller_id>`` (de uma Persona_Seller conhecida) e
   ``admin-demo``. O papel sai desta tabela do servidor, nunca de um campo enviado pelo cliente.
@@ -21,12 +21,7 @@ from typing import Final, Protocol
 
 from fastapi import Request
 
-from olist.api.erros import (
-    MENSAGEM_ACESSO_NEGADO,
-    MENSAGEM_NAO_AUTENTICADO,
-    CodigoErro,
-    ErroApi,
-)
+from olist.api.erros import MENSAGEM_NAO_AUTENTICADO, CodigoErro, ErroApi
 
 CABECALHO_DEMO: Final = "X-Demo-Usuario"
 ADMIN_DEMO: Final = "admin-demo"
@@ -102,22 +97,3 @@ def obter_principal(request: Request) -> Principal:
     principal = autenticador.autenticar(request)
     request.scope.setdefault("state", {})["principal"] = principal
     return principal
-
-
-def exigir_administrador(request: Request) -> Principal:
-    """Dependência de rota administrativa: só o papel ``administrador`` passa (Req 44.9)."""
-    principal = obter_principal(request)
-    if principal.papel is not Papel.ADMINISTRADOR:
-        raise ErroApi(CodigoErro.ACESSO_NEGADO, MENSAGEM_ACESSO_NEGADO)
-    return principal
-
-
-def exigir_acesso_seller(principal: Principal, seller_id: str) -> None:
-    """Escopo por seller (ADR-004, seção 4): o seller só consulta o próprio ``seller_id``.
-    O Administrador lê qualquer um. Outro ``seller_id`` dá 403 ``ACESSO_NEGADO``, sem dizer se o
-    seller existe.
-    """
-    if principal.papel is Papel.ADMINISTRADOR:
-        return
-    if principal.seller_id != seller_id:
-        raise ErroApi(CodigoErro.ACESSO_NEGADO, MENSAGEM_ACESSO_NEGADO)

@@ -21,8 +21,9 @@ from typing import Annotated, Final, Protocol
 from fastapi import APIRouter, Depends, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from olist.api.autorizacao import exigir_administrador
 from olist.api.erros import CodigoErro, ErroApi, correlacao_da
-from olist.api.identidade import Principal, exigir_administrador
+from olist.api.identidade import Principal
 
 PADRAO_CLIENTE_PSEUDO: Final = r"^cp1_[0-9a-f]{32}$"
 # Tabelas do contrato (``EliminacaoTitular``). Tabela sem armazém na instalação conta zero.

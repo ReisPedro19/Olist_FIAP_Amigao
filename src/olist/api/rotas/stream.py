@@ -41,6 +41,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from starlette.responses import StreamingResponse
 from starlette.types import Receive, Scope
 
+from olist.api.autorizacao import exigir_acesso_seller
 from olist.api.erros import (
     MENSAGEM_ERRO_INTERNO,
     CanalSaida,
@@ -49,7 +50,7 @@ from olist.api.erros import (
     corpo_erro,
     correlacao_da,
 )
-from olist.api.identidade import Papel, Principal, exigir_acesso_seller, obter_principal
+from olist.api.identidade import Papel, Principal, obter_principal
 from olist.api.montador_card import violacoes_do_card
 from olist.observabilidade.log_estruturado import LogEstruturado, omitir_segredos
 

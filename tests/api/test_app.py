@@ -18,13 +18,9 @@ from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 
 from olist.api.app import CONTRATO_OPENAPI, criar_app
+from olist.api.autorizacao import exigir_administrador
 from olist.api.erros import STATUS_POR_CODIGO, CodigoErro, ErroApi
-from olist.api.identidade import (
-    ErroConfiguracaoApp,
-    Principal,
-    exigir_administrador,
-    obter_principal,
-)
+from olist.api.identidade import ErroConfiguracaoApp, Principal, obter_principal
 from olist.observabilidade.log_estruturado import (
     EntradaLog,
     LogEstruturado,

@@ -27,8 +27,9 @@ from typing import Annotated, Final, Literal, Protocol
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from olist.api.autorizacao import exigir_acesso_seller
 from olist.api.erros import CodigoErro, ErroApi
-from olist.api.identidade import Principal, exigir_acesso_seller, obter_principal
+from olist.api.identidade import Principal, obter_principal
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 
 AGENTES: Final = ("amigao", "reviews_alertas", "mercado", "reativacao")
