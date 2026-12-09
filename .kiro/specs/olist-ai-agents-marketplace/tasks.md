@@ -487,7 +487,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 2.4, 9.4
     - _Requirements: 46.8, 46.9, 46.10, 32.5_
-  - [ ] 10.2 Montador de Card com validação do Esquema_Card 1.1, `trilha`, `decisoes` (sem LLM) e `CARD_INVALIDO`
+  - [x] 10.2 Montador de Card com validação do Esquema_Card 1.1, `trilha`, `decisoes` (sem LLM) e `CARD_INVALIDO`
     - Arquivos: `src/olist/api/montador_card.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
