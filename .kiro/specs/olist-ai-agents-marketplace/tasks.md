@@ -458,7 +458,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 3.1
     - _Requirements: 22.1, 22.8, 30.8, 32.4_
-  - [ ] 9.5 Testes de propriedade do núcleo: Properties 1, 28 e 68
+  - [x] 9.5 Testes de propriedade do núcleo: Properties 1, 28 e 68
     - A Property 68 permuta os eventos de uma mesma Data_Referencia e confere a ordem fixa e o resultado idêntico.
     - Arquivos: `tests/propriedades/test_orquestrador_sinais.py`
     - Dono: qa-testes
