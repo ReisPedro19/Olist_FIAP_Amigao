@@ -110,3 +110,14 @@ def exigir_administrador(request: Request) -> Principal:
     if principal.papel is not Papel.ADMINISTRADOR:
         raise ErroApi(CodigoErro.ACESSO_NEGADO, MENSAGEM_ACESSO_NEGADO)
     return principal
+
+
+def exigir_acesso_seller(principal: Principal, seller_id: str) -> None:
+    """Escopo por seller (ADR-004, seção 4): o seller só consulta o próprio ``seller_id``.
+    O Administrador lê qualquer um. Outro ``seller_id`` dá 403 ``ACESSO_NEGADO``, sem dizer se o
+    seller existe.
+    """
+    if principal.papel is Papel.ADMINISTRADOR:
+        return
+    if principal.seller_id != seller_id:
+        raise ErroApi(CodigoErro.ACESSO_NEGADO, MENSAGEM_ACESSO_NEGADO)

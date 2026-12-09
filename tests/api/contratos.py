@@ -41,8 +41,13 @@ def erros_de_componente(contrato: dict[str, Any], nome: str, instancia: Any) -> 
     """Violações de ``instancia`` contra ``components/schemas/<nome>`` do OpenAPI.
 
     Os ``$ref`` de arquivo do contrato são relativos a ``contratos/``, então o componente ganha
-    um ``$id`` nessa pasta para o registro resolvê-los.
+    um ``$id`` nessa pasta para o registro resolvê-los. ``components`` acompanha o componente para
+    resolver os ``$ref`` internos (``#/components/schemas/...``).
     """
-    componente = {**contrato["components"]["schemas"][nome], "$id": BASE_COMPONENTES}
+    componente = {
+        **contrato["components"]["schemas"][nome],
+        "$id": BASE_COMPONENTES,
+        "components": contrato["components"],
+    }
     validador = Draft202012Validator(componente, registry=_registro())
     return [e.message for e in validador.iter_errors(instancia)]

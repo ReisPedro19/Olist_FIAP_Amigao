@@ -493,7 +493,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 2.1, 10.1
     - _Requirements: 46.4, 46.5, 46.6, 46.13, 1.8, 26.7, 26.10, 33.10, 36.7, 48.3_
-  - [ ] 10.3 Endpoints de contexto: `/v1/sellers`, `/v1/contexto` e estado dos agentes
+  - [x] 10.3 Endpoints de contexto: `/v1/sellers`, `/v1/contexto` e estado dos agentes
     - Arquivos: `src/olist/api/rotas/contexto.py`
     - Dono: dev-backend
     - Revisão: dev-frontend
