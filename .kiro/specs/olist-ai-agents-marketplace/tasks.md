@@ -472,7 +472,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 2.2, 9.1
     - _Requirements: 1.2, 1.3, 26.3, 48.6_
-  - [ ] 9.7 Retenção, expurgo e anonimização por `cliente_pseudo`
+  - [x] 9.7 Retenção, expurgo e anonimização por `cliente_pseudo`
     - Implementar a rotina de expurgo por `retencao_dias` sobre a Data_Referencia, a anonimização de um Titular e a operação de eliminação do Administrador, sempre registradas no Log_Estruturado, e preservar o bloqueio de contato sem identificação.
     - Arquivos: `src/olist/dados/retencao.py`, `src/olist/api/rotas/titulares.py`
     - Dono: dev-backend

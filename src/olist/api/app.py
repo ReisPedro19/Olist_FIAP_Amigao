@@ -44,6 +44,8 @@ from olist.api.erros import (
     tratar_validacao,
 )
 from olist.api.identidade import Principal, criar_autenticador
+from olist.api.rotas import titulares
+from olist.api.rotas.titulares import ServicoEliminacao
 from olist.observabilidade.log_estruturado import (
     LogEstruturado,
     RepositorioLogEmMemoria,
@@ -146,11 +148,14 @@ def criar_app(
     sellers_demo: Collection[str] = (),
     gerar_correlacao: Callable[[], str] = correlacao_aleatoria,
     contrato: Path = CONTRATO_OPENAPI,
+    servico_eliminacao: ServicoEliminacao | None = None,
 ) -> FastAPI:
     """Monta a aplicação. Levanta ``ErroConfiguracaoApp`` se o ambiente e o modo não combinam.
 
     ``sellers_demo`` são as Personas_Seller aceitas em ``X-Demo-Usuario`` (lista de
     ``GET /v1/sellers``, tarefa 10.3). Vazia, só o Administrador simulado entra.
+    ``servico_eliminacao`` atende ``POST /v1/admin/titulares/{cliente_pseudo}/eliminacao``
+    (tarefa 9.7). Sem ele, a rota responde 500 ``ERRO_INTERNO``.
     """
     autenticador = criar_autenticador(ambiente, auth_modo, sellers_demo)
     documento = carregar_contrato(contrato)
@@ -168,11 +173,14 @@ def criar_app(
     app.state.registrar_erro = _registrador_de_erros(log)
     app.state.ambiente = ambiente
     app.state.auth_modo = auth_modo
+    app.state.servico_eliminacao = servico_eliminacao
 
     app.add_exception_handler(ErroApi, tratar_erro_api)
     app.add_exception_handler(RequestValidationError, tratar_validacao)
     app.add_exception_handler(StarletteHTTPException, tratar_http)
     app.add_middleware(CorrelacaoMiddleware, gerar_correlacao=gerar_correlacao)
+
+    app.include_router(titulares.router)
 
     @app.get("/v1/openapi.json", include_in_schema=False)
     async def obter_openapi() -> Response:

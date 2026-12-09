@@ -32,3 +32,17 @@ def erros_de_esquema(arquivo: str, instancia: Any) -> list[str]:
     doc = json.loads((RAIZ_CONTRATOS / arquivo).read_text(encoding="utf-8"))
     validador = Draft202012Validator(doc, registry=_registro())
     return [e.message for e in validador.iter_errors(instancia)]
+
+
+BASE_COMPONENTES = "https://olist-amigao.example/contratos/_componente.json"
+
+
+def erros_de_componente(contrato: dict[str, Any], nome: str, instancia: Any) -> list[str]:
+    """Violações de ``instancia`` contra ``components/schemas/<nome>`` do OpenAPI.
+
+    Os ``$ref`` de arquivo do contrato são relativos a ``contratos/``, então o componente ganha
+    um ``$id`` nessa pasta para o registro resolvê-los.
+    """
+    componente = {**contrato["components"]["schemas"][nome], "$id": BASE_COMPONENTES}
+    validador = Draft202012Validator(componente, registry=_registro())
+    return [e.message for e in validador.iter_errors(instancia)]
