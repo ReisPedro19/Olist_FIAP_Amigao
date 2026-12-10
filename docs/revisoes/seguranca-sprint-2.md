@@ -226,3 +226,111 @@ Escopo: tarefas 9.2 (`src/olist/nucleo/barramento.py`, `analise_humana.py`) e 9.
 - Não li `LogEstruturado.anonimizar_titular` nem `ManutencaoLog` (fora do escopo desta parte). A eliminação dentro do log não foi verificada.
 - Não executei o uvicorn. O achado 29 vem do comportamento padrão e da ausência de configuração no repositório.
 - A lista de tabelas com dado pessoal que falta (`grupo_reativacao`, `feedback`, `card_estado`, `acao_registrada`) depende da decisão do encarregado de dados (LGPD PEND-3 e PEND-4). Premissa: `sinteticos_optin` é dado sintético e fica fora da eliminação, mas o bloqueio de contato (achado 27) precisa cobri-lo.
+
+## Parte 3b: API
+
+Escopo: tarefas 10.4 (`src/olist/api/rotas/stream.py`), 10.5 (`src/olist/nucleo/acoes.py`, `src/olist/api/rotas/acoes.py`), 10.6 (`src/olist/api/autorizacao.py`, `identidade.py`) e 10.9 (`src/olist/api/limite_taxa.py`, `src/olist/api/rotas/admin.py`). Os achados seguem a numeração das partes anteriores.
+
+Método: leitura do código, medição do custo de `POST /v1/acoes` com texto sintético e execução dos testes desta parte. Nenhuma rede, nenhuma credencial e nenhum registro do `Database_Olist/`. Premissa da decisão do usuário: `order_id` segue com o valor do dataset no Card e no SSE (não é achado).
+
+### Veredito por tarefa
+
+| Tarefa | Veredito | Motivo |
+|---|---|---|
+| 10.4 SSE | **Aprovado com ressalvas** | Filtro por seller e por papel, `Last-Event-ID` validado, Card revalidado (Esquema_Card 1.1, PII, `seller_id`) e erro sem a mensagem da exceção. Desligar `padroes_em_texto` no Card não reabre vazamento de e-mail, telefone ou CPF (a checagem do Card os barra), mas tira a defesa contra chave de API e identificador bruto no texto livre (achado 36). Ressalvas: 36, 38 e 39. |
+| 10.5 Ações | **Reprovado** até corrigir o achado 35 | A anti-enumeração está correta (ver "Pontos verificados"). O texto editado não tem limite de tamanho e a validação é quadrática, então uma requisição de um seller autenticado segura o laço de eventos por segundos. |
+| 10.6 Autorização | **Aprovado com ressalvas** | RBAC por prefixo antes do roteamento, `ACESSO_NEGADO` com log, papel resolvido no servidor, rota do log sem o caminho real. Ressalvas: 37 e 41. |
+| 10.9 Limite de taxa e interruptor | **Aprovado com ressalvas** | Janela deslizante por `usuario_id` com relógio injetado, falha fechada com limite nulo fora de `demo` e `sandbox`, `PUT` só do Administrador, versão gravada pelo Serviço de Versões, erro sem o valor recebido e segredo omitido na resposta. Ressalvas: 37, 38, 40 e 41. |
+
+### Achados
+
+35. **Alta. `POST /v1/acoes` aceita `texto_editado` e corpo de qualquer tamanho, e a validação do texto é quadrática (DoS do laço de eventos).** `src/olist/api/rotas/acoes.py:75` (`texto_editado: str | None` sem `max_length`), `:169` (`await request.json()` sem limite de corpo) e `:196` (serviço síncrono chamado dentro de rota `async`).
+    - Mesma causa do achado 1 (`padroes_pii.py:23`), agora alcançável pela API. Medido com o validador de teste: 1 000 caracteres levam 0,03 s, 5 000 levam 0,23 s e 10 000 levam 0,88 s. Pelo crescimento quadrático, 32 mil caracteres levam cerca de 10 s (estimativa, não medida). Como a rota é `async` e `ServicoAcoes.registrar` é síncrono, o laço atende uma ação por vez e todos os outros usuários, SSE incluído, ficam parados. O limite de taxa conta requisições e não tempo, então uma requisição por minuto já basta. Req 47.6 (T-03), Req 22.13 e R-13.
+    - Correção sugerida (dono: dev-backend, com engenheiro-ia para o limite do S7): `max_length` em `texto_editado` (por exemplo 2 000 caracteres, valor `<definir>` com o Product Owner) e limite de corpo da requisição (por exemplo 16 KB) antes de `request.json()`. Rodar o serviço em `run_in_threadpool` é defesa extra e não substitui o limite. Teste: `tests/api/test_revisao_seguranca_api.py::test_texto_editado_gigante_e_recusado_antes_de_validar` (`xfail(strict=True)`).
+36. **Média. O Card do SSE saiu da omissão de padrões em texto, e a checagem de PII do Card não cobre chave de API nem identificador bruto de 32 hexadecimais.** `src/olist/api/rotas/stream.py:139-149` e `src/olist/api/montador_card.py:144-153` (`_detalhes_de_pii`).
+    - `_padrao_pii` barra e-mail, telefone e CPF. Medido: uma frase de Card com chave de API (`sk-...`) ou com um `customer_id` de 32 hexadecimais passa pelo esquema e pela checagem, e agora sai sem máscara. Antes da mudança, `omitir_segredos` cobria os dois casos. O destinatário é o seller dono do Card, então o risco é uma saída de modelo ecoar um segredo ou um identificador de cliente para a tela. Req 32.4, 11.8 e F6. A decisão do usuário sobre `order_id` está correta e se preserva: o problema é desligar a defesa em todo o texto, e não só no `order_id`.
+    - Correção sugerida (dono: dev-backend): manter `padroes_em_texto=True` e isentar só os campos de identificador por nome de chave (`order_id`, `card_id`), como a parte 2 sugeriu para o Gateway (achado 15). Alternativa: acrescentar chave de API e 32 hexadecimais fora de `order_id` a `_detalhes_de_pii`. Teste: `test_card_do_sse_nao_leva_segredo_nem_id_bruto_em_texto_livre` (dois casos, `xfail(strict=True)`).
+37. **Média. Requisição sem identidade válida (401) não entra no limite de taxa.** `src/olist/api/limite_taxa.py:131-135` e `src/olist/api/identidade.py:66-74`.
+    - Risco já conhecido, com decisão documentada em `limite_taxa.py:14-16`. Quem não tem identidade pode testar valores de `X-Demo-Usuario` sem gastar limite: a resposta é 401 para valor errado e sucesso para um `seller:<id>` conhecido, o que revela quais `seller_id` existem, e pode inundar a API com 401. O autenticador simulado só existe em `demo` e `sandbox`. Em `piloto` o risco passa para o `AutenticadorOIDC` futuro. Req 47.6 e T-03 (risco residual).
+    - Correção sugerida (dono: arquiteto-python para a decisão, dev-backend para a implementação): limite por origem (IP ou conexão) para requisições sem identidade, com teto próprio, e registro da decisão no ADR-004. Enquanto isso, aceitar o risco só em `demo` e `sandbox`.
+38. **Média. Não há limite de conexões SSE por usuário nem global.** `src/olist/api/rotas/stream.py:246-273` e `src/olist/api/limite_taxa.py:126-143`.
+    - O limite de taxa conta só a abertura da conexão, e a conexão fica aberta sem prazo. Com limite de N requisições por minuto, um usuário acumula N conexões novas a cada minuto, cada uma com uma `Assinatura` na fonte e uma tarefa no servidor. Por leitura do código, nada em `RespostaSse` ou na rota conta ou recusa conexões. A fila de cada assinatura é da fonte (porta), e o contrato da porta não exige fila limitada para cliente lento. Req 47.6 e T-03.
+    - Correção sugerida (dono: dev-backend): máximo de conexões SSE por `usuario_id` (por exemplo 5, `<definir>`), com 429 `LIMITE_EXCEDIDO` acima disso, e exigir da `FonteEventos` fila limitada com descarte do cliente lento. O contador desce na desconexão, que `RespostaSse` já trata.
+39. **Baixa. Só os eventos de Card passam por esquema e PII. `fallback.ocorrido` e os globais saem só com `omitir_segredos`.** `src/olist/api/rotas/stream.py:131-153`.
+    - O payload desses eventos é livre (`Mapping[str, Any]`). O publicador de hoje é código confiável, então o risco é defeito dele: um motivo de fallback com texto de cliente sairia sem máscara. Req 11.8.
+    - Correção sugerida (dono: arquiteto-python para o contrato, dev-backend para a rota): esquema por tipo de evento no OpenAPI e validação antes de sair, com `padroes_em_texto=True`.
+40. **Baixa. A mudança de `ia_habilitada` é gravada no log depois de aplicada.** `src/olist/api/rotas/admin.py:130-144`.
+    - `configuracao.aplicar` troca a configuração vigente e só então `registrar_mudanca_do_interruptor` grava o evento. Se a gravação falhar, o interruptor mudou, a resposta é 500 e não há registro, o oposto do Serviço de Ações (log antes de gravar, Req 2.9). Req 47.7. A condição `versao.responsavel == principal.usuario_id` (`:136`) também confunde dois administradores que aplicam o mesmo conteúdo, o que a identidade única do achado 41 agrava.
+    - Correção sugerida (dono: dev-backend): registrar a intenção antes de `aplicar` e o resultado depois, ou passar a `aplicar` um gancho de auditoria que roda dentro da troca atômica.
+41. **Baixa (informativa). Todos os administradores em `demo` e `sandbox` têm o mesmo `usuario_id` (`admin-demo`).** `src/olist/api/identidade.py:27` e `:68-69`.
+    - O ator do log, o `responsavel` da versão de configuração e a janela do limite de taxa são sempre `admin-demo`, então não há responsabilidade individual (Req 23.5, 47.7). É aceitável na demonstração e deixa de ser no `piloto`.
+    - Correção sugerida (dono: arquiteto-python): o `AutenticadorOIDC` devolver um `usuario_id` por pessoa, e o ADR-004 listar isso como condição para sair de `demo`.
+
+### Pontos verificados sem achado
+
+- **Anti-enumeração do 10.5: confirmada.** `_card_do_seller` (`src/olist/nucleo/acoes.py:392-396`) levanta o mesmo `ACESSO_NEGADO`, com a mesma mensagem, para Card inexistente e para Card de outro seller. A checagem vem antes da versão, do ciclo de vida e do texto, então `CONFLITO_VERSAO` (que devolve o Card atual) nunca sai para Card alheio. A idempotência usa a chave `(usuario_id, id_acao)` do próprio usuário e não expõe ação de outro. Os testes `tests/api/test_acoes.py:188` e `tests/nucleo/test_acoes.py:391` cobrem o par. O canal de tempo é irrelevante com o repositório em memória.
+- **Ator humano e sem envio.** O servidor usa `usuario_id` e `seller_id` da identidade, nunca os do corpo. O Administrador recebe 403 antes de a rota ler o corpo. O erro de forma devolve campo e tipo, sem o valor. Não existe rota de lote nem de envio ao cliente.
+- **SSE.** O seller só vê o próprio `seller_id`, e pedir outro dá 403 pela mesma `exigir_acesso_seller`. Os eventos globais só chegam ao Administrador sem `seller_id`. `Last-Event-ID` e o `id` do evento passam por `^[A-Za-z0-9_.:-]{1,128}$` (sem injeção de linha no quadro). O `data:` é JSON em uma linha. A falha no meio do stream vira `ERRO_INTERNO` sem a mensagem da exceção, e a assinatura fecha no `finally`.
+- **RBAC.** `AutorizacaoAdminMiddleware` nega o seller antes do roteamento em `/v1/admin`, `/v1/analise-humana`, `/v1/metricas` e `/v1/indicadores`, exista a rota ou não, e `exigir_papel` repete a regra na rota. O papel vem da tabela do servidor. `criar_autenticador` recusa `simulado` fora de `demo` e `sandbox` e recusa `oidc` enquanto não houver autenticador. O log usa o modelo da rota e não o caminho real.
+- **Limite de taxa.** A chave é só o `usuario_id` resolvido, a requisição recusada não entra no registro, o `Retry-After` é inteiro, a memória é limitada pelas identidades conhecidas e pelo limite, e limite nulo fora de `demo` e `sandbox` falha fechado na subida e em cada requisição.
+- **Interruptor.** `PUT /v1/admin/agentes/{id}/config` exige Administrador (middleware e dependência), valida pelo Serviço de Versões, devolve 422 com campo e motivo sem o valor, omite segredos na resposta e registra só ator, booleanos e número da versão. O item interno de perfis devolve 404.
+
+### Testes desta parte
+
+`tests/api/test_revisao_seguranca_api.py`: três casos `xfail(strict=True)`, um para o achado 35 (alta) e dois para o achado 36 (chave de API e identificador bruto). Quando o dono corrigir, o `strict` derruba a suíte até a marca ser removida.
+
+### Limitações da parte 3b
+
+- Não executei o uvicorn nem um cliente SSE real. Os achados 37 e 38 vêm da leitura do código, e o 35 vem de medição com o validador de teste, não com o S7 de produção.
+- Não li `app.py` além da montagem dos middlewares, nem `erros.py` e a correlação. A fonte de eventos real ainda não existe, então fila e descarte de cliente lento ficaram fora.
+- Os limites de tamanho do texto, de conexões SSE e de 401 dependem do Product Owner (`<definir>`).
+
+## Quadro-resumo de todos os achados (1 a 41)
+
+Donos de 1 a 25 inferidos pela área do arquivo quando o texto do achado não nomeava um.
+
+| Nº | Severidade | Tarefa afetada | Dono da correção |
+|---|---|---|---|
+| 1 | Alta | 11.1 | engenheiro-ia |
+| 2 | Média | 11.1 | engenheiro-ia |
+| 3 | Média | 11.1 | engenheiro-ia |
+| 4 | Média | 11.1 | engenheiro-ia (decisão do encarregado, D9) |
+| 5 | Média | 11.1 | engenheiro-ia |
+| 6 | Baixa | 11.1 | engenheiro-ia |
+| 7 | Baixa | 11.1 | engenheiro-ia |
+| 8 | Baixa | 11.1 | engenheiro-ia |
+| 9 | Baixa | 11.2 | engenheiro-ia |
+| 10 | Baixa | 11.3 | qa-testes |
+| 11 | Média | 11.3 | qa-testes (confirmado no 14) |
+| 12 | Alta | 8.4 | engenheiro-ia |
+| 13 | Alta | 8.7 | dev-backend, com engenheiro-ia |
+| 14 | Média | 8.7 | engenheiro-ia (decisão do encarregado, D9) |
+| 15 | Média | 8.7 | engenheiro-ia |
+| 16 | Média | 8.10 | engenheiro-ia |
+| 17 | Média | 8.2 | arquiteto-python e engenheiro-ia |
+| 18 | Média | 8.8 | engenheiro-ia |
+| 19 | Baixa | 8.4 | engenheiro-ia |
+| 20 | Baixa | 8.10 | qa-testes |
+| 21 | Baixa | 8.7 | engenheiro-ia |
+| 22 | Baixa | 8.8 | engenheiro-ia, com dev-backend |
+| 23 | Baixa | 8.10 | engenheiro-ia |
+| 24 | Baixa | 8.4 | engenheiro-ia |
+| 25 | Baixa | 8.4 | engenheiro-ia |
+| 26 | Alta | 9.7 | engenheiro-dados, com dev-backend |
+| 27 | Alta | 9.7 | engenheiro-dados |
+| 28 | Média | 9.7 | dev-backend, com arquiteto-python |
+| 29 | Média | 9.7 | dev-backend, com devops |
+| 30 | Média | 9.2 | arquiteto-python e dev-backend |
+| 31 | Baixa | 9.2 | dev-backend |
+| 32 | Baixa | 9.7 | engenheiro-dados |
+| 33 | Baixa (informativa) | 9.7 | engenheiro-dados |
+| 34 | Baixa | 9.2 | dev-backend |
+| 35 | Alta | 10.5 | dev-backend, com engenheiro-ia |
+| 36 | Média | 10.4 | dev-backend |
+| 37 | Média | 10.6, 10.9 | arquiteto-python e dev-backend |
+| 38 | Média | 10.4, 10.9 | dev-backend |
+| 39 | Baixa | 10.4 | arquiteto-python e dev-backend |
+| 40 | Baixa | 10.9 | dev-backend |
+| 41 | Baixa (informativa) | 10.6, 10.9 | arquiteto-python |
+
+Totais: 6 altas (1, 12, 13, 26, 27, 35), 16 médias, 19 baixas. Tarefas reprovadas na Sprint 2 até aqui: 11.1, 8.4, 8.7, 9.7 e 10.5.
