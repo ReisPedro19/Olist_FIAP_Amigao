@@ -549,7 +549,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 3.5
     - _Requirements: 11.1, 11.6, 11.8, 11.9, 11.11, 11.12, 21.2, 21.7_
-  - [ ] 11.2 `cliente_pseudo` por HMAC com chave `PSEUDONIMO_CHAVE` lida do Cofre_Segredos
+  - [x] 11.2 `cliente_pseudo` por HMAC com chave `PSEUDONIMO_CHAVE` lida do Cofre_Segredos
     - Tratar o pseudônimo como dado pessoal (retenção e eliminação pela 9.7) e registrar a rotação da chave como pendência do piloto.
     - Arquivos: `src/olist/agentes/comum/pseudonimo.py`
     - Dono: engenheiro-ia

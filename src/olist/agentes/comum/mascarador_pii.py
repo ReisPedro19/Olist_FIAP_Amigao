@@ -59,6 +59,7 @@ from olist.agentes.comum.nomes_pt_br import (
     SOBRENOMES,
     SOBRENOMES_AMBIGUOS,
 )
+from olist.agentes.comum.pseudonimo import eh_pseudonimo
 from olist.observabilidade.padroes_pii import PADROES_PII
 
 MASCARA: Final = "<mascarado>"
@@ -79,7 +80,6 @@ CAMPOS_TEXTO_AVALIACAO: Final[tuple[str, ...]] = (
 
 CAMPO_PSEUDONIMO: Final = "cliente_pseudo"
 
-_PADRAO_PSEUDONIMO: Final = re.compile(r"cp1_[0-9a-f]{32}")
 _TAMANHO_MINIMO_VALOR: Final = 3
 _MAX_PALAVRAS_APRESENTACAO: Final = 4
 _MAX_PALAVRAS_NOME: Final = 4
@@ -550,9 +550,7 @@ def mascarar_registro_cliente(
         pseudonimo: Any = cliente_pseudo
     else:
         pseudonimo = None if existente == MASCARA else existente
-    if pseudonimo is not None and not (
-        isinstance(pseudonimo, str) and _PADRAO_PSEUDONIMO.fullmatch(pseudonimo)
-    ):
+    if pseudonimo is not None and not eh_pseudonimo(pseudonimo):
         raise ValueError("cliente_pseudo fora do formato cp1_ mais 32 hexadecimais")
 
     saida = {
