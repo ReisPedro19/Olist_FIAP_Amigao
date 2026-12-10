@@ -25,3 +25,5 @@ ia_habilitada: true            # Req 47.7: falso força Texto_Padrao em todos os
 retencao_dias: {log_estruturado: null, caso_review: null, grupo_reativacao: null, opt_out: null}
 # Req 47.6: limite por usuario_id; ao exceder a API responde 429 LIMITE_EXCEDIDO. null = <definir> (Parametro_Calibravel)
 rate_limit: {requisicoes_por_minuto: null}
+# Achado 35 (seguranca): tamanho maximo das requisicoes de POST /v1/acoes. Valores provisorios, <definir> com o Product Owner.
+limites_requisicao: {max_texto_editado: 2000, max_corpo_bytes: 16384}

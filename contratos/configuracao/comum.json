@@ -175,6 +175,25 @@
         "opt_out": { "$ref": "#/$defs/dias_retencao" }
       }
     },
+    "limites_requisicao": {
+      "description": "Limites de tamanho das requisições da API_Painel (achado 35, Req 47.6). Só em `global`. Valores provisórios, `<definir>` com o Product Owner.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_texto_editado": {
+          "description": "Máximo de caracteres de `texto_editado` em `POST /v1/acoes`. Acima disso a API responde 422 `REQUISICAO_INVALIDA`, sem validar o texto. Padrão 2000.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 2000
+        },
+        "max_corpo_bytes": {
+          "description": "Máximo de bytes do corpo de `POST /v1/acoes`, lido antes de interpretar o JSON. Padrão 16384 (16 KB).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 16384
+        }
+      }
+    },
     "rate_limit": {
       "description": "Limite de taxa da API_Painel por `usuario_id`, em janela deslizante (Req 47.6). Ao exceder, a API responde 429 `LIMITE_EXCEDIDO` no formato de erro padronizado (Req 46.8). Parametro_Calibravel.",
       "type": "object",

@@ -323,3 +323,60 @@ def test_a_rota_esta_no_openapi_e_nao_ha_rota_de_envio_nem_de_lote(amb: Ambiente
 
     for caminho in ("/v1/acoes/lote", "/v1/acoes/enviar", "/v1/acoes/envio", "/v1/envios"):
         assert amb.cliente.post(caminho, json_corpo={"a": 1}, cabecalhos=SELLER_1).status == 404
+
+
+# --------------------------------------------------------------------------- tamanho (achado 35)
+def test_texto_editado_acima_do_limite_da_422_sem_repetir_o_texto(amb: Ambiente) -> None:
+    texto = "segredo-do-seller " * 120  # 2160 caracteres, acima do padrão de 2000
+    r = amb.agir("editar", REVIEW, n=1, payload={"texto_editado": texto})
+    corpo = conferir_erro(r, 422, "REQUISICAO_INVALIDA")
+    assert corpo["detalhes"] == [
+        {"campo": "payload.texto_editado", "motivo": "texto_grande_demais"}
+    ]
+    assert "segredo-do-seller" not in json.dumps(corpo)
+    assert amb.montagem.entradas() == []
+
+
+def test_texto_editado_no_limite_passa_pela_checagem_de_tamanho(amb: Ambiente) -> None:
+    r = amb.agir("editar", REVIEW, n=1, payload={"texto_editado": "a" * 2000})
+    assert r.json().get("codigo") != "REQUISICAO_INVALIDA"
+
+
+def test_corpo_acima_do_limite_da_422_antes_de_interpretar_o_json(amb: Ambiente) -> None:
+    r = amb.agir("editar", REVIEW, n=1, payload={"texto_editado": "b" * 20_000})
+    corpo = conferir_erro(r, 422, "REQUISICAO_INVALIDA")
+    assert corpo["detalhes"] == [{"campo": "corpo", "motivo": "corpo_grande_demais"}]
+    assert "bbbb" not in json.dumps(corpo)
+
+
+def test_limites_de_tamanho_vem_da_configuracao_vigente() -> None:
+    from tests.api.apoio_configuracao import configuracao_viva, global_com
+
+    viva = configuracao_viva()
+    viva.aplicar(
+        "global",
+        global_com(viva, limites_requisicao={"max_texto_editado": 10, "max_corpo_bytes": 16384}),
+        "admin-demo",
+    )
+    assert viva.vigente().limites_requisicao() == (10, 16384)
+    montagem = montar()
+    app = criar_app(
+        ambiente="demo",
+        auth_modo="simulado",
+        log=LogEstruturado(
+            RepositorioLogEmMemoria(), relogio=lambda: datetime(2018, 8, 20, tzinfo=UTC)
+        ),
+        sellers_demo=["seller_001"],
+        servico_acoes=montagem.servico,
+        configuracao=viva,
+    )
+    corpo = {
+        "id_acao": UUIDS[1],
+        "tipo": "editar",
+        "card_id": REVIEW,
+        "versao_card": 3,
+        "payload": {"texto_editado": "a" * 11},
+        "ator": ATOR,
+    }
+    r = ClienteAsgi(app).post(CAMINHO, json_corpo=corpo, cabecalhos=SELLER_1)
+    assert (r.status, r.json()["codigo"]) == (422, "REQUISICAO_INVALIDA")

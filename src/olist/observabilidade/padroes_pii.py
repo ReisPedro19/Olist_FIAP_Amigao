@@ -20,7 +20,7 @@ import re
 from typing import Final
 
 PADROES_PII: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
-    ("email", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")),
+    ("email", re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}")),
     ("cnpj", re.compile(r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?!\d)")),
     ("cpf", re.compile(r"(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)")),
     ("telefone", re.compile(r"\+55[\s-]?\(?\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}(?!\d)")),
@@ -28,12 +28,12 @@ PADROES_PII: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
     ("telefone", re.compile(r"(?<!\d)\d{2}[\s-]?9\d{4}[\s-]?\d{4}(?!\d)")),
     ("cep", re.compile(r"(?<!\d)\d{5}-\d{3}(?!\d)")),
     ("identificador", re.compile(r"(?<![0-9a-fA-F])[0-9a-f]{32}(?![0-9a-fA-F])")),
-    ("numero_longo", re.compile(r"\d{10,}")),
+    ("numero_longo", re.compile(r"(?<!\d)\d{10,}")),
     (
         "endereco",
         re.compile(
-            r"\b(?:rua|avenida|av\.?|alameda|travessa|rodovia|estrada|pra[cç]a)\s+"
-            r"[^\n,.;]{2,60},?\s*(?:n[º°o.]?\s*)?\d+",
+            r"\b(?:rua|avenida|av\.?|alameda|travessa|rodovia|estrada|pra[cç]a)\s{1,8}"
+            r"[^\n,.;]{2,60},?\s{0,8}(?:n[º°o.]?\s{0,8})?\d+",
             re.IGNORECASE,
         ),
     ),

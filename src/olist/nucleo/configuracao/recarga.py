@@ -23,10 +23,13 @@ primeira versão (``iniciar``).
 from __future__ import annotations
 
 import copy
+import json
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Final
 
 from olist.nucleo.configuracao.heranca import ID_GLOBAL, ConfiguracaoEfetiva, resolver_todas
 from olist.nucleo.configuracao.modelos import (
@@ -35,6 +38,18 @@ from olist.nucleo.configuracao.modelos import (
     ia_habilitada_do_global,
 )
 from olist.nucleo.configuracao.versoes import ServicoVersoes, VersaoConfiguracao
+
+_COMUM: Final = Path(__file__).resolve().parents[4] / "contratos" / "configuracao" / "comum.json"
+
+
+@lru_cache(maxsize=1)
+def limites_requisicao_padrao() -> tuple[int, int]:
+    """Padrões seguros de ``limites_requisicao`` lidos do contrato (``comum.json``), sem literal
+    no código. Valem quando a Global não traz o campo. Valores provisórios (``<definir>``)."""
+    props = json.loads(_COMUM.read_text(encoding="utf-8"))["$defs"]["limites_requisicao"][
+        "properties"
+    ]
+    return int(props["max_texto_editado"]["default"]), int(props["max_corpo_bytes"]["default"])
 
 
 @dataclass(frozen=True)
@@ -80,6 +95,20 @@ class ConfiguracaoVigente:
         if isinstance(limite, bool) or not isinstance(limite, int) or limite < 1:
             raise ValueError("rate_limit.requisicoes_por_minuto precisa ser inteiro positivo")
         return limite
+
+    def limites_requisicao(self) -> tuple[int, int]:
+        """``(max_texto_editado, max_corpo_bytes)`` de ``limites_requisicao`` (Global).
+        Campo ausente vale o padrão seguro do contrato (``limites_requisicao_padrao``).
+        Valor que não é inteiro positivo levanta ``ValueError``.
+        """
+        bloco = self._efetivas[ID_GLOBAL].valores.get("limites_requisicao") or {}
+        padrao_texto, padrao_corpo = limites_requisicao_padrao()
+        texto = bloco.get("max_texto_editado", padrao_texto)
+        corpo = bloco.get("max_corpo_bytes", padrao_corpo)
+        for valor in (texto, corpo):
+            if isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
+                raise ValueError("limites_requisicao precisa ter inteiros positivos")
+        return texto, corpo
 
     def valores_llm(self, id_config: str) -> Documento:
         """Valores efetivos de ``id_config`` mais o interruptor global, para o ``ConfigLLM``.

@@ -68,11 +68,6 @@ def test_card_do_sse_nao_leva_segredo_nem_id_bruto_em_texto_livre(intruso: str) 
     assert intruso not in quadro
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Achado 35 (alta): POST /v1/acoes não limita o tamanho do texto e o S7 é quadrático. "
-    "32 mil caracteres seguram o laço de eventos por cerca de 10 s.",
-)
 def test_texto_editado_gigante_e_recusado_antes_de_validar() -> None:
     amb = Ambiente()
     r = amb.agir("editar", REVIEW, n=1, payload={"texto_editado": "a." * 5_000})

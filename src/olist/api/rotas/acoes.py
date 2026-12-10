@@ -16,20 +16,25 @@ vida, revalidação do texto editado, log e evento. Aqui ficam só as regras de 
 - **Evento.** ``PublicadorCardSse`` liga a porta do Serviço (``PublicadorCard``) à porta do SSE
   (``PublicadorEventos``, ``rotas/stream.py``) e monta o evento ``card.atualizado``.
 Sem o Serviço instalado (``criar_app(servico_acoes=...)``), a rota responde 500 ``ERRO_INTERNO``,
-como as demais rotas com dependência injetada. A rota é ``async`` e chama o Serviço, que é síncrono
-e curto, sem ``await`` no meio: o laço de eventos atende uma ação por vez, e a trava por ``card_id``
-do Serviço continua valendo para quem o chama de outras threads.
+como as demais rotas com dependência injetada.
+O corpo e o ``texto_editado`` têm tamanho máximo, lido da Configuracao_Global
+(``limites_requisicao``). Acima dele a resposta é 422 ``REQUISICAO_INVALIDA`` antes de qualquer
+validação do texto (achado 35). O Serviço é síncrono e roda em thread (``run_in_threadpool``),
+para a revalidação do texto não parar o laço de eventos. As travas por ``id_acao`` e por
+``card_id`` do Serviço garantem a exclusão entre threads.
 Nenhuma rota de envio, de lote ou de preço existe: o Serviço só registra a decisão (Req 48.9).
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Mapping, Sequence
 from typing import Annotated, Any, Final
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import (
     BaseModel,
@@ -50,6 +55,7 @@ from olist.api.erros import (
 from olist.api.identidade import Papel, Principal
 from olist.api.rotas.stream import EventoSse, PublicadorEventos
 from olist.nucleo.acoes import ErroAcao, PedidoAcao, ServicoAcoes
+from olist.nucleo.configuracao.recarga import limites_requisicao_padrao
 from olist.nucleo.estados_card import TIPOS_DE_ACAO, PayloadAcao
 
 PADRAO_DECIMAL_BRL: Final = r"^\d+\.\d{2}$"
@@ -94,6 +100,40 @@ class AcaoEntrada(BaseModel):
         if valor not in TIPOS_DE_ACAO:
             raise ValueError("tipo de ação desconhecido")
         return valor
+
+
+def _limites_de_tamanho(request: Request) -> tuple[int, int]:
+    """``(max_texto_editado, max_corpo_bytes)`` da configuração vigente (achado 35).
+    Sem Configuração viva instalada valem os padrões seguros do contrato."""
+    configuracao = getattr(request.app.state, "configuracao", None)
+    if configuracao is None:
+        return limites_requisicao_padrao()
+    return configuracao.vigente().limites_requisicao()
+
+
+def _erro_tamanho(campo: str, motivo: str) -> ErroApi:
+    """422 ``REQUISICAO_INVALIDA`` com campo e motivo, sem repetir o que foi recebido."""
+    return ErroApi(
+        CodigoErro.REQUISICAO_INVALIDA,
+        _MENSAGEM_REQUISICAO,
+        status=422,
+        detalhes=[{"campo": campo, "motivo": motivo}],
+    )
+
+
+async def _ler_corpo(request: Request, limite: int) -> bytes:
+    """Lê o corpo até ``limite`` bytes. Acima disso para de ler e recusa (achado 35)."""
+    declarado = request.headers.get("content-length")
+    if declarado is not None and declarado.isdecimal() and int(declarado) > limite:
+        raise _erro_tamanho("corpo", "corpo_grande_demais")
+    partes: list[bytes] = []
+    total = 0
+    async for pedaco in request.stream():
+        total += len(pedaco)
+        if total > limite:
+            raise _erro_tamanho("corpo", "corpo_grande_demais")
+        partes.append(pedaco)
+    return b"".join(partes)
 
 
 def _campo(localizacao: Sequence[Any]) -> str:
@@ -165,8 +205,10 @@ async def registrar_acao(
             CodigoErro.ERRO_INTERNO,
             "Ações indisponíveis nesta instalação. Informe o código de correlação ao suporte.",
         )
+    max_texto, max_corpo = _limites_de_tamanho(request)
+    corpo = await _ler_corpo(request, max_corpo)
     try:
-        bruto = await request.json()
+        bruto = json.loads(corpo)
     except ValueError:
         raise ErroApi(
             CodigoErro.REQUISICAO_INVALIDA,
@@ -178,6 +220,9 @@ async def registrar_acao(
     except ValidationError as excecao:
         raise _erro_de_forma(excecao) from None
     _exigir_ator_humano(entrada.ator, principal)
+    texto = entrada.payload.texto_editado
+    if texto is not None and len(texto) > max_texto:
+        raise _erro_tamanho("payload.texto_editado", "texto_grande_demais")
     if principal.seller_id is None:  # o seller autenticado sempre tem seller_id
         raise ErroApi(CodigoErro.ACESSO_NEGADO, MENSAGEM_ACESSO_NEGADO)
     pedido = PedidoAcao(
@@ -193,7 +238,7 @@ async def registrar_acao(
         correlacao=correlacao_da(request),
     )
     try:
-        resposta = servico.registrar(pedido)
+        resposta = await run_in_threadpool(servico.registrar, pedido)
     except ErroAcao as erro:
         raise _erro_api(erro) from None
     return JSONResponse(resposta)
