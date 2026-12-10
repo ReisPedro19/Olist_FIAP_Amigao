@@ -1,0 +1,1265 @@
+"""Teste de contrato da API contra o OpenAPI e o Esquema_Card 1.1 (tarefa 10.8; Req 46.11, 46.4).
+
+Cada operação já implementada é exercitada pela aplicação real em Modo_Simulado, sem rede, sem
+credenciais e com relógio injetado. Para cada status que o ``contratos/openapi.yaml`` declara, o
+teste confere:
+
+- o status e o tipo de conteúdo declarados;
+- o corpo contra o schema da resposta (``components/schemas`` e ``$ref`` de arquivo, entre eles o
+  Esquema_Card 1.1 em ``esquema_card/card.json``);
+- os erros contra ``contratos/erro.json``, com o código esperado e a correlação do cabeçalho;
+- os cabeçalhos declarados na resposta (``Retry-After`` do 429).
+
+**Cobertura declarada.** Toda operação do OpenAPI está em ``CASOS`` (implementada) ou em
+``PENDENTES`` (ainda sem rota). Três guardas mantêm as duas listas honestas:
+
+1. operação que sumiu do OpenAPI e continua em ``PENDENTES`` reprova o teste;
+2. operação com rota na aplicação e sem caso em ``CASOS`` reprova (saiu da lista sem cobertura), e
+   o mesmo vale para a rota que continua em ``PENDENTES``;
+3. status declarado que nenhum caso exercita e que não consta em ``NAO_EXERCITAVEIS`` (com o
+   motivo) reprova.
+
+**SSE.** ``GET /v1/stream/eventos`` tem os cabeçalhos, o ``retry`` e o ``: keepalive`` do contrato
+conferidos, e cada evento de ``x-eventos-sse`` é validado contra o schema que o contrato aponta. O
+``card.atualizado`` traz o Card inteiro, validado contra o Esquema_Card 1.1.
+
+``GET /v1/openapi.json`` entrega o contrato versionado, sem identidade.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import itertools
+import json
+import re
+from collections.abc import Awaitable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
+from typing import Any, Final, TypeVar
+
+import pytest
+import yaml
+from fastapi import FastAPI
+
+from olist.api.app import CONTRATO_OPENAPI, carregar_contrato, criar_app
+from olist.api.erros import CodigoErro
+from olist.api.rotas.acoes import PublicadorCardSse
+from olist.api.rotas.contexto import FontesDeContexto, PersonaSeller
+from olist.api.rotas.stream import EventoSse
+from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
+from tests.api.ambiente_acoes import conferir_erro_padronizado
+from tests.api.apoio_configuracao import RelogioMonotonico, configuracao_viva, global_com
+from tests.api.cliente_asgi import ClienteAsgi, Resposta
+from tests.api.contratos import erros_de_esquema, erros_de_schema_openapi
+from tests.api.fonte_eventos_falsa import FonteEventosFalsa
+from tests.nucleo.apoio_acoes import (
+    AMIGAO,
+    MERCADO,
+    REVIEW,
+    TEXTO_BOM,
+    UUIDS,
+    exemplo,
+    montar,
+)
+
+T = TypeVar("T")
+
+CONTRATO: Final[dict[str, Any]] = carregar_contrato(CONTRATO_OPENAPI)
+METODOS_HTTP: Final = ("get", "post", "put", "patch", "delete")
+
+SELLER: Final = "seller_001"
+OUTRO_SELLER: Final = "seller_002"
+CAB_SELLER: Final = {"X-Demo-Usuario": f"seller:{SELLER}"}
+CAB_OUTRO: Final = {"X-Demo-Usuario": f"seller:{OUTRO_SELLER}"}
+CAB_ADMIN: Final = {"X-Demo-Usuario": "admin-demo"}
+ATOR: Final = {"usuario_id": f"seller:{SELLER}", "papel": "seller"}
+PSEUDO: Final = "cp1_" + "9f2c4b7a1d3e5f60a8b9c0d1e2f30415"
+DATA_REFERENCIA: Final = date(2018, 8, 20)
+EMAIL: Final = "fulano@exemplo.com"
+
+
+# --------------------------------------------------------------------------- o contrato
+@dataclass(frozen=True)
+class Operacao:
+    """Uma operação de ``paths`` do OpenAPI, com as respostas já resolvidas."""
+
+    id: str
+    metodo: str
+    modelo: str
+    definicao: Mapping[str, Any]
+
+    @property
+    def rota(self) -> tuple[str, str]:
+        return (self.metodo, self.modelo)
+
+    @property
+    def respostas(self) -> dict[int, Mapping[str, Any]]:
+        return {
+            int(status): _resolver(resposta)
+            for status, resposta in self.definicao["responses"].items()
+        }
+
+    @property
+    def schema_do_corpo(self) -> Any:
+        """Schema JSON do corpo da requisição, ou ``None`` se a operação não recebe corpo."""
+        corpo = self.definicao.get("requestBody")
+        return corpo["content"]["application/json"]["schema"] if corpo else None
+
+    def aceita_caminho(self, caminho: str) -> bool:
+        """O caminho concreto da requisição é uma instância do modelo desta operação."""
+        padrao = re.sub(r"\\\{[^}]+\\\}", "[^/]+", re.escape(self.modelo))
+        return re.fullmatch(padrao, caminho.split("?", 1)[0]) is not None
+
+
+def _resolver(objeto: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Segue um ``$ref`` interno de ``components/responses``."""
+    ref = objeto.get("$ref")
+    if ref is None:
+        return objeto
+    prefixo = "#/components/responses/"
+    assert ref.startswith(prefixo), ref
+    resolvida: Mapping[str, Any] = CONTRATO["components"]["responses"][ref.removeprefix(prefixo)]
+    return resolvida
+
+
+def _operacoes_do_contrato() -> dict[str, Operacao]:
+    operacoes: dict[str, Operacao] = {}
+    for modelo, item in CONTRATO["paths"].items():
+        for metodo in METODOS_HTTP:
+            if metodo in item:
+                definicao = item[metodo]
+                operacoes[definicao["operationId"]] = Operacao(
+                    definicao["operationId"], metodo.upper(), modelo, definicao
+                )
+    return operacoes
+
+
+OPERACOES: Final = _operacoes_do_contrato()
+ROTAS_DO_CONTRATO: Final = frozenset(o.rota for o in OPERACOES.values())
+
+#: Operações do OpenAPI que ainda não têm rota na aplicação. Quando uma tarefa implementar a rota,
+#: ela tira a operação desta lista e acrescenta os casos de ``CASOS``. O teste de cobertura falha
+#: nos dois sentidos: rota implementada que ficou aqui, e rota implementada sem caso.
+PENDENTES: Final = frozenset(
+    {
+        # Sem tarefa de rota própria no tasks.md. Pendência para o product-owner.
+        ("GET", "/v1/sessao"),
+        ("GET", "/v1/cards"),
+        ("GET", "/v1/cards/{card_id}"),
+        ("GET", "/v1/categorias"),
+        # Tarefa 13.3: pipeline do Amigão ponta a ponta.
+        ("POST", "/v1/agentes/amigao/analises"),
+        # Tarefa 14.3: Chat_Agente no back-end (SSE do chat).
+        ("POST", "/v1/agentes/{agente}/chat"),
+        # Tarefas 16.4 (rascunhos) e 17.1 (caixa de entrada de Reviews + Alertas).
+        ("GET", "/v1/reviews/casos"),
+        ("GET", "/v1/reviews/casos/{id}"),
+        ("POST", "/v1/reviews/casos/{id}/rascunhos"),
+        # Tarefa 18.8: API do Mercado.
+        ("GET", "/v1/mercado/oportunidades"),
+        ("GET", "/v1/mercado/relatorio-semanal"),
+        # Tarefa 20.4: API da Reativação.
+        ("GET", "/v1/reativacao/fila"),
+        ("GET", "/v1/reativacao/resumo"),
+        ("GET", "/v1/reativacao/mensagens/{cliente_pseudo}"),
+        # Tarefa 21.2: métricas e orçamento do LLM.
+        ("GET", "/v1/metricas"),
+        ("GET", "/v1/admin/orcamento-llm"),
+        # Tarefa 21.3: indicadores e tela Início.
+        ("GET", "/v1/indicadores"),
+        ("GET", "/v1/inicio"),
+        # Tarefa 21.4: checkpoint PDCA.
+        ("GET", "/v1/admin/pdca"),
+        ("POST", "/v1/admin/pdca"),
+        # Tarefa 21.5: Log_Estruturado com filtros e fila de Análise Humana.
+        ("GET", "/v1/log"),
+        ("GET", "/v1/analise-humana"),
+        ("POST", "/v1/analise-humana/{id}/decisao"),
+        # Tarefa 22.1: API administrativa (o PUT de configuração já existe, da tarefa 10.9).
+        ("GET", "/v1/admin/agentes/{id}/config"),
+        ("GET", "/v1/admin/agentes/{id}/config/efetiva"),
+        ("GET", "/v1/admin/agentes/{id}/versoes"),
+        ("POST", "/v1/admin/agentes/{id}/rollback"),
+        ("GET", "/v1/admin/perfis-llm"),
+        ("POST", "/v1/admin/perfis-llm"),
+        ("PUT", "/v1/admin/perfis-llm/{id}"),
+        ("POST", "/v1/admin/perfis-llm/{id}/testar"),
+        ("PUT", "/v1/admin/modo-simulado"),
+    }
+)
+
+#: Status que o OpenAPI declara numa operação implementada e que a rota não produz, com o motivo.
+#: Só entra aqui o que não pode acontecer. Um status alcançável precisa de caso em ``CASOS``.
+NAO_EXERCITAVEIS: Final[Mapping[str, Mapping[int, str]]] = {
+    "listar_sellers": {
+        400: "a rota não tem parâmetro nem corpo, então não há o que recusar por forma",
+    },
+    "registrar_acao": {
+        404: (
+            "Card inexistente e Card de outro seller dão o mesmo 403 ACESSO_NEGADO, de propósito, "
+            "para a resposta não revelar quais Cards existem (decisão da tarefa 10.5)"
+        ),
+    },
+}
+
+
+# --------------------------------------------------------------------------- cenário
+class PersonasEmMemoria:
+    def listar(self) -> list[PersonaSeller]:
+        return [
+            PersonaSeller(SELLER, "Seller 001", "SP", True),
+            PersonaSeller(OUTRO_SELLER, "Seller 002", "RJ", False),
+        ]
+
+
+@dataclass(frozen=True)
+class EliminacaoFalsa:
+    """Resultado do serviço de eliminação (a porta da tarefa 9.7), com contagens fixas."""
+
+    data_referencia: date
+    anonimizados: Mapping[str, int]
+    total: int
+
+
+def eliminacao_falsa(*, cliente_pseudo: str, ator: str, correlacao: str) -> EliminacaoFalsa:
+    contagens = {
+        "caso_review": 2,
+        "grupo_reativacao": 1,
+        "opt_out": 1,
+        "feedback": 3,
+        "log_estruturado": 14,
+    }
+    return EliminacaoFalsa(DATA_REFERENCIA, contagens, sum(contagens.values()))
+
+
+DEPENDENCIAS: Final = (
+    "fontes_contexto",
+    "fonte_eventos",
+    "servico_acoes",
+    "configuracao",
+    "servico_eliminacao",
+)
+
+
+class Cenario:
+    """Aplicação real em Modo_Simulado, com todas as dependências ou sem algumas delas.
+
+    ``sem`` tira dependências de ``criar_app`` (a rota correspondente responde 500). ``limite`` é
+    o ``rate_limit`` da Configuracao_Global, com relógio de intervalos parado: a janela nunca
+    avança, então o excedente dá 429 sem espera real. ``card_invalido`` faz o validador de Card do
+    Serviço de Ações reprovar o Card novo (500 ``CARD_INVALIDO``).
+    """
+
+    def __init__(
+        self,
+        *,
+        sem: tuple[str, ...] = (),
+        limite: int | None = None,
+        card_invalido: bool = False,
+    ) -> None:
+        assert set(sem) <= set(DEPENDENCIAS), sem
+        self.fonte = FonteEventosFalsa()
+        self.repo_log = RepositorioLogEmMemoria()
+        self.viva = configuracao_viva(limite=limite)
+        publicador = PublicadorCardSse(self.fonte)
+        if card_invalido:
+            reprovar = lambda _card: [{"campo": "corpo", "motivo": "incoerente"}]  # noqa: E731
+            self.montagem = montar(publicador_externo=publicador, validar_card=reprovar)
+        else:
+            self.montagem = montar(publicador_externo=publicador)
+        dependencias: dict[str, Any] = {
+            "fontes_contexto": FontesDeContexto(
+                personas=PersonasEmMemoria(),
+                configuracao=self.viva,
+                data_referencia=lambda: DATA_REFERENCIA,
+                modo_simulado=lambda: True,
+            ),
+            "fonte_eventos": self.fonte,
+            "servico_acoes": self.montagem.servico,
+            "configuracao": self.viva,
+            "servico_eliminacao": eliminacao_falsa,
+        }
+        for nome in sem:
+            dependencias[nome] = None
+        contador = itertools.count(1)
+        self.app = criar_app(
+            ambiente="demo",
+            auth_modo="simulado",
+            log=LogEstruturado(
+                self.repo_log, relogio=lambda: datetime(2018, 8, 20, 12, tzinfo=UTC)
+            ),
+            sellers_demo=[SELLER, OUTRO_SELLER],
+            gerar_correlacao=lambda: f"c-{next(contador):04d}",
+            relogio_monotonico=RelogioMonotonico(),
+            **dependencias,
+        )
+        self.cliente = ClienteAsgi(self.app)
+
+
+@dataclass(frozen=True)
+class Pedido:
+    """Uma requisição. ``corpo`` pode ser uma função do cenário (para usar a configuração viva)."""
+
+    metodo: str
+    caminho: str
+    cabecalhos: Mapping[str, str] = field(default_factory=lambda: dict(CAB_SELLER))
+    corpo: Any = None
+    bruto: bytes | None = None
+
+    def json_do_corpo(self, cenario: Cenario) -> Any:
+        return self.corpo(cenario) if callable(self.corpo) else self.corpo
+
+    def enviar(self, cenario: Cenario) -> Resposta:
+        cabecalhos = dict(self.cabecalhos)
+        corpo = self.bruto
+        if corpo is None and self.corpo is not None:
+            corpo = json.dumps(self.json_do_corpo(cenario)).encode("utf-8")
+        if corpo is None:
+            return cenario.cliente.requisitar(self.metodo, self.caminho, cabecalhos=cabecalhos)
+        cabecalhos["Content-Type"] = "application/json"
+        return cenario.cliente.requisitar(
+            self.metodo, self.caminho, cabecalhos=cabecalhos, corpo=corpo
+        )
+
+
+@dataclass(frozen=True)
+class Caso:
+    """Um status de uma operação, com a requisição que o produz.
+
+    ``previas`` rodam antes e têm de dar 200 (consomem o limite de taxa, ou criam o ``id_acao`` a
+    reutilizar). ``corpo_valido`` diz se o corpo enviado respeita o schema da requisição: os casos
+    de 2xx e os 4xx de domínio devem respeitar, e os 400 de forma não. ``streaming`` abre o stream
+    e confere só o início (o conteúdo do SSE tem testes próprios).
+    """
+
+    operacao: str
+    status: int
+    rotulo: str
+    pedido: Pedido
+    codigo: CodigoErro | None = None
+    motivo: str | None = None
+    previas: tuple[Pedido, ...] = ()
+    cenario: Mapping[str, Any] = field(default_factory=dict)
+    corpo_valido: bool = True
+    streaming: bool = False
+
+    def __post_init__(self) -> None:
+        assert (self.status >= 400) == (self.codigo is not None), self.id
+
+    @property
+    def id(self) -> str:
+        return f"{self.operacao}-{self.status}-{self.rotulo}"
+
+
+def acao(
+    tipo: str,
+    card_id: str,
+    *,
+    n: int = 0,
+    versao: int = 3,
+    payload: Mapping[str, Any] | None = None,
+    ator: Mapping[str, str] | None = ATOR,
+) -> dict[str, Any]:
+    corpo: dict[str, Any] = {
+        "id_acao": UUIDS[n],
+        "tipo": tipo,
+        "card_id": card_id,
+        "versao_card": versao,
+        "payload": dict(payload or {}),
+    }
+    if ator is not None:
+        corpo["ator"] = dict(ator)
+    return corpo
+
+
+def pedido_acao(corpo: Any, cabecalhos: Mapping[str, str] = CAB_SELLER) -> Pedido:
+    return Pedido("POST", "/v1/acoes", cabecalhos, corpo)
+
+
+LISTAR_SELLERS: Final = Pedido("GET", "/v1/sellers")
+CONTEXTO: Final = "/v1/contexto?seller_id=" + SELLER
+ELIMINACAO: Final = f"/v1/admin/titulares/{PSEUDO}/eliminacao"
+CONFIG_GLOBAL: Final = "/v1/admin/agentes/global/config"
+
+
+def _config_global_sem_ia(cenario: Cenario) -> dict[str, Any]:
+    return global_com(cenario.viva, ia_habilitada=False)
+
+
+CASOS: Final[tuple[Caso, ...]] = (
+    # ------------------------------------------------------------------ GET /v1/sellers
+    Caso("listar_sellers", 200, "seller", LISTAR_SELLERS),
+    Caso("listar_sellers", 200, "admin", Pedido("GET", "/v1/sellers", CAB_ADMIN)),
+    Caso(
+        "listar_sellers",
+        401,
+        "sem-identidade",
+        Pedido("GET", "/v1/sellers", {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "listar_sellers",
+        429,
+        "limite-excedido",
+        LISTAR_SELLERS,
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "listar_sellers",
+        500,
+        "sem-fontes",
+        LISTAR_SELLERS,
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("fontes_contexto",)},
+    ),
+    # ------------------------------------------------------------------ GET /v1/contexto
+    Caso("obter_contexto", 200, "seller", Pedido("GET", CONTEXTO)),
+    Caso("obter_contexto", 200, "admin", Pedido("GET", CONTEXTO, CAB_ADMIN)),
+    Caso(
+        "obter_contexto",
+        400,
+        "sem-seller-id",
+        Pedido("GET", "/v1/contexto"),
+        CodigoErro.REQUISICAO_INVALIDA,
+    ),
+    Caso(
+        "obter_contexto",
+        401,
+        "sem-identidade",
+        Pedido("GET", CONTEXTO, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "obter_contexto",
+        403,
+        "outro-seller",
+        Pedido("GET", CONTEXTO, CAB_OUTRO),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "obter_contexto",
+        404,
+        "persona-inexistente",
+        Pedido("GET", "/v1/contexto?seller_id=seller_999", CAB_ADMIN),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "obter_contexto",
+        429,
+        "limite-excedido",
+        Pedido("GET", CONTEXTO),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(Pedido("GET", CONTEXTO),),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "obter_contexto",
+        500,
+        "sem-fontes",
+        Pedido("GET", CONTEXTO),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("fontes_contexto",)},
+    ),
+    # ------------------------------------------------------------------ POST /v1/acoes
+    Caso(
+        "registrar_acao",
+        200,
+        "ignorar-recomendacao",
+        pedido_acao(acao("ignorar_recomendacao", AMIGAO)),
+    ),
+    Caso("registrar_acao", 200, "seguir-sem-rascunho", pedido_acao(acao("seguir", MERCADO))),
+    Caso(
+        "registrar_acao",
+        200,
+        "editar-texto",
+        pedido_acao(acao("editar", REVIEW, payload={"texto_editado": TEXTO_BOM})),
+    ),
+    Caso("registrar_acao", 200, "feedback", pedido_acao(acao("feedback_util", AMIGAO))),
+    Caso(
+        "registrar_acao",
+        200,
+        "reenvio-idempotente",
+        pedido_acao(acao("ignorar_recomendacao", AMIGAO)),
+        previas=(pedido_acao(acao("ignorar_recomendacao", AMIGAO)),),
+    ),
+    Caso(
+        "registrar_acao",
+        400,
+        "id-acao-fora-do-formato",
+        pedido_acao({**acao("ignorar_recomendacao", AMIGAO), "id_acao": "nao-e-uuid"}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "registrar_acao",
+        401,
+        "sem-identidade",
+        pedido_acao(acao("ignorar_recomendacao", AMIGAO), {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "registrar_acao",
+        403,
+        "administrador",
+        pedido_acao(acao("ignorar_recomendacao", AMIGAO), CAB_ADMIN),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "registrar_acao",
+        403,
+        "sem-ator-humano",
+        pedido_acao(acao("ignorar_recomendacao", AMIGAO, ator=None)),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "registrar_acao",
+        409,
+        "versao-desatualizada",
+        pedido_acao(acao("ignorar_recomendacao", AMIGAO, versao=2)),
+        CodigoErro.CONFLITO_VERSAO,
+        motivo="versao_desatualizada",
+    ),
+    Caso(
+        "registrar_acao",
+        422,
+        "acao-fora-de-acoes-permitidas",
+        pedido_acao(acao("aprovar", AMIGAO)),
+        CodigoErro.ACAO_NAO_PERMITIDA,
+        motivo="fora_de_acoes_permitidas",
+    ),
+    Caso(
+        "registrar_acao",
+        422,
+        "id-acao-reutilizado",
+        pedido_acao(acao("ajustar_preco", AMIGAO, payload={"preco": "10.00"})),
+        CodigoErro.ACAO_NAO_PERMITIDA,
+        motivo="id_acao_reutilizado",
+        previas=(pedido_acao(acao("ignorar_recomendacao", AMIGAO)),),
+    ),
+    Caso(
+        "registrar_acao",
+        422,
+        "texto-editado-reprovado",
+        pedido_acao(acao("editar", REVIEW, payload={"texto_editado": f"Escreva para {EMAIL}."})),
+        CodigoErro.VALIDACAO_TEXTO,
+    ),
+    Caso(
+        "registrar_acao",
+        429,
+        "limite-excedido",
+        pedido_acao(acao("ignorar_recomendacao", AMIGAO)),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "registrar_acao",
+        500,
+        "sem-servico",
+        pedido_acao(acao("ignorar_recomendacao", AMIGAO)),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_acoes",)},
+    ),
+    Caso(
+        "registrar_acao",
+        500,
+        "card-novo-invalido",
+        pedido_acao(acao("ignorar_recomendacao", AMIGAO)),
+        CodigoErro.CARD_INVALIDO,
+        cenario={"card_invalido": True},
+    ),
+    # ------------------------------------------------------------------ GET /v1/stream/eventos
+    Caso(
+        "assinar_eventos",
+        200,
+        "seller",
+        Pedido("GET", "/v1/stream/eventos"),
+        streaming=True,
+    ),
+    Caso(
+        "assinar_eventos",
+        200,
+        "administrador-com-seller-id",
+        Pedido("GET", f"/v1/stream/eventos?seller_id={SELLER}", CAB_ADMIN),
+        streaming=True,
+    ),
+    Caso(
+        "assinar_eventos",
+        400,
+        "last-event-id-malformado",
+        Pedido("GET", "/v1/stream/eventos", {**CAB_SELLER, "Last-Event-ID": "x" * 129}),
+        CodigoErro.REQUISICAO_INVALIDA,
+    ),
+    Caso(
+        "assinar_eventos",
+        401,
+        "sem-identidade",
+        Pedido("GET", "/v1/stream/eventos", {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "assinar_eventos",
+        403,
+        "outro-seller",
+        Pedido("GET", f"/v1/stream/eventos?seller_id={OUTRO_SELLER}"),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "assinar_eventos",
+        429,
+        "limite-excedido",
+        Pedido("GET", "/v1/stream/eventos"),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "assinar_eventos",
+        500,
+        "sem-fonte-de-eventos",
+        Pedido("GET", "/v1/stream/eventos"),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("fonte_eventos",)},
+    ),
+    # ------------------------------------------------------- PUT /v1/admin/agentes/{id}/config
+    Caso(
+        "atualizar_config_agente",
+        200,
+        "global",
+        Pedido("PUT", CONFIG_GLOBAL, CAB_ADMIN, _config_global_sem_ia),
+    ),
+    Caso(
+        "atualizar_config_agente",
+        400,
+        "corpo-nao-e-objeto",
+        Pedido("PUT", CONFIG_GLOBAL, CAB_ADMIN, bruto=b"[1, 2]"),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "atualizar_config_agente",
+        401,
+        "sem-identidade",
+        Pedido("PUT", CONFIG_GLOBAL, {}, _config_global_sem_ia),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "atualizar_config_agente",
+        403,
+        "seller",
+        Pedido("PUT", CONFIG_GLOBAL, CAB_SELLER, _config_global_sem_ia),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "atualizar_config_agente",
+        404,
+        "agente-inexistente",
+        Pedido(
+            "PUT", "/v1/admin/agentes/agente_que_nao_existe/config", CAB_ADMIN, {"habilitado": True}
+        ),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "atualizar_config_agente",
+        422,
+        "temperatura-fora-do-intervalo",
+        Pedido(
+            "PUT",
+            "/v1/admin/agentes/amigao/config",
+            CAB_ADMIN,
+            {"habilitado": True, "llm": {"temperatura": 99}},
+        ),
+        CodigoErro.CONFIG_INVALIDA,
+    ),
+    Caso(
+        "atualizar_config_agente",
+        429,
+        "limite-excedido",
+        Pedido("PUT", CONFIG_GLOBAL, CAB_ADMIN, _config_global_sem_ia),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(Pedido("GET", "/v1/sellers", CAB_ADMIN),),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "atualizar_config_agente",
+        500,
+        "sem-configuracao",
+        Pedido("PUT", CONFIG_GLOBAL, CAB_ADMIN, {"habilitado": True}),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("configuracao",)},
+    ),
+    # ---------------------- POST /v1/admin/titulares/{cliente_pseudo}/eliminacao
+    Caso("eliminar_titular", 200, "administrador", Pedido("POST", ELIMINACAO, CAB_ADMIN)),
+    Caso(
+        "eliminar_titular",
+        400,
+        "pseudonimo-fora-do-formato",
+        Pedido("POST", "/v1/admin/titulares/cp1_curto/eliminacao", CAB_ADMIN),
+        CodigoErro.REQUISICAO_INVALIDA,
+    ),
+    Caso(
+        "eliminar_titular",
+        401,
+        "sem-identidade",
+        Pedido("POST", ELIMINACAO, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "eliminar_titular",
+        403,
+        "seller",
+        Pedido("POST", ELIMINACAO, CAB_SELLER),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "eliminar_titular",
+        429,
+        "limite-excedido",
+        Pedido("POST", ELIMINACAO, CAB_ADMIN),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(Pedido("GET", "/v1/sellers", CAB_ADMIN),),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "eliminar_titular",
+        500,
+        "sem-servico-de-eliminacao",
+        Pedido("POST", ELIMINACAO, CAB_ADMIN),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_eliminacao",)},
+    ),
+    # ------------------------------------------------------------------ GET /v1/openapi.json
+    Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),
+    Caso("obter_openapi", 200, "seller", Pedido("GET", "/v1/openapi.json")),
+)
+
+
+# --------------------------------------------------------------------------- conferências
+def rodar(corotina: Awaitable[T]) -> T:
+    async def principal() -> T:
+        resultado = await corotina
+        restantes = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+        assert restantes == [], "nenhuma tarefa da aplicação pode sobreviver ao teste"
+        return resultado
+
+    return asyncio.run(principal())
+
+
+def tipo_de_conteudo(resposta: Resposta) -> str:
+    return resposta.cabecalhos.get("content-type", "").split(";")[0].strip()
+
+
+def conferir_resposta(
+    operacao: Operacao,
+    resposta: Resposta,
+    *,
+    status: int,
+    codigo: CodigoErro | None = None,
+    motivo: str | None = None,
+) -> None:
+    """Status, tipo de conteúdo, corpo, cabeçalhos e (se erro) ``erro.json`` da resposta."""
+    assert resposta.status == status, (operacao.id, resposta.status, resposta.corpo[:300])
+    declarada = operacao.respostas.get(resposta.status)
+    assert declarada is not None, f"{operacao.id}: o OpenAPI não declara o status {resposta.status}"
+    conteudo: Mapping[str, Any] = declarada.get("content", {})
+    if conteudo:
+        tipo = tipo_de_conteudo(resposta)
+        assert tipo in conteudo, f"{operacao.id}: tipo {tipo!r} fora de {sorted(conteudo)}"
+        schema = conteudo[tipo].get("schema")
+        if schema is not None:
+            instancia = resposta.json() if tipo == "application/json" else resposta.corpo.decode()
+            assert erros_de_schema_openapi(CONTRATO, schema, instancia) == [], operacao.id
+    else:
+        assert resposta.corpo == b"", f"{operacao.id}: o OpenAPI não declara corpo"
+    for nome, cabecalho in declarada.get("headers", {}).items():
+        valor = resposta.cabecalhos.get(nome.lower())
+        assert valor is not None, f"{operacao.id}: falta o cabeçalho declarado {nome}"
+        tipado: Any = int(valor) if cabecalho["schema"].get("type") == "integer" else valor
+        assert erros_de_schema_openapi(CONTRATO, cabecalho["schema"], tipado) == [], nome
+    if status >= 400:
+        assert codigo is not None
+        corpo = conferir_erro_padronizado(resposta, codigo, status)
+        assert erros_de_esquema("erro.json", corpo) == []
+        assert "Traceback" not in resposta.corpo.decode(), "o erro não pode trazer rastro de pilha"
+        if motivo is not None:
+            assert corpo["detalhes"][0]["motivo"] == motivo
+
+
+def abrir_stream(cenario: Cenario, pedido: Pedido) -> Resposta:
+    """Abre o SSE, lê o primeiro bloco e fecha. A resposta tem o início do corpo."""
+
+    async def caso() -> Resposta:
+        async with cenario.cliente.transmitir(pedido.caminho, cabecalhos=pedido.cabecalhos) as f:
+            return Resposta(f.status, f.cabecalhos, await f.ler_bloco())
+
+    return rodar(caso())
+
+
+@pytest.mark.parametrize("caso", CASOS, ids=lambda c: c.id)
+def test_operacao_implementada_cumpre_o_contrato(caso: Caso) -> None:
+    operacao = OPERACOES[caso.operacao]
+    pedido = caso.pedido
+    assert pedido.metodo == operacao.metodo, "o pedido usa outro método que o da operação"
+    assert operacao.aceita_caminho(pedido.caminho), "o pedido não é uma instância do caminho"
+    assert caso.status in operacao.respostas, "o caso mira um status que o OpenAPI não declara"
+    cenario = Cenario(**caso.cenario)
+    for previa in caso.previas:
+        assert previa.enviar(cenario).status == 200
+    if caso.corpo_valido and operacao.schema_do_corpo is not None:
+        corpo = pedido.json_do_corpo(cenario)
+        violacoes = erros_de_schema_openapi(CONTRATO, operacao.schema_do_corpo, corpo)
+        assert violacoes == [], "o corpo do teste não respeita o schema da requisição"
+    resposta = abrir_stream(cenario, pedido) if caso.streaming else pedido.enviar(cenario)
+    conferir_resposta(
+        operacao, resposta, status=caso.status, codigo=caso.codigo, motivo=caso.motivo
+    )
+
+
+def test_resposta_200_de_acao_traz_card_no_esquema_card_1_1_em_modo_simulado() -> None:
+    cenario = Cenario()
+    resposta = pedido_acao(acao("ignorar_recomendacao", AMIGAO)).enviar(cenario)
+    assert resposta.status == 200
+    card = resposta.json()["card"]
+    assert erros_de_esquema("esquema_card/card.json", card) == []
+    assert (card["versao_esquema"], card["modo_simulado"]) == ("1.1", True)
+    assert card["versao_card"] == 4 and card["estado"] == "decidido"
+
+
+def test_contexto_informa_o_modo_simulado() -> None:
+    corpo = Pedido("GET", CONTEXTO).enviar(Cenario()).json()
+    assert corpo["modo_simulado"] is True and corpo["modo_autenticacao"] == "simulado"
+
+
+# --------------------------------------------------------------------------- cobertura
+def divergencias_de_cobertura(
+    *,
+    openapi: frozenset[tuple[str, str]],
+    pendentes: frozenset[tuple[str, str]],
+    cobertas: frozenset[tuple[str, str]],
+    registradas: frozenset[tuple[str, str]],
+) -> list[str]:
+    """Problemas entre o OpenAPI, a lista de pendentes, os casos e as rotas da aplicação."""
+    problemas: list[str] = []
+    for rota in sorted(pendentes - openapi):
+        problemas.append(f"{rota}: sumiu do OpenAPI e continua em PENDENTES. Tire da lista.")
+    for rota in sorted(registradas - openapi):
+        problemas.append(f"{rota}: a aplicação serve a rota e o OpenAPI não a declara.")
+    for rota in sorted(pendentes & registradas):
+        problemas.append(f"{rota}: já tem rota e continua em PENDENTES. Tire da lista e cubra.")
+    for rota in sorted(registradas - pendentes - cobertas):
+        problemas.append(f"{rota}: tem rota e não tem caso em CASOS. Cubra a operação.")
+    for rota in sorted(cobertas - registradas):
+        problemas.append(f"{rota}: tem caso em CASOS e a aplicação não serve a rota.")
+    for rota in sorted(openapi - pendentes - cobertas):
+        problemas.append(f"{rota}: nem pendente nem coberta. Classifique a operação nova.")
+    return problemas
+
+
+def rotas_da_aplicacao(app: FastAPI) -> frozenset[tuple[str, str]]:
+    """Operações que a aplicação serve, lidas das rotas dela e não do contrato versionado.
+
+    O FastAPI embrulha cada ``include_router`` em um objeto lazy, então ``app.routes`` só mostra as
+    rotas declaradas direto na aplicação. ``app.openapi()`` percorre todas (e é o documento que o
+    FastAPI geraria, que a aplicação não publica). A rota do contrato, fora do schema do FastAPI,
+    entra pela lista de rotas diretas.
+    """
+    registradas: set[tuple[str, str]] = set()
+    for caminho, item in app.openapi()["paths"].items():
+        registradas |= {(m.upper(), caminho) for m in item if m in METODOS_HTTP}
+    for rota in app.routes:
+        caminho = getattr(rota, "path", None)
+        if caminho is not None:
+            registradas |= {
+                (m, caminho) for m in getattr(rota, "methods", ()) if m.lower() in METODOS_HTTP
+            }
+    return frozenset(registradas)
+
+
+COBERTAS: Final = frozenset(OPERACOES[c.operacao].rota for c in CASOS)
+
+
+def test_operacoes_do_openapi_estao_cobertas_ou_pendentes_e_a_lista_bate_com_as_rotas() -> None:
+    registradas = rotas_da_aplicacao(Cenario().app)
+    assert registradas, "a aplicação não registrou nenhuma rota"
+    assert (
+        divergencias_de_cobertura(
+            openapi=ROTAS_DO_CONTRATO,
+            pendentes=PENDENTES,
+            cobertas=COBERTAS,
+            registradas=registradas,
+        )
+        == []
+    )
+
+
+def test_guarda_reprova_operacao_que_saiu_dos_pendentes_sem_cobertura() -> None:
+    openapi = frozenset({("GET", "/v1/a"), ("GET", "/v1/b")})
+    problemas = divergencias_de_cobertura(
+        openapi=openapi,
+        pendentes=frozenset({("GET", "/v1/b")}),
+        cobertas=frozenset(),
+        registradas=frozenset({("GET", "/v1/a")}),
+    )
+    assert any("('GET', '/v1/a')" in p and "não tem caso" in p for p in problemas)
+
+
+def test_guarda_reprova_operacao_que_sumiu_do_openapi_sem_sair_dos_pendentes() -> None:
+    problemas = divergencias_de_cobertura(
+        openapi=frozenset({("GET", "/v1/a")}),
+        pendentes=frozenset({("GET", "/v1/b")}),
+        cobertas=frozenset({("GET", "/v1/a")}),
+        registradas=frozenset({("GET", "/v1/a")}),
+    )
+    assert any("('GET', '/v1/b')" in p and "sumiu do OpenAPI" in p for p in problemas)
+
+
+def test_guarda_reprova_rota_implementada_que_continua_nos_pendentes() -> None:
+    problemas = divergencias_de_cobertura(
+        openapi=frozenset({("GET", "/v1/a")}),
+        pendentes=frozenset({("GET", "/v1/a")}),
+        cobertas=frozenset({("GET", "/v1/a")}),
+        registradas=frozenset({("GET", "/v1/a")}),
+    )
+    assert any("continua em PENDENTES" in p for p in problemas)
+
+
+def test_guarda_reprova_operacao_nova_sem_classificacao_e_rota_fora_do_openapi() -> None:
+    problemas = divergencias_de_cobertura(
+        openapi=frozenset({("GET", "/v1/a")}),
+        pendentes=frozenset(),
+        cobertas=frozenset(),
+        registradas=frozenset({("GET", "/v1/oculta")}),
+    )
+    assert any("nem pendente nem coberta" in p for p in problemas)
+    assert any("o OpenAPI não a declara" in p for p in problemas)
+
+
+def lacunas_de_status(
+    declarados: set[int], cobertos: set[int], nao_exercitaveis: Mapping[int, str]
+) -> list[str]:
+    lacunas = [
+        f"{s}: declarado e sem caso nem justificativa"
+        for s in sorted(declarados - cobertos - set(nao_exercitaveis))
+    ]
+    lacunas += [
+        f"{s}: justificado como inalcançável e tem caso"
+        for s in sorted(cobertos & set(nao_exercitaveis))
+    ]
+    lacunas += [
+        f"{s}: justificado e o OpenAPI não o declara"
+        for s in sorted(set(nao_exercitaveis) - declarados)
+    ]
+    lacunas += [f"{s}: caso para status não declarado" for s in sorted(cobertos - declarados)]
+    return lacunas
+
+
+@pytest.mark.parametrize("operacao", sorted({c.operacao for c in CASOS}))
+def test_todo_status_declarado_tem_caso_ou_justificativa(operacao: str) -> None:
+    declarados = set(OPERACOES[operacao].respostas)
+    cobertos = {c.status for c in CASOS if c.operacao == operacao}
+    justificados = NAO_EXERCITAVEIS.get(operacao, {})
+    assert lacunas_de_status(declarados, cobertos, justificados) == []
+    assert all(motivo.strip() for motivo in justificados.values())
+
+
+def test_justificativas_so_citam_operacoes_implementadas() -> None:
+    assert set(NAO_EXERCITAVEIS) <= {c.operacao for c in CASOS}
+
+
+def test_guarda_de_status_reprova_status_sem_caso_e_justificativa_ociosa() -> None:
+    assert lacunas_de_status({200, 404}, {200}, {}) == [
+        "404: declarado e sem caso nem justificativa"
+    ]
+    assert lacunas_de_status({200}, {200}, {200: "x"}) == [
+        "200: justificado como inalcançável e tem caso"
+    ]
+
+
+def test_toda_operacao_coberta_tem_caso_de_sucesso_e_de_erro_sem_identidade() -> None:
+    for operacao in {c.operacao for c in CASOS}:
+        status = {c.status for c in CASOS if c.operacao == operacao}
+        assert any(200 <= s < 300 for s in status), operacao
+        if operacao != "obter_openapi":  # público, não exige identidade
+            assert 401 in status, operacao
+
+
+# ------------------------------------------------------------------- erros fora das operações
+def test_rota_inexistente_responde_404_no_formato_de_erro_do_contrato() -> None:
+    resposta = Cenario().cliente.get("/v1/nao-existe", cabecalhos=CAB_SELLER)
+    conferir_erro_padronizado(resposta, CodigoErro.RECURSO_NAO_ENCONTRADO, 404)
+    assert erros_de_esquema("erro.json", resposta.json()) == []
+
+
+def test_metodo_nao_permitido_responde_no_formato_de_erro_do_contrato() -> None:
+    # O OpenAPI não declara 405 em nenhuma operação e o mapa de status dele não cita o código
+    # (REQUISICAO_INVALIDA aparece só com 400). A API devolve 405 com o corpo de erro.json.
+    resposta = Cenario().cliente.requisitar("DELETE", "/v1/sellers", cabecalhos=CAB_SELLER)
+    corpo = conferir_erro_padronizado(resposta, CodigoErro.REQUISICAO_INVALIDA, 405)
+    assert erros_de_esquema("erro.json", corpo) == []
+    assert "GET" in resposta.cabecalhos["allow"]
+
+
+# --------------------------------------------------------------------------- GET /v1/openapi.json
+def test_openapi_publicado_e_o_contrato_versionado_e_nao_exige_identidade() -> None:
+    resposta = Cenario().cliente.get("/v1/openapi.json")
+    assert resposta.status == 200 and tipo_de_conteudo(resposta) == "application/json"
+    publicado = resposta.json()
+    versionado = yaml.safe_load(CONTRATO_OPENAPI.read_text(encoding="utf-8"))
+    assert publicado == json.loads(json.dumps(versionado))
+    assert publicado["openapi"].startswith("3.1")
+    assert publicado["info"]["version"] == CONTRATO["info"]["version"]
+    assert publicado["info"]["x-esquema-card"] == "1.1"
+
+
+def test_openapi_publicado_nao_conta_no_limite_de_taxa() -> None:
+    cenario = Cenario(limite=1)
+    assert LISTAR_SELLERS.enviar(cenario).status == 200
+    for _ in range(3):
+        assert cenario.cliente.get("/v1/openapi.json", cabecalhos=CAB_SELLER).status == 200
+
+
+# --------------------------------------------------------------------------- SSE
+RETRY_MS: Final = int(re.search(r"retry: (\d+)", CONTRATO["info"]["description"]).group(1))  # type: ignore[union-attr]
+ID_DE_EVENTO: Final = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
+EVENTOS_SSE: Final[Mapping[str, Mapping[str, Any]]] = CONTRATO["paths"]["/v1/stream/eventos"][
+    "get"
+]["responses"]["200"]["x-eventos-sse"]
+
+
+def quadro(bloco: bytes) -> dict[str, str]:
+    """Campos de um quadro SSE (``id``, ``event``, ``data``), conferindo o formato linha a linha."""
+    texto = bloco.decode("utf-8")
+    assert texto.endswith("\n\n") and not texto.endswith("\n\n\n")
+    campos: dict[str, str] = {}
+    for linha in texto.removesuffix("\n\n").split("\n"):
+        nome, separador, valor = linha.partition(": ")
+        assert separador and nome in {"id", "event", "data"}, linha
+        assert nome not in campos, f"campo {nome} repetido"
+        campos[nome] = valor
+    return campos
+
+
+def _schema_do_evento(tipo: str) -> Any:
+    return EVENTOS_SSE[tipo]
+
+
+def _exemplo_do_componente(nome: str) -> dict[str, Any]:
+    exemplos: list[dict[str, Any]] = CONTRATO["components"]["schemas"][nome]["examples"]
+    return exemplos[0]
+
+
+ITEM_ANALISE_HUMANA: Final = {
+    "id": "ah-0001",
+    "sinal": {
+        "origem": "amigao",
+        "dimensao": "uf",
+        "valor": "SP",
+        "contagem": 5,
+        "janela_dias": 14,
+        "limiar": 3,
+        "evidencias": ["form-0001"],
+    },
+    "status": "pendente",
+    "decisao": None,
+    "responsavel": None,
+    "ts": "2018-08-20T12:00:00+00:00",
+}
+
+
+@dataclass(frozen=True)
+class EventoDeExemplo:
+    """Evento de domínio publicado na fonte e a identidade que o recebe."""
+
+    evento: EventoSse
+    cabecalhos: Mapping[str, str]
+
+
+EVENTOS_DE_EXEMPLO: Final[Mapping[str, EventoDeExemplo]] = {
+    "card.atualizado": EventoDeExemplo(
+        EventoSse("card-a1-v3", "card.atualizado", {"card": exemplo(AMIGAO)}, SELLER), CAB_SELLER
+    ),
+    "caso.novo": EventoDeExemplo(
+        EventoSse("caso-0001", "caso.novo", {"card": exemplo(REVIEW)}, SELLER), CAB_SELLER
+    ),
+    "fallback.ocorrido": EventoDeExemplo(
+        EventoSse(
+            "fb-0001",
+            "fallback.ocorrido",
+            _exemplo_do_componente("EventoFallbackOcorrido"),
+            SELLER,
+        ),
+        CAB_SELLER,
+    ),
+    "config.versao_mudou": EventoDeExemplo(
+        EventoSse(
+            "cfg-0001", "config.versao_mudou", _exemplo_do_componente("EventoConfigVersaoMudou")
+        ),
+        CAB_ADMIN,
+    ),
+    "analise_humana.nova": EventoDeExemplo(
+        EventoSse("ah-evt-0001", "analise_humana.nova", {"item": ITEM_ANALISE_HUMANA}),
+        CAB_ADMIN,
+    ),
+}
+
+
+def test_eventos_do_contrato_e_eventos_do_teste_sao_os_mesmos() -> None:
+    assert set(EVENTOS_SSE) == set(EVENTOS_DE_EXEMPLO) | {"erro"}
+
+
+def test_sse_abre_com_cabecalhos_retry_e_keepalive_do_contrato() -> None:
+    info = CONTRATO["info"]["description"]
+    assert f"retry: {RETRY_MS}" in info and "`: keepalive`" in info
+    declarada = OPERACOES["assinar_eventos"].respostas[200]["content"]
+    cenario = Cenario()
+
+    async def caso() -> None:
+        async with cenario.cliente.transmitir("/v1/stream/eventos", cabecalhos=CAB_SELLER) as f:
+            assert f.status == 200
+            assert f.cabecalhos["content-type"].split(";")[0] in declarada
+            assert f.cabecalhos["content-type"] == "text/event-stream; charset=utf-8"
+            assert f.cabecalhos["cache-control"] == "no-cache"
+            assert f.cabecalhos["x-accel-buffering"] == "no"
+            assert f.cabecalhos["x-correlacao"].startswith("c-")
+            assert await f.ler_bloco() == f"retry: {RETRY_MS}\n\n".encode()
+            cenario.fonte.estourar_intervalo()
+            assert await f.ler_bloco() == b": keepalive\n\n"
+
+    rodar(caso())
+
+
+@pytest.mark.parametrize("tipo", sorted(EVENTOS_DE_EXEMPLO))
+def test_evento_sse_tem_o_formato_e_o_schema_que_o_contrato_declara(tipo: str) -> None:
+    exemplo_de_evento = EVENTOS_DE_EXEMPLO[tipo]
+    cenario = Cenario()
+
+    async def caso() -> bytes:
+        caminho = "/v1/stream/eventos"
+        async with cenario.cliente.transmitir(
+            caminho, cabecalhos=exemplo_de_evento.cabecalhos
+        ) as f:
+            await f.ler_bloco()
+            cenario.fonte.publicar(exemplo_de_evento.evento)
+            return await f.ler_bloco()
+
+    campos = quadro(rodar(caso()))
+    assert list(campos) == ["id", "event", "data"]
+    assert ID_DE_EVENTO.fullmatch(campos["id"]) and campos["event"] == tipo
+    dados = json.loads(campos["data"])
+    assert erros_de_schema_openapi(CONTRATO, _schema_do_evento(tipo), dados) == []
+    if tipo in {"card.atualizado", "caso.novo"}:
+        assert list(dados) == ["card"]
+        assert erros_de_esquema("esquema_card/card.json", dados["card"]) == []
+        assert dados["card"]["versao_esquema"] == "1.1"
+        assert dados["card"]["modo_simulado"] is True
+        enviado = exemplo_de_evento.evento.dados["card"]
+        assert (dados["card"]["card_id"], dados["card"]["versao_card"]) == (
+            enviado["card_id"],
+            enviado["versao_card"],
+        )
+
+
+def test_card_invalido_nao_sai_no_sse_e_o_evento_seguinte_chega() -> None:
+    cenario = Cenario()
+    quebrado = exemplo(AMIGAO)
+    quebrado["versao_esquema"] = "9.9"
+
+    async def caso() -> dict[str, str]:
+        async with cenario.cliente.transmitir("/v1/stream/eventos", cabecalhos=CAB_SELLER) as f:
+            await f.ler_bloco()
+            cenario.fonte.publicar(
+                EventoSse("e-ruim", "card.atualizado", {"card": quebrado}, SELLER)
+            )
+            cenario.fonte.publicar(EVENTOS_DE_EXEMPLO["card.atualizado"].evento)
+            return quadro(await f.ler_bloco())
+
+    assert rodar(caso())["id"] == "card-a1-v3"
+
+
+def test_falha_no_meio_do_stream_vira_evento_erro_no_schema_de_erro_do_contrato() -> None:
+    cenario = Cenario()
+
+    async def caso() -> bytes:
+        async with cenario.cliente.transmitir("/v1/stream/eventos", cabecalhos=CAB_SELLER) as f:
+            await f.ler_bloco()
+            cenario.fonte.falhar_proximo()
+            cenario.fonte.estourar_intervalo()
+            return await f.ler_bloco()
+
+    bloco = rodar(caso()).decode()
+    assert bloco.startswith("event: erro\ndata: ") and bloco.endswith("\n\n")
+    corpo = json.loads(bloco.split("data: ", 1)[1])
+    assert erros_de_schema_openapi(CONTRATO, _schema_do_evento("erro"), corpo) == []
+    assert corpo["codigo"] == "ERRO_INTERNO" and "cp1_" not in bloco
+
+
+def acao_com_sse_aberto(cenario: Cenario, corpo: dict[str, Any]) -> tuple[Resposta, bytes]:
+    """Registra a ação com o stream do seller aberto. Devolve a resposta e o primeiro quadro."""
+
+    async def caso() -> tuple[Resposta, bytes]:
+        async with cenario.cliente.transmitir("/v1/stream/eventos", cabecalhos=CAB_SELLER) as f:
+            await f.ler_bloco()
+            resposta = await cenario.cliente.requisitar_assincrono(
+                "POST",
+                "/v1/acoes",
+                cabecalhos={**CAB_SELLER, "Content-Type": "application/json"},
+                corpo=json.dumps(corpo).encode(),
+            )
+            return resposta, await f.ler_bloco()
+
+    return rodar(caso())
+
+
+def test_card_da_acao_chega_ao_sse_igual_ao_da_resposta_e_no_esquema_card() -> None:
+    resposta, bloco = acao_com_sse_aberto(Cenario(), acao("ignorar_recomendacao", AMIGAO))
+    assert resposta.status == 200
+    campos = quadro(bloco)
+    assert campos["event"] == "card.atualizado" and ID_DE_EVENTO.fullmatch(campos["id"])
+    dados = json.loads(campos["data"])
+    assert erros_de_schema_openapi(CONTRATO, _schema_do_evento("card.atualizado"), dados) == []
+    assert dados["card"] == resposta.json()["card"]
+    assert dados["card"]["versao_card"] == 4 and dados["card"]["modo_simulado"] is True
+
+
+#: ``stream._quadro_evento`` passa o payload por ``omitir_segredos`` (``rotas/stream.py``, linha
+#: 141). O padrão de chave de API do contrato de configuração casa 32 hexadecimais isolados, que é
+#: o formato do ``order_id`` do Olist, e ``omitir_segredos`` o troca por ``[omitido]`` (padrão em
+#: ``observabilidade/log_estruturado.py``, ``_omitir_em_texto``). O Card do evento sai com
+#: ``corpo.order_id = "[omitido]"`` e o Card da resposta REST traz o valor real. O contrato diz que
+#: o evento leva "o Card inteiro, na versão nova" (``EventoCardAtualizado``), e a reconciliação por
+#: ``versao_card`` (R-15) descarta o evento de versão igual, então o Painel guardaria o Card certo
+#: ou o errado conforme a ordem de chegada. O schema não pega o defeito porque ``order_id`` é um
+#: ``identificador`` genérico. Dono da correção: dev-backend.
+DEFEITO_ORDER_ID_OMITIDO: Final = (
+    "rotas/stream.py:141 passa o Card por omitir_segredos, que troca o order_id de 32 "
+    "hexadecimais por '[omitido]': o Card do SSE difere do Card inteiro do contrato"
+)
+
+
+@pytest.mark.xfail(strict=True, reason=DEFEITO_ORDER_ID_OMITIDO)
+def test_card_de_review_no_sse_e_o_card_inteiro_do_contrato() -> None:
+    resposta, bloco = acao_com_sse_aberto(
+        Cenario(), acao("editar", REVIEW, payload={"texto_editado": TEXTO_BOM})
+    )
+    assert resposta.status == 200
+    dados = json.loads(quadro(bloco)["data"])
+    assert dados["card"]["corpo"]["order_id"] == resposta.json()["card"]["corpo"]["order_id"]
+    assert dados["card"] == resposta.json()["card"]
+
+
+@pytest.mark.xfail(strict=True, reason=DEFEITO_ORDER_ID_OMITIDO)
+def test_caso_novo_no_sse_traz_o_card_inteiro_do_contrato() -> None:
+    enviado = EVENTOS_DE_EXEMPLO["caso.novo"]
+    cenario = Cenario()
+
+    async def caso() -> bytes:
+        async with cenario.cliente.transmitir("/v1/stream/eventos", cabecalhos=CAB_SELLER) as f:
+            await f.ler_bloco()
+            cenario.fonte.publicar(enviado.evento)
+            return await f.ler_bloco()
+
+    card = json.loads(quadro(rodar(caso()))["data"])["card"]
+    assert card["corpo"]["order_id"] == enviado.evento.dados["card"]["corpo"]["order_id"]
+    assert {"card": card} == enviado.evento.dados

@@ -526,7 +526,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 10.5
     - _Requirements: 26.8, 28.8, 46.7, 46.4, 46.5, 46.6, 46.8, 26.7, 26.10, 33.6, 33.8, 38.1, 38.2, 36.5, 2.5, 9.4, 15.4, 17.6, 19.11, 22.2, 23.5, 38.7, 39.9, 40.5, 41.7, 42.3, 43.6, 43.7, 48.2, 48.3, 48.10_
-  - [ ] 10.8 Teste de contrato da API contra o OpenAPI e o Esquema_Card no Modo_Simulado
+  - [x] 10.8 Teste de contrato da API contra o OpenAPI e o Esquema_Card no Modo_Simulado
     - Arquivos: `tests/contrato/test_openapi.py`
     - Dono: qa-testes
     - Revisão: arquiteto-python

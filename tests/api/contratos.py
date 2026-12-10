@@ -42,6 +42,18 @@ def erros_de_esquema(arquivo: str, instancia: Any) -> list[str]:
 BASE_COMPONENTES = "https://olist-amigao.example/contratos/_componente.json"
 
 
+def erros_de_schema_openapi(contrato: dict[str, Any], schema: Any, instancia: Any) -> list[str]:
+    """Violações de ``instancia`` contra um schema qualquer do OpenAPI (resposta, corpo, evento).
+
+    O schema pode trazer ``$ref`` de arquivo (relativos a ``contratos/``) e ``$ref`` interno
+    (``#/components/...``). Ganha o mesmo ``$id`` e os mesmos ``components`` de
+    ``erros_de_componente``, então os dois tipos de referência resolvem.
+    """
+    raiz = {**schema, "$id": BASE_COMPONENTES, "components": contrato["components"]}
+    validador = Draft202012Validator(raiz, registry=_registro())
+    return [e.message for e in validador.iter_errors(instancia)]
+
+
 def erros_de_componente(contrato: dict[str, Any], nome: str, instancia: Any) -> list[str]:
     """Violações de ``instancia`` contra ``components/schemas/<nome>`` do OpenAPI.
 
@@ -49,10 +61,4 @@ def erros_de_componente(contrato: dict[str, Any], nome: str, instancia: Any) -> 
     um ``$id`` nessa pasta para o registro resolvê-los. ``components`` acompanha o componente para
     resolver os ``$ref`` internos (``#/components/schemas/...``).
     """
-    componente = {
-        **contrato["components"]["schemas"][nome],
-        "$id": BASE_COMPONENTES,
-        "components": contrato["components"],
-    }
-    validador = Draft202012Validator(componente, registry=_registro())
-    return [e.message for e in validador.iter_errors(instancia)]
+    return erros_de_schema_openapi(contrato, contrato["components"]["schemas"][nome], instancia)

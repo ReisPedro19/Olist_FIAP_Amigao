@@ -109,6 +109,17 @@ class ClienteAsgi:
     ) -> Resposta:
         return asyncio.run(self._requisitar(metodo, caminho, cabecalhos or {}, corpo))
 
+    async def requisitar_assincrono(
+        self,
+        metodo: str,
+        caminho: str,
+        *,
+        cabecalhos: Mapping[str, str] | None = None,
+        corpo: bytes = b"",
+    ) -> Resposta:
+        """``requisitar`` para quem já roda dentro de um laço (um teste com SSE aberto)."""
+        return await self._requisitar(metodo, caminho, cabecalhos or {}, corpo)
+
     def get(self, caminho: str, **kwargs: Any) -> Resposta:
         return self.requisitar("GET", caminho, **kwargs)
 
