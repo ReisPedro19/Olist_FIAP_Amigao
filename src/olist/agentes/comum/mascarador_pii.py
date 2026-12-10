@@ -158,6 +158,10 @@ _PADROES_EXTRAS_PLANO: Final[tuple[re.Pattern[str], ...]] = (
     re.compile(r"\bcep\b[^\d\n]{0,4}(?P<pii>\d{2}\.?\d{3}[-. ]?\d{3})(?!\d)"),
     # CEP sem rótulo: oito dígitos seguidos, que não sejam parte de número maior nem de valor
     re.compile(r"(?<![\d.,])\d{8}(?!\d|[.,]\d)"),
+    # CEP com pontos e sem rótulo: "01.310.100" (achado 43)
+    re.compile(r"(?<![\d.,])\d{2}\.\d{3}[.-]\d{3}(?![\d]|[.,]\d)"),
+    # telefone com pontos e sem rótulo: "11.99999.8888", "11.9999.8888" (achado 43)
+    re.compile(r"(?<![\d.,])\d{2}\.9?\d{4}\.\d{4}(?![\d]|[.,]\d)"),
     # telefone de 8 ou 9 dígitos sem separador, depois de rótulo (achado 8)
     re.compile(
         r"\b(?:fone|tel|telefone|cel|celular|whats|whatsapp|zap)\b[^\d\n]{0,6}(?P<pii>\d{8,9})(?!\d)"

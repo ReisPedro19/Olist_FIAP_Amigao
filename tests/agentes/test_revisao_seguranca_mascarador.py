@@ -122,3 +122,33 @@ def test_achado_8_telefone_sem_separador_depois_de_rotulo(texto: str) -> None:
 def test_texto_comum_com_numeros_curtos_nao_e_mascarado() -> None:
     for texto in ["Comprei 2 unidades por 150,90 e chegou em 12 dias.", "Nota 10, produto 123456"]:
         assert mascarar_texto(texto) == texto
+
+
+# Achado 43: invisível fora de Cf, CEP e telefone com pontos sem rótulo, id escrito como UUID.
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "123.456.789\u034f-09",
+        "(11) 9999\u034f9-8888",
+        "cpf 123.456.789\u2800-09",
+        "01.310.100",
+        "meu cep 01.310.100 ok",
+        "11.99999.8888",
+        "ligue 11.9999.8888",
+        "joao@gma\u034fil.com",
+        "joao@gmail\u2800.com",
+    ],
+)
+def test_achado_43_invisivel_fora_de_cf_ponto_e_sem_rotulo(texto: str) -> None:
+    saida = mascarar_texto(texto)
+    assert not any(c.isdigit() for c in saida)
+    assert "gma" not in saida and "gmail" not in saida
+
+
+def test_achado_43_customer_id_como_uuid_e_mascarado_inteiro() -> None:
+    uuid = "a1b2c3d4-e5f6-a7b8-c9d0-e1f2a3b4c5d6"
+    saida = mascarar_texto(f"meu id é {uuid} e pronto")
+    assert saida == "meu id é <mascarado> e pronto"
+    assert mascarar_texto(f"id {uuid.upper()}") == "id <mascarado>"
+    com_invisivel = uuid.replace("-", "\u2800-")
+    assert mascarar_texto(f"id {com_invisivel}") == "id <mascarado>"

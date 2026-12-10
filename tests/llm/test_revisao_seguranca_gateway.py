@@ -1,7 +1,5 @@
 """Achados de severidade alta da revisão de segurança da Sprint 2, parte 2 (Gateway_LLM).
-
 Os testes dos achados 12, 13 e 42 são regressão (corrigidos). Todos os textos são sintéticos.
-passa, o ``strict`` o reprova e quem corrigiu remove a marca. Todos os textos são sintéticos.
 """
 
 from __future__ import annotations
