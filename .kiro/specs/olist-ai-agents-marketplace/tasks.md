@@ -556,7 +556,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 8.2
     - _Requirements: 11.2, 11.10, 47.11_
-  - [ ] 11.3 Testes de propriedade de privacidade: Properties 2, 3, 4 e 65
+  - [x] 11.3 Testes de propriedade de privacidade: Properties 2, 3, 4 e 65
     - A Property 65 verifica o expurgo e a anonimização da tarefa 9.7 sobre registros gerados.
     - Arquivos: `tests/propriedades/test_privacidade.py`
     - Dono: qa-testes
