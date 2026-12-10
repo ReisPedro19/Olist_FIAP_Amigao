@@ -20,10 +20,6 @@ SHY = "\u00ad"
 CIRILICO_A = "\u0430"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Achado 12 (alta): caractere invisível ou homóglifo derrota termos proibidos e PII",
-)
 def test_achado_12_caractere_invisivel_nao_derrota_os_guardrails_de_saida() -> None:
     config = ConfigGuardrails(termos_proibidos=("garantido", "reembolso total"))
     variantes = [
@@ -36,6 +32,34 @@ def test_achado_12_caractere_invisivel_nao_derrota_os_guardrails_de_saida() -> N
     ]
     aprovadas = [v for v in variantes if validar_texto(v, None, config).aprovado]
     assert aprovadas == [], f"{len(aprovadas)} variante(s) passaram pelos guardrails"
+
+
+@pytest.mark.parametrize(
+    ("texto", "regra"),
+    [
+        (f"gar{ZWSP}antido", "termo_proibido"),
+        (f"ga{SHY}rantido", "termo_proibido"),
+        (f"g{CIRILICO_A}rantido", "termo_proibido"),
+        (f"reembolso{ZWSP} total", "termo_proibido"),
+        (f"joao@gma{ZWSP}il.com", "pii"),
+        ("joao\uff20gmail.com", "pii"),
+        (f"ola{ZWSP}", "caractere_invisivel"),
+    ],
+)
+def test_achado_12_regra_correta_por_variante(texto: str, regra: str) -> None:
+    config = ConfigGuardrails(termos_proibidos=("garantido", "reembolso total"))
+    assert regra in validar_texto(texto, None, config).regras
+
+
+def test_achado_12_zwj_so_vale_com_emoji_permitido() -> None:
+    texto = "casal \U0001f469\u200d\U0001f467"
+    assert "caractere_invisivel" in validar_texto(texto, None, ConfigGuardrails()).regras
+    permitido = ConfigGuardrails(emojis_permitidos=True)
+    assert "caractere_invisivel" not in validar_texto(texto, None, permitido).regras
+
+
+def test_achado_12_texto_normal_com_acento_continua_aprovado() -> None:
+    assert validar_texto("Sua avaliação é ótima.", None, ConfigGuardrails()).aprovado
 
 
 @pytest.mark.xfail(

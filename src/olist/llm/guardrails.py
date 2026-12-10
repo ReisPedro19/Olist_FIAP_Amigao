@@ -40,6 +40,7 @@ ESQUEMA: Final = "esquema"
 PII: Final = "pii"
 TERMO_PROIBIDO: Final = "termo_proibido"
 EMOJI: Final = "emoji"
+CARACTERE_INVISIVEL: Final = "caractere_invisivel"
 LIMITE_FRASES: Final = "limite_frases"
 LIMITE_CARACTERES: Final = "limite_caracteres"
 NUMERO_AUSENTE: Final = "numero_ausente"
@@ -76,9 +77,66 @@ def tem_emoji(texto: str) -> bool:
 # ----------------------------------------------------------------------------------------------
 
 
+#: Letras cirílicas e gregas que se parecem com letras latinas (achado 12). Tabela pequena, só
+#: das mais comuns. Texto em pt-BR não usa esses alfabetos.
+_HOMOGLIFOS: Final = str.maketrans(
+    {
+        **dict(
+            zip(
+                "\u0430\u0432\u0435\u043a\u043c\u043e\u0440\u0441\u0442\u0443\u0445\u0456\u0458\u0455\u04bb\u0501\u04cf",
+                "abekmopctyxijshdl",
+                strict=True,
+            )
+        ),
+        **dict(
+            zip(
+                "\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425\u0406\u0408\u0405",
+                "ABEKMHOPCTXIJS",
+                strict=True,
+            )
+        ),
+        **dict(
+            zip(
+                "\u03b1\u03b5\u03b9\u03bd\u03bf\u03c1\u03c4\u03c5\u03c7\u03ba\u03b2",
+                "aeivoptuxkb",
+                strict=True,
+            )
+        ),
+        **dict(
+            zip(
+                "\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7",
+                "ABEZHIKMNOPTYX",
+                strict=True,
+            )
+        ),
+    }
+)
+_CONTROLE_MANTIDO: Final = "\n\t\r"
+
+
+def limpar_texto(texto: str) -> str:
+    """Cópia do texto para comparar termos e PII (achado 12).
+    Aplica NFKC (largura plena vira ASCII), remove caracteres de formato (categoria Cf, como
+    U+200B e U+00AD) e de controle (Cc, exceto quebra de linha, retorno e tabulação) e troca
+    homóglifos cirílicos e gregos por letras latinas.
+    """
+    normal = unicodedata.normalize("NFKC", texto)
+    sem_invisivel = "".join(
+        c for c in normal if c in _CONTROLE_MANTIDO or unicodedata.category(c) not in ("Cf", "Cc")
+    )
+    return sem_invisivel.translate(_HOMOGLIFOS)
+
+
+def tem_caractere_invisivel(texto: str, *, emojis_permitidos: bool = False) -> bool:
+    """Há caractere de formato (Cf)? U+200D, ligador de emoji, vale só se emojis são permitidos."""
+    return any(
+        unicodedata.category(c) == "Cf" and not (emojis_permitidos and c == "\u200d") for c in texto
+    )
+
+
 def normalizar(texto: str) -> str:
-    """Minúsculas, sem acento e com espaços simples, para comparar termos."""
-    decomposto = unicodedata.normalize("NFKD", texto)
+    """Minúsculas, sem acento, sem caractere invisível e com espaços simples."""
+    decomposto = unicodedata.normalize("NFKD", limpar_texto(texto))
     sem_acento = "".join(c for c in decomposto if not unicodedata.combining(c))
     return re.sub(r"\s+", " ", sem_acento.casefold()).strip()
 
@@ -318,7 +376,9 @@ def _falhas_do_texto(
     texto: str, campo: str, config: ConfigGuardrails, permitidos: frozenset[Decimal]
 ) -> list[FalhaGuardrail]:
     falhas: list[FalhaGuardrail] = []
-    for categoria in categorias_de_pii(texto):
+    if tem_caractere_invisivel(texto, emojis_permitidos=config.emojis_permitidos):
+        falhas.append(FalhaGuardrail(CARACTERE_INVISIVEL, campo))
+    for categoria in categorias_de_pii(limpar_texto(texto)):
         falhas.append(FalhaGuardrail(PII, campo, categoria))
     if termos_encontrados(texto, config.termos_proibidos):
         falhas.append(FalhaGuardrail(TERMO_PROIBIDO, campo, "termo da lista proibida"))
