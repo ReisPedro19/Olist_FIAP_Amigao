@@ -334,3 +334,120 @@ Donos de 1 a 25 inferidos pela área do arquivo quando o texto do achado não no
 | 41 | Baixa (informativa) | 10.6, 10.9 | arquiteto-python |
 
 Totais: 6 altas (1, 12, 13, 26, 27, 35), 16 médias, 19 baixas. Tarefas reprovadas na Sprint 2 até aqui: 11.1, 8.4, 8.7, 9.7 e 10.5.
+
+## Reteste
+
+Revisor: `seguranca-lgpd`. Branch `task/principal-correcoes-seguranca-sprint-2` (ponta 3ebdc57). Escopo: tarefas 11.1, 8.4, 8.7, 9.7 e 10.5, as reprovadas na revisão. Método: leitura dos diffs `b06a9f1..HEAD`, mais ataques com entradas sintéticas contra cada correção (nenhum registro do `Database_Olist/`, sem rede, sem credenciais). A conformidade LGPD final continua dependendo do encarregado de dados da Olist (D9).
+
+### Vereditos novos
+
+| Tarefa | Veredito | Motivo |
+|---|---|---|
+| 11.1 Mascarador_PII | **Aprovado com ressalvas** | Achados 1, 2, 3, 5, 6, 7 e 8 corrigidos. Texto de 5.000 caracteres e padrões patológicos rodam abaixo de 0,05 s, 5.001 caracteres sai como `<mascarado>` (também depois de NFKC e sem Cf), `preservar` só aceita 32 hexadecimais e perde para valor PII, `cp1_` só fica se o chamador passa. Ressalvas: achado 43 (invisível fora de Cf quebra CPF e telefone), achados 4, 9 e 10. |
+| 8.4 Guardrails e esquema | **Ainda reprovado** até corrigir o achado 42 | Cf, homóglifo cirílico e grego, largura plena, `NaN`, exceção do validador e vazamento da instrução estão corrigidos. Mas U+2800, U+3164, U+115F e U+034F ainda derrotam termos proibidos e e-mail, e `ı` (i sem ponto) derrota o termo. É o mesmo mecanismo do achado 12 em outra classe de caractere. A correção é pequena (ver 42). |
+| 8.7 `dado_sensivel` | **Aprovado com ressalvas** | Achado 13 fechado na configuração (`classificacao_dado_obrigatoria`, por herança, por subagente e com valor ausente) e no Gateway (`contem_texto_de_cliente` sem `dado_sensivel` degrada com `sem_perfil_local`, antes de qualquer perfil). Ressalvas: o chamador (ver abaixo), achados 14, 15 e 21. |
+| 9.7 Retenção e eliminação | **Aprovado com ressalvas** | Achados 26 e 27 corrigidos e a parte do 33 que cabia ao expurgo também. Ressalva forte: achado 28 (nenhum serviço de eliminação montado, então a API devolve 500 e o direito do Titular não é atendível pela API). Não declarar o Req 47.4 atendido antes do 28. |
+| 10.5 Ações | **Aprovado** | Achado 35 corrigido: limite de corpo lido em pedaços, limite de `texto_editado` em caracteres lido da configuração, 422 sem repetir o texto, serviço em thread. Nenhuma ressalva própria da tarefa. |
+
+### O achado 13 e a ressalva do chamador
+
+A configuração rejeita o rebaixamento, então o caminho de produção do Reviews (S3 e S6) já não chega a perfil externo por edição de configuração. O `contem_texto_de_cliente` do Gateway é a segunda camada, e o padrão é `False`: um subagente que esqueça de passar `True` volta ao estado anterior (a configuração continua sendo a barreira). Isso basta para aprovar a 8.7 com ressalva, desde que a ressalva seja registrada como critério de aceite das tarefas dos subagentes S3 e S6 do Reviews:
+
+1. Cada um passa `contem_texto_de_cliente=True` em toda `RequisicaoLLM` que leva `textos_terceiros` de avaliação.
+2. Cada um tem teste que prova a degradação `sem_perfil_local` quando a configuração é `normal` (o Gateway já tem o teste do lado dele em `tests/llm/test_gateway_log.py`).
+3. Recomendação, sem bloquear: o Gateway tratar `textos_terceiros` com rótulo `avaliacao` como `contem_texto_de_cliente` por padrão, para que a segunda camada não dependa de lembrança.
+
+### Ataques feitos e resultado
+
+- **Mascarador, tamanho.** `max_caracteres` 0 e negativo mascaram tudo (falha fechada). Texto de exatamente 5.000 caracteres passa, 5.001 vira `<mascarado>`. NFKC que expande (`ﬃ` vira 3 caracteres) e Cf que enche o texto são contados depois da normalização. Padrões `a.`, `a@`, `1-`, `@`, `São `, `Maria `, `meu nome é `, `rua A `, `cep ` e outros, repetidos até 5.000 caracteres: nenhum passou de 0,05 s.
+- **`preservar` e pseudônimo.** `preservar` com valor curto, regex (`.*`), número, id com `\n` e dígitos Unicode: descartado ou sem efeito. Id preservado que é igual a campo PII (maiúsculo, com espaços) é mascarado. `cp1_<hex>`, `xcp1_<hex>` e `cp1_<hex>_a` que não vieram do chamador são mascarados. Resíduo: se `valores_pii` tiver Cf dentro, `preservar` não o reconhece como igual (os dados reais não têm Cf, informativo).
+- **CEP e telefone.** `cep: 01.310-100`, `cep 01310 100`, `CEP:01310100`, `cep` com NBSP, com U+200B e em largura plena, `fone: 33334444`, `whats 999998888`, `tel.`, `+5511999998888`, `11999998888`: mascarados. Passam (achado 43): `01.310.100` e `11.99999.8888` sem rótulo, e CPF ou telefone com U+034F ou U+2800 no meio.
+- **E-mail.** Largura plena, U+200B, tabulação, NBSP, `(at)`, `arroba`, `ponto`, ponto ideográfico: mascarados. Com quebra de linha depois do `@`, mais de 3 espaços ao redor, U+2800 ou U+034F, só a parte local é mascarada e o domínio fica (achado 43, baixa, sem identificar a pessoa sozinho).
+- **Guardrails.** Cf, cirílico, grego, largura plena, `NaN`, `Infinity`, exceção do validador e trecho de 6 palavras da instrução (com hífen ou pontuação no meio): barrados. Falha: achado 42 e `1e999` (achado 45). Saída de 200 mil caracteres leva 0,5 s, e 20 mil caracteres de `a.` ou `a@` levam menos de 0,1 s.
+- **Configuração.** Rebaixamento por herança (agente ou global `normal`), por subagente e com valor ausente: rejeitado. Só `reviews_alertas.classificador` e `redator_review` são obrigatórios, como o Req 11.12 manda.
+- **Retenção.** Titular só com `caso_review` e Titular só em `sinteticos_optin` ficam bloqueados na `v_politica_contato`. `order_id` é anulado na mesma transação. O bloqueio é gravado antes das outras tabelas e fica mesmo se uma tabela falhar depois (direção segura). O expurgo ignora `anon_...`.
+- **API.** `texto_editado` com 2.000 caracteres passa, com 2.001 dá 422 em 1 ms. `Content-Length` mentiroso, não numérico e negativo, corpo de 1 MB sem autenticação (401) e com administrador (401), JSON aninhado, UTF-8 inválido e `texto_editado` não texto: respostas 4xx sem repetir o conteúdo. O Card do SSE mantém `order_id`, `card_id` e `seller_id` e omite chave de API e id bruto em texto livre.
+- **Falso positivo.** Preços, datas com barra, `2017-2018`, medidas, código de rastreio e `fone de ouvido` passam sem máscara. Mascarados sem ser PII: data de 8 dígitos seguidos (`20180815`), `3333 4444` e `ap. 2`. Aceito como custo de "na dúvida, mascara".
+
+### Achados novos
+
+42. **Alta. Invisível fora da categoria Cf e letra latina parecida ainda derrotam os guardrails de saída.** `src/olist/llm/guardrails.py:108-118` (`limpar_texto`) e `:80-115` (`_HOMOGLIFOS`).
+    - Medido, com `termos_proibidos=("garantido", "reembolso total")`: `gar<U+2800>antido`, `gar<U+3164>antido`, `gar<U+115F>antido`, `reembolso<U+2800> total` e `garant<U+0131>do` são aprovados. `joao@gma<U+034F>il.com` e `joao@gmail<U+2800>.com` são aprovados como sem PII. U+2800 (braille vazio) é categoria So, U+3164 e U+115F são Lo e U+034F é Mn: nenhum é Cf, então `limpar_texto` e `tem_caractere_invisivel` não os veem.
+    - Risco: o mesmo do achado 12 (Req 35.3, 35.7, 11.8). Prompt injection via avaliação induz uma saída com termo proibido ou contato sem acionar a regra. A aprovação humana mitiga e o texto passa a ser mais difícil de revisar.
+    - Correção sugerida (dono: engenheiro-ia): remover em `limpar_texto` os caracteres U+034F, U+115F, U+1160, U+17B4, U+17B5, U+2800, U+3164, U+FFA0, U+FE00 a U+FE0F e U+E0100 a U+E01EF, e reprovar (regra `caractere_invisivel`) a saída que os contenha. Acrescentar `ı` (U+0131) e `ɡ` (U+0261) à tabela de homóglifos. Alternativa mais robusta: reprovar saída com letra de qualquer alfabeto que não seja latino, já que a saída é pt-BR. Teste: `tests/llm/test_revisao_seguranca_gateway.py::test_achado_42_invisivel_fora_de_cf_nao_derrota_os_guardrails` (7 casos, `xfail(strict=True)`).
+43. **Média. Mascarador: invisível fora de Cf quebra CPF e telefone, e algumas formas de CEP, e-mail e identificador passam pela metade.** `src/olist/agentes/comum/mascarador_pii.py:97-107` (`_limpar`) e `:150-185`.
+    - Medido: `123.456.789<U+034F>-09` e `(11) 9999<U+034F>9-8888` saem inteiros. Com U+034F ou U+2800 no e-mail, só a parte local é mascarada. `01.310.100` e `11.99999.8888` sem rótulo passam. Um `customer_id` escrito como UUID (`01234567-89ab-cdef-...`) sai com 24 dos 32 caracteres. O texto vai só a Perfil_Local (Req 11.12) e o `customer_id` do dataset não vem com hífen, por isso a severidade é média.
+    - Correção sugerida (dono: engenheiro-ia): a mesma lista de invisíveis do achado 42 em `_limpar`, e aceitar `.` entre os dígitos do CEP e do telefone. Para o identificador, mascarar 32 hexadecimais com hífens em qualquer posição. Sem teste `xfail` (média).
+44. **Baixa. A isenção do Card do SSE por nome de chave não confere o formato do valor.** `src/olist/api/rotas/stream.py:65-68` e `contratos/esquema_card/comum.json:67-71`.
+    - `order_id`, `card_id` e `seller_id` são `identificador` (texto não vazio, sem `pattern`). Um valor com chave de API num desses campos sairia sem omissão. Hoje os três vêm do dataset ou do servidor (o `seller_id` ainda é comparado com o do evento), por isso baixa. Por leitura do código, sem execução.
+    - Correção sugerida (dono: arquiteto-python): `pattern` `^[0-9a-f]{32}$` em `order_id` e formato de `card_id` no esquema do Card.
+45. **Baixa. Número JSON com expoente enorme vira infinito e passa.** `src/olist/llm/guardrails.py:473-500`.
+    - `validar_saida('{"a": 1e999}', esquema={"type": "object"})` aprova (Python lê `1e999` como `inf`), e o mesmo vale para `1E400`. O `parse_constant` do achado 24 só pega `NaN` e `Infinity` escritos por extenso. Sugestão (dono: engenheiro-ia): `parse_float` que levanta erro se o resultado não for finito.
+
+### Testes e `xfail`
+
+`grep -rn xfail tests` achou só os `xfail(strict=True)` do achado 42, acrescentados neste reteste, o comentário de `tests/geradores/carga_csv.py:127` (bug da Property 30, de outro dono) e um docstring de `tests/llm/test_revisao_seguranca_gateway.py` que ainda dizia que os achados 12 e 13 eram `xfail`. Corrigi o docstring. Os testes dos achados 1 a 3 (Mascarador), 12 e 13 (Gateway e configuração), 26 e 27 (retenção) e 35 e 36 (API) são regressão normal. Nenhum `xfail` indevido ficou.
+
+### Situação dos 41 achados
+
+Legenda: **C** corrigido; **CP** corrigido em parte (o resíduo está na coluna de observação); **A** aberto; **R** aceito como risco residual.
+
+| Nº | Sev. | Situação | Observação |
+|---|---|---|---|
+| 1 | Alta | C | Limite de 5.000, quantificadores limitados. |
+| 2 | Média | C | `preservar` só 32 hexadecimais e nunca igual a valor PII. |
+| 3 | Média | C | `cp1_` só se o chamador passa. |
+| 4 | Média | A | `order_id` e `review_id` em claro, denylist. Decisão do encarregado (D9). |
+| 5 | Média | C | Resíduo de CEP com pontos sem rótulo no 43. |
+| 6 | Baixa | C | NFKC. |
+| 7 | Baixa | CP | Mais de 3 espaços e quebra de linha deixam o domínio (43). Letras separadas por espaço: R. |
+| 8 | Baixa | C | Telefone depois de rótulo. |
+| 9 | Baixa | A | Chave de baixa entropia e normalização do id. |
+| 10 | Baixa | A | Nomes fora da lista nos geradores. |
+| 11 | Média | A | Chat e nome raro. Decisão D9. |
+| 12 | Alta | CP | Cf, homóglifo cirílico e grego e largura plena corrigidos. Resíduo no 42. |
+| 13 | Alta | CP | Configuração e Gateway corrigidos. Falta o chamador (S3 e S6) passar a flag. |
+| 14 | Média | A | Chat dos outros agentes. Decisão D9. |
+| 15 | Média | A | Gateway sem varredura de PII na entrada. |
+| 16 | Média | A | `contexto` fora do bloco de dado. |
+| 17 | Média | A | `segredo_ref` aceita qualquer variável. |
+| 18 | Média | A | Adaptador do log omite segredo só em dois campos. |
+| 19 | Baixa | C | Regra `vazamento_instrucao` de 6 palavras. |
+| 20 | Baixa | A | Corpus adversarial pouco combinado. |
+| 21 | Baixa | A | `max_contexto_tokens` mede só a entrada. |
+| 22 | Baixa | A | Id de rascunho com 32 hexadecimais e versão em memória. |
+| 23 | Baixa | CP | Cf removido em `neutralizar`. `entrada` do adaptador ainda leva o texto cru. R enquanto só existir o Simulado. |
+| 24 | Baixa | C | `NaN`, `Infinity` e exceção do validador. Resíduo de expoente no 45. |
+| 25 | Baixa | CP | Custo quadrático dos padrões corrigido (20 mil caracteres em menos de 0,1 s). Falta limitar o tamanho da resposta no Gateway. |
+| 26 | Alta | C | `order_id` anulado. |
+| 27 | Alta | C | Bloqueio gravado sempre que o Titular existe. |
+| 28 | Média | A | Serviço de eliminação não montado, tabelas sem armazém contam zero. |
+| 29 | Média | A | Pseudônimo no caminho da URL. |
+| 30 | Média | A | `padrao_recorrente` com texto livre sem limite. |
+| 31 | Baixa | A | `correlacao` de sinal inválido no log. |
+| 32 | Baixa | A | Um descartável por pedido liga as linhas. |
+| 33 | Baixa | CP | Expurgo ignora `anon_...`. Faltam documentar a rotação de chave e rejeitar chave de baixa entropia. |
+| 34 | Baixa | A | Fila de Análise Humana mutável, sem limite. |
+| 35 | Alta | C | Limites de corpo e de texto, serviço em thread. |
+| 36 | Média | C | Omissão por padrão volta ao Card, com isenção por nome de chave. Resíduo no 44. |
+| 37 | Média | R | Aceito em `demo` e `sandbox`. Decisão no ADR-004 antes do `piloto`. |
+| 38 | Média | A | Sem limite de conexões SSE. |
+| 39 | Baixa | A | Eventos fora do Card sem esquema. |
+| 40 | Baixa | A | Interruptor gravado no log depois de aplicado. |
+| 41 | Baixa | R | Mesmo `usuario_id` de administrador em `demo` e `sandbox`. Condição para sair de `demo`. |
+
+### Abertos por dono
+
+- **engenheiro-ia:** 42 (alta, bloqueia a 8.4), 43, 45, 9, 15, 16, 18, 21, 22 (com dev-backend), 23 (`entrada`), 25 (tamanho da resposta), 17 (com arquiteto-python), 4 e 14 (com decisão do encarregado, D9).
+- **dev-backend:** o chamador do 13 (subagentes S3 e S6 passam `contem_texto_de_cliente=True`), 28, 29 (com devops), 30 (com arquiteto-python), 31, 34, 38, 39 (com arquiteto-python), 40.
+- **engenheiro-dados:** 32 e o resto do 33 (rotação de chave, entropia).
+- **arquiteto-python:** 44, 37 (decisão no ADR-004), 41, 17 e 30 (esquema).
+- **qa-testes:** 10, 11 (teste do chat do Reviews), 20, e o teste do chamador do 13 quando S3 e S6 existirem.
+- **Encarregado de dados e Product Owner:** 4, 11 e 14 (D9), limites `<definir>` de tamanho e conexões.
+
+### Limitações do reteste
+
+- Não rodei `bandit` nem `pip-audit` (previstos para o fechamento da revisão, ainda pendentes).
+- Não li `LogEstruturado` além de `anonimizar_titular`. A eliminação do `order_id` dentro do log depende de `omitir_segredos`, que mascara 32 hexadecimais no texto do log, e não foi exercitada.
+- O achado 44 vem de leitura do esquema e do código, sem execução.
+- Os subagentes S3 e S6 do Reviews não existem, então a segunda camada do achado 13 só foi verificada no Gateway.
