@@ -64,7 +64,7 @@ from olist.agentes.comum.nomes_pt_br import (
     SOBRENOMES_AMBIGUOS,
 )
 from olist.agentes.comum.pseudonimo import eh_pseudonimo
-from olist.observabilidade.padroes_pii import PADROES_PII
+from olist.observabilidade.padroes_pii import PADROES_PII, remover_invisiveis
 
 MASCARA: Final = "<mascarado>"
 
@@ -99,13 +99,14 @@ _MAX_PALAVRAS_NOME: Final = 4
 
 
 def _limpar(texto: str) -> str:
-    """NFKC e sem caracteres invisíveis (categoria Cf), que escondem PII dentro de um número.
+    """NFKC e sem caracteres invisíveis, que escondem PII dentro de um número (achados 42 e 43).
+
+    A definição de invisível é a mesma dos guardrails (``padroes_pii.eh_invisivel``).
     NFKC leva letras e símbolos de largura total a ASCII (a arroba de largura total vira ``@``).
     O tamanho pode mudar aqui, uma única vez:
     ``_plano`` e todos os trechos usam o texto já normalizado.
     """
-    compostos = unicodedata.normalize("NFKC", texto)
-    return "".join(c for c in compostos if unicodedata.category(c) != "Cf")
+    return remover_invisiveis(unicodedata.normalize("NFKC", texto))
 
 
 def _plano(texto: str) -> str:

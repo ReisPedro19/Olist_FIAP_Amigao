@@ -21,6 +21,7 @@ importa ``dados`` (ADR-003), então o chamador carrega a lista e a passa em ``Co
 from __future__ import annotations
 
 import json
+import math
 import re
 import unicodedata
 from collections.abc import Iterable, Iterator, Mapping, Sequence
@@ -33,7 +34,13 @@ from olist.llm.esquema import erros_de_esquema
 
 # Os padrões de PII vivem em ``observabilidade.padroes_pii``, que o Mascarador_PII (``agentes``)
 # também usa: é a única camada que ``agentes`` e ``llm`` podem importar (ADR-003).
-from olist.observabilidade.padroes_pii import categorias_de_pii as categorias_de_pii
+from olist.observabilidade.padroes_pii import (
+    categorias_de_pii as categorias_de_pii,
+)
+from olist.observabilidade.padroes_pii import (
+    limpar_para_comparar,
+    tem_invisivel,
+)
 
 # Códigos de regra (estáveis: o log e as métricas usam estes nomes).
 JSON_INVALIDO: Final = "json_invalido"
@@ -79,60 +86,23 @@ def tem_emoji(texto: str) -> bool:
 # ----------------------------------------------------------------------------------------------
 
 
-#: Letras cirílicas e gregas que se parecem com letras latinas (achado 12). Tabela pequena, só
-#: das mais comuns. Texto em pt-BR não usa esses alfabetos.
-_HOMOGLIFOS: Final = str.maketrans(
-    {
-        **dict(
-            zip(
-                "\u0430\u0432\u0435\u043a\u043c\u043e\u0440\u0441\u0442\u0443\u0445\u0456\u0458\u0455\u04bb\u0501\u04cf",
-                "abekmopctyxijshdl",
-                strict=True,
-            )
-        ),
-        **dict(
-            zip(
-                "\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425\u0406\u0408\u0405",
-                "ABEKMHOPCTXIJS",
-                strict=True,
-            )
-        ),
-        **dict(
-            zip(
-                "\u03b1\u03b5\u03b9\u03bd\u03bf\u03c1\u03c4\u03c5\u03c7\u03ba\u03b2",
-                "aeivoptuxkb",
-                strict=True,
-            )
-        ),
-        **dict(
-            zip(
-                "\u0391\u0392\u0395\u0396\u0397\u0399\u039a\u039c\u039d\u039f\u03a1\u03a4\u03a5\u03a7",
-                "ABEZHIKMNOPTYX",
-                strict=True,
-            )
-        ),
-    }
-)
-_CONTROLE_MANTIDO: Final = "\n\t\r"
-
-
 def limpar_texto(texto: str) -> str:
-    """Cópia do texto para comparar termos e PII (achado 12).
-    Aplica NFKC (largura plena vira ASCII), remove caracteres de formato (categoria Cf, como
-    U+200B e U+00AD) e de controle (Cc, exceto quebra de linha, retorno e tabulação) e troca
-    homóglifos cirílicos e gregos por letras latinas.
+    """Cópia do texto para comparar termos e PII (achados 12 e 42).
+
+    Definição única em ``observabilidade.padroes_pii``: NFKC, sem caractere invisível e com
+    homóglifos trocados por letras latinas.
     """
-    normal = unicodedata.normalize("NFKC", texto)
-    sem_invisivel = "".join(
-        c for c in normal if c in _CONTROLE_MANTIDO or unicodedata.category(c) not in ("Cf", "Cc")
-    )
-    return sem_invisivel.translate(_HOMOGLIFOS)
+    return limpar_para_comparar(texto)
 
 
 def tem_caractere_invisivel(texto: str, *, emojis_permitidos: bool = False) -> bool:
-    """Há caractere de formato (Cf)? U+200D, ligador de emoji, vale só se emojis são permitidos."""
-    return any(
-        unicodedata.category(c) == "Cf" and not (emojis_permitidos and c == "\u200d") for c in texto
+    """Há caractere invisível ou sem valor visual (``padroes_pii.eh_invisivel``)?
+
+    U+200D e U+FE0F, ligador e seletor de emoji, valem só se emojis são permitidos. O texto é
+    conferido como veio e depois de NFKC (que leva U+FFA0 a U+3164, por exemplo).
+    """
+    return tem_invisivel(texto, emojis_permitidos=emojis_permitidos) or tem_invisivel(
+        unicodedata.normalize("NFKC", texto), emojis_permitidos=emojis_permitidos
     )
 
 
@@ -478,6 +448,14 @@ def _recusar_constante(nome: str) -> Any:
     raise ValueError(nome)
 
 
+def _numero_finito(texto: str) -> float:
+    """``1e999`` vira infinito ao ler como ``float``: número não finito não é saída válida."""
+    valor = float(texto)
+    if not math.isfinite(valor):
+        raise ValueError(texto)
+    return valor
+
+
 def validar_saida(
     texto: str,
     *,
@@ -495,7 +473,7 @@ def validar_saida(
     if esquema is None:
         return validar_texto(texto, entrada, cfg)
     try:
-        objeto = json.loads(texto, parse_constant=_recusar_constante)
+        objeto = json.loads(texto, parse_constant=_recusar_constante, parse_float=_numero_finito)
     except (ValueError, RecursionError):
         return ResultadoValidacao(False, (FalhaGuardrail(JSON_INVALIDO, "(raiz)"),))
     desvios = erros_de_esquema(objeto, esquema, recursos_esquema)

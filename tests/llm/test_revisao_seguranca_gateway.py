@@ -1,7 +1,6 @@
 """Achados de severidade alta da revisão de segurança da Sprint 2, parte 2 (Gateway_LLM).
 
-Ver docs/revisoes/seguranca-sprint-2.md. Os testes dos achados 12 e 13 são regressão (corrigidos).
-O achado 42 (reteste) está como ``xfail(strict=True)``: quando o dono corrigir o código, o teste
+Os testes dos achados 12, 13 e 42 são regressão (corrigidos). Todos os textos são sintéticos.
 passa, o ``strict`` o reprova e quem corrigiu remove a marca. Todos os textos são sintéticos.
 """
 
@@ -80,10 +79,8 @@ def test_achado_13_subagente_do_reviews_nao_rebaixa_dado_sensivel() -> None:
     assert validar_conjunto(conjunto), "o rebaixamento de classificacao_dado não foi rejeitado"
 
 
-# Achado 42 (reteste): invisíveis que não são da categoria Cf e letras latinas parecidas ainda
-# derrotam termos proibidos e e-mail. U+2800 (braille vazio), U+3164 e U+115F (preenchedores
-# hangul) e U+034F (combinação invisível) passam por ``limpar_texto``.
-@pytest.mark.xfail(strict=True, reason="achado 42: invisível fora da categoria Cf")
+# Achado 42 (reteste, corrigido): invisíveis fora da categoria Cf e letras latinas parecidas
+# (U+2800, U+3164, U+115F, U+034F e o i sem ponto) derrotavam termos proibidos e e-mail. Regressão.
 @pytest.mark.parametrize(
     "texto",
     [

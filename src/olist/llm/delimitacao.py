@@ -25,6 +25,8 @@ import unicodedata
 from collections.abc import Mapping
 from typing import Any, Final, Protocol
 
+from olist.observabilidade.padroes_pii import remover_invisiveis
+
 INSTRUCAO_ID: Final = "instrucao_sistema"
 INSTRUCAO_VERSAO: Final = 1
 
@@ -65,11 +67,10 @@ def neutralizar(texto: str) -> str:
     """Troca sequências de ``<<`` e ``>>`` por aspas angulares simples.
 
     A normalização NFKC antes da troca cobre as variantes de largura plena dos dois sinais.
-    Caracteres de controle (Cc) e de formato (Cf, como U+200B), exceto quebra de linha e
-    tabulação, são removidos (achado 23).
+    Caracteres invisíveis (definição única de ``padroes_pii.eh_invisivel``), exceto quebra de
+    linha e tabulação, são removidos (achados 23 e 42).
     """
-    normal = unicodedata.normalize("NFKC", texto)
-    limpo = "".join(c for c in normal if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cf"))
+    limpo = remover_invisiveis(unicodedata.normalize("NFKC", texto))
 
     def trocar(achado: re.Match[str]) -> str:
         return (_ABRE_FALSO if achado.group(0)[0] == "<" else _FECHA_FALSO) * len(achado.group(0))
