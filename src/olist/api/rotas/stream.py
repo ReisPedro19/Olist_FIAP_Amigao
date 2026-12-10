@@ -136,9 +136,16 @@ def _quadro_evento(evento: EventoSse, descartar: Callable[[str, str], None]) -> 
         if card.get("seller_id") != evento.seller_id:
             descartar(evento.tipo, "seller_divergente")
             return None
+    # O Card já passou pelo esquema e pela checagem de PII acima. A busca por padrão de chave em
+    # texto o corromperia (``order_id`` tem 32 hexadecimais), então nele só a omissão por nome de
+    # chave continua valendo. Os demais eventos mantêm as duas.
+    eh_card = evento.tipo in TIPOS_COM_CARD
     try:
         texto = json.dumps(
-            omitir_segredos(dados), ensure_ascii=False, separators=(",", ":"), allow_nan=False
+            omitir_segredos(dados, padroes_em_texto=not eh_card),
+            ensure_ascii=False,
+            separators=(",", ":"),
+            allow_nan=False,
         )
     except (TypeError, ValueError):
         descartar(evento.tipo, "nao_serializavel")

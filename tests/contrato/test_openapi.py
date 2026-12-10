@@ -1232,13 +1232,6 @@ def test_card_da_acao_chega_ao_sse_igual_ao_da_resposta_e_no_esquema_card() -> N
 #: ``versao_card`` (R-15) descarta o evento de versão igual, então o Painel guardaria o Card certo
 #: ou o errado conforme a ordem de chegada. O schema não pega o defeito porque ``order_id`` é um
 #: ``identificador`` genérico. Dono da correção: dev-backend.
-DEFEITO_ORDER_ID_OMITIDO: Final = (
-    "rotas/stream.py:141 passa o Card por omitir_segredos, que troca o order_id de 32 "
-    "hexadecimais por '[omitido]': o Card do SSE difere do Card inteiro do contrato"
-)
-
-
-@pytest.mark.xfail(strict=True, reason=DEFEITO_ORDER_ID_OMITIDO)
 def test_card_de_review_no_sse_e_o_card_inteiro_do_contrato() -> None:
     resposta, bloco = acao_com_sse_aberto(
         Cenario(), acao("editar", REVIEW, payload={"texto_editado": TEXTO_BOM})
@@ -1249,7 +1242,6 @@ def test_card_de_review_no_sse_e_o_card_inteiro_do_contrato() -> None:
     assert dados["card"] == resposta.json()["card"]
 
 
-@pytest.mark.xfail(strict=True, reason=DEFEITO_ORDER_ID_OMITIDO)
 def test_caso_novo_no_sse_traz_o_card_inteiro_do_contrato() -> None:
     enviado = EVENTOS_DE_EXEMPLO["caso.novo"]
     cenario = Cenario()

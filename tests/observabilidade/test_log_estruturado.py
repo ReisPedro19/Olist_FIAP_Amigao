@@ -111,3 +111,21 @@ def test_repositorio_expoe_so_anexar_e_consultar_e_devolve_copias() -> None:
     assert isinstance(copia, EntradaLog)
     copia.detalhes["a"].append(2)
     assert repo.consultar()[0].detalhes == {"a": [1]}
+
+
+def test_omitir_segredos_sem_padroes_em_texto_mantem_identificador_de_32_hex() -> None:
+    """O ``order_id`` do Olist tem 32 hexadecimais, o mesmo formato de uma chave de API.
+
+    O Card do SSE já foi validado no esquema e na checagem de PII, então não passa pela busca
+    por padrão em texto. A omissão por nome de chave continua valendo.
+    """
+    order_id = "e481f51cbdc54678b7cc49136f2d6af7"
+    documento = {"order_id": order_id, "detalhes": [{"token": "abc", "api_key": "xyz"}]}
+
+    com_padroes = omitir_segredos(documento)
+    assert com_padroes["order_id"] == "[omitido]"
+
+    sem_padroes = omitir_segredos(documento, padroes_em_texto=False)
+    assert sem_padroes["order_id"] == order_id
+    assert sem_padroes["detalhes"] == [{"token": "[omitido]", "api_key": "[omitido]"}]
+    assert documento["order_id"] == order_id  # o original não muda

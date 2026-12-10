@@ -75,10 +75,18 @@ def _omitir_em_texto(texto: str) -> str:
     return padrao.sub(trocar, texto)
 
 
-def omitir_segredos(valor: Any) -> Any:
-    """Cópia de ``valor`` sem segredos (Req 32.4). Não altera o original."""
+def omitir_segredos(valor: Any, *, padroes_em_texto: bool = True) -> Any:
+    """Cópia de ``valor`` sem segredos (Req 32.4). Não altera o original.
+
+    Dois mecanismos: o valor de uma chave com nome de segredo (``token``, ``senha``...) e, com
+    ``padroes_em_texto``, o texto que tem formato de chave de API. O segundo casa também 32
+    hexadecimais isolados, que é o formato do ``order_id`` do Olist. Por isso quem entrega um
+    documento de contrato já validado (o Card do SSE, que passa pelo Esquema_Card 1.1 e pela
+    checagem de PII) passa ``padroes_em_texto=False`` e mantém só a omissão por nome de chave.
+    O log segue com os dois mecanismos ligados.
+    """
     if isinstance(valor, str):
-        return _omitir_em_texto(valor)
+        return _omitir_em_texto(valor) if padroes_em_texto else valor
     if isinstance(valor, Mapping):
         saida: dict[str, Any] = {}
         for chave, item in valor.items():
@@ -86,10 +94,10 @@ def omitir_segredos(valor: Any) -> Any:
             if _CHAVE_DE_SEGREDO.search(nome) and item is not None and not isinstance(item, bool):
                 saida[nome] = VALOR_OMITIDO
             else:
-                saida[nome] = omitir_segredos(item)
+                saida[nome] = omitir_segredos(item, padroes_em_texto=padroes_em_texto)
         return saida
     if isinstance(valor, (list, tuple, set, frozenset)):
-        return [omitir_segredos(i) for i in valor]
+        return [omitir_segredos(i, padroes_em_texto=padroes_em_texto) for i in valor]
     return copy.deepcopy(valor)
 
 
