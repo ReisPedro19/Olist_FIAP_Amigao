@@ -595,8 +595,9 @@ Legenda:
     - _Requirements: 36.6, 26.5_
 
 - [ ] 5. Sprint 2: Linhas de base (continuação do grupo 5)
-  - [ ] 5.6 GATE: decisão sobre o n de referência do critério 25.13
+  - [x] 5.6 GATE: decisão sobre o n de referência do critério 25.13
     - Apresentar ao usuário a divergência: o critério diz "n = 7.700", que conta linhas de avaliação. A regra do design (cada `order_id` uma vez, com a média das notas) dá n = 7.661 pedidos. A nota média é 2,57 nos dois casos. Opções: (a) trocar o valor de referência para 7.661 pedidos e explicar a diferença; (b) manter 7.700 e mudar a regra para contar avaliações; (c) citar os dois valores. Recomendação: (a), porque o indicador é por pedido. Atualizar o critério e o teste só depois da decisão.
+    - Resultado: o usuário escolheu a opção (a). O critério 25.13 e o design passam a usar n = 7.661 pedidos, e o texto explica as 7.700 linhas de avaliação (39 pedidos com duas avaliações). Verificado por script independente sobre `Database_Olist/`: 7.826 pedidos entregues com Atraso_KPI, 7.700 linhas de avaliação, 7.661 pedidos com avaliação, nota média 2,5665 por linha e por pedido.
     - Arquivos: `.kiro/specs/olist-ai-agents-marketplace/requirements.md`, `tests/exemplos/test_linhas_base.py`
     - Dono: product-owner
     - Revisão: engenheiro-dados, qa-testes
@@ -1397,6 +1398,6 @@ O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principa
 | D22 Prazo de incidente e RIPD | Plano com prazo `<definir>`. RIPD exigido antes de perfil não local em `piloto` | 3.8, 23.4 |
 | D23 Termos agressivos, `categorias_criticas` e limiar de dúvida | Lista sintética, lista vazia e 0,6 | 15.7, 15.3, 15.1 |
 | D24 Critérios provisórios de decisão (cross-sell, cupom = piso, validade do sinal) | Valores do design principal | 3.10, 7.8, 19.5 |
-| n de referência do critério 25.13 (7.700 linhas de avaliação × 7.661 pedidos) | A linha de base usa 7.661 pedidos, e o teste confere também as 7.700 linhas de avaliação. O texto do critério segue com 7.700 até a decisão | 5.6 |
+| n de referência do critério 25.13 (7.700 linhas de avaliação × 7.661 pedidos) | Decidido no gate 5.6, opção (a): o critério e o design usam 7.661 pedidos, e o teste confere também as 7.700 linhas de avaliação | 5.6 |
 | Premissas do gate 6.6 | Ações reversíveis: aplicar preço sugerido, ajustar preço, ignorar recomendação e ignorar oportunidade. Resumo do relatório semanal por REGRA, sem LLM. Até 3 avisos visíveis (FE 12.8) | 13.7, 18.13, fe 3.4 |
 | Achados LGPD M3, M5 e M6 da revisão da Sprint 1 | Sem dono confirmado até o gate 6.6. Prazo: antes da Sprint 4 gravar casos e opt-outs | 3.11, 3.12, 3.13 |
