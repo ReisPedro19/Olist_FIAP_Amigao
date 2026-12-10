@@ -542,7 +542,7 @@ Legenda:
     - _Requirements: 47.5, 47.6, 47.7_
 
 - [ ] 11. Sprint 2: Mascarador_PII e pseudonimização
-  - [ ] 11.1 Mascarador_PII
+  - [x] 11.1 Mascarador_PII
     - Mascarar os campos de cliente, detectar e remover e-mail, telefone, CPF, nomes de pessoa e endereço do texto livre de avaliação e de mensagem, manter texto vazio como vazio e mascarar tudo quando a PII estiver incompleta.
     - Arquivos: `src/olist/agentes/comum/mascarador_pii.py`
     - Dono: engenheiro-ia

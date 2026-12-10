@@ -30,6 +30,10 @@ from typing import Any, Final
 
 from olist.llm.esquema import erros_de_esquema
 
+# Os padrões de PII vivem em ``observabilidade.padroes_pii``, que o Mascarador_PII (``agentes``)
+# também usa: é a única camada que ``agentes`` e ``llm`` podem importar (ADR-003).
+from olist.observabilidade.padroes_pii import categorias_de_pii as categorias_de_pii
+
 # Códigos de regra (estáveis: o log e as métricas usam estes nomes).
 JSON_INVALIDO: Final = "json_invalido"
 ESQUEMA: Final = "esquema"
@@ -41,40 +45,6 @@ LIMITE_CARACTERES: Final = "limite_caracteres"
 NUMERO_AUSENTE: Final = "numero_ausente"
 
 MAX_FRASES_PADRAO: Final = 3
-
-# ----------------------------------------------------------------------------------------------
-# PII
-# ----------------------------------------------------------------------------------------------
-
-_PADROES_PII: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
-    ("email", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")),
-    ("cnpj", re.compile(r"(?<!\d)\d{2}\.?\d{3}\.?\d{3}/?\d{4}-?\d{2}(?!\d)")),
-    ("cpf", re.compile(r"(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)")),
-    ("telefone", re.compile(r"\+55[\s-]?\(?\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}(?!\d)")),
-    ("telefone", re.compile(r"\(\d{2}\)\s?9?\d{4}[\s-]?\d{4}(?!\d)")),
-    ("telefone", re.compile(r"(?<!\d)\d{2}[\s-]?9\d{4}[\s-]?\d{4}(?!\d)")),
-    ("cep", re.compile(r"(?<!\d)\d{5}-\d{3}(?!\d)")),
-    ("identificador", re.compile(r"(?<![0-9a-fA-F])[0-9a-f]{32}(?![0-9a-fA-F])")),
-    ("numero_longo", re.compile(r"\d{10,}")),
-    (
-        "endereco",
-        re.compile(
-            r"\b(?:rua|avenida|av\.?|alameda|travessa|rodovia|estrada|pra[cç]a)\s+"
-            r"[^\n,.;]{2,60},?\s*(?:n[º°o.]?\s*)?\d+",
-            re.IGNORECASE,
-        ),
-    ),
-)
-
-
-def categorias_de_pii(texto: str) -> list[str]:
-    """Categorias de PII encontradas no texto (sem repetir o valor encontrado)."""
-    achadas: list[str] = []
-    for categoria, padrao in _PADROES_PII:
-        if padrao.search(texto) and categoria not in achadas:
-            achadas.append(categoria)
-    return achadas
-
 
 # ----------------------------------------------------------------------------------------------
 # Emojis
