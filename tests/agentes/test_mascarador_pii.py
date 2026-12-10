@@ -302,7 +302,7 @@ def test_dados_sinteticos_de_mensagem_e_template_passam_sem_alteracao() -> None:
 
 def test_cliente_pseudo_no_texto_nao_e_mascarado() -> None:
     texto = f"Caso do cliente {PSEUDO} aberto."
-    assert mascarar_texto(texto) == texto
+    assert mascarar_texto(texto, pseudonimos=[PSEUDO]) == texto
 
 
 def test_order_id_do_registro_nunca_e_tocado() -> None:
@@ -328,7 +328,7 @@ def test_order_id_com_longa_sequencia_de_digitos_preservado_inteiro() -> None:
 
 
 def test_pseudonimo_colado_a_pii_nao_impede_a_mascara_do_resto() -> None:
-    saida = mascarar_texto(f"{PSEUDO} usou a@example.com")
+    saida = mascarar_texto(f"{PSEUDO} usou a@example.com", pseudonimos=[PSEUDO])
     assert saida == f"{PSEUDO} usou {MASCARA}"
 
 
@@ -351,7 +351,8 @@ def test_mesmo_texto_mesma_saida() -> None:
 
 def test_texto_longo_nao_trava() -> None:
     texto = ("O produto chegou bem e eu gostei muito. " * 2000) + "Fone (11) 99999-1234."
-    assert mascarar_texto(texto).endswith(f"Fone {MASCARA}.")
+    assert mascarar_texto(texto) == MASCARA  # acima do limite padrão: tudo mascarado (achado 1)
+    assert mascarar_texto(texto, max_caracteres=100_000).endswith(f"Fone {MASCARA}.")
 
 
 def test_mascara_nao_ecoa_o_texto_em_erro() -> None:

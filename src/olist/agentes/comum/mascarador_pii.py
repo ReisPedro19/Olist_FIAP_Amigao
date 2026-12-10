@@ -33,9 +33,13 @@ aos fluxos ``dado_sensivel``, atendidos por Perfil_Local ou Modo_Simulado (Req 1
 lista é revisada no PDCA.
 
 Não são PII a mascarar: o ``order_id`` do registro (nunca é tocado) e o ``cliente_pseudo``
-(``cp1_`` mais 32 hexadecimais, preservado no texto). No texto livre, um ``order_id`` só é
-preservado se o chamador o passar em ``preservar``, porque um identificador de 32 hexadecimais
-solto no texto também pode ser um ``customer_id``.
+(``cp1_`` mais 32 hexadecimais). No texto livre, só ficam o ``order_id`` que o chamador passar em
+``preservar`` e o pseudônimo que ele passar em ``pseudonimos`` (achados 2 e 3 da revisão): um
+identificador de 32 hexadecimais solto no texto também pode ser um ``customer_id``, e um valor
+igual a um campo PII do registro nunca é preservado.
+Tamanho: texto acima de ``max_caracteres`` (padrão ``LIMITE_PADRAO_CARACTERES``) sai inteiro como
+``"<mascarado>"``, sem varredura (achado 1: custo e DoS). O limite é parâmetro: o chamador o lê da
+configuração e o repassa.
 
 O módulo não registra log e nenhuma exceção carrega texto de cliente.
 """
@@ -80,6 +84,10 @@ CAMPOS_TEXTO_AVALIACAO: Final[tuple[str, ...]] = (
 
 CAMPO_PSEUDONIMO: Final = "cliente_pseudo"
 
+#: Tamanho máximo do texto livre que o Mascarador varre. Acima disso o texto todo vira máscara
+#: ("na dúvida, mascarar"). Avaliação do Olist tem até ~200 caracteres e a mensagem do chat cabe
+#: folgada em 5.000. Para mudar, passe ``max_caracteres`` (o chamador lê da configuração).
+LIMITE_PADRAO_CARACTERES: Final = 5000
 _TAMANHO_MINIMO_VALOR: Final = 3
 _MAX_PALAVRAS_APRESENTACAO: Final = 4
 _MAX_PALAVRAS_NOME: Final = 4
@@ -91,8 +99,12 @@ _MAX_PALAVRAS_NOME: Final = 4
 
 
 def _limpar(texto: str) -> str:
-    """NFC e sem caracteres invisíveis (categoria Cf), que escondem PII dentro de um número."""
-    compostos = unicodedata.normalize("NFC", texto)
+    """NFKC e sem caracteres invisíveis (categoria Cf), que escondem PII dentro de um número.
+    NFKC leva letras e símbolos de largura total a ASCII (a arroba de largura total vira ``@``).
+    O tamanho pode mudar aqui, uma única vez:
+    ``_plano`` e todos os trechos usam o texto já normalizado.
+    """
+    compostos = unicodedata.normalize("NFKC", texto)
     return "".join(c for c in compostos if unicodedata.category(c) != "Cf")
 
 
@@ -120,16 +132,18 @@ def _plano(texto: str) -> str:
 _ID32: Final = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?![0-9a-fA-F])")
 
 #: Trechos que nunca são mascarados: a própria máscara e o ``cliente_pseudo``.
-_PROTEGIDO_FIXO: Final = re.compile(re.escape(MASCARA) + r"|cp1_[0-9a-f]{32}(?![0-9a-fA-F])")
+_PROTEGIDO_FIXO: Final = re.compile(re.escape(MASCARA))
+_HEX32: Final = re.compile(r"[0-9a-fA-F]{32}")
 
 _MAIUSCULA: Final = "A-ZÀ-ÖØ-Þ"
 
 #: Padrões sobre o texto plano (minúsculo, sem acento) além dos de ``observabilidade.padroes_pii``.
 _PADROES_EXTRAS_PLANO: Final[tuple[re.Pattern[str], ...]] = (
     # e-mail escrito por extenso ou com (at)
+    # (quantificadores limitados: sem custo quadrático; espaços ao redor de "@" e ".", achado 7)
     re.compile(
-        r"[\w.+-]+\s*(?:\(at\)|\[at\]|\barroba\b)\s*[\w-]+"
-        r"(?:\s*\.\s*[\w-]+|\s+ponto\s+[\w-]+)+"
+        r"[\w.+-]{1,64}[ \t]{0,3}(?:\(at\)|\[at\]|\(arroba\)|\barroba\b|@)[ \t]{0,3}[\w-]{1,63}"
+        r"(?:[ \t]{0,3}\.[ \t]{0,3}[\w-]{1,63}|[ \t]{1,3}ponto[ \t]{1,3}[\w-]{1,63}){1,8}"
     ),
     # usuário de rede social
     re.compile(r"(?<![\w@.])@[a-z0-9_.]{3,30}"),
@@ -139,8 +153,14 @@ _PADROES_EXTRAS_PLANO: Final[tuple[re.Pattern[str], ...]] = (
     re.compile(r"\b(?:rg|cpf|cnpj|cnh|pis)\b[^\d\n]{0,8}(?P<pii>\d[\d.\-/x]{2,}\d)"),
     # CPF com espaços no lugar dos pontos
     re.compile(r"(?<!\d)\d{3}[.\s]\d{3}[.\s]\d{3}[-.\s]?\d{2}(?!\d)"),
-    # CEP com rótulo, com ou sem hífen
-    re.compile(r"\bcep\b[^\d\n]{0,4}(?P<pii>\d{5}-?\d{3})(?!\d)"),
+    # CEP com rótulo, com hífen, ponto ou espaço: "cep: 01.310-100", "cep 01310 100" (achado 5)
+    re.compile(r"\bcep\b[^\d\n]{0,4}(?P<pii>\d{2}\.?\d{3}[-. ]?\d{3})(?!\d)"),
+    # CEP sem rótulo: oito dígitos seguidos, que não sejam parte de número maior nem de valor
+    re.compile(r"(?<![\d.,])\d{8}(?!\d|[.,]\d)"),
+    # telefone de 8 ou 9 dígitos sem separador, depois de rótulo (achado 8)
+    re.compile(
+        r"\b(?:fone|tel|telefone|cel|celular|whats|whatsapp|zap)\b[^\d\n]{0,6}(?P<pii>\d{8,9})(?!\d)"
+    ),
     # telefone sem DDD (8 ou 9 dígitos), exceto intervalo de anos ("2017-2018")
     re.compile(r"(?<![\d.,-])(?!(?:19|20)\d{2}[\s-](?:19|20)\d{2})[2-9]\d{3}[\s-]\d{4}(?!\d)"),
     re.compile(r"(?<![\d.,-])9\d{4}[\s-]\d{4}(?!\d)"),
@@ -404,9 +424,11 @@ def _padrao_de_valor(valor: object) -> re.Pattern[str] | None:
     return re.compile(rf"(?<![a-z0-9]){corpo}(?![a-z0-9])")
 
 
-def _protegidos(original: str, preservar: Iterable[str]) -> list[tuple[int, int]]:
+def _protegidos(
+    original: str, preservar: Iterable[str], pseudonimos: Iterable[str] = ()
+) -> list[tuple[int, int]]:
     trechos = [m.span() for m in _PROTEGIDO_FIXO.finditer(original)]
-    for identificador in preservar:
+    for identificador in (*preservar, *pseudonimos):
         if not identificador:
             continue
         padrao = re.compile(rf"(?<!\w){re.escape(identificador)}(?!\w)", re.IGNORECASE)
@@ -466,26 +488,47 @@ def mascarar_texto(
     *,
     preservar: Iterable[str] = (),
     valores_pii: Iterable[object] = (),
+    pseudonimos: Iterable[str] = (),
+    max_caracteres: int = LIMITE_PADRAO_CARACTERES,
 ) -> str:
     """Remove a PII do texto livre, trocando cada ocorrência por ``"<mascarado>"`` (Req 11.9).
 
     Texto nulo, vazio ou só com espaços sai como texto vazio (Req 11.11). O mesmo texto sempre dá
     a mesma saída, e mascarar o resultado de novo não muda nada.
 
-    * ``preservar``: identificadores que ficam no texto, como o ``order_id`` do caso. O
-      ``cliente_pseudo`` sempre fica.
+    * ``preservar``: identificadores que ficam no texto, como o ``order_id`` do caso. Cada item
+      precisa ter 32 hexadecimais e não pode ser igual a um valor de ``valores_pii`` (senão é
+      descartado e o valor é mascarado).
+    * ``pseudonimos``: ``cliente_pseudo`` que ficam no texto. Só o que o chamador passa fica; um
+      ``cp1_<hex>`` qualquer no texto é mascarado.
     * ``valores_pii``: valores dos campos PII do registro (cidade, CEP, identificadores). Se
       aparecem no texto, são mascarados, em qualquer caixa e com ou sem acento.
+    * ``max_caracteres``: texto maior que isso sai como ``"<mascarado>"``, sem varredura.
     """
-    if texto is None:
+    if texto is None or not texto.strip():
         return ""
+    if len(texto) > max_caracteres:
+        return MASCARA
     original = _limpar(texto)
     if not original.strip():
         return ""
+    if len(original) > max_caracteres:
+        return MASCARA
+    proibidos = {str(v).strip().casefold() for v in valores_pii if v is not None}
+    preservar = [
+        i
+        for i in preservar
+        if isinstance(i, str) and _HEX32.fullmatch(i) and i.casefold() not in proibidos
+    ]
+    pseudonimos = [
+        p
+        for p in pseudonimos
+        if eh_pseudonimo(p) and p.removeprefix("cp1_").casefold() not in proibidos
+    ]
     valores = [p for p in (_padrao_de_valor(v) for v in valores_pii) if p is not None]
     partes: list[str] = []
     cursor = 0
-    for ini, fim in _protegidos(original, preservar):
+    for ini, fim in _protegidos(original, preservar, pseudonimos):
         if ini < cursor:
             continue
         partes.append(_mascarar_segmento(original[cursor:ini], valores))
@@ -519,9 +562,21 @@ def _valores_pii(registro: Mapping[str, Any]) -> list[object]:
     return valores
 
 
-def _texto_ou_mascara(valor: object, valores: Sequence[object], preservar: Iterable[str]) -> str:
+def _texto_ou_mascara(
+    valor: object,
+    valores: Sequence[object],
+    preservar: Iterable[str],
+    pseudonimos: Sequence[str],
+    max_caracteres: int,
+) -> str:
     if valor is None or isinstance(valor, str):
-        return mascarar_texto(valor, preservar=preservar, valores_pii=valores)
+        return mascarar_texto(
+            valor,
+            preservar=preservar,
+            valores_pii=valores,
+            pseudonimos=pseudonimos,
+            max_caracteres=max_caracteres,
+        )
     return MASCARA  # tipo inesperado: na dúvida, mascara
 
 
@@ -531,6 +586,7 @@ def mascarar_registro_cliente(
     cliente_pseudo: str | None = None,
     campos_texto: Sequence[str] = CAMPOS_TEXTO_AVALIACAO,
     preservar: Iterable[str] = (),
+    max_caracteres: int = LIMITE_PADRAO_CARACTERES,
 ) -> dict[str, Any]:
     """Devolve o registro pronto para o contexto do Gateway_LLM (Req 11.1, 11.6, 11.9, 21.7).
 
@@ -543,7 +599,9 @@ def mascarar_registro_cliente(
 
     ``cliente_pseudo`` precisa ter o formato ``cp1_`` mais 32 hexadecimais. Um valor fora do
     formato (por exemplo um ``customer_unique_id`` passado por engano) levanta ``ValueError`` sem
-    repetir o valor. Sem pseudônimo, o campo sai ``"<mascarado>"``.
+    repetir o valor. Sem pseudônimo, o campo sai ``"<mascarado>"``. O pseudônimo do registro é o
+    único que fica no texto livre. ``preservar`` aceita só 32 hexadecimais e descarta o valor de
+    qualquer campo PII do registro. Texto maior que ``max_caracteres`` sai ``"<mascarado>"``.
     """
     existente = registro.get(CAMPO_PSEUDONIMO)
     if cliente_pseudo is not None:
@@ -570,5 +628,11 @@ def mascarar_registro_cliente(
     saida[CAMPO_PSEUDONIMO] = pseudonimo if pseudonimo is not None else MASCARA
     for campo in campos_texto:
         if campo in registro:
-            saida[campo] = _texto_ou_mascara(registro[campo], valores, preservar)
+            saida[campo] = _texto_ou_mascara(
+                registro[campo],
+                valores,
+                list(preservar),
+                [pseudonimo] if pseudonimo is not None else [],
+                max_caracteres,
+            )
     return saida
