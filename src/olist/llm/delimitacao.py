@@ -65,10 +65,11 @@ def neutralizar(texto: str) -> str:
     """Troca sequências de ``<<`` e ``>>`` por aspas angulares simples.
 
     A normalização NFKC antes da troca cobre as variantes de largura plena dos dois sinais.
-    Caracteres de controle, exceto quebra de linha e tabulação, são removidos.
+    Caracteres de controle (Cc) e de formato (Cf, como U+200B), exceto quebra de linha e
+    tabulação, são removidos (achado 23).
     """
     normal = unicodedata.normalize("NFKC", texto)
-    limpo = "".join(c for c in normal if c in "\n\t" or unicodedata.category(c) != "Cc")
+    limpo = "".join(c for c in normal if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cf"))
 
     def trocar(achado: re.Match[str]) -> str:
         return (_ABRE_FALSO if achado.group(0)[0] == "<" else _FECHA_FALSO) * len(achado.group(0))

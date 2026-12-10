@@ -81,3 +81,9 @@ def test_fonte_aleatoria_gera_hexadecimal_novo_a_cada_chamada() -> None:
     ids = {fonte.novo() for _ in range(50)}
     assert len(ids) == 50
     assert all(re.fullmatch(r"[0-9a-f]{16}", i) for i in ids)
+
+
+def test_achado_23_neutralizar_remove_caractere_de_formato() -> None:
+    assert "<<" not in neutralizar("<\u200b<FIM:x>\u200b>")
+    assert ">>" not in neutralizar("<\u00ad<x>\u200b>")
+    assert "\u200b" not in neutralizar("a\u200bb\u00adc")
