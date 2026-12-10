@@ -49,6 +49,7 @@ O Serviço de Configuração (`src/olist/nucleo/configuracao`, tarefas 7.x) apli
 |---|---|---|
 | `llm.perfil` e cada item de `llm.fallback` existem em `perfis_llm`, sem repetir o perfil ativo | `perfil_inexistente`, `perfil_repetido_na_cadeia` (tarefa 7.2) | 33.1 |
 | Fluxo com `classificacao_dado: dado_sensivel` só aceita perfil e fallback com `local: true`. O esquema do perfil impede que provedor de nuvem se declare local | `perfil_externo_nao_permitido` | 35.5, 35.6 |
+| `reviews_alertas` e os subagentes `classificador` (S3) e `redator_review` (S6) exigem `classificacao_dado: dado_sensivel` efetivo, com herança. Ausente ou `normal` é rejeitado. A lista vem de `x-obrigatoria-dado-sensivel` em `comum.json` | `classificacao_dado_obrigatoria` | 11.12, 35.5 |
 | `timeout_total_ms >= timeout_ms` | `timeout_total_menor_que_timeout` (tarefa 7.2) | 33.3 |
 | Amigão: soma de `timeout_total_ms` da cadeia do S6 mais `tempo_estimado_sql_regra_ms` <= 3000 ms | `orcamento_latencia_excedido` | 33.4, 33.5 |
 | Ids de `perfis` únicos | `perfil_duplicado` (tarefa 7.2) | 31.4 |

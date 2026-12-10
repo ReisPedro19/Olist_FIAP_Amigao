@@ -29,6 +29,7 @@ def _conjunto() -> ConjuntoConfiguracao:
         reviews_alertas={
             "agente": "reviews_alertas",
             "tipo": "agente",
+            "llm": {"classificacao_dado": "dado_sensivel"},
             "subagentes": {"classificador": {"tipo": "subagente_ia"}},
         },
     )

@@ -5,7 +5,8 @@ já herdado ou o arquivo de perfis, e devolvem o motivo de rejeição do design:
 ``llm_nao_permitido`` (29.4, 29.5, 4.10, 13.11),
 ``limiar_invalido`` (29.6, 10.3, 16.15, 6.3, 6.4, 7.3), ``provedor_nao_suportado`` (31.7),
 ``segredo_em_configuracao`` (32.3),
-``perfil_externo_nao_permitido`` (35.5, 35.6) e ``orcamento_latencia_excedido`` (33.4, 33.5).
+``perfil_externo_nao_permitido`` (35.5, 35.6), ``classificacao_dado_obrigatoria`` (11.12, 35.5)
+e ``orcamento_latencia_excedido`` (33.4, 33.5).
 Os motivos ``perfil_inexistente``, ``perfil_repetido_na_cadeia``, ``perfil_duplicado`` e
 ``timeout_total_menor_que_timeout`` completam as regras que o README de contratos deixou
 "a definir" (33.1, 33.3, 31.4).
@@ -100,6 +101,9 @@ _MENSAGENS: Final = {
     "perfil_externo_nao_permitido": (
         "Fluxo com dado sensível só aceita Perfil_LLM local, e este perfil não é local."
     ),
+    "classificacao_dado_obrigatoria": (
+        "Fluxo com texto de cliente exige classificacao_dado dado_sensivel."
+    ),
     "perfil_inexistente": "O perfil não existe em perfis_llm.",
     "perfil_repetido_na_cadeia": "O perfil ativo não pode repetir-se na cadeia de fallback.",
     "perfil_duplicado": "Dois perfis usam o mesmo id.",
@@ -147,6 +151,15 @@ def _padroes_de_segredo(pasta_contratos: Path) -> tuple[re.Pattern[str], re.Patt
         re.compile(defs["sem_chave_em_claro"]["not"]["pattern"]),
         re.compile(defs["nome_segredo"]["not"]["pattern"]),
     )
+
+
+@lru_cache(maxsize=4)
+def _subagentes_com_dado_sensivel(pasta_contratos: Path) -> Mapping[str, frozenset[str]]:
+    """Agente para subagentes de texto de cliente, de ``x-obrigatoria-dado-sensivel``."""
+    mapa = _contrato(pasta_contratos, "comum.json")["$defs"]["classificacao_dado"][
+        "x-obrigatoria-dado-sensivel"
+    ]
+    return {agente: frozenset(nomes) for agente, nomes in mapa.items()}
 
 
 @lru_cache(maxsize=4)
@@ -291,6 +304,31 @@ def _regra_perfis_da_cadeia(conjunto: ConjuntoConfiguracao) -> list[Violacao]:
     return achados
 
 
+def _regra_classificacao_obrigatoria(
+    conjunto: ConjuntoConfiguracao, pasta_contratos: Path
+) -> list[Violacao]:
+    """Agente e subagentes de texto de cliente exigem ``dado_sensivel`` efetivo (11.12, 35.5).
+    A lista vem do contrato (``x-obrigatoria-dado-sensivel``). Vale o valor herdado: ausente
+    equivale ao padrão ``normal`` e também é rejeitado (falha fechada).
+    """
+    obrigatorios = _subagentes_com_dado_sensivel(pasta_contratos)
+    achados: list[Violacao] = []
+    for agente_id, nomes in sorted(obrigatorios.items()):
+        doc = conjunto.agentes.get(agente_id)
+        if doc is None:
+            continue
+        rotulo = rotulo_do_agente(agente_id)
+        alvos: list[tuple[str, str | None]] = [("", None)]
+        alvos += [(f"subagentes.{n}.", n) for n in sorted(nomes) if n in subagentes_de(doc)]
+        for prefixo, nome in alvos:
+            niveis = niveis_do_agente(conjunto, agente_id, nome)
+            if buscar(niveis, "llm.classificacao_dado")[0] != "dado_sensivel":
+                achados.append(
+                    _v(f"{prefixo}llm.classificacao_dado", "classificacao_dado_obrigatoria", rotulo)
+                )
+    return achados
+
+
 def _regra_timeout_total(conjunto: ConjuntoConfiguracao) -> list[Violacao]:
     achados: list[Violacao] = []
     for arquivo, prefixo, niveis in _contextos_de_llm(conjunto):
@@ -410,6 +448,7 @@ def validar_regras(
         *_regra_limiares(conjunto, pasta_contratos),
         *_regra_provedores(conjunto, pasta_contratos),
         *_regra_perfis_da_cadeia(conjunto),
+        *_regra_classificacao_obrigatoria(conjunto, pasta_contratos),
         *_regra_timeout_total(conjunto),
         *_regra_orcamento_do_amigao(conjunto, pasta_contratos),
     ]

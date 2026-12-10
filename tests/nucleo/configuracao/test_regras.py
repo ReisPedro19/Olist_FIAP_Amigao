@@ -466,3 +466,54 @@ def test_bloco_de_limiar_so_vale_no_agente_dono(
 ) -> None:
     conjunto = conjunto_basico(a=_agente(agente, **{bloco: valores}))
     assert _pares(validar_conjunto(conjunto)) == {(bloco, "campo_nao_permitido")}
+
+
+def _reviews(agente_llm: dict[str, Any] | None, **subs: dict[str, Any]) -> ConjuntoConfiguracao:
+    doc = _agente(
+        "reviews_alertas",
+        subagentes={n: {"tipo": "subagente_ia", **s} for n, s in subs.items()},
+    )
+    if agente_llm is not None:
+        doc["llm"] = agente_llm
+    return _com_perfis(conjunto_basico(reviews_alertas=doc))
+
+
+@pytest.mark.parametrize("subagente", ["classificador", "redator_review"])
+def test_classificacao_normal_no_subagente_de_texto_de_cliente_e_rejeitada(subagente: str) -> None:
+    """Req 11.12, 35.5: S3 e S6 do Reviews exigem dado_sensivel, mesmo com perfil local."""
+    conjunto = _reviews(
+        {"classificacao_dado": "dado_sensivel", "perfil": "ollama-local"},
+        **{subagente: {"llm": {"classificacao_dado": "normal"}}},
+    )
+    achados = validar_conjunto(conjunto)
+    assert _pares(achados) == {
+        (f"subagentes.{subagente}.llm.classificacao_dado", "classificacao_dado_obrigatoria")
+    }
+    assert "normal" not in achados[0].mensagem.split()
+
+
+def test_classificacao_normal_no_agente_reviews_e_rejeitada() -> None:
+    conjunto = _reviews({"classificacao_dado": "normal"}, classificador={})
+    assert ("llm.classificacao_dado", "classificacao_dado_obrigatoria") in _pares(
+        validar_conjunto(conjunto)
+    )
+
+
+def test_classificacao_ausente_no_reviews_falha_fechada() -> None:
+    """Sem valor explícito vale o padrão normal, que também é rejeitado."""
+    conjunto = _reviews(None, redator_review={})
+    assert {m for _, m in _pares(validar_conjunto(conjunto))} == {"classificacao_dado_obrigatoria"}
+
+
+def test_dado_sensivel_no_reviews_e_aceito() -> None:
+    conjunto = _reviews(
+        {"classificacao_dado": "dado_sensivel", "perfil": "ollama-local"},
+        classificador={},
+        redator_review={"llm": {"classificacao_dado": "dado_sensivel"}},
+    )
+    assert validar_conjunto(conjunto) == []
+
+
+def test_classificacao_normal_em_outro_agente_continua_aceita() -> None:
+    conjunto = _com_perfis(conjunto_basico(amigao=_agente("amigao", llm={"perfil": "openai-gpt"})))
+    assert validar_conjunto(conjunto) == []

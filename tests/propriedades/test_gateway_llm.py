@@ -479,9 +479,10 @@ def test_property_41_dado_sensivel_so_em_perfil_local(
     ativo, *fallback = (f"x{i}" for i in ordem)
 
     # 1. A configuração com perfil não local num fluxo sensível é rejeitada (Req 35.5, 35.6).
+    #    Usa o Amigão: o Reviews exige dado_sensivel (Req 11.12) e não varia a classificação.
     conjunto = conjunto_basico(
-        reviews_alertas={
-            "agente": "reviews_alertas",
+        amigao={
+            "agente": "amigao",
             "tipo": "agente",
             "llm": {"classificacao_dado": classificacao, "perfil": ativo, "fallback": fallback},
         }

@@ -62,10 +62,6 @@ def test_achado_12_texto_normal_com_acento_continua_aprovado() -> None:
     assert validar_texto("Sua avaliação é ótima.", None, ConfigGuardrails()).aprovado
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Achado 13 (alta): subagente S3 do Reviews pode voltar a 'normal' com perfil externo",
-)
 def test_achado_13_subagente_do_reviews_nao_rebaixa_dado_sensivel() -> None:
     conjunto: Any = _com_perfis(
         conjunto_basico(

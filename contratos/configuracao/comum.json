@@ -34,10 +34,14 @@
       "$ref": "#/$defs/identificador"
     },
     "classificacao_dado": {
-      "description": "Classificação do fluxo. Com dado_sensivel só Perfis_Locais são permitidos (Req 35.5). A regra cruzada exige olhar o Perfil_LLM, então o Serviço de Configuração rejeita perfil não local com o motivo perfil_externo_nao_permitido (Req 35.6).",
+      "description": "Classificação do fluxo. Com dado_sensivel só Perfis_Locais são permitidos (Req 35.5). A regra cruzada exige olhar o Perfil_LLM, então o Serviço de Configuração rejeita perfil não local com o motivo perfil_externo_nao_permitido (Req 35.6). Os fluxos que tratam texto de cliente (agente e subagentes listados em x-obrigatoria-dado-sensivel: Reviews S3 e S6) exigem dado_sensivel efetivo, e valor normal é rejeitado com o motivo classificacao_dado_obrigatoria (Req 11.12, 35.5).",
       "type": "string",
       "enum": ["normal", "dado_sensivel"],
-      "default": "normal"
+      "default": "normal",
+      "x-motivo-rejeicao": "classificacao_dado_obrigatoria",
+      "x-obrigatoria-dado-sensivel": {
+        "reviews_alertas": ["classificador", "redator_review"]
+      }
     },
     "llm": {
       "description": "Parâmetros de LLM de um nível da configuração (global, agente ou subagente). No nível global os campos obrigatórios são exigidos pelo esquema da Configuracao_Global. Nos demais níveis, campo ausente herda do nível acima (Req 29.3).",
