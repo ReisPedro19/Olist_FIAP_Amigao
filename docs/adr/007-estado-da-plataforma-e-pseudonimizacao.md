@@ -1,12 +1,12 @@
-# ADR-007: Onde vive o estado da Plataforma, versão da chave de pseudonimização e política de `order_id`
-- Status: **Proposto** (muda o armazenamento e o contrato de identificadores; precisa do aceite do usuário)
+# ADR-007: Onde vive o estado da Plataforma, versão da chave de pseudonimização e política de `order_id` (mantém o valor do dataset)
+- Status: **Proposto** (muda o armazenamento; precisa do aceite do usuário). Revisado em 2026-12-11 com a decisão do usuário sobre `order_id` (seção D5)
 - Data: 2026-12-10
 - Autor: arquiteto-python
 - Revisão: seguranca-lgpd (obrigatória), engenheiro-dados, dev-backend, qa-testes
 - Tarefa: 3.11 do `tasks.md` da spec principal
 - Requisitos: Req 21.4, 21.5, 11.2, 47.3, 47.11 (também 21.6, 23.1, 47.4)
 - Achados tratados: M3, M5 e M6 de `docs/governanca/revisao-sprint1-lgpd.md`. Toca também PEND-4 e a seção 5.4 (itens 1 e 5) de `docs/governanca/lgpd.md`
-- Relacionado: ADR-001 (um escritor DuckDB por arquivo), ADR-003 (camadas), ADR-005 (`cliente_pseudo` com prefixo), ADR-006 (código que grava o estado)
+- Relacionado: ADR-001 (um escritor DuckDB por arquivo), ADR-003 (camadas), ADR-005 (`cliente_pseudo` com prefixo), ADR-006 (código que grava o estado; ver "Relação com o ADR-006")
 - Implementam esta decisão: 3.12 (`dev-backend`) e 3.13 (`engenheiro-dados`)
 
 ## Contexto
@@ -18,8 +18,9 @@
   2. O esquema da carga prevalece sobre o do dono da tabela, sem chave primária nem `NOT NULL` (M5).
   3. Nenhuma linha diz com qual `PSEUDONIMO_CHAVE` foi gravada. Com a chave trocada, os pseudônimos novos não casam com os antigos e o cliente que pediu opt-out volta com `opt_in = true` (M3). O mesmo vale para `bloqueio_contato`, que guarda `sha256('olist.bloqueio.v1:' || cliente_pseudo)` (`retencao.py`, `PREFIXO_BLOQUEIO`), e para `caso_review.cliente_pseudo`.
 - As visões com `cliente_pseudo` juntam `customers` e `cliente_pseudonimo` (`visoes_reviews.sql:4-15`, `visoes_reativacao.sql:5-13`). Elas ficam no mesmo arquivo de `customers` (CEP, cidade) e da ponte. O `RepositorioDuckDB` abre `read_only` quando recebe um `Path`, mas também aceita uma conexão já aberta (`repositorio.py:53`). O isolamento vale só no código (M6 a, b).
-- `order_id` aparece junto de `cliente_pseudo` em `v_reviews_pedido`, `v_reativacao_pedido`, `caso_review`, no corpo do Card de Reviews (`contratos/esquema_card/corpo_review_caso.json:40`) e nos eventos `pedido_entregue`, `avaliacao_registrada`, `mensagem_recebida` e `prazo_vencido`. O `order_id` e o `customer_unique_id` são públicos no dataset de origem. Quem vê o par recupera o cliente real por `orders.csv` + `customers.csv`, e isso desfaz a pseudonimização (M6 c). O protótipo já usa `ped_001`.
-- O Log_Estruturado já troca 32 hexadecimais isolados por `[omitido]` (`log_estruturado.py:78-86`). Hoje um `order_id` bruto vira `[omitido]` no log, e só o prefixo `cp1_` é poupado.
+- `order_id` aparece junto de `cliente_pseudo` em `v_reviews_pedido`, `v_reativacao_pedido`, `caso_review`, no corpo do Card de Reviews (`contratos/esquema_card/corpo_review_caso.json:40`) e nos eventos `pedido_entregue`, `avaliacao_registrada`, `mensagem_recebida` e `prazo_vencido`. O `order_id` e o `customer_unique_id` são públicos no dataset de origem. Quem vê o par recupera o cliente real por `orders.csv` + `customers.csv` (M6 c). A revisão de segurança da Sprint 2 (`docs/revisoes/seguranca-sprint-2.md`, achados 4 e 26) tratou o mesmo risco e registrou a decisão do usuário de manter o valor do dataset.
+- O Log_Estruturado troca 32 hexadecimais isolados por `[omitido]` em texto livre, e quem monta o evento passa `chaves_isentas` com os campos de identificador (`order_id`, `card_id`) para que o valor desses campos não seja omitido (`observabilidade/log_estruturado.py:82-112`).
+- `eliminar_titular` já anula `caso_review.order_id` (achado 26, `dados/retencao.py:29`, `:127-133`).
 
 ### Verificações feitas no DuckDB 2.0.0 (esta tarefa, scripts descartáveis em `/tmp`)
 1. Um processo não abre o mesmo arquivo duas vezes: a segunda abertura falha com `Unique file handle conflict`. O armazém de escrita (ADR-006) e o repositório de leitura precisam dividir **uma única instância** por processo.
@@ -30,8 +31,9 @@
 
 ## Relação com o ADR-006
 - O ADR-006 (Proposto) diz **onde fica o código** que grava o estado: armazéns em `dados/estado.py` falando só em tipos primitivos, com o conversor no módulo dono do tipo, e a emenda `api → dados.estado` na matriz do ADR-003.
-- Este ADR diz **em que arquivo o estado vive**, o esquema das tabelas de pseudônimo, como o estado se liga às visões e qual identificador de pedido circula. Não repete a regra de camadas.
+- Este ADR diz **em que arquivo o estado vive**, o esquema das tabelas de pseudônimo, como o estado se liga às visões e a política de `order_id` (valor do dataset, sem `pedido_ref`). Não repete a regra de camadas.
 - Dependência: os armazéns de `opt_out` e `caso_review` seguem o molde do ADR-006 (item 5). Se o ADR-006 for recusado, o código muda de lugar e as decisões de armazenamento daqui continuam valendo. Recomendo aceitar os dois juntos.
+- O ADR-006 não cria `pedido_ref`, e esta revisão também não: os contratos, o log e o Mascarador que o ADR-006 descreve com `order_id` continuam como estão. Se o ADR-006 mencionar `pedido_ref` em algum ponto, vale este ADR.
 - O ADR-006 não cobre nada do M3. Ele fala em "abrir a conexão de escrita" sem dizer de que arquivo. Esta decisão responde: `estado/olist_estado.duckdb`, o mesmo para `config_versao` e para as demais tabelas de estado.
 
 ## Decisões e opções
@@ -80,25 +82,44 @@ O que fazer quando o estado tem `chave_id` diferente do da carga:
 
 **Recomendo b.**
 
-### D5. `order_id` junto de `cliente_pseudo` (M6 c)
+### D5. `order_id` junto de `cliente_pseudo` (M6 c): decisão do usuário
+O usuário decidiu (pergunta 3 da versão anterior deste ADR): **`order_id` e `pedido_ref` são o mesmo número.** Não existe `pedido_ref` derivado por HMAC. O `order_id` mantém o valor do dataset em todas as camadas.
+
 | Opção | Corretude | Simplicidade | Reversibilidade |
 |---|---|---|---|
-| A. Bruto em todas as camadas (LGPD 5.4 item 1, opção b) | Fraca: o par `order_id` + `cliente_pseudo` reidentifica por dado público. Desfaz o Req 11.2 na prática | Máxima | Ruim: o que for gravado em `caso_review`, `acao_registrada` e Cards com o id bruto não migra sem reprocessar |
-| B. Bruto só em visões sem `cliente_pseudo` | Média: o Reviews precisa ligar pedido, item e avaliação pelo mesmo id, e o par reaparece no Card. Cada visão nova repete a análise | Média | Média |
-| C. `pedido_ref` (HMAC com a mesma chave) em tudo que sai da Base_Carga | Boa: sem a chave, o `pedido_ref` não leva ao pedido de origem. A ligação pedido ↔ cliente continua dentro da Plataforma, que é o que o caso precisa | Média: uma função, uma ponte, um padrão nos contratos, um prefixo a mais no log | Boa: a Base_Carga guarda o id bruto e a ponte refaz tudo |
-| D. Sem referência de pedido | Inviável: o caso e o seller precisam de uma referência | n/a | n/a |
+| A. `order_id` do dataset em todas as camadas (**decidida**) | Aceitável no sandbox e na demonstração, com as mitigações abaixo. Não serve como está para dado real (ver "O que reabre a decisão") | Máxima: nenhum contrato, log, Mascarador nem exemplo muda | Média: o que for gravado com o id da Olist real exigirá reprocessamento se a decisão mudar |
+| B. `pedido_ref` por HMAC (`ped1_` + 32 hex) | Boa: o par com `cliente_pseudo` deixa de reidentificar por dado público | Pior: padrão novo em contratos, prefixo no log e no Mascarador, regeneração de exemplos, tarefa de contratos | Boa |
+| C. Sem referência de pedido | Inviável: o caso e o seller precisam de uma referência | n/a | n/a |
 
-**Recomendo C.** Até o aceite, a premissa registrada pela revisão continua: nenhuma tarefa grava casos ou opt-outs reais antes da Sprint 4, e o `exemplo.json` do protótipo segue com aliases.
+**Base da decisão.** O dataset Olist é público, e o `order_id` do ambiente de demonstração e do sandbox é um identificador de dado público, que não é dado pessoal por si. A ligação a uma pessoa só existe pela ponte `customer_id` (`orders.csv` → `customers.csv`), e a ponte `cliente_pseudonimo` fica fora do arquivo que os agentes leem (D4).
+
+**Consequências e mitigações.**
+- Quem tem o dataset público liga `order_id` a `customer_id` e `customer_unique_id`. Esse risco é aceito no sandbox, porque o dataset inteiro já é público. Ele não é aceito para dados reais (ver "O que reabre a decisão").
+- Mitigação 1: a eliminação do Titular anula `caso_review.order_id`, na mesma transação que troca o `cliente_pseudo` (achado 26, já corrigido em `retencao.py`). Por isso a coluna é anulável na migração (seção 2).
+- Mitigação 2: as visões que os agentes leem não expõem `order_id` junto de `cliente_pseudo` quando a visão não precisa do par. A 3.13 audita cada visão de `VISOES_POR_AGENTE`: o par só fica onde o caso o exige (Reviews, para ligar caso e pedido) e cada permanência é anotada no cabeçalho do arquivo SQL com o motivo. Nas visões de Mercado e de agregados, `order_id` e `cliente_pseudo` não aparecem juntos.
+- Mitigação 3: o Mascarador continua mascarando 32 hexadecimais soltos em texto livre, salvo quando o chamador passa `preservar` (falha fechada, parecer do achado 4). O `order_id` que vai ao Gateway_LLM no campo estruturado do registro não é mascarado, e o texto livre em que ele aparecer só é poupado com `preservar`.
+- Mitigação 4: o SSE e o Log_Estruturado isentam `order_id`, `card_id` e `seller_id` da omissão por padrão. A isenção é por nome de campo, não por formato, e o texto livre continua passando pela busca de padrão.
+- Mitigação 5: `cliente_pseudo` continua com prefixo `cp1_` (ADR-005) e a Vitrine não leva a ponte (D4). O par `order_id` + `cliente_pseudo` não revela o cliente sem a ponte nem a chave, mas `order_id` + dataset público revela `customer_id`. A mitigação não elimina esse caminho, só impede que ele passe pela Plataforma.
+
+**O que precisa ser revisto antes do piloto com dado real (D9).** Com dados reais da Olist, o `order_id` de um pedido real liga a um cliente real, e passa a ser dado pessoal pseudonimizado ligável pela Olist. Antes do piloto, a Olist e o encarregado decidem se o `order_id` é identificador operacional aceitável em Cards, log, API e Gateway_LLM externo, ou se a Plataforma passa a emitir uma referência derivada (a opção B acima). Isso é a decisão D9 e fica registrado em `docs/governanca/lgpd.md` pelo `seguranca-lgpd`.
+
+**Gatilhos que reabrem a decisão.**
+1. `OLIST_AMBIENTE` (ou equivalente do Req 21) passar a `piloto` ou `expansao`.
+2. Entrada de qualquer dado que não venha do dataset público do Kaggle.
+3. Perfil de Gateway_LLM não local com `order_id` no registro.
+4. Painel ou API passarem a mostrar `order_id` a quem não é o seller dono do caso.
+
+Um teste de configuração da 3.12 falha a subida em `piloto` e `expansao` enquanto não existir o registro da decisão D9 (`docs/governanca/lgpd.md`), de forma que o gatilho 1 não passe despercebido. Antes do aceite, a premissa da revisão continua: nenhuma tarefa grava casos ou opt-outs reais antes da Sprint 4.
 
 ## Decisão
 
-Opções recomendadas: D1-B, D2-b+ii, D3-b, D4-b, D5-C.
+Opções recomendadas: D1-B, D2-b+ii, D3-b, D4-b. D5 é decisão do usuário: `order_id` do dataset em todas as camadas (opção A), sem `pedido_ref`.
 
 ### 1. Três arquivos, três ciclos de vida
 | Arquivo | Conteúdo | Regenerável | Quem escreve | Quem abre |
 |---|---|---|---|---|
-| `data/olist.duckdb` (**Base_Carga**) | CSVs tipados, tabelas derivadas, `sinteticos_*`, pontes `cliente_pseudonimo` e `pedido_pseudonimo`, `pseudonimo_meta`, visões com id bruto | Sim, a cada Carga_CSV | Carga_CSV e `gravar_sinteticos` | Só os comandos de carga, de publicação e os testes de dados. **Nem a API nem os agentes** |
-| `data/olist_agentes.duckdb` (**Vitrine**) | Visões de `VISOES_POR_AGENTE` materializadas como tabelas, sem identificador bruto de cliente nem de pedido, mais `carga_meta` | Sim, a cada publicação | `dados/publicacao.py`, com a API parada | A API, em `read_only`, como catálogo principal |
+| `data/olist.duckdb` (**Base_Carga**) | CSVs tipados, tabelas derivadas, `sinteticos_*`, ponte `cliente_pseudonimo`, `pseudonimo_meta`, visões completas | Sim, a cada Carga_CSV | Carga_CSV e `gravar_sinteticos` | Só os comandos de carga, de publicação e os testes de dados. **Nem a API nem os agentes** |
+| `data/olist_agentes.duckdb` (**Vitrine**) | Visões de `VISOES_POR_AGENTE` materializadas como tabelas, sem a ponte `cliente_pseudonimo` e sem as tabelas brutas de cliente, mais `carga_meta` | Sim, a cada publicação | `dados/publicacao.py`, com a API parada | A API, em `read_only`, como catálogo principal |
 | `estado/olist_estado.duckdb` (**Estado**) | Toda tabela escrita em tempo de execução pela API | **Não** | O processo da API, por `dados/estado.py` (ADR-006) | A API, por `ATTACH ... (READ_WRITE)` |
 
 O Estado fica fora de `data/` para que uma limpeza de `data/` não o atinja. O `.gitignore` já cobre `*.duckdb`, e a 3.12 acrescenta `/estado/` e a variável `OLIST_ESTADO_DIR` (padrão `estado`) ao `.env.example`.
@@ -119,15 +140,15 @@ flowchart LR
   SA[Serviço de Ações] --> ARM
 ```
 
-A `PSEUDONIMO_CHAVE` só é usada em `carregar_sinteticos` (que grava as pontes e o `chave_id`) e na futura rotina de re-chaveamento. A API em execução não precisa dela: o `cliente_pseudo` e o `pedido_ref` já chegam prontos pela Vitrine, e o `chave_id` atual vem de `carga_meta`.
+A `PSEUDONIMO_CHAVE` só é usada em `carregar_sinteticos` (que grava as pontes e o `chave_id`) e na futura rotina de re-chaveamento. A API em execução não precisa dela: o `cliente_pseudo` já chega pronto pela Vitrine, e o `chave_id` atual vem de `carga_meta`.
 
 ### 2. Migrações e esquema do Estado (D1, M5)
 - Pasta `src/olist/dados/migracoes/` com arquivos `NNN_nome.sql` aplicados em ordem por `dados.estado.migrar(con)`. A tabela `estado_migracao(versao, nome)` registra o que rodou, sem timestamp (nenhum relógio em `dados`, ADR-003 regra 8). Rodar duas vezes não muda nada.
 - `migrar` roda na subida da API. Em `demo` e `sandbox`, se o arquivo não existe, ele é criado (primeira execução) e o processo registra um aviso no log. Em `piloto` e `expansao`, arquivo ausente impede a subida (LGPD 4.3, falha fechada) e a criação exige o comando explícito `python -m olist.dados.estado --criar`.
 - Reiniciar a demonstração é apagar `estado/`. Isso é uma ação deliberada, e não um efeito colateral da Carga.
-- Regra de coluna: toda tabela do Estado com `cliente_pseudo` ou com `order_id` pseudonimizado tem `chave_id NOT NULL`. `anon_<32 hex>` é o valor descartável da anonimização (`retencao.py`) e por isso o `CHECK` o aceita.
+- Regra de coluna: toda tabela do Estado com `cliente_pseudo` tem `chave_id NOT NULL`. `anon_<32 hex>` é o valor descartável da anonimização (`retencao.py`) e por isso o `CHECK` o aceita. `caso_review.order_id` guarda o valor do dataset (32 hex) e vira `NULL` na eliminação do Titular, então a coluna é anulável.
 
-Migração `001_estado_inicial.sql` (executada e conferida em DuckDB 2.0.0; a 3.12 pode acrescentar `CHECK` de `severidade` e `status` a partir de `contratos/esquema_card/corpo_review_caso.json`):
+Migração `001_estado_inicial.sql` (a versão anterior foi executada e conferida em DuckDB 2.0.0. A única mudança desta revisão é `order_id` anulável com `CHECK` de 32 hex, a conferir na 3.12; a 3.12 pode acrescentar `CHECK` de `severidade` e `status` a partir de `contratos/esquema_card/corpo_review_caso.json`):
 ```sql
 CREATE TABLE estado_migracao (versao INTEGER PRIMARY KEY, nome VARCHAR NOT NULL);
 
@@ -148,7 +169,7 @@ CREATE TABLE bloqueio_contato (
 
 CREATE TABLE caso_review (
     id VARCHAR PRIMARY KEY,
-    order_id VARCHAR NOT NULL CHECK (regexp_full_match(order_id, '(ped1|anon)_[0-9a-f]{32}')),
+    order_id VARCHAR CHECK (order_id IS NULL OR regexp_full_match(order_id, '[0-9a-f]{32}')),
     cliente_pseudo VARCHAR NOT NULL
         CHECK (regexp_full_match(cliente_pseudo, '(cp1|anon)_[0-9a-f]{32}')),
     chave_id VARCHAR NOT NULL CHECK (regexp_full_match(chave_id, '[0-9a-f]{12}')),
@@ -170,7 +191,7 @@ As três `CREATE TABLE` saem de `sql/politica_contato.sql`. O `opt_out` mantém 
 - Toda gravação de `opt_out`, `bloqueio_contato` e `caso_review` leva o `chave_id` lido de `carga_meta`, nunca do ambiente. O chamador (Serviço de Ações) o recebe do repositório (`meta_carga()`).
 - **Publicação recusa** (código de saída diferente de zero, sem trocar a Vitrine anterior) se o Estado tiver qualquer linha de pseudônimo com `chave_id` diferente do da Base_Carga. Não existe opção para forçar. Quem quer descartar o Estado apaga `estado/`.
 - **A visão bloqueia** (defesa em profundidade, para o caso de a Vitrine e o Estado divergirem de outro modo): com divergência, `opt_in = false` para todo cliente até o re-chaveamento. Linhas `anon_` não entram na comparação.
-- Trocar a chave de verdade: (1) parar a API; (2) rodar a rotina de re-chaveamento, que recebe a chave antiga e a nova e reescreve `cliente_pseudo`, `order_id`, `hash_pseudo` e `chave_id` de todas as tabelas do Estado numa transação; (3) Carga, sintéticos e publicação com a chave nova. A rotina é tarefa derivada do piloto (seção "Tarefas derivadas"). Sem ela, a troca fica travada em vez de silenciosa.
+- Trocar a chave de verdade: (1) parar a API; (2) rodar a rotina de re-chaveamento, que recebe a chave antiga e a nova e reescreve `cliente_pseudo`, `hash_pseudo` e `chave_id` de todas as tabelas do Estado numa transação; (3) Carga, sintéticos e publicação com a chave nova. A rotina é tarefa derivada do piloto (seção "Tarefas derivadas"). Sem ela, a troca fica travada em vez de silenciosa.
 
 ### 4. `v_politica_contato` (D3, M4 continua com o engenheiro-dados)
 A visão deixa de ser persistida. O repositório a cria como `TEMP VIEW` em cada conexão, depois do `ATTACH` do Estado, escolhendo o arquivo SQL pela existência de `estado.opt_out` (`information_schema.tables`, `table_catalog = 'estado'`). A ausência de linha de um cliente continua significando "sem Opt_In".
@@ -231,35 +252,34 @@ As duas têm as mesmas cinco colunas. A segunda não afirma `opt_out = true`, po
 ### 6. O que sai do arquivo que os agentes leem (D4, M6 a, b)
 A Vitrine contém:
 - as visões de `VISOES_POR_AGENTE`, exceto `v_politica_contato`, materializadas como tabelas com o mesmo nome;
-- `rota_pedido` (com `order_id` pseudonimizado) e a macro `v_rota_p95`, que `dados.visoes.rota_p95` precisa. O `engenheiro-dados` confere se algum agente depende de outra tabela e a acrescenta à lista fechada em `dados/publicacao.py`;
-- `sinteticos_*` (com `order_id` de `sinteticos_mensagem` pseudonimizado), `categoria_canonica` e `carga_meta`.
+- `rota_pedido` e a macro `v_rota_p95`, que `dados.visoes.rota_p95` precisa. O `engenheiro-dados` confere se algum agente depende de outra tabela e a acrescenta à lista fechada em `dados/publicacao.py`;
+- `sinteticos_*`, `categoria_canonica` e `carga_meta`.
 
-A Vitrine **não** contém: `cliente_pseudonimo`, `pedido_pseudonimo`, `customers`, `geolocation`, `orders`, `order_*`, `order_reviews` brutas e nenhuma coluna `customer_id`, `customer_unique_id`, `customer_zip_code_prefix` ou `customer_city`. `customer_state` como UF de destino continua permitida (agregado, Req 6.1, 16.4). O texto livre da avaliação segue a regra de `COLUNAS_TEXTO_LIVRE` (M1).
+A Vitrine **não** contém: `cliente_pseudonimo`, `customers`, `geolocation`, `orders`, `order_*`, `order_reviews` brutas e nenhuma coluna `customer_id`, `customer_unique_id`, `customer_zip_code_prefix` ou `customer_city`. `customer_state` como UF de destino continua permitida (agregado, Req 6.1, 16.4). O texto livre da avaliação segue a regra de `COLUNAS_TEXTO_LIVRE` (M1).
+
+**O que a Vitrine ainda protege, já que o `order_id` circula com o valor do dataset.** Ela não protege o `order_id`. Ela mantém fora do arquivo dos agentes a ponte `customer_unique_id` → `cliente_pseudo` e as tabelas brutas de cliente (`customers` com CEP e cidade, `orders`, `order_*`). Sem isso, uma falha do repositório ou uma consulta indevida entregaria o `customer_unique_id`, o CEP e a cidade junto do `order_id`. Ela também fixa a lista fechada de tabelas que os agentes alcançam e deixa o arquivo `read_only`. O ganho é menor do que na versão com `pedido_ref` e continua valendo o custo (um passo de publicação), porque o conteúdo que sai do arquivo é o mais sensível. Se o usuário preferir menos peças, a alternativa é D4-a (um arquivo só, `read_only`) com a ponte movida para o Estado. Não recomendo: a ponte e as tabelas brutas ficariam no arquivo que a API abre.
 
 ### 7. Política de `order_id` por camada (D5, M6 c)
-**Definição.** `pedido_ref = "ped1_" + hex(HMAC-SHA256(PSEUDONIMO_CHAVE, "olist.pedido.v1:" + order_id))[:32]`, em `dados.pseudonimo.pedido_ref`. É a mesma chave do cliente, com o rótulo de domínio na mensagem. Uma chave única mantém uma rotação só. O padrão é `^ped1_[0-9a-f]{32}$`, que rejeita o id bruto de 32 hex, como o ADR-005 fez com `cp1_`.
+O campo `order_id` carrega o valor do dataset (32 hexadecimais) em todas as camadas. O padrão em `contratos/` continua o de `identificador`. Não há `pedido_ref`, prefixo `ped1_`, ponte de pedido nem HMAC do `order_id`.
 
-**Nome do campo.** O campo continua `order_id` em contratos, API, Cards, eventos, tabelas e visões, porque as specs usam esse nome de domínio. O **valor** passa a ser sempre o `pedido_ref`. A proteção é o padrão do valor, e não o nome. O termo "`order_id` bruto" fica reservado ao valor de origem dentro da Base_Carga.
-
-| Camada | Pode ter `order_id` bruto? | O que circula |
+| Camada | `order_id` | Regra |
 |---|---|---|
-| Base_Carga (`olist.duckdb`) e pontes | Sim, é o dado de origem | Id bruto. Ninguém fora dos comandos de carga a abre |
-| Vitrine e visões dos agentes | **Não** | Coluna `order_id` com `pedido_ref`, em todas as visões, tenham ou não `cliente_pseudo`. Uma regra só, sem análise por visão |
-| Estado (`caso_review`, `acao_registrada`, `card_estado.conteudo`) | **Não** | `pedido_ref` ou `anon_`, com `CHECK` na tabela quando houver coluna dedicada |
-| Card, sinais, eventos e contratos | **Não** | `pedido_ref`. `$defs/pedido_ref` em `contratos/comum.json` substitui `identificador` nos campos `order_id` e `order_ids` |
-| Log_Estruturado | **Não** | `pedido_ref`. Um id bruto de 32 hex continua sendo trocado por `[omitido]` (defesa em profundidade) |
-| Resposta da API | **Não** | `pedido_ref`. Não existe campo com o número de origem |
-| Gateway_LLM | **Não** | `pedido_ref` segue a mesma regra do `cliente_pseudo` para perfil não local (PEND-6) |
-| Painel | **Não** no sandbox | Mostra o `pedido_ref` abreviado, como já faz com `clienteCurto` |
+| Base_Carga (`olist.duckdb`) | Valor do dataset | Dado de origem |
+| Vitrine e visões dos agentes | Valor do dataset | Junto de `cliente_pseudo` só onde a visão precisa do par, com o motivo anotado no SQL (3.13) |
+| Estado (`caso_review`, `acao_registrada`, `card_estado.conteudo`) | Valor do dataset | `caso_review.order_id` vira `NULL` na eliminação do Titular. `acao_registrada` e `card_estado` entram na eliminação quando existirem (PEND-3) |
+| Card, sinais, eventos e contratos | Valor do dataset | Sem mudança de contrato |
+| Log_Estruturado | Valor do dataset no campo `order_id` | `chaves_isentas` inclui `order_id`, `card_id` e `seller_id`. 32 hex soltos em texto livre seguem como `[omitido]` |
+| SSE | Valor do dataset | Isenta `order_id`, `card_id` e `seller_id` da omissão por padrão |
+| Resposta da API | Valor do dataset | Sem mudança |
+| Gateway_LLM | Valor do dataset no campo estruturado | O Mascarador mascara 32 hex soltos no texto, salvo `preservar`. `review_id` e a troca de denylist por allowlist seguem com o achado 4, fora deste ADR |
+| Painel | No sandbox, `order_id` abreviado na lista e no Card (oito primeiros caracteres e reticências) e completo no detalhe do caso, com botão de copiar | Decisão tomada aqui, sem pergunta: o número é público, a abreviação só poupa espaço e acompanha o `clienteCurto`. O `dev-frontend` e o `designer-ux-a11y` ajustam o microcopy |
 
-**Exceção que fica em aberto, sem implementação agora:** no piloto, o seller dono do caso talvez precise ver o número real do pedido. Se precisar, a tradução `pedido_ref → número` acontece na borda da API, para o seller dono, a partir da fonte da Olist (Req 24.3). O número não é gravado no Estado, no log nem em Card. Depende da Olist e do encarregado.
-
-**Eliminação do Titular.** O `pedido_ref` é pseudônimo da mesma classe do `cliente_pseudo` (Req 47.11), e quem tem a chave e o dataset recalcula o vínculo. Por isso `eliminar_titular` troca também o `order_id` dos registros do Titular por `anon_<hex>`. Isso resolve a opção (a) da PEND-4 do ponto de vista técnico. O encarregado confirma.
+**Eliminação do Titular.** O `order_id` de `caso_review` já é anulado pela correção do achado 26 (`retencao.py`). Esta revisão não muda esse código, só exige que a 3.12 o mantenha funcionando no catálogo `estado.`. A PEND-4 do `lgpd.md` fica resolvida do ponto de vista técnico para `caso_review`, e o encarregado confirma.
 
 ## Instruções para as tarefas 3.12 e 3.13
 
 ### 3.12 (`dev-backend`, revisão: engenheiro-dados, seguranca-lgpd)
-Arquivos além dos listados no `tasks.md`: `src/olist/dados/estado.py`, `src/olist/dados/pseudonimo.py`, `src/olist/dados/retencao.py`, `.gitignore`, `.env.example`, `tests/dados/test_retencao.py`.
+Arquivos além dos listados no `tasks.md`: `src/olist/dados/estado.py`, `src/olist/dados/pseudonimo.py` (só `chave_id`), `src/olist/dados/retencao.py` (catálogo `estado.`; a anulação de `order_id` já existe), `.gitignore`, `.env.example`, `tests/dados/test_retencao.py`.
 - Criar `migracoes/001_estado_inicial.sql` com o DDL acima e `dados/estado.py` com `migrar` e o `ATTACH`.
 - Tirar as três `CREATE TABLE` de `politica_contato.sql` (M5). Trocar a visão persistida pelas duas variantes de `TEMP VIEW` e a escolha pela existência da tabela.
 - `registrar_opt_out` passa a gravar `chave_id` e a ser um armazém do ADR-006. `retencao.py` passa a usar o catálogo `estado.` (`EspecTabela` ganha o catálogo, e `tabelas_duckdb` consulta `table_catalog = 'estado'`). `bloqueio_contato` grava `chave_id` no expurgo e na eliminação.
@@ -270,40 +290,50 @@ Arquivos além dos listados no `tasks.md`: `src/olist/dados/estado.py`, `src/oli
   3. **chave trocada**: o Estado antigo continua legível, nenhum cliente fica com `opt_in = true`, o cliente com opt-out segue bloqueado e a publicação recusa;
   4. Estado ausente: todo `opt_in = false` em `demo`/`sandbox` e erro de subida em `piloto`/`expansao`;
   5. migrações idempotentes e `estado_migracao` correta;
-  6. os `CHECK` recusam `cliente_pseudo` de 32 hex sem prefixo e `order_id` bruto;
-  7. expurgo e eliminação preservam o bloqueio com `chave_id`.
+  6. os `CHECK` recusam `cliente_pseudo` de 32 hex sem prefixo e `order_id` que não tenha 32 hex nem seja `NULL`;
+  7. expurgo e eliminação preservam o bloqueio com `chave_id`;
+  8. a eliminação do Titular continua anulando `caso_review.order_id` quando a tabela está no catálogo `estado.` (o teste do achado 26 passa no novo armazenamento);
+  9. em `piloto` e `expansao`, a subida falha enquanto não houver o registro da decisão D9 (gatilho 1 da seção D5).
 - A 3.12 cria `carga_meta` por fixture e não espera a 3.13. O formato de `carga_meta` é o da seção 3.
 
 ### 3.13 (`engenheiro-dados`, revisão: seguranca-lgpd)
-Arquivos além dos listados: `src/olist/dados/publicacao.py`, `src/olist/dados/pseudonimo.py` (`pedido_ref`), `tests/dados/test_publicacao.py`, `tests/dados/test_visoes_agentes.py`.
-- `sinteticos.py`: gravar `pedido_pseudonimo(order_id, pedido_ref)` e `pseudonimo_meta(chave_id)` junto de `cliente_pseudonimo`. As visões da Base_Carga continuam com o id bruto, só para uso interno.
-- `publicacao.py` e CLI `python -m olist.dados.publicacao --base data/olist.duckdb --saida data/olist_agentes.duckdb --estado estado/olist_estado.duckdb`: monta a Vitrine num arquivo temporário, troca `order_id` pelo `pedido_ref` em toda tabela publicada, confere o `chave_id` do Estado e renomeia.
+Arquivos além dos listados: `src/olist/dados/publicacao.py`, `tests/dados/test_publicacao.py`, `tests/dados/test_visoes_agentes.py`.
+- `sinteticos.py`: gravar `pseudonimo_meta(chave_id)` junto de `cliente_pseudonimo`.
+- Auditar cada visão de `VISOES_POR_AGENTE` quanto a `order_id` junto de `cliente_pseudo` e tirar o par onde não for necessário (D5, mitigação 2). Anotar no SQL o motivo de cada permanência.
+- `publicacao.py` e CLI `python -m olist.dados.publicacao --base data/olist.duckdb --saida data/olist_agentes.duckdb --estado estado/olist_estado.duckdb`: monta a Vitrine num arquivo temporário, materializa as visões, confere o `chave_id` do Estado e renomeia.
 - `repositorio.py`: abrir a Vitrine em `read_only` e expor `meta_carga()`.
-- Testes: a Vitrine não tem `cliente_pseudonimo`, nem coluna `customer_id`, `customer_unique_id`, `customer_zip_code_prefix` ou `customer_city`; todo valor de `order_id` casa `^ped1_[0-9a-f]{32}$`; nenhum valor da coluna `orders.order_id` da Base_Carga aparece na Vitrine; escrever na Vitrine falha; a publicação é determinística com a mesma chave (mesmo `carga_id`) e recusa o `chave_id` divergente; `v_rota_p95` dá o mesmo resultado antes e depois.
+- Testes: a Vitrine não tem `cliente_pseudonimo`, nem coluna `customer_id`, `customer_unique_id`, `customer_zip_code_prefix` ou `customer_city`; nenhuma visão de Mercado ou agregada tem `order_id` e `cliente_pseudo` juntos, e as visões de Reviews que os têm estão numa lista fechada no teste; escrever na Vitrine falha; a publicação é determinística com a mesma chave (mesmo `carga_id`) e recusa o `chave_id` divergente; `v_rota_p95` dá o mesmo resultado antes e depois.
 
 ## Consequências
 - Apagar `data/` ou rodar a Carga não toca nos opt-outs. Trocar a chave não os desfaz: trava a publicação e bloqueia o contato até o re-chaveamento.
 - O arquivo que os agentes leem não tem a ponte nem dados brutos de cliente. Uma falha do repositório ou uma consulta indevida não alcança `customer_unique_id`, CEP ou cidade.
 - O Estado passa a ser o **único dado que não se regenera**. Ele precisa de política de backup (LGPD 5.4 item 4, `<definir>`), e cada cópia é dado pessoal sujeito à retenção (Req 47.3). Em `demo`, nenhuma cópia é feita.
 - Ficam três arquivos e um passo de publicação a mais no fluxo local: Carga, sintéticos, publicação, API. A publicação cabe num script único para a demonstração.
+- `order_id` do dataset em todas as camadas: nenhum contrato, exemplo, log nem Mascarador muda por causa deste ADR. O custo é o risco descrito na seção D5, aceito só para o sandbox.
 - O Req 21.5 diz "conjunto único da Olist, com visões particionadas por agente", e o design diz "um único banco". Esta decisão mantém o conjunto lógico único (a Base_Carga é a única fonte, e a Vitrine é derivada dela), mas troca "um único banco" por "uma fonte, uma vitrine e um estado". Precisa de emenda no texto do design após o aceite.
-- Custo do `pedido_ref`: mudar `pattern` em `contratos/`, regenerar `Prototipo/dados/exemplo.json` (hoje `ped_001`) e os exemplos de contrato, e ensinar o log e o Mascarador a poupar o prefixo `ped1_`, como já poupam `cp1_` (`log_estruturado.py:53,66-72`, `mascarador_pii.py:123`). Sem esse ajuste, o log transforma o `pedido_ref` em `[omitido]` e perde a auditoria por pedido.
-- Limite honesto: `pedido_ref` e `cliente_pseudo` seguem sendo dado pessoal pseudonimizado. Quem tem a chave e o dataset recalcula o vínculo. A decisão tira o vínculo de quem só tem o dataset público, e não o torna anônimo.
+- Limite honesto: `cliente_pseudo` segue sendo dado pessoal pseudonimizado, e o `order_id` do dataset liga ao `customer_id` por dado público. A Vitrine e a ponte isolada impedem que o caminho passe pela Plataforma, e não o tornam anônimo.
 - Windows: renomear a Vitrine falha se algum processo a mantém aberta. Por isso a publicação exige a API parada, e não há recarga a quente.
 
 ## Tarefas derivadas (pedido ao `product-owner`, depois do aceite)
-1. Atualizar a linha `Arquivos` de 3.12 e 3.13 com os arquivos citados acima, e o "Depende de" da 3.13 (usa o formato de `carga_meta`).
-2. Contratos: `$defs/pedido_ref` em `contratos/comum.json`, uso nos campos `order_id`/`order_ids` e regeneração dos exemplos (`arquiteto-python`; `engenheiro-dados` para `scripts/extrair_exemplos.py`; `dev-frontend` para o `exemplo.json` do protótipo).
-3. Log, guardrail e Mascarador: poupar `ped1_` além de `cp1_` e atualizar as Properties 2, 3 e 4 (`dev-backend`, `engenheiro-ia`, `qa-testes`).
-4. `eliminar_titular` inclui `order_id` e as tabelas `card_estado` e `acao_registrada` (`dev-backend`, junto da PEND-3).
-5. Rotina de re-chaveamento da `PSEUDONIMO_CHAVE` (`dev-backend`, antes do piloto, com a 11.2).
-6. `seguranca-lgpd` atualiza `docs/governanca/lgpd.md` (seções 4.2, 5.4 itens 1 e 5, e PEND-4) e fecha M3, M5 e M6 em `revisao-sprint1-lgpd.md` quando 3.12 e 3.13 entrarem.
+1. Atualizar `Arquivos`, `Depende de` e o texto de 3.12 e 3.13 (feito no `tasks.md` desta revisão, a confirmar no aceite).
+2. `eliminar_titular` inclui as tabelas `card_estado` e `acao_registrada` quando existirem (`dev-backend`, junto da PEND-3).
+3. Rotina de re-chaveamento da `PSEUDONIMO_CHAVE` (`dev-backend`, antes do piloto, com a 11.2).
+4. D9: registro da decisão sobre `order_id` com dado real, com a Olist e o encarregado, antes do piloto (`seguranca-lgpd`, com o `product-owner`).
+5. `seguranca-lgpd` atualiza `docs/governanca/lgpd.md` (seções 4.2, 5.4 itens 1 e 5, e PEND-4) e fecha M3, M5 e M6 em `revisao-sprint1-lgpd.md` quando 3.12 e 3.13 entrarem.
+
+Removidas por esta revisão: "contratos `pedido_ref`" (padrão `ped1_`, `scripts/extrair_exemplos.py`, `exemplo.json`) e "log, guardrail e Mascarador poupam `ped1_`".
 
 ## Perguntas para o aceite
+Decidido pelo usuário, sem pergunta: `order_id` = `pedido_ref` = valor do dataset (seção D5). O Painel mostra o `order_id` abreviado na lista e completo no detalhe (seção 7).
+
+Bloqueiam a **3.12**:
 1. Você aceita o Estado em um arquivo DuckDB separado, `estado/olist_estado.duckdb`, fora de `data/`, com a regra "reiniciar a demonstração é apagar `estado/`"?
-2. Você aceita três arquivos (Base_Carga, Vitrine, Estado) e a leitura de "conjunto único" (Req 21.5) como conjunto lógico, com emenda ao texto do design?
-3. Você aceita o `pedido_ref` (`ped1_` + 32 hex) como único valor de `order_id` fora da Base_Carga, com troca do padrão nos contratos e regeneração dos exemplos? A alternativa é manter o id bruto no sandbox, porque o dataset é público, e migrar no piloto, com o custo de reprocessar o que já tiver sido gravado.
-4. Quando a chave muda sem re-chaveamento, você aceita que a publicação seja recusada e que a visão bloqueie todo contato? A alternativa é a Plataforma recusar subir em qualquer ambiente.
-5. Em `piloto` e `expansao`, você aceita que a falta do Estado impeça a subida, em vez de criar um Estado vazio?
-6. No sandbox, o Painel mostra só o `pedido_ref` abreviado. Você aceita adiar a decisão sobre mostrar o número real do pedido ao seller dono (piloto, com a Olist e o encarregado)?
-7. Você aceita este ADR junto com o ADR-006, já que os armazéns de estado dependem dele?
+2. Quando a chave muda sem re-chaveamento, você aceita que a publicação seja recusada e que a visão bloqueie todo contato? A alternativa é a Plataforma recusar subir em qualquer ambiente.
+3. Em `piloto` e `expansao`, você aceita que a falta do Estado e a falta do registro da decisão D9 impeçam a subida, em vez de criar um Estado vazio?
+
+Bloqueiam a **3.13**:
+4. Você aceita três arquivos (Base_Carga, Vitrine, Estado) e a leitura de "conjunto único" (Req 21.5) como conjunto lógico, com emenda ao texto do design? A Vitrine, sem `pedido_ref`, protege a ponte e as tabelas brutas de cliente. A alternativa é D4-a (ver seção 6).
+5. Você aceita que o par `order_id` + `cliente_pseudo` permaneça nas visões de Reviews que ligam caso e pedido, com a lista fechada e o motivo anotado, e que saia das demais?
+
+Bloqueiam as duas:
+6. Você aceita este ADR junto com o ADR-006, já que os armazéns de estado dependem dele?

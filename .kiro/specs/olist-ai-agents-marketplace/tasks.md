@@ -566,25 +566,25 @@ Legenda:
 
 - [ ] 3. Sprint 2: Pendências de LGPD e de CI (continuação do grupo 3)
   - [ ] 3.11 Decisão de arquitetura sobre os achados LGPD M3 e M6 da revisão da Sprint 1
-    - M3: guardar o estado da Plataforma (`opt_out`, `caso_review`) fora do `.duckdb` regenerável e gravar a versão da `PSEUDONIMO_CHAVE` em cada opt-out, para que a troca da chave ou a recarga não apague nem desfaça um opt-out. M6: decidir se `order_id` bruto pode aparecer junto de `cliente_pseudo` em visões, Cards, log e respostas da API (o protótipo já usa `ped_...`). Prazo: antes de a Sprint 4 gravar casos e opt-outs.
+    - M3: guardar o estado da Plataforma (`opt_out`, `caso_review`) fora do `.duckdb` regenerável e gravar a versão da `PSEUDONIMO_CHAVE` em cada opt-out, para que a troca da chave ou a recarga não apague nem desfaça um opt-out. M6: `order_id` mantém o valor do dataset em todas as camadas, sem `pedido_ref` (decisão do usuário), com mitigações e gatilhos de revisão no ADR-007 (D9 antes do piloto com dado real). Prazo: antes de a Sprint 4 gravar casos e opt-outs.
     - Arquivos: `docs/adr/007-estado-da-plataforma-e-pseudonimizacao.md`
     - Dono: arquiteto-python
     - Revisão: seguranca-lgpd
     - Depende de: 3.8, 5.3
     - _Requirements: 21.4, 21.5, 11.2, 47.3, 47.11_
   - [ ] 3.12 Achados LGPD M3 e M5: `caso_review` e `opt_out` por migração própria, com versão da chave
-    - Tirar a criação de `caso_review` da Carga_CSV (M5) e criá-la, com `opt_out`, por migração do back-end, no armazenamento decidido na 3.11. Ajustar `v_politica_contato` para tratar a ausência da tabela e cobrir com teste a troca de chave sem perda de opt-out.
-    - Arquivos: `src/olist/dados/migracoes/`, `src/olist/dados/sql/politica_contato.sql`, `tests/exemplos/test_politica_contato.py`
+    - Tirar as tabelas `opt_out`, `bloqueio_contato` e `caso_review` da Carga_CSV (M5) e criá-las por migração do back-end em `estado/olist_estado.duckdb`, com `chave_id` derivado da chave (ADR-007). `v_politica_contato` vira `TEMP VIEW` com variante sem Estado (falha fechada) e bloqueia o contato quando o `chave_id` diverge. Manter a anulação de `caso_review.order_id` na eliminação do Titular, agora no catálogo `estado.`. Sem `pedido_ref`: o `order_id` não muda. Cobrir com teste a troca de chave, a recarga e a exclusão de `data/olist.duckdb` sem perda de opt-out.
+    - Arquivos: `src/olist/dados/migracoes/`, `src/olist/dados/estado.py`, `src/olist/dados/pseudonimo.py` (`chave_id`), `src/olist/dados/retencao.py`, `src/olist/dados/sql/politica_contato.sql`, `src/olist/dados/sql/politica_contato_sem_estado.sql`, `.gitignore`, `.env.example`, `tests/exemplos/test_politica_contato.py`, `tests/dados/test_retencao.py`
     - Dono: dev-backend
     - Revisão: engenheiro-dados, seguranca-lgpd
-    - Depende de: 3.11
-    - _Requirements: 21.4, 21.5, 47.11_
+    - Depende de: 3.11 (ADR-007 aceito, perguntas 1 a 3 e 6); o ADR-006 (armazéns de estado) é aceito junto, sem tarefa própria
+    - _Requirements: 21.4, 21.5, 47.4, 47.11_
   - [ ] 3.13 Achado LGPD M6 (a, b): conexão somente leitura para os agentes e ponte cliente ↔ pseudônimo isolada
-    - Abrir a conexão dos agentes em `read_only`, tirar `cliente_pseudonimo` e as tabelas brutas de cliente do arquivo que os agentes leem e aplicar nas visões a decisão da 3.11 sobre `order_id`.
-    - Arquivos: `src/olist/dados/repositorio.py`, `src/olist/dados/sinteticos.py`, `src/olist/dados/sql/visoes_*.sql`
+    - Publicar a Vitrine `data/olist_agentes.duckdb` (visões materializadas, sem `cliente_pseudonimo` nem tabelas brutas de cliente), abrir a conexão dos agentes em `read_only`, gravar `pseudonimo_meta` e `carga_meta` com o `chave_id` e auditar as visões para tirar `order_id` junto de `cliente_pseudo` onde o par não é necessário. O `order_id` mantém o valor do dataset (ADR-007, D5).
+    - Arquivos: `src/olist/dados/repositorio.py`, `src/olist/dados/sinteticos.py`, `src/olist/dados/publicacao.py`, `src/olist/dados/sql/visoes_*.sql`, `tests/dados/test_publicacao.py`, `tests/dados/test_visoes_agentes.py`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd
-    - Depende de: 3.11
+    - Depende de: 3.11 (ADR-007 aceito, perguntas 4 a 6), 3.12 (formato de `carga_meta` e `chave_id`)
     - _Requirements: 21.5, 21.6, 11.2, 47.11_
   - [ ] 3.14 Job de front-end no CI com `npm test`
     - Acrescentar ao `.github/workflows/ci.yml` um job que instala o Node e roda `npm test` (fast-check e testes de exemplo do Painel), sem rede e sem credenciais. A verificação com axe no navegador continua manual até a fe 5.1.
