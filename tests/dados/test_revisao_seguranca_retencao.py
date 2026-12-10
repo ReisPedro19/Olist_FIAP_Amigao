@@ -1,6 +1,6 @@
-"""Revisão de segurança da Sprint 2, parte 3: achado de severidade alta da retenção (9.7).
+"""Revisão de segurança da Sprint 2, parte 3: achados de severidade alta da retenção (9.7).
 
-Marcado ``xfail(strict=True)``: hoje falha. Achado 28 em ``docs/revisoes/seguranca-sprint-2.md``.
+Regressão dos achados 26 e 27 em ``docs/revisoes/seguranca-sprint-2.md``.
 """
 
 from __future__ import annotations
@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
-import pytest
 
 from olist.dados.retencao import eliminar_titular, tabelas_duckdb
 
@@ -25,11 +24,6 @@ class _Log:
         return None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Achado 27: eliminar_titular só grava o bloqueio se o Titular tinha linha em opt_out. "
-    "Quem só tinha caso_review continua com opt_in verdadeiro em v_politica_contato.",
-)
 def test_titular_eliminado_sem_opt_out_previo_nao_volta_a_ser_contatavel() -> None:
     con = duckdb.connect()
     con.execute(
@@ -56,11 +50,6 @@ def test_titular_eliminado_sem_opt_out_previo_nao_volta_a_ser_contatavel() -> No
     assert linha is not None and linha[0] is False and linha[1] is True
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Achado 26: eliminar_titular troca só cliente_pseudo. order_id é público no dataset e "
-    "religa o caso ao cliente.",
-)
 def test_eliminacao_nao_deixa_order_id_no_caso_review() -> None:
     con = duckdb.connect()
     con.execute(
@@ -82,3 +71,28 @@ def test_eliminacao_nao_deixa_order_id_no_caso_review() -> None:
     )
     linha = con.execute("SELECT order_id FROM caso_review WHERE id = 'c1'").fetchone()
     assert linha is not None and linha[0] is None
+
+
+def test_expurgo_nao_grava_bloqueio_de_pseudonimo_descartavel() -> None:
+    from olist.dados.retencao import executar_expurgo
+
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE sinteticos_optin (cliente_pseudo VARCHAR, opt_in BOOLEAN, validade DATE)"
+    )
+    con.execute(SQL.read_text(encoding="utf-8"))
+    con.execute(
+        "INSERT INTO opt_out (cliente_pseudo, ts, origem, responsavel) VALUES "
+        "('anon_" + "0" * 32 + "', TIMESTAMP '2017-01-01 00:00:00', 'cliente', 'x'), "
+        "(?, TIMESTAMP '2017-01-01 00:00:00', 'cliente', 'x')",
+        [SO_CASO],
+    )
+    executar_expurgo(
+        tabelas=tabelas_duckdb(con),
+        prazos={"caso_review": 30, "opt_out": 30},
+        data_referencia=date(2018, 8, 20),
+        registro=_Log(),
+        correlacao="c-3",
+    )
+    total = con.execute("SELECT count(*) FROM bloqueio_contato").fetchone()
+    assert total is not None and total[0] == 1

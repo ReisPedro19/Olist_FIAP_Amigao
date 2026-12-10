@@ -13,7 +13,9 @@ Três operações, todas registradas no Log_Estruturado:
   nulo (LGPD 4.3, falha fechada).
 
 Bloqueio de contato sem identificação (LGPD 4.4). Tanto o expurgo quanto a eliminação de
-``opt_out`` gravam antes, em ``bloqueio_contato``, só o SHA-256 do pseudônimo anterior. A visão
+``opt_out`` gravam antes, em ``bloqueio_contato``, só o SHA-256 do pseudônimo anterior. A eliminação
+grava o hash sempre que o Titular existe em alguma tabela (``caso_review``, ``opt_out`` ou
+``sinteticos_optin``), por ``TabelaBloqueio``. O expurgo ignora pseudônimos ``anon_...``. A visão
 ``v_politica_contato`` consulta essa tabela, então o cliente não volta à fila da Reativação.
 
 Camadas (ADR-003): este módulo só importa ``observabilidade``. O log chega por duas portas,
@@ -23,8 +25,9 @@ serviço pronto por injeção e não importa este módulo.
 
 Fora do escopo desta entrega, por não terem DDL ainda: ``grupo_reativacao`` (o design não tem
 coluna de data), ``feedback``, ``card_estado`` e ``acao_registrada`` (LGPD PEND-3). Eles entram
-como mais uma ``EspecTabela`` ou outra ``TabelaRetencao`` quando existirem. ``caso_review.order_id``
-segue intacto até a decisão da PEND-4.
+como mais uma ``EspecTabela`` ou outra ``TabelaRetencao`` quando existirem. A eliminação do
+Titular anula ``caso_review.order_id`` (achado 26): o ``order_id`` é público no dataset e leva ao
+cliente. Nas demais camadas ele mantém o valor do dataset (decisão do usuário).
 """
 
 from __future__ import annotations
@@ -113,15 +116,21 @@ class EspecTabela:
     coluna_data: str
     coluna_pseudo: str
     preserva_bloqueio: bool = False
+    colunas_a_anular: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        for valor in (self.nome, self.coluna_data, self.coluna_pseudo):
+        for valor in (self.nome, self.coluna_data, self.coluna_pseudo, *self.colunas_a_anular):
             if not _IDENTIFICADOR_SQL.fullmatch(valor):
                 raise ErroRetencao(f"identificador SQL inválido: {valor!r}")
 
 
 ESPECIFICACOES: Final = (
-    EspecTabela("caso_review", coluna_data="aberto_em", coluna_pseudo="cliente_pseudo"),
+    EspecTabela(
+        "caso_review",
+        coluna_data="aberto_em",
+        coluna_pseudo="cliente_pseudo",
+        colunas_a_anular=("order_id",),
+    ),
     EspecTabela(
         "opt_out", coluna_data="ts", coluna_pseudo="cliente_pseudo", preserva_bloqueio=True
     ),
@@ -149,9 +158,10 @@ class TabelaDuckDB:
                     "INSERT INTO bloqueio_contato "
                     f"SELECT DISTINCT sha256(? || {e.coluna_pseudo}) FROM {e.nome} "
                     f"WHERE {e.coluna_pseudo} IS NOT NULL AND {vencidos} "
+                    f"AND NOT starts_with({e.coluna_pseudo}, ?) "
                     "AND NOT EXISTS (SELECT 1 FROM bloqueio_contato AS b "
                     f"WHERE b.hash_pseudo = sha256(? || {e.nome}.{e.coluna_pseudo}))",
-                    [PREFIXO_BLOQUEIO, corte, PREFIXO_BLOQUEIO],
+                    [PREFIXO_BLOQUEIO, corte, PREFIXO_DESCARTAVEL, PREFIXO_BLOQUEIO],
                 )
             linha = self._con.execute(
                 f"SELECT count(*) FROM {e.nome} WHERE {vencidos}", [corte]
@@ -177,8 +187,9 @@ class TabelaDuckDB:
                     "WHERE NOT EXISTS (SELECT 1 FROM bloqueio_contato WHERE hash_pseudo = ?)",
                     [hash_bloqueio(cliente_pseudo)] * 2,
                 )
+            anulacoes = "".join(f", {c} = NULL" for c in e.colunas_a_anular)
             self._con.execute(
-                f"UPDATE {e.nome} SET {e.coluna_pseudo} = ? WHERE {e.coluna_pseudo} = ?",
+                f"UPDATE {e.nome} SET {e.coluna_pseudo} = ?{anulacoes} WHERE {e.coluna_pseudo} = ?",
                 [descartavel, cliente_pseudo],
             )
             self._con.commit()
@@ -188,15 +199,65 @@ class TabelaDuckDB:
         return achados
 
 
+class TabelaBloqueio:
+    """Grava o hash de bloqueio de um Titular existente, antes das demais tabelas (achado 27).
+
+    Não é tabela sob retenção (``sob_retencao`` falso): o expurgo a ignora e a eliminação não a
+    conta. O Titular existe se o pseudônimo aparece em alguma das tabelas informadas.
+    """
+
+    nome = "bloqueio_contato"
+    sob_retencao = False
+
+    def __init__(self, con: duckdb.DuckDBPyConnection, fontes: Sequence[str]) -> None:
+        for fonte in fontes:
+            if not _IDENTIFICADOR_SQL.fullmatch(fonte):
+                raise ErroRetencao(f"identificador SQL inválido: {fonte!r}")
+        self._con = con
+        self._fontes = tuple(fontes)
+
+    def expurgar_antes_de(self, corte: date) -> int:
+        return 0
+
+    def anonimizar(self, cliente_pseudo: str, descartavel: str) -> int:
+        existe = " OR ".join(
+            f"EXISTS (SELECT 1 FROM {f} WHERE cliente_pseudo = ?)" for f in self._fontes
+        )
+        if not existe:
+            return 0
+        hash_ = hash_bloqueio(cliente_pseudo)
+        self._con.begin()
+        try:
+            self._con.execute(
+                "INSERT INTO bloqueio_contato SELECT ? "
+                f"WHERE ({existe}) "
+                "AND NOT EXISTS (SELECT 1 FROM bloqueio_contato WHERE hash_pseudo = ?)",
+                [hash_, *([cliente_pseudo] * len(self._fontes)), hash_],
+            )
+            self._con.commit()
+        except Exception:
+            self._con.rollback()
+            raise
+        return 0
+
+
 def tabelas_duckdb(con: duckdb.DuckDBPyConnection) -> list[TabelaRetencao]:
-    """Adaptadores das tabelas de ``ESPECIFICACOES`` que existem na conexão."""
+    """Adaptadores das tabelas de ``ESPECIFICACOES`` que existem na conexão, mais o bloqueio."""
     existentes = {
         str(r[0])
         for r in con.execute(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
         ).fetchall()
     }
-    return [TabelaDuckDB(con, e) for e in ESPECIFICACOES if e.nome in existentes]
+    tabelas: list[TabelaRetencao] = [
+        TabelaDuckDB(con, e) for e in ESPECIFICACOES if e.nome in existentes
+    ]
+    if "bloqueio_contato" in existentes:
+        fontes = [e.nome for e in ESPECIFICACOES if e.nome in existentes]
+        if "sinteticos_optin" in existentes:
+            fontes.append("sinteticos_optin")
+        tabelas.append(TabelaBloqueio(con, fontes))
+    return tabelas
 
 
 class TabelaLog:
@@ -235,6 +296,10 @@ class ResultadoExpurgo:
     sem_prazo: tuple[str, ...]
 
 
+def _sob_retencao(tabela: TabelaRetencao) -> bool:
+    return bool(getattr(tabela, "sob_retencao", True))
+
+
 def executar_expurgo(
     *,
     tabelas: Sequence[TabelaRetencao],
@@ -251,6 +316,8 @@ def executar_expurgo(
     removidos: dict[str, int] = {}
     sem_prazo: list[str] = []
     for tabela in tabelas:
+        if not _sob_retencao(tabela):
+            continue
         dias = prazos.get(tabela.nome)
         if dias is None:
             sem_prazo.append(tabela.nome)
@@ -314,11 +381,14 @@ def eliminar_titular(
     if not PADRAO.fullmatch(cliente_pseudo):
         raise ErroRetencao("cliente_pseudo fora do formato cp1_<32 hex>")
     descartavel = gerar_descartavel()
-    ordenadas = sorted(tabelas, key=lambda t: t.nome == TABELA_LOG)
+    # O bloqueio vai primeiro, porque depois da troca do pseudônimo o Titular não é mais achado.
+    ordenadas = sorted(tabelas, key=lambda t: (_sob_retencao(t), t.nome == TABELA_LOG))
     anonimizados: dict[str, int] = {}
     try:
         for tabela in ordenadas:
-            anonimizados[tabela.nome] = tabela.anonimizar(cliente_pseudo, descartavel)
+            achados = tabela.anonimizar(cliente_pseudo, descartavel)
+            if _sob_retencao(tabela):
+                anonimizados[tabela.nome] = achados
     except Exception as erro:
         registro.registrar(
             correlacao=correlacao,
