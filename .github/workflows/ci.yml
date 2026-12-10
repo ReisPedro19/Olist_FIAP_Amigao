@@ -145,3 +145,29 @@ jobs:
 
       - name: Gitleaks (histórico git, valores ocultos)
         run: gitleaks git . --redact
+  frontend:
+    name: Testes de front-end (npm test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # LTS atual do Node (ADR-002: Node só em desenvolvimento). `node --test` com glob exige Node 21 ou mais novo.
+      NODE_VERSION: "26.15.0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configurar Node (com cache do npm)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      # A rede só é usada aqui, para baixar as devDependencies (fast-check) do lockfile.
+      - name: Instalar dependências (package-lock.json congelado)
+        run: npm ci
+      # Roda `node --test "tests/frontend/**/*.test.js"`: fast-check e testes de exemplo,
+      # sem rede e sem credenciais. O axe (`tests/frontend/axe/*.mjs`, navegador real) não
+      # entra: continua manual até a tarefa fe 5.1.
+      - name: Testes do Painel (fast-check e exemplos)
+        run: npm test

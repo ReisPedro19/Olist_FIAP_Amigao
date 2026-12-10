@@ -57,6 +57,13 @@ uv run pre-commit run --all-files
 
 Os testes marcados `dataset` leem os CSVs reais e são lentos. Rode-os à parte com `uv run pytest -m dataset`. Os testes de propriedade usam o profile Hypothesis `ci` (mínimo de 100 exemplos), escolhido por `HYPOTHESIS_PROFILE` ou automaticamente quando `CI` está definida.
 
+Os testes de front-end (fast-check e testes de exemplo do Painel) usam Node.js só em desenvolvimento (ADR-002). O CI usa o Node LTS fixado no job `frontend` de `.github/workflows/ci.yml` (hoje 26.15.0). Para rodar local, com Node 21 ou mais novo:
+```powershell
+npm ci
+npm test
+```
+A verificação com axe (`tests/frontend/axe/`) roda em navegador real, fica fora do `npm test` e continua manual até a tarefa fe 5.1.
+
 O `pre-commit` está no grupo `dev` (o `uv sync` o instala). O hook do gitleaks examina só o que está no stage (`--staged`). Para varrer todo o histórico, use `gitleaks git .`. A primeira execução do hook compila o gitleaks com Go e precisa de rede.
 
 ## Protótipo
