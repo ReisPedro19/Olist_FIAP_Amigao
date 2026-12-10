@@ -567,7 +567,7 @@ Legenda:
 - [ ] 3. Sprint 2: Pendências de LGPD e de CI (continuação do grupo 3)
   - [ ] 3.11 Decisão de arquitetura sobre os achados LGPD M3 e M6 da revisão da Sprint 1
     - M3: guardar o estado da Plataforma (`opt_out`, `caso_review`) fora do `.duckdb` regenerável e gravar a versão da `PSEUDONIMO_CHAVE` em cada opt-out, para que a troca da chave ou a recarga não apague nem desfaça um opt-out. M6: decidir se `order_id` bruto pode aparecer junto de `cliente_pseudo` em visões, Cards, log e respostas da API (o protótipo já usa `ped_...`). Prazo: antes de a Sprint 4 gravar casos e opt-outs.
-    - Arquivos: `docs/adr/005-estado-da-plataforma-e-pseudonimizacao.md`
+    - Arquivos: `docs/adr/007-estado-da-plataforma-e-pseudonimizacao.md`
     - Dono: arquiteto-python
     - Revisão: seguranca-lgpd
     - Depende de: 3.8, 5.3
