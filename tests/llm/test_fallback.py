@@ -513,3 +513,25 @@ def test_propriedade_tempo_total_limitado_e_resultado_sempre_definido(
         if ev.evento == EVENTO_SAIDA_DESCARTADA:
             continue
         assert {"origem", "destino", "motivo"} <= set(ev.detalhes)
+
+
+def test_achado_24_excecao_do_validador_vira_saida_invalida_e_segue_a_cadeia() -> None:
+    rel = RelogioFalso()
+    ex, reg = _exec(rel)
+    a = Roteiro(rel, "texto a")
+    b = Roteiro(rel, "limpo")
+
+    def validar(r: RespostaNormalizada) -> ResultadoValidacao:
+        if r.texto == "texto a":
+            raise RuntimeError("falha com texto a@b.com")
+        return ResultadoValidacao(True, saida=r.texto)
+
+    r = ex.executar(
+        _elementos(("a", a), ("b", b)),
+        _req(),
+        ParametrosCadeia(retentativas=0),
+        PADRAO,
+        validar=validar,
+    )
+    assert not r.degradado and r.texto == "limpo"
+    assert "a@b.com" not in repr(reg.eventos)

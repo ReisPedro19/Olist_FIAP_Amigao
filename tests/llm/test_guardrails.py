@@ -366,3 +366,10 @@ def test_numero_json_fora_da_entrada_reprova_e_campo_livre_aceita() -> None:
 def test_booleano_json_nao_conta_como_numero() -> None:
     esquema = {"type": "object", "properties": {"ok": {"type": "boolean"}}}
     assert validar_saida('{"ok": true}', esquema=esquema, entrada={}).aprovado
+
+
+@pytest.mark.parametrize("texto", ['{"a": NaN}', '{"a": Infinity}', '{"a": -Infinity}'])
+def test_achado_24_nan_e_infinity_reprovam_como_json_invalido(texto: str) -> None:
+    r = validar_saida(texto, esquema={"type": "object"})
+    assert not r.aprovado
+    assert r.regras == ("json_invalido",)

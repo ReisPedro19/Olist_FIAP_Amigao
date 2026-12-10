@@ -443,6 +443,11 @@ def validar_texto(
     return ResultadoValidacao(not falhas, tuple(falhas), texto if not falhas else None)
 
 
+def _recusar_constante(nome: str) -> Any:
+    """``NaN`` e ``Infinity`` não são JSON válido para a saída (achado 24)."""
+    raise ValueError(nome)
+
+
 def validar_saida(
     texto: str,
     *,
@@ -460,7 +465,7 @@ def validar_saida(
     if esquema is None:
         return validar_texto(texto, entrada, cfg)
     try:
-        objeto = json.loads(texto)
+        objeto = json.loads(texto, parse_constant=_recusar_constante)
     except (ValueError, RecursionError):
         return ResultadoValidacao(False, (FalhaGuardrail(JSON_INVALIDO, "(raiz)"),))
     desvios = erros_de_esquema(objeto, esquema, recursos_esquema)

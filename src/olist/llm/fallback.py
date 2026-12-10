@@ -30,7 +30,7 @@ from olist.llm.adaptador import (
     RespostaNormalizada,
 )
 from olist.llm.cofre import CofreSegredos, situacao_do_perfil
-from olist.llm.guardrails import ResultadoValidacao
+from olist.llm.guardrails import FalhaGuardrail, ResultadoValidacao
 
 # ----------------------------------------------------------------------------------------------
 # Motivos e eventos
@@ -331,7 +331,7 @@ class ExecutorCadeia:
                 if resposta.motivo_termino == "filtro":
                     validacao = ResultadoValidacao(False)
                 else:
-                    validacao = validar(resposta)
+                    validacao = self._validar_sem_propagar(validar, resposta)
                 tokens = (resposta.tokens_entrada, resposta.tokens_saida)
                 if validacao.aprovado:
                     estado.tentativas.append(
@@ -347,6 +347,21 @@ class ExecutorCadeia:
                 return MOTIVO_SAIDA_INVALIDA, None
             estado.tentativas.append(Tentativa(perfil.id, numero, False, motivo, duracao))
         return motivo, None
+
+    @staticmethod
+    def _validar_sem_propagar(
+        validar: Validador, resposta: RespostaNormalizada
+    ) -> ResultadoValidacao:
+        """Exceção do validador vira saída inválida e a cadeia segue (achado 24).
+
+        A mensagem da exceção pode conter o texto da saída, então ela é descartada.
+        """
+        try:
+            return validar(resposta)
+        except Exception:
+            return ResultadoValidacao(
+                False, (FalhaGuardrail(MOTIVO_SAIDA_INVALIDA, "(validador)"),)
+            )
 
     def _chamar(
         self,
