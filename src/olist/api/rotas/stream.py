@@ -62,7 +62,10 @@ EVENTO_FALHA: Final = "sse_falha"
 TIPOS_DO_SELLER: Final = frozenset({"caso.novo", "card.atualizado", "fallback.ocorrido"})
 TIPOS_GLOBAIS: Final = frozenset({"config.versao_mudou", "analise_humana.nova"})
 TIPOS_COM_CARD: Final = frozenset({"caso.novo", "card.atualizado"})
-CHAVES_ISENTAS_DO_CARD: Final = frozenset({"order_id", "card_id"})
+# Identificadores que o Card leva por desenho e que têm 32 hexadecimais no dataset real. Não são
+# dado de cliente: ``seller_id`` é o do próprio seller que recebe o Card. O ``cliente_pseudo``
+# (``cp1_`` + 32 hex) já é preservado pela própria omissão.
+CHAVES_ISENTAS_DO_CARD: Final = frozenset({"order_id", "card_id", "seller_id"})
 
 _PADRAO_ID: Final = r"^[A-Za-z0-9_.:-]{1,128}$"
 _ID: Final = re.compile(_PADRAO_ID)

@@ -101,3 +101,36 @@ def test_card_do_sse_mantem_o_order_id_inteiro_e_omite_o_intruso() -> None:
     quadro = asyncio.run(caso())
     assert exemplo["corpo"]["order_id"] in quadro
     assert SEGREDO not in quadro
+
+
+def test_card_do_sse_mantem_o_seller_id_de_32_hexadecimais_do_dataset_real() -> None:
+    """O ``seller_id`` do Olist tem 32 hexadecimais. Ele é o do próprio seller que recebe o Card
+    e não pode virar ``[omitido]``, senão o Painel perde a ligação do Card com o seller."""
+    seller_real = "3442f8959a84dea7ee197c632cb2df15"
+    fonte = FonteEventosFalsa()
+    log = LogEstruturado(
+        RepositorioLogEmMemoria(), relogio=lambda: datetime(2018, 8, 20, tzinfo=UTC)
+    )
+    app = criar_app(
+        ambiente="demo",
+        auth_modo="simulado",
+        log=log,
+        sellers_demo=[seller_real],
+        fonte_eventos=fonte,
+        relogio_monotonico=lambda: 0.0,
+    )
+    cliente = ClienteAsgi(app)
+    card = copy.deepcopy(CARD_BASE)
+    card["seller_id"] = seller_real
+
+    async def caso() -> str:
+        cab = {"X-Demo-Usuario": f"seller:{seller_real}"}
+        async with cliente.transmitir(CAMINHO_SSE, cabecalhos=cab) as fluxo:
+            await fluxo.ler_bloco()
+            fonte.publicar(EventoSse("e-1", "card.atualizado", {"card": card}, seller_real))
+            return (await fluxo.ler_bloco()).decode()
+
+    dados = json.loads(
+        next(x for x in asyncio.run(caso()).splitlines() if x.startswith("data:"))[5:]
+    )
+    assert dados["card"]["seller_id"] == seller_real
