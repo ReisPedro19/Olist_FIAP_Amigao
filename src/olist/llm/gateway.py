@@ -203,6 +203,9 @@ class RequisicaoLLM:
     correlacao: str | None = None
     #: Rascunho que esta chamada reescreve. Ausente, a saída aceita abre um rascunho novo.
     rascunho_id: str | None = None
+    #: O contexto ou ``textos_terceiros`` traz texto de cliente (avaliação, mensagem). Com ``True``,
+    #: o Gateway só segue se a configuração for ``dado_sensivel`` (Req 11.12, 35.5).
+    contem_texto_de_cliente: bool = False
 
 
 @dataclass(frozen=True)
@@ -281,6 +284,10 @@ class GatewayLLM:
     def completar(self, req: RequisicaoLLM, config: ConfigLLM) -> RespostaLLM:
         tarefa: Tarefa = validar_tarefa(req.tarefa)
         validar_rascunho_id(req.rascunho_id)
+        # Passo 0: texto de cliente sem ``dado_sensivel`` é configuração errada. Falha fechada,
+        # antes de qualquer perfil, e o evento não leva o texto (Req 11.12, 35.5).
+        if req.contem_texto_de_cliente and not config.dado_sensivel:
+            return self._degradar(req, config, MOTIVO_SEM_PERFIL_LOCAL)
         # Passo 1: interruptor global ``ia_habilitada`` (Req 47.7).
         if not config.ia_habilitada:
             return self._degradar(req, config, MOTIVO_IA_DESABILITADA)

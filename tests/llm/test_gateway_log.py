@@ -25,6 +25,7 @@ from olist.llm.fallback import (
     EVENTO_FALLBACK,
     EVENTO_SAIDA_DESCARTADA,
     MOTIVO_ORCAMENTO,
+    MOTIVO_SEM_PERFIL_LOCAL,
     ExecutorCadeia,
 )
 from olist.llm.gateway import EVENTO_CHAMADA, ConfigLLM, GatewayLLM, RequisicaoLLM
@@ -413,3 +414,50 @@ def test_sem_orcamento_configurado_o_gateway_nao_limita_nem_alerta() -> None:
     for _ in range(3):
         assert not c.gateway.completar(_req(), _config()).degradado
     assert c.entradas(EVENTO_ALERTA_ORCAMENTO) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Texto de cliente exige dado_sensivel (Req 11.12, 35.5; achado 13)
+# ---------------------------------------------------------------------------------------------
+def test_texto_de_cliente_sem_dado_sensivel_degrada_sem_chamar_perfil_e_sem_vazar_texto() -> None:
+    relogio = RelogioFalso()
+    c = Cenario(relogio=relogio)
+    req = _req(
+        contem_texto_de_cliente=True,
+        textos_terceiros={"avaliacao": "TEXTO-DO-CLIENTE ana@exemplo.com"},
+    )
+    resposta = c.gateway.completar(req, _config("p1", ["p2"]))  # classificacao_dado normal
+    assert resposta.degradado and resposta.perfil_usado is None
+    assert resposta.motivo_degradacao == MOTIVO_SEM_PERFIL_LOCAL
+    assert resposta.texto == PADRAO
+    assert all(a.chamadas == [] for a in c.adaptadores.values())
+    assert c.entradas(), "a falha fechada precisa deixar evento no log"
+    gravado = json.dumps([e.__dict__ for e in c.entradas()], default=str, ensure_ascii=False)
+    assert "TEXTO-DO-CLIENTE" not in gravado and "ana@exemplo.com" not in gravado
+
+
+def test_texto_de_cliente_com_dado_sensivel_segue_pelo_perfil_local() -> None:
+    relogio = RelogioFalso()
+    c = Cenario(p1=Roteiro(relogio, "Resumo pronto."), relogio=relogio)
+    req = _req(contem_texto_de_cliente=True, textos_terceiros={"avaliacao": "Chegou atrasado"})
+    resposta = c.gateway.completar(
+        req, _config("p1", ["p2"], **{"llm": _llm_sensivel("p1", ["p2"])})
+    )
+    assert not resposta.degradado and resposta.perfil_usado == "p1"
+    assert c.adaptadores["prov2"].chamadas == []
+
+
+def test_sem_texto_de_cliente_o_fluxo_normal_nao_muda() -> None:
+    relogio = RelogioFalso()
+    c = Cenario(p1=Roteiro(relogio, "Resumo pronto."), relogio=relogio)
+    resposta = c.gateway.completar(_req(), _config())
+    assert not resposta.degradado and resposta.perfil_usado == "p1"
+
+
+def _llm_sensivel(perfil: str, fallback: list[str]) -> dict[str, Any]:
+    return {
+        "perfil": perfil,
+        "fallback": fallback,
+        "retentativas": 0,
+        "classificacao_dado": "dado_sensivel",
+    }
