@@ -169,3 +169,60 @@ Os testes dos achados de severidade alta (12 e 13) estão em `tests/llm/test_rev
 - Os adaptadores de provedor real ainda não existem. A revisão do envio de segredo no cabeçalho, de TLS, de região e de `endpoint` fica para a tarefa deles.
 - Não testei com modelo real: o comportamento do modelo diante do corpus adversarial é desconhecido (achado 20).
 - A classificação dos fluxos `dado_sensivel` e a decisão sobre o chat dependem do encarregado de dados da Olist (D9). Registro como premissa que o chat do Reviews é `dado_sensivel` por herança e que os outros três agentes não são.
+
+## Parte 3a: Barramento e retenção
+
+Escopo: tarefas 9.2 (`src/olist/nucleo/barramento.py`, `analise_humana.py`) e 9.7 (`src/olist/dados/retencao.py`, `src/olist/api/rotas/titulares.py`, `src/olist/dados/sql/politica_contato.sql`). Os achados seguem a numeração das partes 1 e 2.
+
+### Veredito por tarefa
+
+- **9.2, Barramento de Sinais e Fila de Análise Humana: aprovado com ressalvas.** Os quatro tipos são fixos, o esquema impõe `cliente_pseudo` com `^cp1_[0-9a-f]{32}$` e destino e origem por tipo, e o log do sinal rejeitado guarda só caminhos de campo. O sinal entregue vai ao log só com tipo, origem e destino. A falha do consumidor grava só o nome da exceção. As ressalvas são os achados 30, 31 e 34.
+- **9.7, Retenção, eliminação de Titular e política de contato: reprovado.** Os achados 26 e 27 (altos) fazem a eliminação deixar o Titular reidentificável e, em um caso, recontatável. O achado 28 mostra que o endpoint não funciona hoje em instalação alguma.
+
+### Achados
+
+26. **Alta. A anonimização de `caso_review` deixa `order_id` intacto, e o `order_id` é público no dataset.** `src/olist/dados/retencao.py:26-27` (decisão adiada), `:123-128` e `:166-188`.
+    - `eliminar_titular` troca só `cliente_pseudo`. `order_id` liga o caso a `customer_id` e `customer_unique_id` por `orders.csv` e `customers.csv`, que são públicos. Qualquer pessoa reconstitui o Titular a partir da linha "anonimizada", sem a chave de pseudonimização. O endpoint responde 200 e conta o registro como eliminado. Req 47.4; LGPD art. 12 (dado só é anonimizado se a reidentificação não for razoavelmente possível).
+    - Correção sugerida (dono: engenheiro-dados, com dev-backend): anular `order_id` (e texto livre, se houver) na mesma transação que troca o pseudônimo. A pendência PEND-4 passa a bloquear a tarefa. Teste: `tests/dados/test_revisao_seguranca_retencao.py::test_eliminacao_nao_deixa_order_id_no_caso_review` (`xfail(strict=True)`).
+27. **Alta. Titular sem linha em `opt_out` volta a ser contatável depois de eliminado.** `src/olist/dados/retencao.py:174-179` e `src/olist/dados/sql/politica_contato.sql:42-63`.
+    - O bloqueio só é gravado quando `achados and e.preserva_bloqueio`, isto é, quando o Titular tinha linha em `opt_out`. Quem só tinha `caso_review` ou só aparece em `sinteticos_optin` com `opt_in` verdadeiro continua com `opt_in = true` em `v_politica_contato` e volta à fila da Reativação. Req 21.1, 21.4, 47.4; LGPD 4.4.
+    - Correção sugerida (dono: engenheiro-dados): em `eliminar_titular`, gravar o `hash_bloqueio` sempre, independentemente das linhas achadas, em operação própria fora das `TabelaRetencao`. Teste: `test_titular_eliminado_sem_opt_out_previo_nao_volta_a_ser_contatavel` (`xfail(strict=True)`).
+28. **Média. O serviço de eliminação não é montado em lugar nenhum, e tabelas sem armazém contam zero.** `src/olist/api/rotas/titulares.py:92-98`, `:106` e `src/olist/api/app.py:170`, `:225`.
+    - `grep servico_eliminacao src` só acha a rota e o parâmetro de `criar_app`. Em qualquer instalação, o `POST` devolve 500 `ERRO_INTERNO`, então o direito de eliminação (Req 47.4) não é atendível pela API. Quando o serviço existir, `grupo_reativacao` e `feedback` aparecem na resposta com 0, sem distinguir "nada a eliminar" de "tabela não coberta" (`retencao.py:24-27`). O administrador recebe 200 e conclui que o Titular foi eliminado.
+    - Correção sugerida (dono: dev-backend, com arquiteto-python para o caminho `api` → `dados`, ADR-003): montar o serviço em `app_do_ambiente`. Devolver na resposta as tabelas não cobertas ou recusar o pedido até que todas as tabelas do contrato tenham armazém.
+29. **Média. O pseudônimo viaja no caminho da URL e fica fora do alcance da eliminação.** `src/olist/api/rotas/titulares.py:81-91`.
+    - O log de acesso do uvicorn (o repositório não o desliga; `pyproject.toml` só declara a dependência) e qualquer proxy gravam `POST /v1/admin/titulares/cp1_.../eliminacao`. Esses arquivos não passam por `anonimizar_titular`, então o pseudônimo eliminado sobrevive neles. O docstring do módulo (`:9-11`) cobre só o Log_Estruturado. Req 47.4, 47.5.
+    - Correção sugerida (dono: dev-backend, com devops): enviar o pseudônimo no corpo da requisição ou, no mínimo, desligar o `access_log` e documentar a regra para o proxy. O OpenAPI muda, então envolve arquiteto-python.
+30. **Média. `padrao_recorrente` aceita texto livre sem limite em `valor` e `evidencias`, e eles vão ao log e à fila sem máscara.** `contratos/sinais/padrao_recorrente.json:70-73` e `:89-95`, `src/olist/nucleo/analise_humana.py:120` e `:161-169`.
+    - `dimensao` e `valor` não se relacionam no esquema: `uf` aceita qualquer string, de qualquer tamanho. Medido: `valor="maria@example.com 123.456.789-09"` e `evidencias=["+55 11 91234-5678"]` são aceitos. O valor entra em `analise_humana_registrada` (detalhes do log) e na fila que o Console_Admin lista. Um valor de 1 MB também passa. Isso fura o princípio de que sinal não carrega PII (R-09, Req 20.1). Hoje o emissor é código confiável, então o risco é de defeito do emissor.
+    - Correção sugerida (dono: arquiteto-python para o esquema, dev-backend para a validação): `if/then` por `dimensao` (`uf` com `$ref` de `comum.json#/$defs/uf`; `seller` e `categoria` com `pattern` e `maxLength`), `maxLength` e `maxItems` em `evidencias`, e passar `valor` e `evidencias` por `observabilidade.padroes_pii` antes do log.
+31. **Baixa. `correlacao` de sinal inválido vai ao log sem validação.** `src/olist/nucleo/barramento.py:119`, `:194-202` e `:223-226`.
+    - `_correlacao` aceita qualquer string não vazia, mesmo quando o sinal é rejeitado. Medido: `correlacao="joao@x.com"` num sinal com destino errado gera entrada de log com esse valor no campo `correlacao`, que não é mascarado. Texto longo ou com quebra de linha também entra.
+    - Correção sugerida (dono: dev-backend): aceitar só o padrão de correlação do projeto e usar `CORRELACAO_DESCONHECIDA` no resto.
+32. **Baixa. Um único valor descartável por pedido liga todas as linhas do Titular entre tabelas.** `src/olist/dados/retencao.py:316-321`.
+    - O mesmo `anon_<hex>` entra em `caso_review`, `opt_out` e no log, então o histórico do Titular continua agrupável (quantos casos, em que datas, com que `origem` de opt-out). Isso enfraquece a anonimização, sobretudo junto com o achado 26.
+    - Correção sugerida: gerar um descartável por tabela, ou por linha onde o agrupamento não for necessário. Registrar a decisão com o encarregado de dados.
+33. **Baixa (informativa). `bloqueio_contato` com SHA-256 sem chave não permite força bruta a partir de `customer_unique_id`, então HMAC com chave nova não é necessário. A rotação de `PSEUDONIMO_CHAVE` quebra o bloqueio.** `src/olist/dados/retencao.py:69-71`, `src/olist/dados/sql/politica_contato.sql:22-24` e `:62-63`.
+    - A entrada do hash é o `cliente_pseudo`, não o `customer_unique_id`. O pseudônimo é `cp1_` mais 128 bits de HMAC-SHA256 com `PSEUDONIMO_CHAVE` (`pseudonimo.py`). Sem a chave, quem enumera o espaço público de `customer_unique_id` calcula `sha256(prefixo || customer_unique_id)`, que não casa com nenhuma linha, e o espaço do pseudônimo (2^128) é inviável. Com a chave vazada, o atacante já reconstrói todos os pseudônimos, e um HMAC extra não acrescentaria barreira.
+    - Dois pontos reais. Primeiro, a chave de pseudonimização só tem mínimo de 32 bytes, sem teste de entropia (`pseudonimo.py:30-33`): chave previsível reabre a força bruta. Segundo, rotacionar a chave muda todos os pseudônimos e os hashes antigos deixam de casar, então todo Titular bloqueado volta a ser contatável. A tabela também não tem prazo de retenção, e o expurgo de linha já anonimizada insere o hash de `anon_...` sem utilidade (`retencao.py:147-155`).
+    - Correção sugerida (dono: engenheiro-dados): documentar o procedimento de rotação (recalcular o bloqueio com a chave antiga e a nova), rejeitar chave de baixa entropia e filtrar `anon_%` no `INSERT` do expurgo. Premissa para o encarregado: o hash mantém o Titular identificável por quem tem a chave, então é dado pseudonimizado, não anonimizado (LGPD art. 12, § 3).
+34. **Baixa. Itens da Fila de Análise Humana são mutáveis por quem lista, o id depende do tamanho da lista e a fila não tem limite.** `src/olist/nucleo/analise_humana.py:45-53`, `:80-81`, `:119`, `:130-132`.
+    - `ItemAnaliseHumana` é `frozen`, mas `sinal` é um `dict` compartilhado com o repositório: medido, alterar `listar()[0].sinal["payload"]["valor"]` muda o item guardado, sem passar por `decidir` nem pelo log. O id `ah-{len+1}` colide se um repositório persistente apagar itens. Nenhum limite impede um emissor com defeito de encher a fila com valores distintos, e `registrar` percorre a lista inteira a cada sinal. `payload.origem` não precisa coincidir com a `origem` do sinal (medido: `amigao` emitindo com `payload.origem=reviews_alertas`).
+    - Correção sugerida (dono: dev-backend): devolver cópia profunda ou visão imutável recursiva, gerar id por sequência persistida, limitar itens pendentes e exigir `payload.origem == origem` no esquema.
+
+### Pontos verificados sem achado
+
+- **Barramento (9.2)**: tipo fora dos quatro é rejeitado antes do esquema, e o log mostra `(desconhecido)` em vez do valor. As mensagens do `jsonschema` não vão ao log, só `caminho:validador`. `emissor_para` fixa `data_referencia`, `versao_config` e `correlacao` pelo envelope e recusa `origem` alheia. A cópia profunda isola o consumidor do dicionário original. O agente desabilitado descarta o sinal com log (R-20). A falha do consumidor não grava mensagem. `padrao_recorrente` não aciona agente. `decidir` valida as três saídas, impede segunda decisão e roda sob trava.
+- **Retenção (9.7)**: nomes de tabela e coluna passam por `EspecTabela` com lista fixa e padrão `^[a-z][a-z0-9_]*$`, e os valores vão como parâmetro. O pseudônimo é validado com `PADRAO` antes do uso e nunca aparece em log nem em mensagem de erro. O prazo conta da Data_Referencia, prazo nulo falha fechado em `piloto` e `expansao`, e `dias < 1` é recusado. O bloqueio de `opt_out` é gravado na mesma transação do `DELETE` e do `UPDATE`, com `ROLLBACK` em falha. A ordem dos parâmetros do `INSERT` do expurgo confere. Repetir o pedido é idempotente.
+- **Rota (9.7)**: `exigir_administrador` protege a rota, o `Path` valida o padrão antes do serviço, o erro de validação não repete o valor (`erros.py:141-151`), a resposta não traz o pseudônimo, os modelos usam `extra="forbid"` e `ator` vem do `Principal`. Sem aprovação em lote nem canal de envio.
+- **Visão `v_politica_contato`**: expõe só as cinco colunas necessárias. `opt_in` já inclui o opt-out e o bloqueio. Ausência de linha vale como não autorizado. A visão não lê o relógio.
+
+### Testes desta parte
+
+`tests/dados/test_revisao_seguranca_retencao.py`: dois testes `xfail(strict=True)`, um por achado alto (26 e 27). Quando o dono corrigir, o `strict` derruba a suíte até a marca ser removida.
+
+### Limitações da parte 3a
+
+- Não li `LogEstruturado.anonimizar_titular` nem `ManutencaoLog` (fora do escopo desta parte). A eliminação dentro do log não foi verificada.
+- Não executei o uvicorn. O achado 29 vem do comportamento padrão e da ausência de configuração no repositório.
+- A lista de tabelas com dado pessoal que falta (`grupo_reativacao`, `feedback`, `card_estado`, `acao_registrada`) depende da decisão do encarregado de dados (LGPD PEND-3 e PEND-4). Premissa: `sinteticos_optin` é dado sintético e fica fora da eliminação, mas o bloqueio de contato (achado 27) precisa cobri-lo.
