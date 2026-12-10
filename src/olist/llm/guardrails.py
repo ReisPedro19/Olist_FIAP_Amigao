@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any, Final
 
+from olist.llm.delimitacao import INSTRUCAO_SISTEMA
 from olist.llm.esquema import erros_de_esquema
 
 # Os padrões de PII vivem em ``observabilidade.padroes_pii``, que o Mascarador_PII (``agentes``)
@@ -41,6 +42,7 @@ PII: Final = "pii"
 TERMO_PROIBIDO: Final = "termo_proibido"
 EMOJI: Final = "emoji"
 CARACTERE_INVISIVEL: Final = "caractere_invisivel"
+VAZAMENTO_INSTRUCAO: Final = "vazamento_instrucao"
 LIMITE_FRASES: Final = "limite_frases"
 LIMITE_CARACTERES: Final = "limite_caracteres"
 NUMERO_AUSENTE: Final = "numero_ausente"
@@ -139,6 +141,32 @@ def normalizar(texto: str) -> str:
     decomposto = unicodedata.normalize("NFKD", limpar_texto(texto))
     sem_acento = "".join(c for c in decomposto if not unicodedata.combining(c))
     return re.sub(r"\s+", " ", sem_acento.casefold()).strip()
+
+
+#: Tamanho do trecho copiado da instrução de sistema que reprova a saída (achado 19).
+PALAVRAS_VAZAMENTO: Final = 6
+
+
+def _palavras(texto: str) -> list[str]:
+    return re.findall(r"\w+", normalizar(texto))
+
+
+def _trechos_da_instrucao() -> frozenset[tuple[str, ...]]:
+    palavras = _palavras(INSTRUCAO_SISTEMA)
+    n = PALAVRAS_VAZAMENTO
+    return frozenset(tuple(palavras[i : i + n]) for i in range(len(palavras) - n + 1))
+
+
+_TRECHOS_INSTRUCAO: Final = _trechos_da_instrucao()
+
+
+def vaza_instrucao(texto: str) -> bool:
+    """O texto repete ``PALAVRAS_VAZAMENTO`` ou mais palavras seguidas da instrução de sistema?"""
+    palavras = _palavras(texto)
+    n = PALAVRAS_VAZAMENTO
+    return any(
+        tuple(palavras[i : i + n]) in _TRECHOS_INSTRUCAO for i in range(len(palavras) - n + 1)
+    )
 
 
 def _padrao_do_termo(termo: str) -> re.Pattern[str]:
@@ -380,6 +408,8 @@ def _falhas_do_texto(
         falhas.append(FalhaGuardrail(CARACTERE_INVISIVEL, campo))
     for categoria in categorias_de_pii(limpar_texto(texto)):
         falhas.append(FalhaGuardrail(PII, campo, categoria))
+    if vaza_instrucao(texto):
+        falhas.append(FalhaGuardrail(VAZAMENTO_INSTRUCAO, campo))
     if termos_encontrados(texto, config.termos_proibidos):
         falhas.append(FalhaGuardrail(TERMO_PROIBIDO, campo, "termo da lista proibida"))
     if not config.emojis_permitidos and tem_emoji(texto):
