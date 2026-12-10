@@ -62,6 +62,7 @@ EVENTO_FALHA: Final = "sse_falha"
 TIPOS_DO_SELLER: Final = frozenset({"caso.novo", "card.atualizado", "fallback.ocorrido"})
 TIPOS_GLOBAIS: Final = frozenset({"config.versao_mudou", "analise_humana.nova"})
 TIPOS_COM_CARD: Final = frozenset({"caso.novo", "card.atualizado"})
+CHAVES_ISENTAS_DO_CARD: Final = frozenset({"order_id", "card_id"})
 
 _PADRAO_ID: Final = r"^[A-Za-z0-9_.:-]{1,128}$"
 _ID: Final = re.compile(_PADRAO_ID)
@@ -136,13 +137,18 @@ def _quadro_evento(evento: EventoSse, descartar: Callable[[str, str], None]) -> 
         if card.get("seller_id") != evento.seller_id:
             descartar(evento.tipo, "seller_divergente")
             return None
-    # O Card já passou pelo esquema e pela checagem de PII acima. A busca por padrão de chave em
-    # texto o corromperia (``order_id`` tem 32 hexadecimais), então nele só a omissão por nome de
-    # chave continua valendo. Os demais eventos mantêm as duas.
+    # O Card já passou pelo esquema e pela checagem de PII (e-mail, telefone, CPF), que não cobre
+    # chave de API nem identificador de 32 hexadecimais (achado 36). Por isso a omissão por padrão
+    # de texto continua ligada no Card inteiro, e só os campos de identificador do dataset são
+    # isentos por nome de chave: ``order_id`` tem 32 hexadecimais e deve sair inteiro (decisão do
+    # usuário), e ``card_id`` é identificador do Card. ``cliente_pseudo`` (``cp1_``) já é preservado
+    # pela própria omissão. Os demais eventos não têm isenção.
     eh_card = evento.tipo in TIPOS_COM_CARD
     try:
         texto = json.dumps(
-            omitir_segredos(dados, padroes_em_texto=not eh_card),
+            omitir_segredos(
+                dados, chaves_isentas=CHAVES_ISENTAS_DO_CARD if eh_card else frozenset()
+            ),
             ensure_ascii=False,
             separators=(",", ":"),
             allow_nan=False,

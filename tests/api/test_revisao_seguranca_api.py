@@ -1,7 +1,6 @@
 """Revisão de segurança da Sprint 2, parte 3b: achados da API (10.4, 10.5, 10.6, 10.9).
 
-Cada teste descreve o comportamento correto e está marcado ``xfail(strict=True)``: hoje ele
-falha, e quando o dono corrigir o código o ``strict`` derruba a suíte até a marca ser removida.
+Cada teste descreve o comportamento correto (achados 35 e 36, já corrigidos: regressão normal).
 Achados em ``docs/revisoes/seguranca-sprint-2.md``, seção "Parte 3b: API". Sem rede, sem credenciais
 e sem data atual.
 """
@@ -34,11 +33,11 @@ CARD_BASE: dict[str, Any] = json.loads(
 )["examples"][0]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Achado 36 (média): a omissão por padrão de texto foi desligada no Card do SSE, e o "
-    "Esquema_Card e a checagem de PII do Montador não cobrem chave de API nem 32 hexadecimais.",
-)
+_CARDS: list[dict[str, Any]] = json.loads(
+    (RAIZ_CONTRATOS / "esquema_card" / "card.json").read_text(encoding="utf-8")
+)["examples"]
+
+
 @pytest.mark.parametrize("intruso", [SEGREDO, CUSTOMER_ID_BRUTO], ids=["chave_de_api", "id_bruto"])
 def test_card_do_sse_nao_leva_segredo_nem_id_bruto_em_texto_livre(intruso: str) -> None:
     fonte = FonteEventosFalsa()
@@ -72,3 +71,33 @@ def test_texto_editado_gigante_e_recusado_antes_de_validar() -> None:
     amb = Ambiente()
     r = amb.agir("editar", REVIEW, n=1, payload={"texto_editado": "a." * 5_000})
     assert r.status in (400, 413, 422)
+
+
+def test_card_do_sse_mantem_o_order_id_inteiro_e_omite_o_intruso() -> None:
+    fonte = FonteEventosFalsa()
+    log = LogEstruturado(
+        RepositorioLogEmMemoria(), relogio=lambda: datetime(2018, 8, 20, tzinfo=UTC)
+    )
+    app = criar_app(
+        ambiente="demo",
+        auth_modo="simulado",
+        log=log,
+        sellers_demo=["seller_001"],
+        fonte_eventos=fonte,
+        relogio_monotonico=lambda: 0.0,
+    )
+    cliente = ClienteAsgi(app)
+    exemplo = next(c for c in _CARDS if c["corpo"].get("rascunho") and c["corpo"].get("order_id"))
+    card = copy.deepcopy(exemplo)
+    card["seller_id"] = "seller_001"
+    card["corpo"]["rascunho"]["resposta"] += f" {SEGREDO}"
+
+    async def caso() -> str:
+        async with cliente.transmitir(CAMINHO_SSE, cabecalhos=SELLER_1) as fluxo:
+            await fluxo.ler_bloco()
+            fonte.publicar(EventoSse("e-1", "card.atualizado", {"card": card}, "seller_001"))
+            return (await fluxo.ler_bloco()).decode()
+
+    quadro = asyncio.run(caso())
+    assert exemplo["corpo"]["order_id"] in quadro
+    assert SEGREDO not in quadro

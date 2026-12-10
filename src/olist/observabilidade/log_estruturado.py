@@ -75,15 +75,22 @@ def _omitir_em_texto(texto: str) -> str:
     return padrao.sub(trocar, texto)
 
 
-def omitir_segredos(valor: Any, *, padroes_em_texto: bool = True) -> Any:
+def omitir_segredos(
+    valor: Any,
+    *,
+    padroes_em_texto: bool = True,
+    chaves_isentas: frozenset[str] = frozenset(),
+) -> Any:
     """Cópia de ``valor`` sem segredos (Req 32.4). Não altera o original.
 
     Dois mecanismos: o valor de uma chave com nome de segredo (``token``, ``senha``...) e, com
     ``padroes_em_texto``, o texto que tem formato de chave de API. O segundo casa também 32
     hexadecimais isolados, que é o formato do ``order_id`` do Olist. Por isso quem entrega um
     documento de contrato já validado (o Card do SSE, que passa pelo Esquema_Card 1.1 e pela
-    checagem de PII) passa ``padroes_em_texto=False`` e mantém só a omissão por nome de chave.
-    O log segue com os dois mecanismos ligados.
+    checagem de PII) passa ``chaves_isentas`` com os nomes dos campos de identificador
+    (``order_id``, ``card_id``): o texto desses campos não passa pela busca de padrão, e todo o
+    resto do documento continua com ela. Um valor sob chave de segredo é omitido mesmo assim.
+    O log segue com os dois mecanismos ligados e sem isenção.
     """
     if isinstance(valor, str):
         return _omitir_em_texto(valor) if padroes_em_texto else valor
@@ -93,11 +100,18 @@ def omitir_segredos(valor: Any, *, padroes_em_texto: bool = True) -> Any:
             nome = str(chave)
             if _CHAVE_DE_SEGREDO.search(nome) and item is not None and not isinstance(item, bool):
                 saida[nome] = VALOR_OMITIDO
+            elif nome in chaves_isentas and isinstance(item, str):
+                saida[nome] = item
             else:
-                saida[nome] = omitir_segredos(item, padroes_em_texto=padroes_em_texto)
+                saida[nome] = omitir_segredos(
+                    item, padroes_em_texto=padroes_em_texto, chaves_isentas=chaves_isentas
+                )
         return saida
     if isinstance(valor, (list, tuple, set, frozenset)):
-        return [omitir_segredos(i, padroes_em_texto=padroes_em_texto) for i in valor]
+        return [
+            omitir_segredos(i, padroes_em_texto=padroes_em_texto, chaves_isentas=chaves_isentas)
+            for i in valor
+        ]
     return copy.deepcopy(valor)
 
 
