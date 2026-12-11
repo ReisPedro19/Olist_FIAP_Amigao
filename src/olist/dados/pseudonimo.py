@@ -42,3 +42,19 @@ def pseudonimo(customer_unique_id: str, chave: bytes) -> str:
         )
     resumo = hmac.new(chave, customer_unique_id.encode("utf-8"), hashlib.sha256).hexdigest()
     return PREFIXO + resumo[:32]
+
+
+MENSAGEM_CHAVE_ID: Final = b"olist.chave_id.v1"
+PADRAO_CHAVE_ID: Final = re.compile(r"^[0-9a-f]{12}$")
+
+
+def chave_id(chave: bytes) -> str:
+    """Versão da chave: ``hex(HMAC-SHA256(chave, "olist.chave_id.v1"))[:12]`` (ADR-007, D2).
+    Muda sozinha quando a chave muda, então o Estado reconhece pseudônimos gravados com outra
+    chave. Doze hexadecimais de um HMAC com mensagem fixa não ajudam a achar a chave.
+    """
+    if len(chave) < TAMANHO_MINIMO_CHAVE:
+        raise ErroChavePseudonimo(
+            f"a chave de pseudonimização deve ter ao menos {TAMANHO_MINIMO_CHAVE} bytes"
+        )
+    return hmac.new(chave, MENSAGEM_CHAVE_ID, hashlib.sha256).hexdigest()[:12]

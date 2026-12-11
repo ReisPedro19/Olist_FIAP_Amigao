@@ -36,7 +36,6 @@ SCRIPTS: Final[tuple[str, ...]] = (
 SCRIPTS_CLIENTE: Final[tuple[str, ...]] = (
     "visoes_reviews.sql",
     "visoes_reativacao.sql",
-    "politica_contato.sql",  # opt_out e v_politica_contato (R-08)
 )
 
 #: visões que cada agente pode ler (Req 21.5; design, matriz de acesso). Fonte única do

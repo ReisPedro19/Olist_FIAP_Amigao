@@ -42,3 +42,6 @@ Thumbs.db
 *.pfx
 secrets/
 .kiro/settings/
+
+# Estado da Plataforma (ADR-007): único dado que não se regenera. Apagar a pasta zera a demonstração.
+/estado/
