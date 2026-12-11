@@ -123,7 +123,7 @@ Leia a linha como "o pacote da linha pode importar o pacote da coluna". Tudo que
 
 | Quem \ importa | api | nucleo | agentes | llm | dados | observabilidade |
 |---|---|---|---|---|---|---|
-| **api** | n/a | sim | não | não | sim, só `dados.repositorio` para leitura de contexto e listas | sim |
+| **api** | n/a | sim | não | não | sim, só `dados.repositorio` para leitura de contexto e listas e `dados.estado` para escrita do Estado (emenda do ADR-006) | sim |
 | **nucleo** | não | n/a | sim, só pelo contrato `executar` | não | não | sim |
 | **agentes** | não | não | só dentro do próprio pacote e em `agentes.comum` | sim, só `llm.gateway` | sim, só `dados.repositorio` | sim |
 | **llm** | não | não | não | n/a | não | sim |
