@@ -399,9 +399,13 @@ class ArmazemConfigVersao:
             ]
         return list(self._cache)
 
-    def gravar(self, linhas: Sequence[LinhaConfigVersao]) -> None:
-        """Grava as linhas de uma versão de uma vez (tudo ou nada)."""
+    def gravar(
+        self, linhas: Sequence[tuple[str, int, datetime, str, str, str, int | None]]
+    ) -> None:
+        """Grava as linhas de uma versão de uma vez (tudo ou nada). Aceita tuplas simples,
+        como o ``Protocol`` do núcleo, e ``LinhaConfigVersao`` é uma delas."""
         atuais = self.listar()
+        novas = [LinhaConfigVersao(*li) for li in linhas]
         self._con.begin()
         try:
             self._con.executemany(
@@ -416,14 +420,14 @@ class ArmazemConfigVersao:
                         li.hash,
                         li.origem_rollback,
                     ]
-                    for li in linhas
+                    for li in novas
                 ],
             )
             self._con.commit()
         except Exception:
             self._con.rollback()
             raise
-        self._cache = [*atuais, *linhas]
+        self._cache = [*atuais, *novas]
 
 
 class ArmazemOptOut:

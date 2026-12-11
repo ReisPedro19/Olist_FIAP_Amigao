@@ -19,9 +19,10 @@ O histórico nunca é apagado. O conteúdo é revalidado contra o estado atual, 
 podem ter mudado desde então.
 
 Persistência. O núcleo não importa ``duckdb`` (ADR-003). O armazenamento entra pela porta
-``RepositorioVersoes``. Há uma implementação em memória. O armazém DuckDB da tabela
-``config_versao`` fica em ``dados/estado.py`` e um conversor fino no núcleo o liga à porta
-(ADR-006, Proposto). A montagem é feita na criação da aplicação.
+``RepositorioVersoes``. Há uma implementação em memória e o ``RepositorioVersoesSql``, que
+converte de e para tuplas de primitivos sobre o ``Protocol`` ``ArmazemLinhas``. O armazém DuckDB
+da tabela ``config_versao`` fica em ``dados/estado.py`` e satisfaz o ``Protocol`` por estrutura,
+sem importar o núcleo (ADR-006). A montagem é feita na criação da aplicação.
 
 O relógio é injetado e devolve data e hora com fuso. O ``ts`` é o instante da alteração, para
 auditoria. Nenhum cálculo de negócio usa a data atual (a Data_Referencia não entra aqui).
@@ -145,6 +146,51 @@ class RepositorioVersoesEmMemoria:
         if len(set(novas)) != len(novas) or existentes & set(novas):
             raise ValueError("config_versao: (agente_id, versao) já existe")
         self._linhas.extend(linhas)
+
+
+LinhaPrimitiva = tuple[str, int, datetime, str, str, str, int | None]
+"""Linha de ``config_versao`` em primitivos: agente_id, versao, ts, responsavel, conteudo_json,
+hash e origem_rollback."""
+
+
+class ArmazemLinhas(Protocol):
+    """Armazém de linhas de ``config_versao`` em primitivos (ADR-006). Estrutural: o núcleo não
+    importa ``dados`` nem ``duckdb``. O armazém guarda as linhas em memória após a primeira
+    leitura, porque o serviço é o único escritor."""
+
+    def listar(self) -> Sequence[LinhaPrimitiva]:
+        """Todas as linhas gravadas."""
+        ...
+
+    def gravar(self, linhas: Sequence[LinhaPrimitiva]) -> None:
+        """Grava as linhas de uma versão de uma vez (tudo ou nada)."""
+        ...
+
+
+class RepositorioVersoesSql:
+    """Porta ``RepositorioVersoes`` sobre um ``ArmazemLinhas``: só converte os tipos."""
+
+    def __init__(self, armazem: ArmazemLinhas) -> None:
+        self._armazem = armazem
+
+    def listar(self) -> Sequence[VersaoConfiguracao]:
+        return tuple(VersaoConfiguracao(*linha) for linha in self._armazem.listar())
+
+    def gravar(self, linhas: Sequence[VersaoConfiguracao]) -> None:
+        self._armazem.gravar(
+            [
+                (
+                    v.agente_id,
+                    v.versao,
+                    v.ts,
+                    v.responsavel,
+                    v.conteudo_json,
+                    v.hash,
+                    v.origem_rollback,
+                )
+                for v in linhas
+            ]
+        )
 
 
 @dataclass(frozen=True)

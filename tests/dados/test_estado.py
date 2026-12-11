@@ -38,6 +38,12 @@ from olist.dados.estado import (
     verificar_chave,
 )
 from olist.dados.pseudonimo import ErroChavePseudonimo, chave_id, pseudonimo
+from olist.nucleo.configuracao.versoes import (
+    ArmazemLinhas,
+    RepositorioVersoesSql,
+    ServicoVersoes,
+    VersaoConfiguracao,
+)
 
 PSEUDO = "cp1_" + "9f2c4b7a1d3e5f60a8b9c0d1e2f30415"
 ORDER = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
@@ -259,6 +265,41 @@ def test_config_versao_grava_lê_e_mantem_cache(con: duckdb.DuckDBPyConnection) 
     assert ultimo.origem_rollback == 1
     assert ultimo.ts == TS  # volta com fuso UTC
     assert armazem.listar() == [_versao("global", 1), _versao("amigao", 1), _versao("global", 2, 1)]
+
+
+def test_armazem_satisfaz_o_protocol_do_nucleo_e_faz_ida_e_volta(
+    con: duckdb.DuckDBPyConnection,
+) -> None:
+    """ADR-006: o armazém real atende ao ``ArmazemLinhas`` por estrutura e não perde nada."""
+    armazem: ArmazemLinhas = ArmazemConfigVersao(con)  # o mypy confere a estrutura
+    repo = RepositorioVersoesSql(armazem)
+    v1 = VersaoConfiguracao.criar("global", 1, TS, "ana", {"a": "ç", "b": [1, 2]})
+    v2 = VersaoConfiguracao.criar("global", 2, TS, "bia", {"a": "x"}, origem_rollback=1)
+    repo.gravar([v1])
+    repo.gravar([v2])
+    assert repo.listar() == (v1, v2)
+    do_banco = RepositorioVersoesSql(ArmazemConfigVersao(con)).listar()  # sem o cache
+    assert do_banco == (v1, v2)
+    assert do_banco[1].origem_rollback == 1 and do_banco[0].origem_rollback is None
+    assert do_banco[0].conteudo == {"a": "ç", "b": [1, 2]}
+
+
+def test_servico_de_versoes_sobre_o_armazem_duckdb(con: duckdb.DuckDBPyConnection) -> None:
+    from tests.nucleo.configuracao.conftest import conjunto_basico
+
+    def relogio() -> datetime:
+        return TS
+
+    servico = ServicoVersoes(RepositorioVersoesSql(ArmazemConfigVersao(con)), relogio)
+    conjunto = conjunto_basico(amigao={"agente": "amigao", "tipo": "agente"})
+    assert servico.registrar_inicial(conjunto, "carga") == 1
+    novo = {"agente": "amigao", "tipo": "agente", "habilitado": False}
+    servico.aplicar("amigao", novo, "ana")
+    servico.reverter("amigao", 1, "ana")
+    reaberto = ServicoVersoes(RepositorioVersoesSql(ArmazemConfigVersao(con)), relogio)
+    assert reaberto.versao_atual() == 3
+    assert reaberto.versao_do_item("amigao", 3).origem_rollback == 1
+    assert reaberto.conjunto_em() == conjunto
 
 
 def test_config_versao_e_tudo_ou_nada(con: duckdb.DuckDBPyConnection) -> None:
