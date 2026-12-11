@@ -29,6 +29,7 @@ from olist.observabilidade.log_estruturado import (
 )
 from tests.api.cliente_asgi import ClienteAsgi
 from tests.api.contratos import erros_de_componente, erros_de_esquema
+from tests.dados.estado_util import abrir, inserir_caso, inserir_opt_out
 
 RAIZ = Path(__file__).resolve().parents[2]
 DATA_REF = date(2018, 8, 29)
@@ -44,22 +45,10 @@ def _caminho(pseudo: str) -> str:
 
 @pytest.fixture
 def con() -> Iterator[duckdb.DuckDBPyConnection]:
-    c = duckdb.connect(":memory:")
-    c.execute(
-        "CREATE TABLE sinteticos_optin (cliente_pseudo VARCHAR, opt_in BOOLEAN, validade DATE)"
-    )
-    c.executemany(
-        "INSERT INTO sinteticos_optin VALUES (?, true, DATE '2019-01-01')", [(PSEUDO,), (OUTRO,)]
-    )
-    sql = RAIZ / "src" / "olist" / "dados" / "sql" / "politica_contato.sql"
-    c.execute(sql.read_text(encoding="utf-8"))
-    c.executemany(
-        "INSERT INTO caso_review (id, order_id, cliente_pseudo, aberto_em) VALUES (?, ?, ?, ?)",
-        [("k1", "o1", PSEUDO, datetime(2018, 8, 1)), ("k2", "o2", OUTRO, datetime(2018, 8, 2))],
-    )
-    c.execute(
-        "INSERT INTO opt_out VALUES (?, ?, 'cliente', 'seller_1')", [PSEUDO, datetime(2018, 8, 5)]
-    )
+    c = abrir([PSEUDO, OUTRO])
+    inserir_caso(c, "k1", PSEUDO, datetime(2018, 8, 1), estado="resolvido", order_id="1" * 32)
+    inserir_caso(c, "k2", OUTRO, datetime(2018, 8, 2), estado="resolvido", order_id="2" * 32)
+    inserir_opt_out(c, PSEUDO, datetime(2018, 8, 5))
     yield c
     c.close()
 

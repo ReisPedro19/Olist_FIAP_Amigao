@@ -42,6 +42,7 @@ from typing import Any, Final, Protocol
 
 import duckdb
 
+from olist.dados.estado import ALIAS_ESTADO, TABELAS_META, tem_catalogo_estado, tem_tabela
 from olist.dados.pseudonimo import PADRAO
 from olist.observabilidade.log_estruturado import ManutencaoLog
 
@@ -118,6 +119,11 @@ class EspecTabela:
     preserva_bloqueio: bool = False
     colunas_a_anular: tuple[str, ...] = ()
 
+    @property
+    def qualificado(self) -> str:
+        """Nome no Estado (``estado.<tabela>``): a Carga_CSV não cria estas tabelas (ADR-007)."""
+        return f"{ALIAS_ESTADO}.{self.nome}"
+
     def __post_init__(self) -> None:
         for valor in (self.nome, self.coluna_data, self.coluna_pseudo, *self.colunas_a_anular):
             if not _IDENTIFICADOR_SQL.fullmatch(valor):
@@ -154,19 +160,23 @@ class TabelaDuckDB:
         self._con.begin()
         try:
             if e.preserva_bloqueio:
+                # um hash por pseudônimo real vencido, sem repetir bloqueio já gravado
                 self._con.execute(
-                    "INSERT INTO bloqueio_contato "
-                    f"SELECT DISTINCT sha256(? || {e.coluna_pseudo}) FROM {e.nome} "
+                    f"INSERT INTO {ALIAS_ESTADO}.bloqueio_contato "
+                    f"SELECT v.hash_pseudo, min(v.chave_id) FROM ("
+                    f"SELECT sha256(? || {e.coluna_pseudo}) AS hash_pseudo, chave_id "
+                    f"FROM {e.qualificado} "
                     f"WHERE {e.coluna_pseudo} IS NOT NULL AND {vencidos} "
-                    f"AND NOT starts_with({e.coluna_pseudo}, ?) "
-                    "AND NOT EXISTS (SELECT 1 FROM bloqueio_contato AS b "
-                    f"WHERE b.hash_pseudo = sha256(? || {e.nome}.{e.coluna_pseudo}))",
-                    [PREFIXO_BLOQUEIO, corte, PREFIXO_DESCARTAVEL, PREFIXO_BLOQUEIO],
+                    f"AND NOT starts_with({e.coluna_pseudo}, ?)) AS v "
+                    f"WHERE NOT EXISTS (SELECT 1 FROM {ALIAS_ESTADO}.bloqueio_contato AS b "
+                    f"WHERE b.hash_pseudo = v.hash_pseudo) "
+                    f"GROUP BY v.hash_pseudo",
+                    [PREFIXO_BLOQUEIO, corte, PREFIXO_DESCARTAVEL],
                 )
             linha = self._con.execute(
-                f"SELECT count(*) FROM {e.nome} WHERE {vencidos}", [corte]
+                f"SELECT count(*) FROM {e.qualificado} WHERE {vencidos}", [corte]
             ).fetchone()
-            self._con.execute(f"DELETE FROM {e.nome} WHERE {vencidos}", [corte])
+            self._con.execute(f"DELETE FROM {e.qualificado} WHERE {vencidos}", [corte])
             self._con.commit()
         except Exception:
             self._con.rollback()
@@ -178,18 +188,22 @@ class TabelaDuckDB:
         self._con.begin()
         try:
             linha = self._con.execute(
-                f"SELECT count(*) FROM {e.nome} WHERE {e.coluna_pseudo} = ?", [cliente_pseudo]
+                f"SELECT count(*) FROM {e.qualificado} WHERE {e.coluna_pseudo} = ?",
+                [cliente_pseudo],
             ).fetchone()
             achados = int(linha[0]) if linha else 0
             if achados and e.preserva_bloqueio:
                 self._con.execute(
-                    "INSERT INTO bloqueio_contato SELECT ? "
-                    "WHERE NOT EXISTS (SELECT 1 FROM bloqueio_contato WHERE hash_pseudo = ?)",
-                    [hash_bloqueio(cliente_pseudo)] * 2,
+                    f"INSERT INTO {ALIAS_ESTADO}.bloqueio_contato "
+                    f"SELECT ?, min(chave_id) FROM {e.qualificado} WHERE {e.coluna_pseudo} = ? "
+                    f"AND NOT EXISTS (SELECT 1 FROM {ALIAS_ESTADO}.bloqueio_contato "
+                    "WHERE hash_pseudo = ?) HAVING count(*) > 0",
+                    [hash_bloqueio(cliente_pseudo), cliente_pseudo, hash_bloqueio(cliente_pseudo)],
                 )
             anulacoes = "".join(f", {c} = NULL" for c in e.colunas_a_anular)
             self._con.execute(
-                f"UPDATE {e.nome} SET {e.coluna_pseudo} = ?{anulacoes} WHERE {e.coluna_pseudo} = ?",
+                f"UPDATE {e.qualificado} SET {e.coluna_pseudo} = ?{anulacoes} "
+                f"WHERE {e.coluna_pseudo} = ?",
                 [descartavel, cliente_pseudo],
             )
             self._con.commit()
@@ -203,36 +217,55 @@ class TabelaBloqueio:
     """Grava o hash de bloqueio de um Titular existente, antes das demais tabelas (achado 27).
 
     Não é tabela sob retenção (``sob_retencao`` falso): o expurgo a ignora e a eliminação não a
-    conta. O Titular existe se o pseudônimo aparece em alguma das tabelas informadas.
+    conta. O Titular existe se o pseudônimo aparece em alguma das fontes. O ``chave_id`` do
+    bloqueio é o das linhas do Estado onde o Titular aparece; se ele só existe em
+    ``sinteticos_optin``, é o ``chave_id`` atual da carga (``chave_atual``).
     """
 
     nome = "bloqueio_contato"
     sob_retencao = False
 
-    def __init__(self, con: duckdb.DuckDBPyConnection, fontes: Sequence[str]) -> None:
-        for fonte in fontes:
+    def __init__(
+        self,
+        con: duckdb.DuckDBPyConnection,
+        fontes_estado: Sequence[str],
+        fontes_extras: Sequence[str] = (),
+        chave_atual: str | None = None,
+    ) -> None:
+        for fonte in (*fontes_estado, *fontes_extras):
             if not _IDENTIFICADOR_SQL.fullmatch(fonte):
                 raise ErroRetencao(f"identificador SQL inválido: {fonte!r}")
         self._con = con
-        self._fontes = tuple(fontes)
+        self._estado = tuple(f"{ALIAS_ESTADO}.{f}" for f in fontes_estado)
+        self._extras = tuple(fontes_extras)
+        self._chave_atual = chave_atual
 
     def expurgar_antes_de(self, corte: date) -> int:
         return 0
 
     def anonimizar(self, cliente_pseudo: str, descartavel: str) -> int:
-        existe = " OR ".join(
-            f"EXISTS (SELECT 1 FROM {f} WHERE cliente_pseudo = ?)" for f in self._fontes
-        )
+        fontes = (*self._estado, *self._extras)
+        existe = " OR ".join(f"EXISTS (SELECT 1 FROM {f} WHERE cliente_pseudo = ?)" for f in fontes)
         if not existe:
             return 0
+        chaves = [f"(SELECT min(chave_id) FROM {f} WHERE cliente_pseudo = ?)" for f in self._estado]
+        chave_sql = "coalesce(" + ", ".join([*chaves, "CAST(? AS VARCHAR)"]) + ")"
         hash_ = hash_bloqueio(cliente_pseudo)
         self._con.begin()
         try:
             self._con.execute(
-                "INSERT INTO bloqueio_contato SELECT ? "
+                f"INSERT INTO {ALIAS_ESTADO}.bloqueio_contato "
+                f"SELECT ?, {chave_sql} "
                 f"WHERE ({existe}) "
-                "AND NOT EXISTS (SELECT 1 FROM bloqueio_contato WHERE hash_pseudo = ?)",
-                [hash_, *([cliente_pseudo] * len(self._fontes)), hash_],
+                f"AND NOT EXISTS (SELECT 1 FROM {ALIAS_ESTADO}.bloqueio_contato "
+                "WHERE hash_pseudo = ?)",
+                [
+                    hash_,
+                    *([cliente_pseudo] * len(self._estado)),
+                    self._chave_atual,
+                    *([cliente_pseudo] * len(fontes)),
+                    hash_,
+                ],
             )
             self._con.commit()
         except Exception:
@@ -241,22 +274,31 @@ class TabelaBloqueio:
         return 0
 
 
+def chave_atual_da_carga(con: duckdb.DuckDBPyConnection) -> str | None:
+    """``chave_id`` de ``carga_meta`` (ou ``pseudonimo_meta``), ou ``None`` se não houver."""
+    for tabela in TABELAS_META:
+        if tem_tabela(con, tabela):
+            linha = con.execute(f"SELECT min(chave_id) FROM main.{tabela}").fetchone()
+            return None if linha is None or linha[0] is None else str(linha[0])
+    return None
+
+
 def tabelas_duckdb(con: duckdb.DuckDBPyConnection) -> list[TabelaRetencao]:
-    """Adaptadores das tabelas de ``ESPECIFICACOES`` que existem na conexão, mais o bloqueio."""
-    existentes = {
-        str(r[0])
-        for r in con.execute(
-            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
-        ).fetchall()
-    }
-    tabelas: list[TabelaRetencao] = [
-        TabelaDuckDB(con, e) for e in ESPECIFICACOES if e.nome in existentes
-    ]
-    if "bloqueio_contato" in existentes:
-        fontes = [e.nome for e in ESPECIFICACOES if e.nome in existentes]
-        if "sinteticos_optin" in existentes:
-            fontes.append("sinteticos_optin")
-        tabelas.append(TabelaBloqueio(con, fontes))
+    """Adaptadores das tabelas de ``ESPECIFICACOES`` que existem no Estado, mais o bloqueio.
+
+    O Estado precisa estar anexado como ``estado`` (ADR-007). Sem ele a lista é vazia.
+    """
+    if not tem_catalogo_estado(con):
+        return []
+    presentes = [e for e in ESPECIFICACOES if tem_tabela(con, e.nome, ALIAS_ESTADO)]
+    tabelas: list[TabelaRetencao] = [TabelaDuckDB(con, e) for e in presentes]
+    if tem_tabela(con, "bloqueio_contato", ALIAS_ESTADO):
+        extras = ["sinteticos_optin"] if tem_tabela(con, "sinteticos_optin") else []
+        tabelas.append(
+            TabelaBloqueio(
+                con, [e.nome for e in presentes], extras, chave_atual=chave_atual_da_carga(con)
+            )
+        )
     return tabelas
 
 

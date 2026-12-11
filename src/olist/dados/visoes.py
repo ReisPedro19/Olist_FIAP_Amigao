@@ -38,6 +38,11 @@ SCRIPTS_CLIENTE: Final[tuple[str, ...]] = (
     "visoes_reativacao.sql",
 )
 
+#: ``v_politica_contato`` não está em nenhuma das listas acima: é uma TEMP VIEW criada por conexão
+#: depois do ATTACH do Estado, em duas variantes (ADR-007, seção 4). O DDL de ``opt_out``,
+#: ``bloqueio_contato`` e ``caso_review`` existe só nas migrações do Estado.
+SQL_POLITICA_COM_ESTADO: Final = "politica_contato.sql"
+SQL_POLITICA_SEM_ESTADO: Final = "politica_contato_sem_estado.sql"
 #: visões que cada agente pode ler (Req 21.5; design, matriz de acesso). Fonte única do
 #: ``RepositorioLeitura``.
 VISOES_POR_AGENTE: Final[dict[str, tuple[str, ...]]] = {

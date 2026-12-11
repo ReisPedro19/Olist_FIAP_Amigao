@@ -36,6 +36,8 @@ from typing import Final, NamedTuple
 
 import duckdb
 
+from olist.dados.visoes import SQL_POLITICA_COM_ESTADO, SQL_POLITICA_SEM_ESTADO, ler_sql
+
 ALIAS_ESTADO: Final = "estado"
 NOME_ARQUIVO: Final = "olist_estado.duckdb"
 VARIAVEL_PASTA: Final = "OLIST_ESTADO_DIR"
@@ -279,6 +281,51 @@ def criar_estado(arquivo: Path) -> list[int]:
         return migrar(con)
     finally:
         con.close()
+
+
+# ------------------------------------------------------------------- v_politica_contato
+TABELAS_META: Final = ("carga_meta", "pseudonimo_meta")
+_TABELAS_DA_POLITICA: Final = ("opt_out", "bloqueio_contato", "caso_review")
+
+
+def criar_politica_contato(
+    con: duckdb.DuckDBPyConnection,
+    ambiente: str,
+    *,
+    lgpd_md: Path | None = None,
+    avisar: Callable[[str], None] = lambda _msg: None,
+) -> bool:
+    """Cria a ``TEMP VIEW v_politica_contato`` desta conexão (ADR-007, seção 4).
+
+    Devolve ``True`` se usou a variante com Estado e ``False`` se usou a sem Estado (falha
+    fechada: ``opt_in = false`` para todos). Em ``demo`` e ``sandbox`` a falta do Estado, ou de
+    ``carga_meta``/``pseudonimo_meta`` na conexão, cai na variante sem Estado e chama ``avisar``.
+    Nos demais ambientes a falta do Estado ou o registro D9 ausente impede a subida.
+    A tabela de ``chave_id`` da carga é ``carga_meta`` (Vitrine) ou, na Base_Carga,
+    ``pseudonimo_meta``. A visão é temporária, então precisa ser criada em cada conexão.
+    """
+    tem_estado = tem_catalogo_estado(con) and all(
+        tem_tabela(con, t, ALIAS_ESTADO) for t in _TABELAS_DA_POLITICA
+    )
+    meta = next((t for t in TABELAS_META if tem_tabela(con, t)), None)
+    if ambiente not in AMBIENTES_COM_CRIACAO:
+        if not tem_estado or meta is None:
+            raise ErroEstadoAusente(
+                f"ambiente {ambiente!r} exige o Estado e o chave_id da carga (política de contato)"
+            )
+        if not registro_d9_existe(lgpd_md):
+            raise ErroRegistroD9(
+                f"ambiente {ambiente!r} exige o registro da decisão D9 em docs/governanca/lgpd.md"
+            )
+    if tem_estado and meta is not None:
+        # ``meta`` vem da lista fechada TABELAS_META, nunca de requisição
+        con.execute(ler_sql(SQL_POLITICA_COM_ESTADO).replace("{meta}", meta))
+        return True
+    avisar(
+        "Sem o Estado da Plataforma: v_politica_contato bloqueia o contato de todos os clientes."
+    )
+    con.execute(ler_sql(SQL_POLITICA_SEM_ESTADO))
+    return False
 
 
 # ------------------------------------------------------------------------------- chave

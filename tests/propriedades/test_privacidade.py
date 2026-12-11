@@ -78,6 +78,7 @@ from olist.observabilidade.log_estruturado import (
     RepositorioLogEmMemoria,
 )
 from tests.api.cliente_asgi import ClienteAsgi
+from tests.dados.estado_util import CHAVE_ID, abrir, inserir_caso
 from tests.geradores.datas import datas_referencia
 from tests.geradores.falsos_llm import AdaptadorFixo, FonteIdFixa, perfil_doc
 from tests.geradores.privacidade import (
@@ -96,7 +97,6 @@ from tests.geradores.privacidade import (
 )
 
 RAIZ = Path(__file__).resolve().parents[2]
-SQL_POLITICA = RAIZ / "src" / "olist" / "dados" / "sql" / "politica_contato.sql"
 
 # ==============================================================================================
 # Property 2: Nenhuma PII chega ao Gateway_LLM
@@ -391,19 +391,12 @@ def _contrato_em_cache() -> Iterator[None]:
         yield
 
 
-_SQL_POLITICA = SQL_POLITICA.read_text(encoding="utf-8")
-
-
 class _Mundo:
     """Banco, log e API do cenário, com o relógio do log preso à Data_Referencia."""
 
     def __init__(self, cenario: CenarioDeRetencao) -> None:
         self.cenario = cenario
-        self.con = duckdb.connect(":memory:")
-        self.con.execute(
-            "CREATE TABLE sinteticos_optin (cliente_pseudo VARCHAR, opt_in BOOLEAN, validade DATE)"
-        )
-        self.con.execute(_SQL_POLITICA)
+        self.con = abrir()
         self.repo = RepositorioLogEmMemoria()
         self.agora = datetime(
             cenario.data_referencia.year,
@@ -448,15 +441,17 @@ class _Mundo:
         for i, r in enumerate(c.registros):
             pseudo = c.pseudonimos[r.titular]
             quando = instante_do_registro(r, c.data_referencia, c.retencao_dias[r.tabela])
+            if r.tabela in ("caso_review", "opt_out") and r.sem_data:
+                # No Estado a data é NOT NULL (migração 001): um registro sem data não existe.
+                continue
             if r.tabela == "caso_review":
-                self.con.execute(
-                    "INSERT INTO caso_review (id, order_id, cliente_pseudo, aberto_em) "
-                    "VALUES (?, ?, ?, ?)",
-                    [f"k{i}", f"o{i}", pseudo, None if r.sem_data else quando],
+                inserir_caso(
+                    self.con, f"k{i}", pseudo, quando, estado="resolvido", order_id=f"{i:032x}"
                 )
             elif r.tabela == "opt_out":
                 self.con.execute(
-                    "INSERT INTO opt_out VALUES (?, ?, 'cliente', 'seller_1')", [pseudo, quando]
+                    "INSERT OR IGNORE INTO estado.opt_out VALUES (?, ?, ?, 'cliente', 'seller_1')",
+                    [pseudo, CHAVE_ID, quando],
                 )
             else:
                 self.agora = quando.replace(tzinfo=UTC)
@@ -516,7 +511,10 @@ def _linhas(con: duckdb.DuckDBPyConnection, tabela: str) -> list[tuple[Any, ...]
 
 def _texto_do_banco(con: duckdb.DuckDBPyConnection) -> str:
     return json.dumps(
-        {t: _linhas(con, t) for t in ("caso_review", "opt_out", "bloqueio_contato")},
+        {
+            t: _linhas(con, t)
+            for t in ("estado.caso_review", "estado.opt_out", "estado.bloqueio_contato")
+        },
         default=str,
         ensure_ascii=False,
     )
@@ -560,8 +558,8 @@ def _expurgar_e_conferir(mundo: _Mundo) -> None:
     c = mundo.cenario
     ref = c.data_referencia
     cortes = {t: ref - timedelta(days=c.retencao_dias[t]) for t in TABELAS_DE_RETENCAO}
-    casos_antes = {r[0]: r for r in _linhas(mundo.con, "caso_review")}
-    opt_antes = _linhas(mundo.con, "opt_out")
+    casos_antes = {r[0]: r for r in _linhas(mundo.con, "estado.caso_review")}
+    opt_antes = _linhas(mundo.con, "estado.opt_out")
     log_antes = mundo.repo.consultar()
     maior_id = max((e.id for e in log_antes), default=0)
 
@@ -575,12 +573,12 @@ def _expurgar_e_conferir(mundo: _Mundo) -> None:
 
     # caso_review: nenhum vencido permanece e nenhum dentro do prazo (ou sem data) sai.
     esperado_casos = {
-        k for k, linha in casos_antes.items() if not _vencido(linha[6], cortes["caso_review"])
+        k for k, linha in casos_antes.items() if not _vencido(linha[7], cortes["caso_review"])
     }
-    assert {r[0] for r in _linhas(mundo.con, "caso_review")} == esperado_casos
+    assert {r[0] for r in _linhas(mundo.con, "estado.caso_review")} == esperado_casos
     # opt_out: coluna ``ts`` é a data do registro.
-    esperado_opt = [r for r in opt_antes if not _vencido(r[1], cortes["opt_out"])]
-    assert _linhas(mundo.con, "opt_out") == esperado_opt
+    esperado_opt = [r for r in opt_antes if not _vencido(r[2], cortes["opt_out"])]
+    assert _linhas(mundo.con, "estado.opt_out") == esperado_opt
     # log: mesma regra pela data da entrada, e o que fica não muda.
     log_depois = mundo.repo.consultar()
     antigas = {e.id: e for e in log_antes}
@@ -612,8 +610,8 @@ def _eliminar_e_conferir(mundo: _Mundo) -> None:
     c = mundo.cenario
     alvo = c.pseudonimos[c.titular_a_eliminar]
     outros = [p for p in c.pseudonimos if p != alvo]
-    casos_antes = _linhas(mundo.con, "caso_review")
-    opt_antes = _linhas(mundo.con, "opt_out")
+    casos_antes = _linhas(mundo.con, "estado.caso_review")
+    opt_antes = _linhas(mundo.con, "estado.opt_out")
     log_antes = mundo.repo.consultar()
     maior_id = max((e.id for e in log_antes), default=0)
     citadas = {e.id for e in log_antes if alvo in _texto_da_entrada(e)}
@@ -640,13 +638,13 @@ def _eliminar_e_conferir(mundo: _Mundo) -> None:
     assert alvo not in _texto_do_log(log_depois)
 
     # Anonimiza, não apaga: as mesmas linhas continuam, e só as do Titular mudam.
-    casos_depois = _linhas(mundo.con, "caso_review")
+    casos_depois = _linhas(mundo.con, "estado.caso_review")
     assert len(casos_depois) == len(casos_antes)
     assert sorted(r[0] for r in casos_depois) == sorted(r[0] for r in casos_antes)
     assert [r for r in casos_antes if r[2] != alvo] == [r for r in casos_depois if r[2] in outros]
-    assert len(_linhas(mundo.con, "opt_out")) == len(opt_antes)
+    assert len(_linhas(mundo.con, "estado.opt_out")) == len(opt_antes)
     assert [r for r in opt_antes if r[0] != alvo] == [
-        r for r in _linhas(mundo.con, "opt_out") if r[0] in outros
+        r for r in _linhas(mundo.con, "estado.opt_out") if r[0] in outros
     ]
     for r in casos_depois:
         if r[2] not in outros:

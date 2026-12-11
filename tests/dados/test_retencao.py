@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
-from pathlib import Path
 
 import duckdb
 import pytest
@@ -33,9 +32,8 @@ from olist.observabilidade.log_estruturado import (
     ManutencaoLogEmMemoria,
     RepositorioLogEmMemoria,
 )
+from tests.dados.estado_util import abrir, inserir_caso, inserir_opt_out
 
-RAIZ = Path(__file__).resolve().parents[2]
-SQL_POLITICA = RAIZ / "src" / "olist" / "dados" / "sql" / "politica_contato.sql"
 DATA_REF = date(2018, 8, 29)
 PSEUDO = "cp1_" + "9f2c4b7a1d3e5f60a8b9c0d1e2f30415"
 OUTRO = "cp1_" + "0123456789abcdef0123456789abcdef"
@@ -44,14 +42,7 @@ DESCARTAVEL = "anon_" + "0" * 32
 
 @pytest.fixture
 def con() -> Iterator[duckdb.DuckDBPyConnection]:
-    c = duckdb.connect(":memory:")
-    c.execute(
-        "CREATE TABLE sinteticos_optin (cliente_pseudo VARCHAR, opt_in BOOLEAN, validade DATE)"
-    )
-    c.executemany(
-        "INSERT INTO sinteticos_optin VALUES (?, true, DATE '2019-01-01')", [(PSEUDO,), (OUTRO,)]
-    )
-    c.execute(SQL_POLITICA.read_text(encoding="utf-8"))
+    c = abrir([PSEUDO, OUTRO])
     yield c
     c.close()
 
@@ -97,14 +88,9 @@ def test_expurgo_conta_da_data_referencia_e_registra_no_log(
 ) -> None:
     """Req 47.3: vence quem tem data anterior a Data_Referencia - retencao_dias."""
     # Corte de 30 dias sobre 2018-08-29 é 2018-07-30: o dia do corte ainda vale.
-    con.executemany(
-        "INSERT INTO caso_review (id, cliente_pseudo, aberto_em) VALUES (?, ?, ?)",
-        [
-            ("vencido", PSEUDO, datetime(2018, 7, 29, 23, 59)),
-            ("no_corte", PSEUDO, datetime(2018, 7, 30, 0, 0)),
-            ("sem_data", PSEUDO, None),
-        ],
-    )
+    # aberto_em é NOT NULL no Estado, então "registro sem data" não existe mais em caso_review.
+    inserir_caso(con, "vencido", PSEUDO, datetime(2018, 7, 29, 23, 59), estado="resolvido")
+    inserir_caso(con, "no_corte", PSEUDO, datetime(2018, 7, 30, 0, 0), estado="resolvido")
     _entrada_antiga(repo_log, 1, date(2018, 7, 1))
     _entrada_antiga(repo_log, 2, date(2018, 8, 1))
     tabelas = [*tabelas_duckdb(con), TabelaLog(ManutencaoLogEmMemoria(repo_log))]
@@ -118,8 +104,8 @@ def test_expurgo_conta_da_data_referencia_e_registra_no_log(
     )
 
     assert dict(r.removidos) == {"caso_review": 1, "opt_out": 0, "log_estruturado": 1}
-    restantes = {str(x[0]) for x in con.execute("SELECT id FROM caso_review").fetchall()}
-    assert restantes == {"no_corte", "sem_data"}
+    restantes = {str(x[0]) for x in con.execute("SELECT id FROM estado.caso_review").fetchall()}
+    assert restantes == {"no_corte"}
     eventos = [e for e in repo_log.consultar() if e.evento == EVENTO_EXPURGO]
     por_tabela = {e.detalhes["tabela"]: e.detalhes for e in eventos}
     assert por_tabela["caso_review"]["removidos"] == 1
@@ -131,10 +117,7 @@ def test_prazo_nulo_nao_expurga_e_avisa(
     con: duckdb.DuckDBPyConnection, repo_log: RepositorioLogEmMemoria, log: LogEstruturado
 ) -> None:
     """LGPD 4.3: em demo e sandbox, prazo nulo mantém o dado e deixa um aviso por tabela."""
-    con.execute(
-        "INSERT INTO caso_review (id, cliente_pseudo, aberto_em) VALUES ('a', ?, ?)",
-        [PSEUDO, datetime(2010, 1, 1)],
-    )
+    inserir_caso(con, "a", PSEUDO, datetime(2010, 1, 1))
     r = executar_expurgo(
         tabelas=tabelas_duckdb(con),
         prazos={"caso_review": None, "opt_out": None},
@@ -142,7 +125,7 @@ def test_prazo_nulo_nao_expurga_e_avisa(
         registro=log,
         correlacao="job-2",
     )
-    assert _contar(con, "caso_review") == 1
+    assert _contar(con, "estado.caso_review") == 1
     assert r.sem_prazo == ("caso_review", "opt_out")
     avisos = [e for e in repo_log.consultar() if e.evento == EVENTO_AVISO_PRAZO_NULO]
     assert [e.detalhes["tabela"] for e in avisos] == ["caso_review", "opt_out"]
@@ -163,10 +146,7 @@ def test_expurgo_do_opt_out_preserva_o_bloqueio_sem_identificacao(
     con: duckdb.DuckDBPyConnection, log: LogEstruturado
 ) -> None:
     """LGPD 4.4: o opt-out vencido some, o bloqueio fica e só guarda o hash."""
-    con.execute(
-        "INSERT INTO opt_out VALUES (?, ?, 'cliente', 'seller_1')",
-        [PSEUDO, datetime(2017, 1, 1, 9, 0)],
-    )
+    inserir_opt_out(con, PSEUDO, datetime(2017, 1, 1, 9, 0))
     assert _politica(con, PSEUDO) == (False, True)
 
     executar_expurgo(
@@ -177,10 +157,10 @@ def test_expurgo_do_opt_out_preserva_o_bloqueio_sem_identificacao(
         correlacao="job-3",
     )
 
-    assert _contar(con, "opt_out") == 0
+    assert _contar(con, "estado.opt_out") == 0
     assert _politica(con, PSEUDO) == (False, True)  # continua bloqueado
     assert _politica(con, OUTRO) == (True, False)  # quem não pediu segue com Opt_In
-    linhas = con.execute("SELECT hash_pseudo FROM bloqueio_contato").fetchall()
+    linhas = con.execute("SELECT hash_pseudo FROM estado.bloqueio_contato").fetchall()
     assert linhas == [(hash_bloqueio(PSEUDO),)]
     assert PSEUDO not in json.dumps(linhas)
 
@@ -191,18 +171,10 @@ def test_hash_do_python_e_o_sha256_da_visao(con: duckdb.DuckDBPyConnection) -> N
 
 
 def _popular_titular(con: duckdb.DuckDBPyConnection, repo_log: RepositorioLogEmMemoria) -> None:
-    con.executemany(
-        "INSERT INTO caso_review (id, order_id, cliente_pseudo, aberto_em) VALUES (?, ?, ?, ?)",
-        [
-            ("k1", "o1", PSEUDO, datetime(2018, 8, 1)),
-            ("k2", "o2", PSEUDO, datetime(2018, 8, 2)),
-            ("k3", "o3", OUTRO, datetime(2018, 8, 3)),
-        ],
-    )
-    con.execute(
-        "INSERT INTO opt_out VALUES (?, ?, 'cliente', 'seller_1')",
-        [PSEUDO, datetime(2018, 8, 5, 9, 0)],
-    )
+    inserir_caso(con, "k1", PSEUDO, datetime(2018, 8, 1), estado="resolvido")
+    inserir_caso(con, "k2", PSEUDO, datetime(2018, 8, 2), estado="resolvido")
+    inserir_caso(con, "k3", OUTRO, datetime(2018, 8, 3), estado="resolvido")
+    inserir_opt_out(con, PSEUDO, datetime(2018, 8, 5, 9, 0))
     _entrada_antiga(
         repo_log,
         101,
@@ -242,16 +214,16 @@ def test_eliminacao_anonimiza_conta_e_nao_deixa_o_pseudonimo(
     banco = json.dumps(
         [
             con.execute(f"SELECT * FROM {t}").fetchall()
-            for t in ("caso_review", "opt_out", "bloqueio_contato")
+            for t in ("estado.caso_review", "estado.opt_out", "estado.bloqueio_contato")
         ],
         default=str,
     )
     assert PSEUDO not in banco
     assert PSEUDO not in json.dumps([e.__dict__ for e in repo_log.consultar()], default=str)
     # O outro Titular e o que não é texto do Titular ficam como estavam.
-    assert con.execute("SELECT cliente_pseudo FROM caso_review WHERE id = 'k3'").fetchone() == (
-        OUTRO,
-    )
+    assert con.execute(
+        "SELECT cliente_pseudo FROM estado.caso_review WHERE id = 'k3'"
+    ).fetchone() == (OUTRO,)
     por_id = {e.id: e for e in repo_log.consultar() if e.id > 100}
     assert por_id[101].prompt is None and por_id[101].resposta is None
     assert por_id[101].entrada_hash is None
@@ -281,7 +253,7 @@ def test_eliminacao_preserva_o_bloqueio_de_contato(
         ator="admin-demo",
     )
     assert _politica(con, PSEUDO) == (False, True)
-    assert con.execute("SELECT hash_pseudo FROM bloqueio_contato").fetchall() == [
+    assert con.execute("SELECT hash_pseudo FROM estado.bloqueio_contato").fetchall() == [
         (hash_bloqueio(PSEUDO),)
     ]
 
@@ -303,7 +275,7 @@ def test_repetir_a_eliminacao_devolve_contagens_zero(
     assert primeira.total == 5
     assert segunda.total == 0
     assert set(segunda.anonimizados) == {"caso_review", "opt_out", "log_estruturado"}
-    assert _contar(con, "bloqueio_contato") == 1
+    assert _contar(con, "estado.bloqueio_contato") == 1
 
 
 def test_eliminacao_recusa_pseudonimo_fora_do_formato(log: LogEstruturado) -> None:
@@ -370,12 +342,9 @@ def test_trava_de_subida_por_ambiente() -> None:
 
 def test_transacao_desfeita_quando_a_tabela_falha(con: duckdb.DuckDBPyConnection) -> None:
     """Falha no meio da anonimização de ``opt_out`` não deixa bloqueio nem troca pela metade."""
-    con.execute(
-        "INSERT INTO opt_out VALUES (?, ?, 'cliente', 'seller_1')",
-        [PSEUDO, datetime(2018, 8, 5, 9, 0)],
-    )
-    con.execute("DROP TABLE bloqueio_contato CASCADE")  # força erro depois do SELECT
+    inserir_opt_out(con, PSEUDO, datetime(2018, 8, 5, 9, 0))
+    con.execute("DROP TABLE estado.bloqueio_contato CASCADE")  # força erro depois do SELECT
     (tabela,) = [t for t in tabelas_duckdb(con) if t.nome == "opt_out"]
     with pytest.raises(duckdb.Error):
         tabela.anonimizar(PSEUDO, DESCARTAVEL)
-    assert con.execute("SELECT cliente_pseudo FROM opt_out").fetchall() == [(PSEUDO,)]
+    assert con.execute("SELECT cliente_pseudo FROM estado.opt_out").fetchall() == [(PSEUDO,)]
