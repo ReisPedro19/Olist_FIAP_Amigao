@@ -62,6 +62,13 @@ from olist.api.rotas import acoes, admin, contexto, stream, titulares
 from olist.api.rotas.contexto import FontesDeContexto
 from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
+from olist.dados.estado import (
+    arquivo_do_estado,
+    conectar,
+    criar_politica_contato,
+    montar_servico_eliminacao,
+    pasta_do_ambiente,
+)
 from olist.nucleo.acoes import ServicoAcoes
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.observabilidade.log_estruturado import (
@@ -73,6 +80,7 @@ CONTRATO_OPENAPI: Final = Path(__file__).resolve().parents[3] / "contratos" / "o
 CABECALHO_CORRELACAO: Final = "X-Correlacao"
 EVENTO_ERRO: Final = "api_erro"
 EVENTO_SUBIDA: Final = "api_subida"
+EVENTO_AVISO_ESTADO: Final = "estado_aviso"
 
 RegistrarErro = Callable[[Request, ErroApi, str], None]
 
@@ -269,14 +277,43 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> FastAPI:
 
     Os padrões são os restritivos do ADR-004: sem ``OLIST_AMBIENTE`` e ``OLIST_AUTH_MODO``
     explícitos (``demo`` e ``simulado``, como no ``.env.example``), a subida é recusada.
-    O log é em memória até o armazém de ``dados.estado`` existir (ADR-006): o registro se perde
-    quando o processo termina.
+
+    O processo abre uma única conexão (ADR-007): a Carga em ``OLIST_BANCO`` (opcional; sem ela a
+    conexão é em memória) mais o Estado em ``OLIST_ESTADO_DIR``. ``demo`` e ``sandbox`` criam o
+    Estado na primeira subida e registram o aviso no log. ``piloto`` e ``expansao`` falham sem o
+    Estado e sem o registro da D9. O log é em memória até o armazém de log existir: o registro se
+    perde quando o processo termina.
     """
+    ambiente = os.environ.get("OLIST_AMBIENTE", "piloto")
+    repositorio_log = RepositorioLogEmMemoria()
+    log = LogEstruturado(repositorio_log)
+
+    def avisar(mensagem: str) -> None:
+        log.registrar(
+            correlacao=correlacao_aleatoria(),
+            evento=EVENTO_AVISO_ESTADO,
+            detalhes={"mensagem": mensagem},
+        )
+
+    raiz = Path.cwd()
+    banco = os.environ.get("OLIST_BANCO")
+    lgpd_md = raiz / "docs" / "governanca" / "lgpd.md"
+    con = conectar(
+        Path(banco) if banco else None,
+        arquivo_do_estado(pasta_do_ambiente(raiz)),
+        ambiente,
+        lgpd_md=lgpd_md,
+        avisar=avisar,
+    )
+    criar_politica_contato(con, ambiente, lgpd_md=lgpd_md, avisar=avisar)
     return criar_app(
-        ambiente=os.environ.get("OLIST_AMBIENTE", "piloto"),
+        ambiente=ambiente,
         auth_modo=os.environ.get("OLIST_AUTH_MODO", "oidc"),
-        log=LogEstruturado(RepositorioLogEmMemoria()),
+        log=log,
         sellers_demo=sellers_demo,
+        servico_eliminacao=montar_servico_eliminacao(
+            con, registro=log, repositorio_log=repositorio_log
+        ),
     )
 
 

@@ -30,13 +30,17 @@ import os
 import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Final, NamedTuple
+from typing import TYPE_CHECKING, Final, NamedTuple
 
 import duckdb
 
 from olist.dados.visoes import SQL_POLITICA_COM_ESTADO, SQL_POLITICA_SEM_ESTADO, ler_sql
+
+if TYPE_CHECKING:
+    from olist.dados.retencao import RegistroLog, ResultadoEliminacao
+    from olist.observabilidade.log_estruturado import RepositorioLogEmMemoria
 
 ALIAS_ESTADO: Final = "estado"
 NOME_ARQUIVO: Final = "olist_estado.duckdb"
@@ -495,6 +499,50 @@ class ArmazemCasoReview:
             f"SELECT * FROM {ALIAS_ESTADO}.caso_review WHERE id = ?", [id_]
         ).fetchone()
         return None if linha is None else LinhaCasoReview(*linha)
+
+
+# ------------------------------------------------------------------------ eliminação
+def data_referencia_da_carga(con: duckdb.DuckDBPyConnection) -> date | None:
+    """Data_Referencia gravada pela Carga_CSV em ``qualidade_carga``, ou ``None`` se não houver."""
+    if not tem_tabela(con, "qualidade_carga"):
+        return None
+    linha = con.execute("SELECT max(data_referencia) FROM qualidade_carga").fetchone()
+    return None if linha is None or linha[0] is None else linha[0]
+
+
+def montar_servico_eliminacao(
+    con: duckdb.DuckDBPyConnection,
+    *,
+    registro: RegistroLog,
+    repositorio_log: RepositorioLogEmMemoria,
+    data_referencia: Callable[[], date | None] | None = None,
+) -> Callable[..., ResultadoEliminacao]:
+    """Serviço de ``POST /v1/admin/titulares/{p}/eliminacao`` sobre o Estado (ADR-006; Req 47.4).
+
+    É a composição que a ``api`` pode importar (ADR-003): ela liga ``dados.retencao`` à conexão
+    única do processo, sem que a ``api`` importe ``dados.retencao``. As tabelas são lidas a cada
+    pedido, então só entram as que têm DDL no Estado. O pseudônimo nunca vai ao log nem à resposta.
+    Sem Data_Referencia (nem injetada, nem em ``qualidade_carga``) o pedido falha, sem usar a data
+    atual.
+    """
+    from olist.dados.retencao import TabelaLog, eliminar_titular, tabelas_duckdb
+
+    fonte = data_referencia or (lambda: data_referencia_da_carga(con))
+
+    def servico(*, cliente_pseudo: str, ator: str, correlacao: str) -> ResultadoEliminacao:
+        dia = fonte()
+        if dia is None:
+            raise ErroEstado("sem Data_Referencia: rode a Carga_CSV ou informe a data")
+        return eliminar_titular(
+            cliente_pseudo=cliente_pseudo,
+            tabelas=[*tabelas_duckdb(con), TabelaLog.em_memoria(repositorio_log)],
+            data_referencia=dia,
+            registro=registro,
+            correlacao=correlacao,
+            ator=ator,
+        )
+
+    return servico
 
 
 def main(argv: Sequence[str] | None = None) -> int:

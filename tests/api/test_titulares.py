@@ -16,15 +16,10 @@ import pytest
 import yaml
 
 from olist.api.app import CONTRATO_OPENAPI, criar_app
-from olist.dados.retencao import (
-    ResultadoEliminacao,
-    TabelaLog,
-    eliminar_titular,
-    tabelas_duckdb,
-)
+from olist.dados.estado import montar_servico_eliminacao
+from olist.dados.retencao import hash_bloqueio
 from olist.observabilidade.log_estruturado import (
     LogEstruturado,
-    ManutencaoLogEmMemoria,
     RepositorioLogEmMemoria,
 )
 from tests.api.cliente_asgi import ClienteAsgi
@@ -62,15 +57,12 @@ def repo() -> RepositorioLogEmMemoria:
 def cliente(con: duckdb.DuckDBPyConnection, repo: RepositorioLogEmMemoria) -> ClienteAsgi:
     log = LogEstruturado(repo, relogio=lambda: datetime(2018, 8, 29, 12, 0, tzinfo=UTC))
 
-    def servico(*, cliente_pseudo: str, ator: str, correlacao: str) -> ResultadoEliminacao:
-        return eliminar_titular(
-            cliente_pseudo=cliente_pseudo,
-            tabelas=[*tabelas_duckdb(con), TabelaLog(ManutencaoLogEmMemoria(repo))],
-            data_referencia=DATA_REF,
-            registro=log,
-            correlacao=correlacao,
-            ator=ator,
-        )
+    servico = montar_servico_eliminacao(
+        con,
+        registro=log,
+        repositorio_log=repo,
+        data_referencia=lambda: DATA_REF,
+    )
 
     app = criar_app(
         ambiente="demo",
@@ -138,6 +130,33 @@ def test_o_bloqueio_de_contato_continua_depois_da_eliminacao(
         "SELECT opt_in, opt_out FROM v_politica_contato WHERE cliente_pseudo = ?", [PSEUDO]
     ).fetchone()
     assert linha == (False, True)
+
+
+def test_de_ponta_a_ponta_anula_o_order_id_bloqueia_e_mantem_o_opt_out(
+    cliente: ClienteAsgi, con: duckdb.DuckDBPyConnection, repo: RepositorioLogEmMemoria
+) -> None:
+    antes = con.execute(
+        "SELECT opt_in FROM v_politica_contato WHERE cliente_pseudo = ?", [PSEUDO]
+    ).fetchone()
+    assert antes == (False,)  # o opt-out já vale antes (a linha de Opt_In existe)
+    r = cliente.post(_caminho(PSEUDO), cabecalhos=ADMIN)
+    assert r.status == 200
+    assert con.execute("SELECT order_id FROM estado.caso_review WHERE id = 'k1'").fetchone() == (
+        None,
+    )
+    assert con.execute("SELECT order_id FROM estado.caso_review WHERE id = 'k2'").fetchone() == (
+        "2" * 32,
+    )  # outro Titular não muda
+    assert con.execute(
+        "SELECT count(*) FROM estado.bloqueio_contato WHERE hash_pseudo = ?",
+        [hash_bloqueio(PSEUDO)],
+    ).fetchone() == (1,)
+    depois = con.execute(
+        "SELECT opt_in FROM v_politica_contato WHERE cliente_pseudo = ?", [PSEUDO]
+    ).fetchall()
+    assert all(linha == (False,) for linha in depois)
+    textos = r.corpo.decode() + json.dumps([e.__dict__ for e in repo.consultar()], default=str)
+    assert PSEUDO not in textos
 
 
 def test_seller_recebe_403_e_nada_muda(

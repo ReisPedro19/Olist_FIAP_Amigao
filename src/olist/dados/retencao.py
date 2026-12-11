@@ -44,7 +44,11 @@ import duckdb
 
 from olist.dados.estado import ALIAS_ESTADO, TABELAS_META, tem_catalogo_estado, tem_tabela
 from olist.dados.pseudonimo import PADRAO
-from olist.observabilidade.log_estruturado import ManutencaoLog
+from olist.observabilidade.log_estruturado import (
+    ManutencaoLog,
+    ManutencaoLogEmMemoria,
+    RepositorioLogEmMemoria,
+)
 
 TABELA_LOG: Final = "log_estruturado"
 PREFIXO_BLOQUEIO: Final = "olist.bloqueio.v1:"
@@ -309,6 +313,11 @@ class TabelaLog:
 
     def __init__(self, manutencao: ManutencaoLog) -> None:
         self._manutencao = manutencao
+
+    @classmethod
+    def em_memoria(cls, repositorio: RepositorioLogEmMemoria) -> TabelaLog:
+        """O log em memória da demonstração. Só este módulo cita a ``ManutencaoLog``."""
+        return cls(ManutencaoLogEmMemoria(repositorio))
 
     def expurgar_antes_de(self, corte: date) -> int:
         return self._manutencao.remover_antes_de(corte)
