@@ -1,5 +1,5 @@
 # ADR-007: Onde vive o estado da Plataforma, versão da chave de pseudonimização e política de `order_id` (mantém o valor do dataset)
-- Status: **Proposto** (muda o armazenamento; precisa do aceite do usuário). Revisado em 2026-12-11 com a decisão do usuário sobre `order_id` (seção D5)
+- Status: **Aceito** pelo usuário, junto com o ADR-006, incluindo a decisão D5 (`order_id` e `pedido_ref` são o mesmo número do dataset). Revisado em 2026-12-11 com a decisão do usuário sobre `order_id` (seção D5)
 - Data: 2026-12-10
 - Autor: arquiteto-python
 - Revisão: seguranca-lgpd (obrigatória), engenheiro-dados, dev-backend, qa-testes

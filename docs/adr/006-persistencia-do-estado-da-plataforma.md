@@ -1,5 +1,5 @@
 # ADR-006: Onde fica o adaptador DuckDB das tabelas de estado da plataforma (`config_versao` primeiro)
-- Status: **Proposto** (emenda curta ao ADR-003, que o usuário aceitou no gate 1.5)
+- Status: **Aceito** pelo usuário, junto com o ADR-007 (emenda curta ao ADR-003, que o usuário aceitou no gate 1.5)
 - Data: 2026-12-08
 - Autor: arquiteto-python
 - Revisão: dev-backend, engenheiro-dados, qa-testes
@@ -42,4 +42,4 @@ Opção D.
 - Escritor único (ADR-001): o processo da API é o único escritor das tabelas de estado. A Carga_CSV roda antes e não toca `config_versao`.
 - `ServicoVersoes` chama `listar()` várias vezes por alteração. O armazém deve manter as linhas em memória depois da primeira leitura, porque o serviço é o único escritor. Com dezenas de linhas isso basta, sem cache invalidável.
 - Custo: um tipo de linha duplicado (`LinhaConfigVersao` e `VersaoConfiguracao`) e um conversor de umas 30 linhas. É o preço de manter a direção das dependências.
-- Aceite pendente do usuário (emenda ao ADR-003). Até lá, só a implementação em memória é usada.
+- Aceito pelo usuário (emenda ao ADR-003), junto com o ADR-007. A implementação DuckDB entra com a tarefa 3.12.
