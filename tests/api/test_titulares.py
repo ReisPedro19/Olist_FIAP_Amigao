@@ -84,8 +84,8 @@ def cliente(con: duckdb.DuckDBPyConnection, repo: RepositorioLogEmMemoria) -> Cl
 
 def _titular_no_banco(con: duckdb.DuckDBPyConnection) -> int:
     linha = con.execute(
-        "SELECT (SELECT count(*) FROM caso_review WHERE cliente_pseudo = ?) "
-        "+ (SELECT count(*) FROM opt_out WHERE cliente_pseudo = ?)",
+        "SELECT (SELECT count(*) FROM estado.caso_review WHERE cliente_pseudo = ?) "
+        "+ (SELECT count(*) FROM estado.opt_out WHERE cliente_pseudo = ?)",
         [PSEUDO, PSEUDO],
     ).fetchone()
     assert linha is not None

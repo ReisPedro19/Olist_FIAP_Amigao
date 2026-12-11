@@ -12,15 +12,18 @@ O horário vem de quem chama (relógio injetado). O registro no Log_Estruturado 
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Final, Literal
 
 import duckdb
 
+from olist.dados.estado import ArmazemOptOut
 from olist.dados.pseudonimo import PADRAO
 
 OrigemOptOut = Literal["cliente", "tom_agressivo"]
 ORIGENS: Final = ("cliente", "tom_agressivo")
+CHAVE_ID: Final = re.compile(r"[0-9a-f]{12}")
 
 
 class ErroOptOut(ValueError):
@@ -33,18 +36,25 @@ def registrar_opt_out(
     ts: datetime,
     origem: OrigemOptOut,
     responsavel: str,
+    chave_id: str,
 ) -> None:
-    """Grava um opt-out. Repetir o mesmo pedido não duplica a linha (idempotente)."""
+    """Grava um opt-out no Estado, com a versão da chave. Repetir o pedido não duplica a linha.
+
+    ``chave_id`` identifica a ``PSEUDONIMO_CHAVE`` com que o pseudônimo foi calculado (ADR-007):
+    a visão ``v_politica_contato`` bloqueia o contato de todos se a chave mudar sem re-chaveamento.
+    """
     if not PADRAO.fullmatch(cliente_pseudo):
         raise ErroOptOut("cliente_pseudo fora do formato cp1_<32 hex>")
     if origem not in ORIGENS:
         raise ErroOptOut(f"origem inválida: {origem!r}")
     if not responsavel.strip():
         raise ErroOptOut("responsavel obrigatório")
-    con.execute(
-        "INSERT INTO opt_out "
-        "SELECT ?, ?, ?, ? WHERE NOT EXISTS ("
-        "SELECT 1 FROM opt_out WHERE cliente_pseudo = ? AND ts = ? AND origem = ? "
-        "AND responsavel = ?)",
-        [cliente_pseudo, ts, origem, responsavel] * 2,
+    if not CHAVE_ID.fullmatch(chave_id):
+        raise ErroOptOut("chave_id fora do formato de 12 hexadecimais")
+    ArmazemOptOut(con).registrar(
+        cliente_pseudo=cliente_pseudo,
+        chave_id=chave_id,
+        ts=ts,
+        origem=origem,
+        responsavel=responsavel,
     )

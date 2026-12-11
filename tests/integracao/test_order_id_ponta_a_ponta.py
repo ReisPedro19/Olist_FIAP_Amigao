@@ -36,6 +36,8 @@ from olist.api.montador_card import EntradaCard, MontadorCard, violacoes_do_card
 from olist.api.rotas.acoes import PublicadorCardSse
 from olist.api.rotas.stream import EventoSse
 from olist.dados.carga_csv import ARQUIVOS, carregar
+from olist.dados.estado import conectar
+from olist.dados.pseudonimo import chave_id
 from olist.dados.retencao import eliminar_titular, hash_bloqueio, tabelas_duckdb
 from olist.dados.sinteticos import carregar_sinteticos, ler_config
 from olist.dados.visoes import VISOES_POR_AGENTE
@@ -528,12 +530,18 @@ def test_eliminar_titular_anula_o_order_id_do_caso_e_nao_mexe_na_base_carga(
 ) -> None:
     banco = tmp_path / "copia.duckdb"
     shutil.copy(pedido.banco, banco)
-    con = duckdb.connect(str(banco))
+    # Base_Carga só para leitura e Estado em arquivo próprio (ADR-007).
+    con = conectar(banco, tmp_path / "estado" / "olist_estado.duckdb", "demo")
     try:
         con.execute(
-            "INSERT INTO caso_review VALUES ('caso-0001', ?, ?, 'aberto', 'media', 'aberto', "
-            "?, NULL, 'proativo', 'atraso', 1)",
-            [pedido.order_id, pedido.cliente_pseudo, datetime(2018, 8, 20, 9, 0)],
+            "INSERT INTO estado.caso_review VALUES ('caso-0001', ?, ?, ?, 'aberto', 'media', "
+            "'aberto', ?, NULL, 'proativo', 'atraso', 1)",
+            [
+                pedido.order_id,
+                pedido.cliente_pseudo,
+                chave_id(CHAVE_PSEUDONIMO),
+                datetime(2018, 8, 20, 9, 0),
+            ],
         )
         antes = {
             t: con.execute(
@@ -554,11 +562,11 @@ def test_eliminar_titular_anula_o_order_id_do_caso_e_nao_mexe_na_base_carga(
 
         assert resultado.anonimizados["caso_review"] == 1
         caso = con.execute(
-            "SELECT order_id, cliente_pseudo FROM caso_review WHERE id = 'caso-0001'"
+            "SELECT order_id, cliente_pseudo FROM estado.caso_review WHERE id = 'caso-0001'"
         ).fetchone()
         assert caso == (None, "anon_" + "0" * 32)
         bloqueio = con.execute(
-            "SELECT count(*) FROM bloqueio_contato WHERE hash_pseudo = ?",
+            "SELECT count(*) FROM estado.bloqueio_contato WHERE hash_pseudo = ?",
             [hash_bloqueio(pedido.cliente_pseudo)],
         ).fetchone()
         assert bloqueio == (1,)
@@ -600,12 +608,18 @@ def test_titular_eliminado_nao_segue_ligado_ao_order_id_nas_visoes(
 ) -> None:
     banco = tmp_path / "copia.duckdb"
     shutil.copy(pedido.banco, banco)
-    con = duckdb.connect(str(banco))
+    # Base_Carga só para leitura e Estado em arquivo próprio (ADR-007).
+    con = conectar(banco, tmp_path / "estado" / "olist_estado.duckdb", "demo")
     try:
         con.execute(
-            "INSERT INTO caso_review VALUES ('caso-0001', ?, ?, 'aberto', 'media', 'aberto', "
-            "?, NULL, 'proativo', 'atraso', 1)",
-            [pedido.order_id, pedido.cliente_pseudo, datetime(2018, 8, 20, 9, 0)],
+            "INSERT INTO estado.caso_review VALUES ('caso-0001', ?, ?, ?, 'aberto', 'media', "
+            "'aberto', ?, NULL, 'proativo', 'atraso', 1)",
+            [
+                pedido.order_id,
+                pedido.cliente_pseudo,
+                chave_id(CHAVE_PSEUDONIMO),
+                datetime(2018, 8, 20, 9, 0),
+            ],
         )
         eliminar_titular(
             cliente_pseudo=pedido.cliente_pseudo,

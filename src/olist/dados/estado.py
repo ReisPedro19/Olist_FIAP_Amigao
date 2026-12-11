@@ -260,11 +260,17 @@ def conectar(
     Um processo não abre o mesmo arquivo DuckDB duas vezes (ADR-007, verificação 1), então a
     API e os repositórios compartilham esta conexão.
     """
-    con = (
-        duckdb.connect(str(banco), read_only=True)
-        if banco is not None
-        else duckdb.connect(":memory:")
-    )
+    if banco is None:
+        con = duckdb.connect(":memory:")
+    elif arquivo is None:
+        # O DuckDB não anexa um Estado em memória a um arquivo aberto como somente leitura. Sem
+        # arquivo de Estado (demo e testes), a conexão é em memória e a carga entra anexada como
+        # READ_ONLY, o que mantém a escrita nela impossível.
+        con = duckdb.connect(":memory:")
+        con.execute(f"ATTACH {_literal(banco)} AS carga (READ_ONLY)")
+        con.execute("USE carga")
+    else:
+        con = duckdb.connect(str(banco), read_only=True)
     try:
         preparar_estado(con, arquivo, ambiente, lgpd_md=lgpd_md, avisar=avisar)
     except Exception:

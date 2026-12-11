@@ -16,6 +16,7 @@ from typing import Any, Protocol
 
 import duckdb
 
+from olist.dados.estado import conectar, criar_politica_contato
 from olist.dados.visoes import VISOES_POR_AGENTE
 
 Registro = dict[str, Any]
@@ -45,12 +46,34 @@ class FonteLeitura(Protocol):
 class RepositorioDuckDB:
     """``FonteLeitura`` sobre o arquivo DuckDB da carga, aberto em modo somente leitura."""
 
-    def __init__(self, agente: str, banco: Path | duckdb.DuckDBPyConnection) -> None:
+    def __init__(
+        self,
+        agente: str,
+        banco: Path | duckdb.DuckDBPyConnection,
+        *,
+        estado: Path | None = None,
+        ambiente: str = "demo",
+    ) -> None:
+        """``banco`` pode ser o caminho da carga ou uma conexão já preparada pelo chamador.
+
+        Com um caminho, o repositório abre a carga em somente leitura, anexa o Estado
+        (``estado``, ou um Estado vazio em memória em ``demo`` e ``sandbox``) e cria a
+        ``TEMP VIEW v_politica_contato`` desta conexão (ADR-007, seções 2 e 4). Com uma conexão, a
+        montagem é do chamador (a API usa uma instância única por processo).
+        """
         if agente not in VISOES_POR_AGENTE:
             raise ErroAcessoVisao(f"agente desconhecido: {agente!r}")
         self.agente = agente
         self._visoes = frozenset(VISOES_POR_AGENTE[agente])
-        self._con = duckdb.connect(str(banco), read_only=True) if isinstance(banco, Path) else banco
+        if isinstance(banco, Path):
+            self._con = conectar(banco, estado, ambiente)
+            try:
+                criar_politica_contato(self._con, ambiente)
+            except Exception:
+                self._con.close()
+                raise
+        else:
+            self._con = banco
         self._proprio = isinstance(banco, Path)
         self._colunas: dict[str, tuple[str, ...]] = {}
 
