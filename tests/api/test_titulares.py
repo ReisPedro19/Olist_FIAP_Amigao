@@ -91,13 +91,7 @@ def test_administrador_elimina_e_a_resposta_segue_o_contrato(
     assert r.status == 200
     corpo = r.json()
     contrato = yaml.safe_load(CONTRATO_OPENAPI.read_text(encoding="utf-8"))
-    # O contrato ainda exige grupo_reativacao e feedback, que não têm DDL. Até o arquiteto-python
-    # revisar o contrato, a conferência vale para as tabelas que a resposta de fato traz.
-    esquema = contrato["components"]["schemas"]["EliminacaoTitular"]
-    obrigatorios = esquema["properties"]["anonimizados"]["required"]
-    esquema["properties"]["anonimizados"]["required"] = [
-        t for t in obrigatorios if t in corpo["anonimizados"]
-    ]
+    # O contrato torna as cinco tabelas opcionais: a resposta cita só as que existem.
     assert erros_de_componente(contrato, "EliminacaoTitular", corpo) == []
     assert corpo == {
         "data_referencia": "2018-08-29",

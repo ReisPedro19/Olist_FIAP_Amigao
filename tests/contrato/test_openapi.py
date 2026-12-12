@@ -221,8 +221,7 @@ class EliminacaoFalsa:
     total: int
 
 
-# O contrato ainda exige as cinco tabelas. grupo_reativacao e feedback não têm DDL, e a
-# rota já só devolve as que existem: revisão do contrato pendente com o arquiteto-python.
+# O contrato (1.1.1) torna as cinco tabelas opcionais: a resposta cita só as que existem.
 def eliminacao_falsa(*, cliente_pseudo: str, ator: str, correlacao: str) -> EliminacaoFalsa:
     contagens = {
         "caso_review": 2,

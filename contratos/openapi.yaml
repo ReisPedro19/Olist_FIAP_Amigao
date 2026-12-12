@@ -1620,14 +1620,17 @@ components:
         data_referencia: {$ref: "esquema_card/comum.json#/$defs/data_referencia"}
         anonimizados:
           type: object
-          description: Registros anonimizados por tabela.
+          description: >-
+            Registros anonimizados por tabela. Traz só as tabelas que existem na instalação:
+            uma tabela ainda sem armazém (por exemplo `grupo_reativacao` e `feedback`, que não
+            têm DDL) não aparece, para a resposta não afirmar que algo foi eliminado quando a
+            tabela nem existe. `total` soma só o que a resposta cita.
           properties:
             caso_review: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             grupo_reativacao: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             opt_out: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             feedback: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             log_estruturado: {$ref: "esquema_card/comum.json#/$defs/contagem"}
-          required: [caso_review, grupo_reativacao, opt_out, feedback, log_estruturado]
           additionalProperties: false
         total: {$ref: "esquema_card/comum.json#/$defs/contagem"}
       required: [data_referencia, anonimizados, total]
