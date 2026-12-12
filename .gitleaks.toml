@@ -1,0 +1,11 @@
+# Configuração do gitleaks (CI e pre-commit). Estende as regras padrão.
+# Exceções só para valores FALSOS usados como fixture. Cada uma casa o valor exato, nunca um caminho
+# nem uma regra inteira, para o scanner seguir valendo para qualquer outro segredo.
+title = "Olist FIAP Amigão"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Chave de exemplo da documentação da AWS, usada como fixture em tests/llm/test_cofre.py e citada na revisão de segurança. Não é credencial."
+regexes = ['''AKIAABCDEFGHIJKLMNOP''']
