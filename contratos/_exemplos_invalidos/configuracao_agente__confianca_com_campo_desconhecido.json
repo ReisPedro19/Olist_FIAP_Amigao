@@ -1,0 +1,8 @@
+{
+  "agente": "amigao",
+  "tipo": "agente",
+  "confianca": {
+    "n_alta": 30,
+    "n_baixa": 5
+  }
+}

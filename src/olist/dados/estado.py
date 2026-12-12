@@ -1,0 +1,569 @@
+"""Estado da Plataforma: arquivo, migrações e armazéns por tabela (ADR-006, ADR-007; tarefa 3.12).
+
+O Estado é o único dado que não se regenera. Vive em ``estado/olist_estado.duckdb``, fora de
+``data/``, e entra na conexão do processo por ``ATTACH ... (READ_WRITE)`` com o alias ``estado``.
+A Carga_CSV nunca o cria nem o altera (achados M3 e M5). Reiniciar a demonstração é apagar a
+pasta ``estado/``.
+
+- **Migrações.** ``migracoes/NNN_nome.sql``, aplicadas em ordem por ``migrar`` e registradas em
+  ``estado_migracao(versao, nome)``, sem timestamp (``dados`` não lê relógio, ADR-003). Rodar
+  de novo não muda nada. O DDL das tabelas de estado só existe nesses arquivos.
+- **Armazéns.** Um por tabela, falando só em tipos primitivos (ADR-006). Quem é dono do tipo de
+  negócio faz a conversão (``nucleo.configuracao.RepositorioVersoesSql``). Todo SQL é
+  parametrizado e toda escrita em mais de uma linha roda numa transação.
+- **Ambientes.** ``preparar_estado`` aplica a regra do ADR-007 (D3): em ``demo`` e ``sandbox`` o
+  arquivo nasce na primeira subida, com aviso. Em ``piloto``, ``expansao`` ou ambiente
+  desconhecido ele precisa existir e a decisão D9 precisa estar registrada em
+  ``docs/governanca/lgpd.md`` (falha fechada). O arquivo nasce só pelo comando explícito
+  ``python -m olist.dados.estado --criar``.
+- **Chave.** Toda gravação de pseudônimo leva o ``chave_id`` da carga (``carga_meta``). Com
+  ``chave_id`` diferente nas linhas do Estado, ``verificar_chave`` recusa (a publicação da 3.13
+  a chama) e ``v_politica_contato`` bloqueia o contato de todos.
+
+Segredo nenhum passa por aqui: o módulo só vê o ``chave_id`` (12 hexadecimais), nunca a chave.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import sys
+from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import TYPE_CHECKING, Final, NamedTuple
+
+import duckdb
+
+from olist.dados.visoes import SQL_POLITICA_COM_ESTADO, SQL_POLITICA_SEM_ESTADO, ler_sql
+
+if TYPE_CHECKING:
+    from olist.dados.retencao import RegistroLog, ResultadoEliminacao
+    from olist.observabilidade.log_estruturado import RepositorioLogEmMemoria
+
+ALIAS_ESTADO: Final = "estado"
+NOME_ARQUIVO: Final = "olist_estado.duckdb"
+VARIAVEL_PASTA: Final = "OLIST_ESTADO_DIR"
+PASTA_PADRAO: Final = "estado"
+PASTA_MIGRACOES: Final = Path(__file__).resolve().parent / "migracoes"
+AMBIENTES_COM_CRIACAO: Final = frozenset({"demo", "sandbox"})
+#: Marcador da decisão D9 em ``docs/governanca/lgpd.md`` (ADR-007, D5, gatilho 1). Uma linha
+#: ``Registro D9: <referência>`` escrita pelo ``seguranca-lgpd`` depois da decisão com a Olist.
+REGISTRO_D9: Final = re.compile(r"^\s*(?:[-*]\s*)?\**Registro D9\**\s*:\s*\S", re.MULTILINE)
+_MIGRACAO: Final = re.compile(r"^(\d{3})_([a-z0-9_]+)\.sql$")
+
+
+class ErroEstado(RuntimeError):
+    """O Estado não pode ser usado. As mensagens nunca trazem pseudônimo nem chave."""
+
+
+class ErroEstadoAusente(ErroEstado):
+    """O arquivo do Estado não existe e o ambiente não permite criá-lo."""
+
+
+class ErroChaveDivergente(ErroEstado):
+    """O Estado tem pseudônimos gravados com outra ``PSEUDONIMO_CHAVE``."""
+
+
+class ErroRegistroD9(ErroEstado):
+    """``piloto`` ou ``expansao`` sem o registro da decisão D9."""
+
+
+class LinhaConfigVersao(NamedTuple):
+    """Linha de ``config_versao`` em primitivos (ADR-006). ``ts`` com fuso vira UTC ao gravar."""
+
+    agente_id: str
+    versao: int
+    ts: datetime
+    responsavel: str
+    conteudo_json: str
+    hash: str
+    origem_rollback: int | None
+
+
+class LinhaCasoReview(NamedTuple):
+    """Linha de ``caso_review`` em primitivos. ``order_id`` guarda o valor do dataset (D5)."""
+
+    id: str
+    order_id: str | None
+    cliente_pseudo: str
+    chave_id: str
+    estado: str
+    severidade: str
+    status: str
+    aberto_em: datetime
+    primeira_resposta_em: datetime | None
+    modo: str
+    tipo: str
+    rascunho_versao: int | None
+
+
+# ------------------------------------------------------------------------- arquivo e migrações
+def pasta_do_ambiente(raiz: Path, ambiente_env: Mapping[str, str] | None = None) -> Path:
+    """Pasta do Estado: ``OLIST_ESTADO_DIR`` (padrão ``estado``), relativa à ``raiz``."""
+    valor = (ambiente_env if ambiente_env is not None else os.environ).get(VARIAVEL_PASTA, "")
+    pasta = Path(valor or PASTA_PADRAO)
+    return pasta if pasta.is_absolute() else raiz / pasta
+
+
+def arquivo_do_estado(pasta: Path) -> Path:
+    return pasta / NOME_ARQUIVO
+
+
+def _literal(caminho: Path) -> str:
+    return "'" + str(caminho).replace("'", "''") + "'"
+
+
+def anexar_estado(con: duckdb.DuckDBPyConnection, arquivo: Path | None, *, criar: bool) -> bool:
+    """``ATTACH`` do Estado como ``estado``. ``arquivo=None`` anexa um Estado em memória.
+
+    Devolve ``True`` se o arquivo foi criado agora. Sem ``criar`` e sem o arquivo, levanta
+    ``ErroEstadoAusente`` (o ``ATTACH`` do DuckDB criaria um arquivo vazio em silêncio).
+    O caminho vem da configuração do servidor, nunca de requisição.
+    """
+    if tem_catalogo_estado(con):
+        return False
+    if arquivo is None:
+        con.execute(f"ATTACH ':memory:' AS {ALIAS_ESTADO}")
+        return True
+    existia = arquivo.exists()
+    if not existia:
+        if not criar:
+            raise ErroEstadoAusente("o arquivo do Estado não existe")
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+    con.execute(f"ATTACH {_literal(arquivo)} AS {ALIAS_ESTADO} (READ_WRITE)")
+    return not existia
+
+
+def tem_catalogo_estado(con: duckdb.DuckDBPyConnection) -> bool:
+    linha = con.execute(
+        "SELECT count(*) FROM duckdb_databases() WHERE database_name = ?", [ALIAS_ESTADO]
+    ).fetchone()
+    return bool(linha and linha[0])
+
+
+def tem_tabela(con: duckdb.DuckDBPyConnection, tabela: str, catalogo: str | None = None) -> bool:
+    """``True`` se ``tabela`` existe no ``catalogo`` (padrão: o catálogo principal)."""
+    linha = con.execute(
+        "SELECT count(*) FROM information_schema.tables "
+        "WHERE table_catalog = coalesce(?, current_database()) AND table_schema = 'main' "
+        "AND table_name = ?",
+        [catalogo, tabela],
+    ).fetchone()
+    return bool(linha and linha[0])
+
+
+def migracoes_disponiveis(pasta: Path = PASTA_MIGRACOES) -> list[tuple[int, str, Path]]:
+    """``(versao, nome, arquivo)`` em ordem. Versão repetida ou nome fora do padrão é erro."""
+    achadas: list[tuple[int, str, Path]] = []
+    for arquivo in sorted(pasta.glob("*.sql")):
+        m = _MIGRACAO.fullmatch(arquivo.name)
+        if m is None:
+            raise ErroEstado(f"nome de migração fora do padrão NNN_nome.sql: {arquivo.name}")
+        achadas.append((int(m.group(1)), m.group(2), arquivo))
+    versoes = [v for v, _, _ in achadas]
+    if len(set(versoes)) != len(versoes):
+        raise ErroEstado("duas migrações com a mesma versão")
+    return achadas
+
+
+def migracoes_aplicadas(con: duckdb.DuckDBPyConnection) -> list[tuple[int, str]]:
+    if not tem_tabela(con, "estado_migracao", ALIAS_ESTADO):
+        return []
+    linhas = con.execute(
+        f"SELECT versao, nome FROM {ALIAS_ESTADO}.estado_migracao ORDER BY versao"
+    ).fetchall()
+    return [(int(v), str(n)) for v, n in linhas]
+
+
+def migrar(con: duckdb.DuckDBPyConnection, pasta: Path = PASTA_MIGRACOES) -> list[int]:
+    """Aplica as migrações pendentes no catálogo ``estado``. Devolve as versões aplicadas agora.
+
+    Cada migração e o seu registro em ``estado_migracao`` rodam na mesma transação. Idempotente.
+    Roda num cursor próprio com ``USE estado``, para não mudar o catálogo padrão de ``con``.
+    """
+    if not tem_catalogo_estado(con):
+        raise ErroEstado("o Estado não está anexado à conexão")
+    aplicadas = {v for v, _ in migracoes_aplicadas(con)}
+    novas: list[int] = []
+    cursor = con.cursor()
+    try:
+        cursor.execute(f"USE {ALIAS_ESTADO}")
+        for versao, nome, arquivo in migracoes_disponiveis(pasta):
+            if versao in aplicadas:
+                continue
+            cursor.begin()
+            try:
+                cursor.execute(arquivo.read_text(encoding="utf-8"))
+                cursor.execute("INSERT INTO estado_migracao VALUES (?, ?)", [versao, nome])
+                cursor.commit()
+            except Exception:
+                cursor.rollback()
+                raise
+            novas.append(versao)
+    finally:
+        cursor.close()
+    return novas
+
+
+def conferir_migracoes(con: duckdb.DuckDBPyConnection) -> None:
+    """Falha se o Estado não tem exatamente as migrações do código (``piloto``, ``expansao``)."""
+    esperadas = [(v, n) for v, n, _ in migracoes_disponiveis()]
+    if migracoes_aplicadas(con) != esperadas:
+        raise ErroEstado("as migrações do Estado não conferem com as do código")
+
+
+def registro_d9_existe(lgpd_md: Path | None) -> bool:
+    if lgpd_md is None or not lgpd_md.is_file():
+        return False
+    return REGISTRO_D9.search(lgpd_md.read_text(encoding="utf-8")) is not None
+
+
+def preparar_estado(
+    con: duckdb.DuckDBPyConnection,
+    arquivo: Path | None,
+    ambiente: str,
+    *,
+    lgpd_md: Path | None = None,
+    avisar: Callable[[str], None] = lambda _msg: None,
+) -> None:
+    """Anexa o Estado e o migra, conforme o ambiente (ADR-007, seção 2 e D3).
+
+    ``demo`` e ``sandbox`` criam o arquivo se faltar e chamam ``avisar``. Os demais ambientes
+    exigem o arquivo existente e o registro D9 em ``lgpd_md``, e conferem as migrações.
+    ``arquivo=None`` usa um Estado em memória (testes), só em ``demo`` e ``sandbox``.
+    """
+    if ambiente in AMBIENTES_COM_CRIACAO:
+        criado = anexar_estado(con, arquivo, criar=True)
+        if criado and arquivo is not None:
+            avisar("Estado criado do zero: nenhum opt-out anterior existe nesta instalação.")
+        migrar(con)
+        return
+    if arquivo is None:
+        raise ErroEstadoAusente("o Estado em memória só vale em demo e sandbox")
+    if not registro_d9_existe(lgpd_md):
+        raise ErroRegistroD9(
+            f"ambiente {ambiente!r} exige o registro da decisão D9 em docs/governanca/lgpd.md"
+        )
+    anexar_estado(con, arquivo, criar=False)
+    migrar(con)
+    conferir_migracoes(con)
+
+
+def conectar(
+    banco: Path | None,
+    arquivo: Path | None,
+    ambiente: str,
+    *,
+    lgpd_md: Path | None = None,
+    avisar: Callable[[str], None] = lambda _msg: None,
+) -> duckdb.DuckDBPyConnection:
+    """Abre a instância única do processo: ``banco`` somente leitura (ou memória) + Estado.
+
+    Um processo não abre o mesmo arquivo DuckDB duas vezes (ADR-007, verificação 1), então a
+    API e os repositórios compartilham esta conexão.
+    """
+    if banco is None:
+        con = duckdb.connect(":memory:")
+    elif arquivo is None:
+        # O DuckDB não anexa um Estado em memória a um arquivo aberto como somente leitura. Sem
+        # arquivo de Estado (demo e testes), a conexão é em memória e a carga entra anexada como
+        # READ_ONLY, o que mantém a escrita nela impossível.
+        con = duckdb.connect(":memory:")
+        con.execute(f"ATTACH {_literal(banco)} AS carga (READ_ONLY)")
+        con.execute("USE carga")
+    else:
+        con = duckdb.connect(str(banco), read_only=True)
+    try:
+        preparar_estado(con, arquivo, ambiente, lgpd_md=lgpd_md, avisar=avisar)
+    except Exception:
+        con.close()
+        raise
+    return con
+
+
+def criar_estado(arquivo: Path) -> list[int]:
+    """Cria o arquivo e aplica as migrações. É o comando explícito de ``piloto`` e ``expansao``."""
+    con = duckdb.connect(":memory:")
+    try:
+        anexar_estado(con, arquivo, criar=True)
+        return migrar(con)
+    finally:
+        con.close()
+
+
+# ------------------------------------------------------------------- v_politica_contato
+TABELAS_META: Final = ("carga_meta", "pseudonimo_meta")
+_TABELAS_DA_POLITICA: Final = ("opt_out", "bloqueio_contato", "caso_review")
+
+
+def criar_politica_contato(
+    con: duckdb.DuckDBPyConnection,
+    ambiente: str,
+    *,
+    lgpd_md: Path | None = None,
+    avisar: Callable[[str], None] = lambda _msg: None,
+) -> bool:
+    """Cria a ``TEMP VIEW v_politica_contato`` desta conexão (ADR-007, seção 4).
+
+    Devolve ``True`` se usou a variante com Estado e ``False`` se usou a sem Estado (falha
+    fechada: ``opt_in = false`` para todos). Em ``demo`` e ``sandbox`` a falta do Estado, ou de
+    ``carga_meta``/``pseudonimo_meta`` na conexão, cai na variante sem Estado e chama ``avisar``.
+    Nos demais ambientes a falta do Estado ou o registro D9 ausente impede a subida.
+    A tabela de ``chave_id`` da carga é ``carga_meta`` (Vitrine) ou, na Base_Carga,
+    ``pseudonimo_meta``. A visão é temporária, então precisa ser criada em cada conexão.
+    """
+    tem_estado = tem_catalogo_estado(con) and all(
+        tem_tabela(con, t, ALIAS_ESTADO) for t in _TABELAS_DA_POLITICA
+    )
+    meta = next((t for t in TABELAS_META if tem_tabela(con, t)), None)
+    if ambiente not in AMBIENTES_COM_CRIACAO:
+        if not tem_estado or meta is None:
+            raise ErroEstadoAusente(
+                f"ambiente {ambiente!r} exige o Estado e o chave_id da carga (política de contato)"
+            )
+        if not registro_d9_existe(lgpd_md):
+            raise ErroRegistroD9(
+                f"ambiente {ambiente!r} exige o registro da decisão D9 em docs/governanca/lgpd.md"
+            )
+    if tem_estado and meta is not None:
+        # ``meta`` vem da lista fechada TABELAS_META, nunca de requisição
+        con.execute(ler_sql(SQL_POLITICA_COM_ESTADO).replace("{meta}", meta))
+        return True
+    avisar(
+        "Sem o Estado da Plataforma: v_politica_contato bloqueia o contato de todos os clientes."
+    )
+    con.execute(ler_sql(SQL_POLITICA_SEM_ESTADO))
+    return False
+
+
+# ------------------------------------------------------------------------------- chave
+def chaves_do_estado(con: duckdb.DuckDBPyConnection) -> set[str]:
+    """``chave_id`` das linhas de pseudônimo real (``cp1_``) e dos bloqueios do Estado."""
+    achados: set[str] = set()
+    real = "WHERE starts_with(cliente_pseudo, 'cp1_')"
+    consultas = (
+        f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.opt_out {real}",
+        f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.caso_review {real}",
+        f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.bloqueio_contato",
+    )
+    for sql in consultas:
+        achados |= {str(r[0]) for r in con.execute(sql).fetchall()}
+    return achados
+
+
+def verificar_chave(con: duckdb.DuckDBPyConnection, chave_id_carga: str) -> None:
+    """Recusa se alguma linha do Estado foi gravada com outra chave (ADR-007, D2-ii).
+
+    A publicação da Vitrine (3.13) chama esta função e não troca a Vitrine anterior se ela
+    falhar. Não existe opção para forçar: quem quer descartar o Estado apaga ``estado/``.
+    """
+    divergentes = chaves_do_estado(con) - {chave_id_carga}
+    if divergentes:
+        raise ErroChaveDivergente(
+            "o Estado tem registros de outra PSEUDONIMO_CHAVE: faça o re-chaveamento ou "
+            "apague estado/ antes de publicar"
+        )
+
+
+# ----------------------------------------------------------------------------- armazéns
+def _utc_ingenuo(ts: datetime) -> datetime:
+    return ts.astimezone(UTC).replace(tzinfo=None) if ts.tzinfo is not None else ts
+
+
+class ArmazemConfigVersao:
+    """``config_versao`` (ADR-006). Mantém as linhas em memória depois da primeira leitura.
+
+    O ``ServicoVersoes`` é o único escritor, então o cache não precisa de invalidação. Satisfaz
+    o ``Protocol`` ``ArmazemLinhas`` do núcleo sem importá-lo.
+    """
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self._con = con
+        self._cache: list[LinhaConfigVersao] | None = None
+
+    def listar(self) -> list[LinhaConfigVersao]:
+        if self._cache is None:
+            linhas = self._con.execute(
+                "SELECT agente_id, versao, ts, responsavel, conteudo, hash, origem_rollback "
+                f"FROM {ALIAS_ESTADO}.config_versao ORDER BY versao, agente_id"
+            ).fetchall()
+            self._cache = [
+                LinhaConfigVersao(
+                    str(a),
+                    int(v),
+                    t.replace(tzinfo=UTC),
+                    str(r),
+                    str(c),
+                    str(h),
+                    None if o is None else int(o),
+                )
+                for a, v, t, r, c, h, o in linhas
+            ]
+        return list(self._cache)
+
+    def gravar(
+        self, linhas: Sequence[tuple[str, int, datetime, str, str, str, int | None]]
+    ) -> None:
+        """Grava as linhas de uma versão de uma vez (tudo ou nada). Aceita tuplas simples,
+        como o ``Protocol`` do núcleo, e ``LinhaConfigVersao`` é uma delas."""
+        atuais = self.listar()
+        novas = [LinhaConfigVersao(*li) for li in linhas]
+        self._con.begin()
+        try:
+            self._con.executemany(
+                f"INSERT INTO {ALIAS_ESTADO}.config_versao VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [
+                    [
+                        li.agente_id,
+                        li.versao,
+                        _utc_ingenuo(li.ts),
+                        li.responsavel,
+                        li.conteudo_json,
+                        li.hash,
+                        li.origem_rollback,
+                    ]
+                    for li in novas
+                ],
+            )
+            self._con.commit()
+        except Exception:
+            self._con.rollback()
+            raise
+        self._cache = [*atuais, *novas]
+
+
+class ArmazemOptOut:
+    """``opt_out``. Repetir o mesmo pedido não duplica a linha (chave primária)."""
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self._con = con
+
+    def registrar(
+        self, *, cliente_pseudo: str, chave_id: str, ts: datetime, origem: str, responsavel: str
+    ) -> None:
+        self._con.execute(
+            f"INSERT OR IGNORE INTO {ALIAS_ESTADO}.opt_out VALUES (?, ?, ?, ?, ?)",
+            [cliente_pseudo, chave_id, _utc_ingenuo(ts), origem, responsavel],
+        )
+
+    def contar(self) -> int:
+        linha = self._con.execute(f"SELECT count(*) FROM {ALIAS_ESTADO}.opt_out").fetchone()
+        return int(linha[0]) if linha else 0
+
+
+class ArmazemBloqueio:
+    """``bloqueio_contato``: só o hash do pseudônimo e a versão da chave."""
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self._con = con
+
+    def bloquear(self, *, hash_pseudo: str, chave_id: str) -> None:
+        self._con.execute(
+            f"INSERT OR IGNORE INTO {ALIAS_ESTADO}.bloqueio_contato VALUES (?, ?)",
+            [hash_pseudo, chave_id],
+        )
+
+
+class ArmazemCasoReview:
+    """``caso_review``. Quem grava passa o ``chave_id`` lido de ``carga_meta``."""
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self._con = con
+
+    def gravar(self, linha: LinhaCasoReview) -> None:
+        valores = [
+            linha.id,
+            linha.order_id,
+            linha.cliente_pseudo,
+            linha.chave_id,
+            linha.estado,
+            linha.severidade,
+            linha.status,
+            _utc_ingenuo(linha.aberto_em),
+            None
+            if linha.primeira_resposta_em is None
+            else _utc_ingenuo(linha.primeira_resposta_em),
+            linha.modo,
+            linha.tipo,
+            linha.rascunho_versao,
+        ]
+        self._con.execute(
+            f"INSERT INTO {ALIAS_ESTADO}.caso_review VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            valores,
+        )
+
+    def obter(self, id_: str) -> LinhaCasoReview | None:
+        linha = self._con.execute(
+            f"SELECT * FROM {ALIAS_ESTADO}.caso_review WHERE id = ?", [id_]
+        ).fetchone()
+        return None if linha is None else LinhaCasoReview(*linha)
+
+
+# ------------------------------------------------------------------------ eliminação
+def data_referencia_da_carga(con: duckdb.DuckDBPyConnection) -> date | None:
+    """Data_Referencia da carga aberta nesta conexão, ou ``None`` se não houver.
+
+    A Vitrine (caminho de produção dos agentes e da API, ADR-007 seção 6) a guarda em
+    ``carga_meta``; a Base_Carga, em ``qualidade_carga``. Lê a Vitrine primeiro: sem isso a
+    eliminação de Titular sobre a Vitrine não acha a Data_Referencia e não acontece (Req 47.4).
+    """
+    for tabela in ("carga_meta", "qualidade_carga"):
+        if tem_tabela(con, tabela):
+            # ``tabela`` vem da tupla fechada acima, nunca de requisição
+            linha = con.execute(f"SELECT max(data_referencia) FROM {tabela}").fetchone()
+            if linha is not None and linha[0] is not None:
+                return linha[0] if isinstance(linha[0], date) else date.fromisoformat(str(linha[0]))
+    return None
+
+
+def montar_servico_eliminacao(
+    con: duckdb.DuckDBPyConnection,
+    *,
+    registro: RegistroLog,
+    repositorio_log: RepositorioLogEmMemoria,
+    data_referencia: Callable[[], date | None] | None = None,
+) -> Callable[..., ResultadoEliminacao]:
+    """Serviço de ``POST /v1/admin/titulares/{p}/eliminacao`` sobre o Estado (ADR-006; Req 47.4).
+
+    É a composição que a ``api`` pode importar (ADR-003): ela liga ``dados.retencao`` à conexão
+    única do processo, sem que a ``api`` importe ``dados.retencao``. As tabelas são lidas a cada
+    pedido, então só entram as que têm DDL no Estado. O pseudônimo nunca vai ao log nem à resposta.
+    Sem Data_Referencia (nem injetada, nem em ``carga_meta`` ou ``qualidade_carga``) o pedido falha,
+    sem usar a data atual.
+    """
+    from olist.dados.retencao import TabelaLog, eliminar_titular, tabelas_duckdb
+
+    fonte = data_referencia or (lambda: data_referencia_da_carga(con))
+
+    def servico(*, cliente_pseudo: str, ator: str, correlacao: str) -> ResultadoEliminacao:
+        dia = fonte()
+        if dia is None:
+            raise ErroEstado("sem Data_Referencia: rode a Carga_CSV ou informe a data")
+        return eliminar_titular(
+            cliente_pseudo=cliente_pseudo,
+            tabelas=[*tabelas_duckdb(con), TabelaLog.em_memoria(repositorio_log)],
+            data_referencia=dia,
+            registro=registro,
+            correlacao=correlacao,
+            ator=ator,
+        )
+
+    return servico
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """``python -m olist.dados.estado --criar [--pasta estado]``: cria o Estado e migra."""
+    analisador = argparse.ArgumentParser(prog="python -m olist.dados.estado")
+    analisador.add_argument("--criar", action="store_true", required=True)
+    analisador.add_argument("--pasta", type=Path, default=None)
+    args = analisador.parse_args(argv)
+    pasta: Path = args.pasta or pasta_do_ambiente(Path.cwd())
+    aplicadas = criar_estado(arquivo_do_estado(pasta))
+    print(f"Estado pronto em {arquivo_do_estado(pasta)} (migrações aplicadas agora: {aplicadas})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

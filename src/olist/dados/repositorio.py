@@ -16,6 +16,13 @@ from typing import Any, Protocol
 
 import duckdb
 
+from olist.dados.estado import (
+    AMBIENTES_COM_CRIACAO,
+    conectar,
+    criar_politica_contato,
+    tem_tabela,
+)
+from olist.dados.publicacao import PROIBIDAS
 from olist.dados.visoes import VISOES_POR_AGENTE
 
 Registro = dict[str, Any]
@@ -45,12 +52,44 @@ class FonteLeitura(Protocol):
 class RepositorioDuckDB:
     """``FonteLeitura`` sobre o arquivo DuckDB da carga, aberto em modo somente leitura."""
 
-    def __init__(self, agente: str, banco: Path | duckdb.DuckDBPyConnection) -> None:
+    def __init__(
+        self,
+        agente: str,
+        banco: Path | duckdb.DuckDBPyConnection,
+        *,
+        estado: Path | None = None,
+        ambiente: str = "demo",
+        vitrine: bool = False,
+    ) -> None:
+        """``banco`` pode ser o caminho da carga ou uma conexão já preparada pelo chamador.
+
+        Com um caminho, o repositório abre a carga em somente leitura, anexa o Estado
+        (``estado``, ou um Estado vazio em memória em ``demo`` e ``sandbox``) e cria a
+        ``TEMP VIEW v_politica_contato`` desta conexão (ADR-007, seções 2 e 4). Com uma conexão, a
+        montagem é do chamador (a API usa uma instância única por processo).
+
+        ``vitrine=True`` é o caminho de produção: ``banco`` é a Vitrine publicada pela 3.13
+        (``data/olist_agentes.duckdb``), aberta em somente leitura. O repositório confere que o
+        arquivo é uma Vitrine (tem ``carga_meta``, não tem a ponte nem tabelas brutas de cliente)
+        e recusa a Base_Carga, para que um agente nunca leia a ponte cliente ↔ pseudônimo.
+        """
         if agente not in VISOES_POR_AGENTE:
             raise ErroAcessoVisao(f"agente desconhecido: {agente!r}")
         self.agente = agente
         self._visoes = frozenset(VISOES_POR_AGENTE[agente])
-        self._con = duckdb.connect(str(banco), read_only=True) if isinstance(banco, Path) else banco
+        if isinstance(banco, Path):
+            self._con = conectar(banco, estado, ambiente)
+            try:
+                if vitrine:
+                    exigir_vitrine(self._con)
+                criar_politica_contato(self._con, ambiente)
+            except Exception:
+                self._con.close()
+                raise
+        elif vitrine:
+            raise ErroAcessoVisao("vitrine=True exige o caminho da Vitrine, não uma conexão")
+        else:
+            self._con = banco
         self._proprio = isinstance(banco, Path)
         self._colunas: dict[str, tuple[str, ...]] = {}
 
@@ -112,6 +151,31 @@ class RepositorioDuckDB:
     def _autorizar(self, visao: str) -> None:
         if visao not in self._visoes:
             raise ErroAcessoVisao(f"visão {visao!r} não pertence ao agente {self.agente!r}")
+
+
+def exigir_vitrine(con: duckdb.DuckDBPyConnection) -> None:
+    """Recusa um arquivo que não é a Vitrine (ADR-007, seção 6)."""
+    if not tem_tabela(con, "carga_meta"):
+        raise ErroAcessoVisao("o arquivo não é a Vitrine: falta carga_meta")
+    achadas = sorted(t for t in PROIBIDAS if tem_tabela(con, t))
+    if achadas:
+        raise ErroAcessoVisao(f"o arquivo não é a Vitrine: tem {', '.join(achadas)}")
+
+
+def conferir_banco_do_ambiente(
+    con: duckdb.DuckDBPyConnection, ambiente: str, *, com_banco: bool
+) -> None:
+    """Fora de ``demo`` e ``sandbox`` a API só sobe sobre a Vitrine (ADR-007, seções 1 e 5).
+
+    A Base_Carga tem a ponte ``cliente_pseudonimo`` e as tabelas brutas de cliente: apontar
+    ``OLIST_BANCO`` para ela em ``piloto`` ou ``expansao`` deixaria essa ponte no processo da API.
+    Em ``demo`` e ``sandbox`` a Base_Carga continua aceita, para desenvolvimento.
+    """
+    if ambiente in AMBIENTES_COM_CRIACAO:
+        return
+    if not com_banco:
+        raise ErroAcessoVisao(f"ambiente {ambiente!r} exige OLIST_BANCO apontando para a Vitrine")
+    exigir_vitrine(con)
 
 
 def _ident(nome: str) -> str:

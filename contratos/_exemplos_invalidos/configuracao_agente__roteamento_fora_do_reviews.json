@@ -1,0 +1,7 @@
+{
+  "agente": "amigao",
+  "tipo": "agente",
+  "roteamento": {
+    "limiar_duvida_confianca": 0.6
+  }
+}

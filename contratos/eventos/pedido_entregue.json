@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/eventos/pedido_entregue.json",
+  "title": "Evento pedido_entregue",
+  "description": "Emitido pelo Agendador para cada pedido com `order_delivered_customer_date` na Data_Referencia (Req 1.4). Reativação. Ordem 4 de 6 (identificador = order_id). Identifica o cliente só por `cliente_pseudo` (R-09).",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "const": "pedido_entregue",
+      "description": "Tipo do evento, igual ao da tabela de roteamento do Orquestrador."
+    },
+    "identificador": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "description": "Igual a `payload.order_id`. Desempata a ordem dentro do tipo (Req 48.6)."
+    },
+    "seller_id": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "not": {
+        "const": "plataforma"
+      },
+      "description": "Seller do evento. O valor reservado `plataforma` não é seller."
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "$ref": "../comum.json#/$defs/identificador"
+        },
+        "cliente_pseudo": {
+          "$ref": "../comum.json#/$defs/cliente_pseudo"
+        }
+      },
+      "required": [
+        "order_id",
+        "cliente_pseudo"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "tipo",
+    "identificador",
+    "seller_id",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "tipo": "pedido_entregue",
+      "identificador": "ped_001",
+      "seller_id": "seller_001",
+      "payload": {
+        "order_id": "ped_001",
+        "cliente_pseudo": "cp1_0123456789abcdef0123456789abcdef"
+      }
+    }
+  ]
+}

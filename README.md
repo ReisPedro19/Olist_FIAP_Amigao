@@ -45,6 +45,26 @@ A pasta `config/` guarda a configuração em YAML:
 
 Segredos vêm só de variáveis de ambiente (veja `.env.example`). Nunca os escreva em YAML, código ou log.
 
+## Estado da Plataforma
+
+O que a Plataforma grava em uso (opt-out, casos de review e versões de configuração) fica em `estado/olist_estado.duckdb`, **fora** do arquivo da carga (ADR-006 e ADR-007). Por isso refazer a carga dos CSVs não apaga um opt-out.
+
+- A pasta `estado/` não é versionada. Mude o lugar com `OLIST_ESTADO_DIR`.
+- Em `demo` e `sandbox`, se o Estado não existir, ele é criado do zero e a Plataforma avisa que nenhum opt-out anterior existe nesta instalação. Sem o Estado, a política de contato fica fechada: ninguém recebe contato.
+- Para zerar a demonstração, apague a pasta `estado/`.
+- Em `piloto` e `expansao`, a subida falha sem o Estado e sem o registro da decisão D9 em `docs/governanca/lgpd.md`.
+- A chave `PSEUDONIMO_CHAVE` fica no ambiente. Se ela mudar sem re-chaveamento do Estado, a política bloqueia o contato de todos em vez de desfazer opt-outs.
+
+## Vitrine dos agentes
+
+Os agentes não leem a Base_Carga (`data/olist.duckdb`). Eles leem a **Vitrine**, `data/olist_agentes.duckdb`, publicada a partir dela, sem a ponte `cliente_unique_id` → `cliente_pseudo` e sem as tabelas brutas de cliente (`customers`, `orders`, `order_*`). A API abre a Vitrine só para leitura e recusa um arquivo que não seja uma Vitrine (ADR-007, seção 6).
+
+```
+uv run python -m olist.dados.publicacao
+```
+
+O comando lê `data/olist.duckdb` e grava `data/olist_agentes.duckdb`. Opções: `--base`, `--saida` e `--estado`. A publicação é recusada, com código de saída 1, se a `PSEUDONIMO_CHAVE` atual diferir da do Estado: troque a chave só com o re-chaveamento. O `order_id` mantém o valor do dataset (decisão D5 do ADR-007). Ele só aparece junto de `cliente_pseudo` nas visões `v_reviews_pedido` e `v_reativacao_pedido`, e um teste confere isso.
+
 ## Verificações de qualidade
 
 ```powershell

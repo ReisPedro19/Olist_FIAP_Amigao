@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/eventos/consulta_chat_assinante.json",
+  "title": "Evento consulta_chat_assinante",
+  "description": "Enviado pelo Painel quando o assinante escreve no chat do Mercado (Req 1.11). Evento do Painel: fica fora da ordem do critério 48.6. A `mensagem` chega crua e só pode seguir ao Gateway_LLM depois do Mascarador_PII (Req 39.6), então este evento nunca vai ao Log_Estruturado com o texto.",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "const": "consulta_chat_assinante",
+      "description": "Tipo do evento, igual ao da tabela de roteamento do Orquestrador."
+    },
+    "identificador": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "description": "Identificador da consulta atribuído pela API_Painel (a correlação da requisição)."
+    },
+    "seller_id": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "not": {
+        "const": "plataforma"
+      },
+      "description": "Seller do evento. O valor reservado `plataforma` não é seller."
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "seller_id": {
+          "$ref": "../comum.json#/$defs/identificador"
+        },
+        "mensagem": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "seller_id",
+        "mensagem"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "tipo",
+    "identificador",
+    "seller_id",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "tipo": "consulta_chat_assinante",
+      "identificador": "c-7f3a",
+      "seller_id": "seller_001",
+      "payload": {
+        "seller_id": "seller_001",
+        "mensagem": "Quais são as oportunidades desta semana?"
+      }
+    }
+  ]
+}

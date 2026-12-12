@@ -1,0 +1,7 @@
+{
+  "agente": "amigao",
+  "tipo": "agente",
+  "sinais": {
+    "validade_atendimento_recentemente_aberto_dias": 0
+  }
+}

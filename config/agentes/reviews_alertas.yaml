@@ -1,0 +1,47 @@
+# Configuracao_Agente do Reviews + Alertas (Req 28.1, 29.2, 48.2). Valida contra
+# contratos/configuracao/configuracao_agente.json. Herda de ../global.yaml tudo o que não define aqui.
+# Todo valor numérico abaixo é Parametro_Calibravel (Req 48.2), revisado no checkpoint PDCA mensal
+# (Req 22.12). Os marcados "provisório" aguardam a Olist (D23, <definir>).
+# Dono: dev-backend. Campos de LLM: engenheiro-ia. Revisão: seguranca-lgpd.
+versao_esquema: 1
+agente: reviews_alertas
+tipo: agente
+
+# Os fluxos S3 e S6 tratam texto de cliente: só Perfil_LLM local (Req 35.5, 35.6, 11.12).
+llm:
+  classificacao_dado: dado_sensivel
+
+# Resposta sugerida de até 4 frases (Req 14.1, 14.10). O resumo de até 2 frases fica a cargo
+# do Redator_Review até haver parâmetro próprio (pendência registrada na tarefa 7.8).
+limites:
+  max_frases: 4
+
+# Severidade do atraso (Req 10.3, D-R3): 1 a 3 dias baixa, 4 a 7 média, acima de 7 alta.
+# categorias_criticas fica vazia até a Olist definir a lista (D23).
+severidade:
+  limite_baixa_dias: 3
+  limite_media_dias: 7
+  categorias_criticas: []
+
+# Roteador_Risco e Decisor_Escalonamento (Req 13.2, 13.3, 13.9, D-R1): risco_alto com score >= 2,
+# confianca_clf abaixo de 0,4 zera o score e abaixo de 0,6 é dúvida, que escala. Provisório (D23).
+roteamento:
+  score_limiar: 2
+  confianca_zera_score: 0.4
+  limiar_duvida_confianca: 0.6
+
+# padrao_recorrente (R-10, F-D3): 5 casos e 20% de atraso em 30 dias. Provisório (<definir>).
+padrao_recorrente:
+  janela_dias: 30
+  limiar_casos: 5
+  limiar_taxa_atraso: 0.2
+
+# Subagentes (S1 a S7) e o tipo de cada um (contratos/subagentes). S3 e S6 usam LLM; os demais não (Req 13.11, 29.4).
+subagentes:
+  detector_atraso: {tipo: subagente_sql}
+  mascarador_pii: {tipo: subagente_regra}
+  classificador: {tipo: subagente_ia}
+  roteador_risco: {tipo: subagente_regra}
+  decisor_escalonamento: {tipo: subagente_regra}
+  redator_review: {tipo: subagente_ia}
+  validador_review: {tipo: subagente_regra}

@@ -66,9 +66,10 @@ def test_contagens_exatas(carga: tuple[dict[str, LinhaBase], Path]) -> None:
 
 
 def test_amostra_dos_atrasados(carga: tuple[dict[str, LinhaBase], Path]) -> None:
-    """25.13: o n = 7.700 da spec conta linhas de avaliação. Com a regra do design (cada
-    order_id uma vez, com a média das notas), o n é 7.661 pedidos. A nota é 2,57 nos dois
-    casos. A divergência do n está registrada para o product-owner."""
+    """25.13: o valor de referência é n = 7.661 pedidos (cada order_id uma vez, com a média
+    das notas), por decisão do usuário no gate 5.6, opção (a). O dataset tem 7.700 linhas
+    de avaliação desses pedidos porque 39 pedidos têm duas avaliações, e a segunda
+    asserção documenta essa diferença. A nota é 2,57 nos dois casos."""
     _, banco = carga
     assert carga[0]["nota_atrasados"].n == 7_661
     con = duckdb.connect(str(banco), read_only=True)

@@ -2,14 +2,14 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: API_Painel do Olist Intelligent Marketplace
-  version: 1.1.0
+  version: 1.2.0
   summary: Contrato inicial da API_Painel, base /v1 (Req 46.1, 46.9, 46.10, 46.11).
   description: |
     Contrato da API_Painel, escrito à mão como fonte da verdade da tarefa 2.4. Ele reúne todas as rotas do design principal (seção API_Painel) e as adições do design de front-end (R-10, R-15, R-16, R-18, R-19).
 
     **Publicação (Req 46.10).** A aplicação publica este contrato em `GET /v1/openapi.json`. O FastAPI (ADR-001, Proposto) gera o OpenAPI 3.1 a partir dos modelos pydantic. O teste da tarefa 3.6 compara o documento publicado com este arquivo.
 
-    **Compatibilidade (Req 46.9).** Dentro de `/v1` só entram mudanças compatíveis: campo opcional novo, rota nova, valor novo de enumeração em resposta com aviso. Remover ou renomear campo, mudar tipo ou apertar validação exige `/v2`. `info.version` segue SemVer: a parte menor sobe com acréscimos e a maior só com `/v2`. O Esquema_Card em vigor é o 1.1, e os campos `decisoes` e `dado_sensivel` entraram como aditivos, sem mudar a versão do esquema. A versão 1.1.0 deste contrato (tarefa 2.5) acrescenta `GET /v1/categorias`, `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao`, a paginação das listas, o erro 429 `LIMITE_EXCEDIDO` e a ação `registrar_pedido_opt_out`. Dois pontos da 1.1.0 não são só acréscimo e valem porque nenhum cliente consome o contrato ainda: `opt_out` saiu do enum de ações e `oportunidade_id` saiu do `payload` de `seguir`.
+    **Compatibilidade (Req 46.9).** Dentro de `/v1` só entram mudanças compatíveis: campo opcional novo, rota nova, valor novo de enumeração em resposta com aviso. Remover ou renomear campo, mudar tipo ou apertar validação exige `/v2`. `info.version` segue SemVer: a parte menor sobe com acréscimos e a maior só com `/v2`. O Esquema_Card em vigor é o 1.1, e os campos `decisoes` e `dado_sensivel` entraram como aditivos, sem mudar a versão do esquema. A versão 1.1.0 deste contrato (tarefa 2.5) acrescenta `GET /v1/categorias`, `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao`, a paginação das listas, o erro 429 `LIMITE_EXCEDIDO` e a ação `registrar_pedido_opt_out`. Dois pontos da 1.1.0 não são só acréscimo e valem porque nenhum cliente consome o contrato ainda: `opt_out` saiu do enum de ações e `oportunidade_id` saiu do `payload` de `seguir`. A versão 1.2.0 (Sprint 2) torna opcionais as cinco tabelas de `EliminacaoTitular.anonimizados` (a resposta cita só as que existem) e troca o enum de `ParametroCalibravelRevisao.nome` por um padrão que cobre todo o catálogo de Parametros_Calibraveis. As duas mudanças apertam ou afrouxam validação e valem como menor pela mesma regra: nenhum cliente consome esses campos.
 
     **Mesmo contrato em Modo_Simulado (Req 46.11).** O Modo_Simulado troca só o adaptador do Gateway_LLM. Rotas, esquemas e erros são os mesmos, e o Card traz `modo_simulado = true`.
 
@@ -1620,14 +1620,17 @@ components:
         data_referencia: {$ref: "esquema_card/comum.json#/$defs/data_referencia"}
         anonimizados:
           type: object
-          description: Registros anonimizados por tabela.
+          description: >-
+            Registros anonimizados por tabela. Traz só as tabelas que existem na instalação:
+            uma tabela ainda sem armazém (por exemplo `grupo_reativacao` e `feedback`, que não
+            têm DDL) não aparece, para a resposta não afirmar que algo foi eliminado quando a
+            tabela nem existe. `total` soma só o que a resposta cita.
           properties:
             caso_review: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             grupo_reativacao: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             opt_out: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             feedback: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             log_estruturado: {$ref: "esquema_card/comum.json#/$defs/contagem"}
-          required: [caso_review, grupo_reativacao, opt_out, feedback, log_estruturado]
           additionalProperties: false
         total: {$ref: "esquema_card/comum.json#/$defs/contagem"}
       required: [data_referencia, anonimizados, total]
@@ -2124,20 +2127,43 @@ components:
       required: [id, sinal, status, decisao, responsavel, ts]
       additionalProperties: false
 
+    ValorParametroCalibravel:
+      description: >-
+        Valor de um Parametro_Calibravel, em JSON. Numérico (limiares, pesos), inteiro (dias, contagens),
+        booleano (`ia_habilitada`), texto (`oferta.cupom`), lista de textos (`severidade.categorias_criticas`)
+        ou nulo (`<definir>`, como `retencao_dias.*` e `rate_limit.*`). Nunca objeto: cada folha do catálogo é um item.
+      oneOf:
+        - {type: number}
+        - {type: boolean}
+        - {type: string}
+        - {type: array, items: {type: string}}
+        - {type: "null"}
+
     ParametroCalibravelRevisao:
       type: object
+      description: >-
+        Um item do catálogo `docs/governanca/parametros-calibraveis.md`, que o checkpoint PDCA lista inteiro
+        (Req 22.12, 48.2). O contrato não enumera os nomes: o catálogo vive em `src/olist/nucleo/configuracao/parametros.py`
+        e o servidor responde 422 `CONFIG_INVALIDA` para nome fora dele.
       properties:
         nome:
-          enum: [limiar_concentracao, corte_por_categoria, exposicao_minima, frequencia_mensal_max, proporcao_controle, amostra_minima]
-        valor_efetivo: {type: number}
+          type: string
+          pattern: "^(global|amigao|reviews_alertas|mercado|reativacao)(\\.[a-z][a-z0-9_]*)+$"
+          description: >-
+            Caminho completo `<id da configuração>.<caminho no YAML>`, por exemplo `mercado.ranking.limiar_concentracao`,
+            `reativacao.grupo_controle.proporcao_controle` ou `global.limites.amostra_minima`. O prefixo é obrigatório
+            porque o mesmo caminho pode existir em mais de uma configuração (`limites.amostra_minima`).
+          examples: [mercado.ranking.limiar_concentracao, global.ia_habilitada]
+        valor_efetivo:
+          $ref: "#/components/schemas/ValorParametroCalibravel"
         decisao:
           oneOf:
             - {enum: [mantido, alterado]}
             - {type: "null"}
           description: Nulo enquanto a revisão não foi registrada.
         novo_valor:
-          type: [number, "null"]
-          description: Preenchido quando `decisao = alterado`.
+          $ref: "#/components/schemas/ValorParametroCalibravel"
+          description: Preenchido (não nulo) quando `decisao = alterado`. Nulo nos demais casos.
       required: [nome, valor_efetivo, decisao, novo_valor]
       additionalProperties: false
 
@@ -2188,9 +2214,15 @@ components:
             properties:
               nome: {$ref: "#/components/schemas/ParametroCalibravelRevisao/properties/nome"}
               decisao: {enum: [mantido, alterado]}
-              novo_valor: {type: [number, "null"]}
+              novo_valor: {$ref: "#/components/schemas/ValorParametroCalibravel"}
             required: [nome, decisao]
             additionalProperties: false
+            if:
+              properties: {decisao: {const: alterado}}
+            then:
+              required: [novo_valor]
+              properties:
+                novo_valor: {not: {type: "null"}}
         fechar: {type: boolean, default: false}
       required: [checkpoint_id]
       additionalProperties: false

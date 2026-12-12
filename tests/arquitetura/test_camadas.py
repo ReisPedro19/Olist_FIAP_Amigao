@@ -48,7 +48,7 @@ PERMITIDO: dict[str, frozenset[str]] = {
 
 # Restrições de submódulo dentro de uma dependência permitida.
 SO_SUBMODULOS: dict[tuple[str, str], frozenset[str]] = {
-    ("api", "dados"): frozenset({"repositorio"}),
+    ("api", "dados"): frozenset({"repositorio", "estado"}),
     ("agentes", "dados"): frozenset({"repositorio"}),
     ("agentes", "llm"): frozenset({"gateway"}),
 }
@@ -513,6 +513,11 @@ def _montar(tmp_path: Path, arquivos: dict[str, str]) -> Path:
         ("api/rotas.py", "from olist.dados.carga_csv import carregar\n"),
         ("api/rotas.py", "import olist.dados.visoes\n"),
         ("api/rotas.py", "from olist.dados import carga_csv\n"),
+        ("api/rotas.py", "from olist.dados.retencao import aplicar\n"),
+        ("api/rotas.py", "from olist.dados.pseudonimo import pseudonimo\n"),
+        ("nucleo/versoes.py", "from olist.dados.estado import ArmazemConfigVersao\n"),
+        ("nucleo/versoes.py", "from olist.dados import estado\n"),
+        ("agentes/amigao/s1.py", "from olist.dados.estado import conectar\n"),
         ("nucleo/acoes.py", "from olist.api.erros import Erro\n"),
         ("nucleo/acoes.py", "from olist.dados.repositorio import Repo\n"),
         ("nucleo/acoes.py", "from olist.llm.gateway import Gateway\n"),
@@ -551,6 +556,8 @@ def test_detecta_import_proibido_entre_camadas(tmp_path: Path, arquivo: str, cod
         ("api/rotas.py", "from olist.nucleo.orquestrador import Orquestrador\n"),
         ("api/rotas.py", "from olist.dados.repositorio import Repo\n"),
         ("api/rotas.py", "from olist.dados import repositorio\n"),
+        ("api/rotas.py", "from olist.dados.estado import conectar\n"),
+        ("api/rotas.py", "from olist.dados import estado\n"),
         ("api/rotas.py", "from olist.observabilidade.log import log\nimport fastapi\n"),
         ("nucleo/acoes.py", "from olist.agentes.amigao.pipeline import executar\n"),
         ("nucleo/configuracao/carregador.py", "from pydantic_settings import BaseSettings\n"),
@@ -586,6 +593,7 @@ def test_orquestrador_nao_importa_agentes_mesmo_com_matriz_permitindo(tmp_path: 
     ("arquivo", "codigo"),
     [
         ("api/rotas.py", "import duckdb\n"),
+        ("nucleo/versoes.py", "import duckdb\n"),
         ("agentes/amigao/s1.py", "from duckdb import connect\n"),
         ("nucleo/x.py", "from fastapi import FastAPI\n"),
         ("dados/x.py", "from starlette.requests import Request\n"),

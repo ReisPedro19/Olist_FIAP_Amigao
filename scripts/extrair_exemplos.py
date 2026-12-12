@@ -54,6 +54,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
 from olist.dados.carga_csv import carregar
+from olist.dados.estado import conectar, criar_politica_contato
 from olist.dados.sinteticos import carregar_sinteticos, ler_config
 
 RAIZ: Final = Path(__file__).resolve().parents[1]
@@ -1173,8 +1174,10 @@ def gerar(origem: Path, saida: Path | None = None, data_referencia: date | None 
             raise ErroExtracao("a carga não definiu a Data_Referencia")
         ref = relatorio.data_referencia.valor
         carregar_sinteticos(banco, ler_config(), _CHAVE_ALOCACAO, ref)
-        con = duckdb.connect(str(banco), read_only=True)
+        # Estado em memória: a extração só lê, e a política sai de ``v_politica_contato`` (ADR-007)
+        con = conectar(banco, None, "demo")
         try:
+            criar_politica_contato(con, "demo")
             documento = montar_exemplos(con, ref)
         finally:
             con.close()

@@ -200,3 +200,37 @@ def test_openapi_operation_ids_sao_unicos() -> None:
     assert ids
     repetidos = [i for i, n in Counter(ids).items() if n > 1]
     assert not repetidos, f"operationId repetido: {repetidos}"
+
+
+# ------------------------------------------------------------------ eventos (tarefa 9.6)
+EVENTOS = RAIZ / "eventos"
+ARQUIVOS_EVENTO = sorted(EVENTOS.glob("*.json"))
+PADRAO_PLATAFORMA = {"agendador_diario", "relatorio_semanal", "base_atualizada"}
+
+
+def test_ha_um_esquema_por_evento_do_envelope() -> None:
+    """Os 10 eventos do Orquestrador (``envelope.json``) têm um esquema em ``eventos/``."""
+    do_envelope = set(DOCS[RAIZ / "envelope.json"]["properties"]["evento"]["enum"])
+    assert len(do_envelope) == 10
+    assert {p.stem for p in ARQUIVOS_EVENTO} == do_envelope
+
+
+@pytest.mark.parametrize("caminho", ARQUIVOS_EVENTO, ids=lambda p: p.stem)
+def test_esquema_de_evento_fixa_o_tipo_e_tem_exemplo_e_invalido(caminho: Path) -> None:
+    doc = DOCS[caminho]
+    assert doc["properties"]["tipo"]["const"] == caminho.stem
+    assert doc["examples"], f"{_rel(caminho)} sem exemplo válido"
+    assert all(e["tipo"] == caminho.stem for e in doc["examples"])
+    assert any(p.stem.startswith(f"{caminho.stem}__") for p in ARQUIVOS_INVALIDOS), (
+        f"{_rel(caminho)} sem exemplo inválido em _exemplos_invalidos/"
+    )
+
+
+@pytest.mark.parametrize("caminho", ARQUIVOS_EVENTO, ids=lambda p: p.stem)
+def test_seller_do_evento_da_plataforma(caminho: Path) -> None:
+    """Evento da Plataforma toda usa ``seller_id = plataforma``. Os demais não podem usá-lo."""
+    seller = DOCS[caminho]["properties"]["seller_id"]
+    if caminho.stem in PADRAO_PLATAFORMA:
+        assert seller["const"] == "plataforma"
+    else:
+        assert seller["not"] == {"const": "plataforma"}

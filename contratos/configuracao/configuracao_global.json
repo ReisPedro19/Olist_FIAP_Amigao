@@ -44,7 +44,8 @@
       "default": true
     },
     "retencao_dias": { "$ref": "comum.json#/$defs/retencao_dias" },
-    "rate_limit": { "$ref": "comum.json#/$defs/rate_limit" }
+    "rate_limit": { "$ref": "comum.json#/$defs/rate_limit" },
+    "limites_requisicao": { "$ref": "comum.json#/$defs/limites_requisicao" }
   },
   "examples": [
     {

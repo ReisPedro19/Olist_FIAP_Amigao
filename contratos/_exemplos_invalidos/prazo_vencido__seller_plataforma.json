@@ -1,0 +1,11 @@
+{
+  "tipo": "prazo_vencido",
+  "identificador": "plataforma",
+  "seller_id": "plataforma",
+  "payload": {
+    "order_ids": [
+      "ped_001"
+    ],
+    "data_referencia": "2018-08-20"
+  }
+}

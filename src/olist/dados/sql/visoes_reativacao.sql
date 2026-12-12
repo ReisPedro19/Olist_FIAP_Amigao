@@ -1,6 +1,9 @@
 -- Visões do Modulo_Reativacao (Req 21.5, 21.6). O cliente aparece só pelo cliente_pseudo (R-09), via a
 -- ponte interna cliente_pseudonimo, que nenhuma visão expõe. Dependem dos Dados_Sinteticos:
 -- rodam ao fim de gravar_sinteticos.
+-- ADR-007, D5: o order_id é o do dataset e aparece junto de cliente_pseudo só na visão *_pedido
+-- (lista fechada, verificada por tests/dados/test_visoes_agentes.py). Ali o par é necessário
+-- para ligar o caso ao pedido. Nenhuma outra visão pode expor o par.
 -- Reativação: sem review_score (Req 18.13) e sem texto livre.
 CREATE OR REPLACE VIEW v_reativacao_pedido AS
 SELECT

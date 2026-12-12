@@ -57,6 +57,30 @@
     "severidade": {
       "description": "Parametros_Calibraveis da severidade provisória do Detector_Atraso (Req 10.3, D-R3): limites de 3 e 7 dias e lista `categorias_criticas`. Só vale para agente=reviews_alertas.",
       "$ref": "#/$defs/severidade"
+    },
+    "sinais": {
+      "description": "Validade dos sinais do Barramento, em dias a partir da Data_Referencia em que foram gerados (Req 20.14, F-D4). Só vale para agente=amigao, que é a origem dos dois sinais com validade. Tarefa 7.8.",
+      "$ref": "#/$defs/sinais"
+    },
+    "risco": {
+      "description": "Limiares de classe do risco logístico do S4 (Req 6.3). Só vale para agente=amigao. Tarefa 7.8.",
+      "$ref": "#/$defs/risco"
+    },
+    "frete": {
+      "description": "Limiar do sinal_pesa do S3 (Req 5.4). Só vale para agente=amigao. Tarefa 7.8.",
+      "$ref": "#/$defs/frete"
+    },
+    "confianca": {
+      "description": "Limiares de confiança do agente (S5, Req 7.3) e da rota (S4, Req 6.4). Só vale para agente=amigao. Tarefa 7.8.",
+      "$ref": "#/$defs/confianca"
+    },
+    "roteamento": {
+      "description": "Parametros_Calibraveis do Roteador_Risco e do Decisor_Escalonamento (Req 13.2, 13.3, 13.9, D-R1). Só vale para agente=reviews_alertas. Tarefa 7.8.",
+      "$ref": "#/$defs/roteamento"
+    },
+    "oferta": {
+      "description": "Parametros_Calibraveis da oferta do S4 da Reativação (Req 19.1, 19.2, D-A1, D-A2). Só vale para agente=reativacao. Tarefa 7.8.",
+      "$ref": "#/$defs/oferta"
     }
   },
   "allOf": [
@@ -87,14 +111,14 @@
       "description": "Mercado: só aceita o bloco ranking (limiares, cortes e pesos do score_comb) entre os parâmetros específicos.",
       "if": { "properties": { "agente": { "const": "mercado" } }, "required": ["agente"] },
       "then": {
-        "properties": { "frequencia_mensal_max": false, "grupo_controle": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false }
+        "properties": { "frequencia_mensal_max": false, "grupo_controle": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false, "sinais": false, "risco": false, "frete": false, "confianca": false, "roteamento": false, "oferta": false }
       }
     },
     {
       "description": "Reativação: só aceita frequencia_mensal_max e grupo_controle entre os parâmetros específicos.",
       "if": { "properties": { "agente": { "const": "reativacao" } }, "required": ["agente"] },
       "then": {
-        "properties": { "ranking": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false }
+        "properties": { "ranking": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false, "sinais": false, "risco": false, "frete": false, "confianca": false, "roteamento": false }
       }
     },
     {
@@ -106,6 +130,8 @@
           "frequencia_mensal_max": false,
           "grupo_controle": false,
           "severidade": false,
+          "roteamento": false,
+          "oferta": false,
           "padrao_recorrente": {
             "properties": { "limiar_casos": false, "limiar_taxa_atraso": false }
           }
@@ -121,6 +147,11 @@
           "frequencia_mensal_max": false,
           "grupo_controle": false,
           "parametros_amigao": false,
+          "sinais": false,
+          "risco": false,
+          "frete": false,
+          "confianca": false,
+          "oferta": false,
           "padrao_recorrente": {
             "properties": { "limiar_analises_risco_alto": false }
           }
@@ -305,6 +336,130 @@
         }
       }
     },
+    "sinais": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "validade_risco_logistico_alto_dias": {
+          "description": "Dias de validade do sinal risco_logistico_alto. Padrão 90, <definir> (F-D4).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 90
+        },
+        "validade_atendimento_recentemente_aberto_dias": {
+          "description": "Dias de validade do sinal atendimento_recentemente_aberto. Padrão 30, provisório (Req 20.14, D-O2, F-D4).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 30
+        }
+      }
+    },
+    "risco": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prob_atraso_media": {
+          "description": "prob_atraso até este valor é `baixa`. Acima dele, até `prob_atraso_alta`, é `media`. Padrão 0,05 (Req 6.3). O Serviço de Configuração exige `prob_atraso_media` menor que `prob_atraso_alta`.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 0.05
+        },
+        "prob_atraso_alta": {
+          "description": "prob_atraso acima deste valor é `alta`. Padrão 0,15 (Req 6.3).",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 0.15
+        }
+      }
+    },
+    "frete": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sinal_pesa_pct": {
+          "description": "frete_sobre_preco_pct acima deste percentual (de 0 a 100) ativa o sinal_pesa. Padrão 20 (Req 5.4).",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "default": 20
+        }
+      }
+    },
+    "confianca": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "n_alta": {
+          "description": "n_min a partir do qual a confiança do agente é `alta`. Padrão 30 (Req 7.3). Exige `n_media` menor que `n_alta`.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 30
+        },
+        "n_media": {
+          "description": "n_min a partir do qual a confiança do agente é `media`. Abaixo é `baixa`. Padrão 10 (Req 7.3).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 10
+        },
+        "rota_alta": {
+          "description": "Observações da rota a partir das quais a confianca_rota é `alta`. Padrão 200 (Req 6.4). Exige `rota_media` menor que `rota_alta`.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 200
+        },
+        "rota_media": {
+          "description": "Observações da rota a partir das quais a confianca_rota é `media`. Abaixo é `baixa`. Padrão 30 (Req 6.4).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 30
+        }
+      }
+    },
+    "roteamento": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "score_limiar": {
+          "description": "Score a partir do qual o Roteador_Risco marca risco_alto. Padrão 2 (Req 13.2). Os pontos do score (2, 1 e 1) são regra fixa do Req 13.1.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 2
+        },
+        "confianca_zera_score": {
+          "description": "confianca_clf abaixo deste valor mantém o score em 0. Padrão 0,4 (Req 13.3).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.4
+        },
+        "limiar_duvida_confianca": {
+          "description": "confianca_clf abaixo deste valor é dúvida e o Decisor_Escalonamento escala ao atendimento humano. Padrão 0,6, provisório (Req 13.9, 48.7, D-R1).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.6
+        }
+      }
+    },
+    "oferta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "coocorrencia_minima": {
+          "description": "Amostra mínima de coocorrência n para propor cross-sell. Padrão 30 (Req 19.1, D-A1).",
+          "type": "integer",
+          "minimum": 1,
+          "default": 30
+        },
+        "cupom": {
+          "description": "Regra do valor do cupom quando não há cross-sell elegível. Por ora só `piso_da_alcada`: o valor é o piso da Alcada dos Dados_Sinteticos (Req 19.2, 19.15, D-A2).",
+          "enum": ["piso_da_alcada"],
+          "default": "piso_da_alcada"
+        }
+      }
+    },
     "efetiva": {
       "description": "Configuração efetiva de um agente, já resolvida com a Configuracao_Global. Exige os campos obrigatórios de 28.3 e 28.4. O Serviço de Configuração valida o resultado da resolução contra este $def (Req 28.5, 29.8).",
       "allOf": [
@@ -329,6 +484,10 @@
       "limites": { "amostra_minima": 30, "max_frases": 3 },
       "parametros_amigao": { "fator_cubagem": 6000, "tempo_estimado_sql_regra_ms": 1000 },
       "padrao_recorrente": { "janela_dias": 30, "limiar_analises_risco_alto": 3 },
+      "sinais": { "validade_risco_logistico_alto_dias": 90, "validade_atendimento_recentemente_aberto_dias": 30 },
+      "risco": { "prob_atraso_media": 0.05, "prob_atraso_alta": 0.15 },
+      "frete": { "sinal_pesa_pct": 20 },
+      "confianca": { "n_alta": 30, "n_media": 10, "rota_alta": 200, "rota_media": 30 },
       "subagentes": {
         "explicador_amigao": {
           "tipo": "subagente_ia",
@@ -345,7 +504,8 @@
       "orcamento_llm": { "unidade": "tokens", "limite": 100000, "periodo": "mensal", "alerta_pct": 80 },
       "llm": { "classificacao_dado": "dado_sensivel", "perfil": "ollama-local" },
       "padrao_recorrente": { "janela_dias": 30, "limiar_casos": 5, "limiar_taxa_atraso": 0.2 },
-      "severidade": { "limite_baixa_dias": 3, "limite_media_dias": 7, "categorias_criticas": [] }
+      "severidade": { "limite_baixa_dias": 3, "limite_media_dias": 7, "categorias_criticas": [] },
+      "roteamento": { "score_limiar": 2, "confianca_zera_score": 0.4, "limiar_duvida_confianca": 0.6 }
     },
     {
       "agente": "reviews_alertas",
@@ -366,7 +526,8 @@
       "agente": "reativacao",
       "tipo": "agente",
       "frequencia_mensal_max": 1,
-      "grupo_controle": { "proporcao_controle": 0.1, "segredo_experimento_ref": "REATIVACAO_SALT" }
+      "grupo_controle": { "proporcao_controle": 0.1, "segredo_experimento_ref": "REATIVACAO_SALT" },
+      "oferta": { "coocorrencia_minima": 30, "cupom": "piso_da_alcada" }
     }
   ]
 }

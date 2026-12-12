@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/eventos/relatorio_semanal.json",
+  "title": "Evento relatorio_semanal",
+  "description": "Emitido pelo Agendador, uma vez por Data_Referencia. Mercado, quando a Data_Referencia cai em dia ISO 4 (Req 1.5). Ordem 6 de 6 no critério 48.6 (identificador = data_referencia). Vale para a Plataforma toda, então `seller_id` é `plataforma`.",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "const": "relatorio_semanal",
+      "description": "Tipo do evento, igual ao da tabela de roteamento do Orquestrador."
+    },
+    "identificador": {
+      "$ref": "../comum.json#/$defs/identificador",
+      "description": "Igual a `payload.data_referencia`."
+    },
+    "seller_id": {
+      "const": "plataforma",
+      "description": "Evento da Plataforma toda: o envelope exige um seller, e o Agendador usa `plataforma`."
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "data_referencia": {
+          "$ref": "../comum.json#/$defs/data_referencia"
+        }
+      },
+      "required": [
+        "data_referencia"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "tipo",
+    "identificador",
+    "seller_id",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "tipo": "relatorio_semanal",
+      "identificador": "2018-08-20",
+      "seller_id": "plataforma",
+      "payload": {
+        "data_referencia": "2018-08-20"
+      }
+    }
+  ]
+}

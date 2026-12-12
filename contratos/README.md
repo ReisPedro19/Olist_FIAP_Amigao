@@ -7,10 +7,11 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `esquema_card/` | Esquema_Card 1.1: `card.json`, corpos por tipo, `trilha`, `sinais_contexto`, `decisoes`, `acoes_permitidas` e `ciclo_de_vida` |
 | `subagentes/` | Saída de cada subagente (S1 a S7) |
 | `sinais/` | Payloads dos quatro sinais do Barramento |
+| `eventos/` | Os 10 eventos do Orquestrador: `{tipo, identificador, seller_id, payload}`. Ordem de processamento em `src/olist/nucleo/ordem_eventos.py` (Req 48.6) |
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.1.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.2.0 |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
 ## Tarefa 2.5: o que mudou
@@ -45,6 +46,15 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `ia_habilitada` (booleano, padrão verdadeiro), `retencao_dias` (por tabela) e `rate_limit.requisicoes_por_minuto` na Configuracao_Global | `configuracao/configuracao_global.json`, `config/global.yaml` | 47.3, 47.6, 47.7 |
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
+
+### API_Painel 1.2.0 (Sprint 2: dev-backend, seguranca-lgpd, arquiteto-python)
+| Mudança | Requisitos |
+|---|---|
+| `EliminacaoTitular.anonimizados`: as cinco tabelas ficam opcionais. A resposta cita só as que existem na instalação (`grupo_reativacao` e `feedback` ainda não têm DDL) e `total` soma só o que cita **(quebra)** | 47.4, 47.5 |
+| `ParametroCalibravelRevisao.nome` passa de enum a padrão por prefixo, para cobrir todo o catálogo de `docs/governanca/parametros-calibraveis.md`. Nomes antigos que não seguem o padrão deixam de valer na requisição **(quebra)** | 22.12, 48.2 |
+| `valor_efetivo` e `novo_valor` aceitam booleano, nulo, lista e texto, além de número | 22.12, 48.2 |
+
+Versão menor e não maior, apesar das duas quebras, pela mesma regra da 1.1.0: nenhum cliente usa esses campos (o Painel não os consome). Do 1.0 em diante, uma quebra assim pede versão maior.
 
 ### API_Painel 1.1.0 (dev-frontend, dev-backend, seguranca-lgpd)
 

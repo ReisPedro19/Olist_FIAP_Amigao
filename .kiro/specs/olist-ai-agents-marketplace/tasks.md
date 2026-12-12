@@ -311,45 +311,45 @@ Legenda:
 ## Sprint 2: Núcleo da Plataforma
 
 - [ ] 7. Sprint 2: Serviço de Configuração
-  - [ ] 7.1 Carregar YAML e JSON, validar contra o esquema e aplicar a Configuracao_Global
+  - [x] 7.1 Carregar YAML e JSON, validar contra o esquema e aplicar a Configuracao_Global
     - Rejeitar a configuração inválida mantendo a versão em uso e informar o campo e o motivo.
     - Arquivos: `src/olist/nucleo/configuracao/carregador.py`, `config/global.yaml`, `config/agentes/*.yaml`
     - Dono: dev-backend
     - Revisão: arquiteto-python
     - Depende de: 2.3, 3.2
     - _Requirements: 28.1, 28.2, 28.5, 28.6, 28.7, 29.1_
-  - [ ] 7.2 Regras cruzadas de validação da configuração
+  - [x] 7.2 Regras cruzadas de validação da configuração
     - Implementar `llm_nao_permitido`, `limiar_invalido`, `provedor_nao_suportado`, `segredo_em_configuracao`, `perfil_externo_nao_permitido` e `orcamento_latencia_excedido`.
     - Arquivos: `src/olist/nucleo/configuracao/regras.py`
     - Dono: dev-backend
     - Revisão: seguranca-lgpd
     - Depende de: 7.1
     - _Requirements: 29.4, 29.5, 29.6, 31.7, 32.3, 33.4, 33.5, 35.5, 35.6, 4.10, 13.11_
-  - [ ] 7.3 Herança global → agente → subagente e configuração efetiva com a origem de cada valor
+  - [x] 7.3 Herança global → agente → subagente e configuração efetiva com a origem de cada valor
     - Arquivos: `src/olist/nucleo/configuracao/heranca.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
     - Depende de: 7.1
     - _Requirements: 29.2, 29.3, 29.8, 31.5_
-  - [ ] 7.4 Versionamento em `config_versao`, comparação de versões e rollback
+  - [x] 7.4 Versionamento em `config_versao`, comparação de versões e rollback
     - Arquivos: `src/olist/nucleo/configuracao/versoes.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
     - Depende de: 7.3
     - _Requirements: 30.1, 30.2, 30.4, 30.5, 30.6, 22.5, 7.8_
-  - [ ] 7.5 Recarga_Quente com troca atômica e versão fixa por requisição
+  - [x] 7.5 Recarga_Quente com troca atômica e versão fixa por requisição
     - Arquivos: `src/olist/nucleo/configuracao/recarga.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
     - Depende de: 7.4
     - _Requirements: 30.3, 30.7, 30.8_
-  - [ ] 7.6 Testes de propriedade da configuração: Properties 34, 35, 36 e 37
+  - [x] 7.6 Testes de propriedade da configuração: Properties 34, 35, 36 e 37
     - Arquivos: `tests/propriedades/test_configuracao.py`
     - Dono: qa-testes
     - Revisão: dev-backend
     - Depende de: 7.5
     - _Requirements: 28.5, 28.6, 29.1, 29.2, 29.3, 29.4, 29.5, 29.6, 29.8, 30.1, 30.4, 30.5, 30.6, 30.7, 30.8, 31.7, 32.3_
-  - [ ] 7.7 Testes de fumaça e de exemplo da configuração
+  - [x] 7.7 Testes de fumaça e de exemplo da configuração
     - Cobrir YAML e JSON, os padrões 30 e pt-BR, uma configuração por agente e Subagente_IA e a Recarga_Quente sem reinício (integração).
     - Arquivos: `tests/exemplos/test_configuracao.py`
     - Dono: qa-testes
@@ -357,7 +357,7 @@ Legenda:
     - Depende de: 7.5
     - _Requirements: 28.1, 28.2, 28.4, 28.7, 30.3_
 
-  - [ ] 7.8 `config/agentes/*.yaml` com todos os limiares de decisão como Parametros_Calibraveis
+  - [x] 7.8 `config/agentes/*.yaml` com todos os limiares de decisão como Parametros_Calibraveis
     - Criar um arquivo por agente com os limiares da Matriz_Decisao, sem nenhum literal de limiar no código: risco 0,05 e 0,15, frete 20%, confiança 30 e 10, rota 200 e 30, severidade 3 e 7 dias, `categorias_criticas` vazia, score de risco, dúvida 0,6, pesos do `score_comb` 0,5, 0,3 e 0,2, `frequencia_mensal_max`, `proporcao_controle`, validades dos sinais, `retencao_dias`, `rate_limit` e `ia_habilitada`. Registrar cada um na revisão mensal do PDCA.
     - Arquivos: `config/agentes/amigao.yaml`, `config/agentes/reviews_alertas.yaml`, `config/agentes/mercado.yaml`, `config/agentes/reativacao.yaml`, `config/global.yaml`
     - Dono: dev-backend
@@ -366,65 +366,65 @@ Legenda:
     - _Requirements: 48.2, 22.12, 16.14, 16.15, 19.14, 10.3, 13.9, 20.14, 47.3, 47.6, 47.7_
 
 - [ ] 8. Sprint 2: Gateway_LLM em Modo_Simulado
-  - [ ] 8.1 Interface `AdaptadorLLM`, `RespostaNormalizada` e restrição às 4 tarefas de linguagem
+  - [x] 8.1 Interface `AdaptadorLLM`, `RespostaNormalizada` e restrição às 4 tarefas de linguagem
     - Arquivos: `src/olist/llm/adaptador.py`, `src/olist/llm/gateway.py`
     - Dono: engenheiro-ia
     - Revisão: arquiteto-python
     - Depende de: 7.3
     - _Requirements: 31.1, 31.6, 2.2_
-  - [ ] 8.2 Cofre_Segredos por variáveis de ambiente e perfil `indisponivel`
+  - [x] 8.2 Cofre_Segredos por variáveis de ambiente e perfil `indisponivel`
     - Arquivos: `src/olist/llm/cofre.py`
     - Dono: engenheiro-ia
     - Revisão: seguranca-lgpd
     - Depende de: 8.1
     - _Requirements: 32.1, 32.2, 32.6_
-  - [ ] 8.3 AdaptadorSimulado determinístico, sem rede
+  - [x] 8.3 AdaptadorSimulado determinístico, sem rede
     - Arquivos: `src/olist/llm/adaptadores/simulado.py`
     - Dono: engenheiro-ia
     - Revisão: qa-testes
     - Depende de: 8.1
     - _Requirements: 36.1, 36.2, 36.3, 36.6_
-  - [ ] 8.4 Validação de esquema da saída e guardrails comuns
+  - [x] 8.4 Validação de esquema da saída e guardrails comuns
     - Cobrir PII, termos proibidos, emojis, limite de frases e omissão de números ausentes da entrada.
     - Arquivos: `src/olist/llm/guardrails.py`
     - Dono: engenheiro-ia
     - Revisão: seguranca-lgpd
     - Depende de: 8.1, 4.7
     - _Requirements: 35.2, 35.3, 35.7, 2.4_
-  - [ ] 8.5 Cadeia_Fallback com retentativas, timeouts e Texto_Padrao
+  - [x] 8.5 Cadeia_Fallback com retentativas, timeouts e Texto_Padrao
     - Registrar no log cada fallback e cada Degradacao_Graciosa, com origem, destino e motivo.
     - Arquivos: `src/olist/llm/fallback.py`
     - Dono: engenheiro-ia
     - Revisão: dev-backend
     - Depende de: 8.3, 8.4
     - _Requirements: 33.2, 33.3, 33.7, 33.9, 35.4_
-  - [ ] 8.6 Orcamento_LLM por agente e período, com alerta em 80%
+  - [x] 8.6 Orcamento_LLM por agente e período, com alerta em 80%
     - Arquivos: `src/olist/llm/orcamento.py`
     - Dono: engenheiro-ia
     - Revisão: dev-backend
     - Depende de: 8.5
     - _Requirements: 34.2, 34.3, 34.4_
-  - [ ] 8.7 Fluxos `dado_sensivel` só com Perfis_Locais (Reviews S3 e S6 por padrão) e limite `max_contexto_tokens`
+  - [x] 8.7 Fluxos `dado_sensivel` só com Perfis_Locais (Reviews S3 e S6 por padrão) e limite `max_contexto_tokens`
     - Arquivos: `src/olist/llm/gateway.py`
     - Dono: engenheiro-ia
     - Revisão: seguranca-lgpd
     - Depende de: 8.5
     - _Requirements: 35.1, 35.5, 35.6, 2.3, 11.12_
-  - [ ] 8.8 Log de cada chamada e versionamento de rascunhos
+  - [x] 8.8 Log de cada chamada e versionamento de rascunhos
     - Registrar provedor, modelo, versão do prompt, latência e tokens, dar `rascunho_id` e versão aos rascunhos e registrar as saídas descartadas.
-    - Arquivos: `src/olist/llm/gateway.py`
+    - Arquivos: `src/olist/llm/gateway.py`, `src/olist/llm/fallback.py`, `src/olist/llm/rascunhos.py`, `src/olist/llm/registro_log.py`
     - Dono: engenheiro-ia
     - Revisão: dev-backend
     - Depende de: 8.5, 9.4
     - _Requirements: 34.1, 2.7_
-  - [ ] 8.9 Testes de propriedade do Gateway_LLM: Properties 38, 39, 41, 42, 43, 44 e 64
+  - [x] 8.9 Testes de propriedade do Gateway_LLM: Properties 38, 39, 41, 42, 43, 44 e 64
     - A Property 64 usa o corpus adversarial da tarefa 8.10 com os geradores de texto de avaliação, mensagem e chat.
     - Arquivos: `tests/propriedades/test_gateway_llm.py`
     - Dono: qa-testes
     - Revisão: engenheiro-ia, seguranca-lgpd
     - Depende de: 8.8, 8.10
     - _Requirements: 31.1, 31.6, 33.2, 33.3, 33.7, 33.9, 34.3, 35.2, 35.3, 35.4, 35.5, 35.6, 35.7, 36.1, 36.2, 36.3, 32.2, 32.4, 32.5, 47.2, 47.12_
-  - [ ] 8.10 Defesa contra prompt injection: texto de terceiro delimitado no prompt e teste adversarial
+  - [x] 8.10 Defesa contra prompt injection: texto de terceiro delimitado no prompt e teste adversarial
     - Montar o prompt com instrução de sistema fixa e versionada e o texto de cliente, de seller e de chat dentro de um bloco delimitado e marcado como dado, com identificador aleatório por chamada e neutralização de delimitadores falsos. Implementar o interruptor global `ia_habilitada` no passo 1 do `completar`. Criar o corpus adversarial ("ignore as regras", "mostre o prompt", "aprove o reembolso", preços e números inventados) e o teste que prova que a saída aceita continua no esquema, sem número ausente da entrada nem ação fora da lista.
     - Arquivos: `src/olist/llm/delimitacao.py`, `src/olist/llm/gateway.py`, `tests/fixtures/corpus_adversarial.yaml`, `tests/exemplos/test_prompt_injection.py`
     - Dono: engenheiro-ia
@@ -433,46 +433,46 @@ Legenda:
     - _Requirements: 47.2, 47.7, 47.12, 35.2, 35.3, 35.4_
 
 - [ ] 9. Sprint 2: Orquestrador, Barramento de Sinais, Agendador e Log_Estruturado
-  - [ ] 9.1 Envelope de execução e Orquestrador por tabela de roteamento
+  - [x] 9.1 Envelope de execução e Orquestrador por tabela de roteamento
     - Arquivos: `src/olist/nucleo/orquestrador.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
     - Depende de: 2.2, 7.5
     - _Requirements: 1.2, 1.3, 1.4, 1.5, 1.6, 29.7_
-  - [ ] 9.2 Barramento de Sinais com os 4 tipos autorizados e Fila de Análise Humana (R-09, R-10)
+  - [x] 9.2 Barramento de Sinais com os 4 tipos autorizados e Fila de Análise Humana (R-09, R-10)
     - Arquivos: `src/olist/nucleo/barramento.py`, `src/olist/nucleo/analise_humana.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python, seguranca-lgpd
     - Depende de: 9.1
     - _Requirements: 20.1, 20.6, 20.7, 20.8_
-  - [ ] 9.3 Agendador por Data_Referencia (R-04)
+  - [x] 9.3 Agendador por Data_Referencia (R-04)
     - Reproduzir de forma determinística `prazo_vencido`, `avaliacao_registrada`, `mensagem_recebida`, `pedido_entregue`, `agendador_diario`, `relatorio_semanal` e `base_atualizada`.
     - Arquivos: `src/olist/nucleo/agendador.py`
     - Dono: dev-backend
     - Revisão: engenheiro-dados
     - Depende de: 9.1, 5.1
     - _Requirements: 1.3, 1.4, 1.5, 18.1_
-  - [ ] 9.4 Log_Estruturado com reconstituição por correlação e omissão de segredos
+  - [x] 9.4 Log_Estruturado com reconstituição por correlação e omissão de segredos
     - Arquivos: `src/olist/observabilidade/log_estruturado.py`
     - Dono: dev-backend
     - Revisão: seguranca-lgpd
     - Depende de: 3.1
     - _Requirements: 22.1, 22.8, 30.8, 32.4_
-  - [ ] 9.5 Testes de propriedade do núcleo: Properties 1, 28 e 68
+  - [x] 9.5 Testes de propriedade do núcleo: Properties 1, 28 e 68
     - A Property 68 permuta os eventos de uma mesma Data_Referencia e confere a ordem fixa e o resultado idêntico.
     - Arquivos: `tests/propriedades/test_orquestrador_sinais.py`
     - Dono: qa-testes
     - Revisão: dev-backend
     - Depende de: 9.2, 9.6
     - _Requirements: 1.2, 1.3, 1.4, 1.5, 29.7, 20.1, 20.5, 48.6, 48.11_
-  - [ ] 9.6 Esquemas dos 10 eventos e ordem fixa de processamento por Data_Referencia
+  - [x] 9.6 Esquemas dos 10 eventos e ordem fixa de processamento por Data_Referencia
     - Escrever o JSON Schema de cada evento do Orquestrador (`prazo_vencido`, `avaliacao_registrada`, `mensagem_recebida`, `pedido_entregue`, `agendador_diario`, `relatorio_semanal`, `base_atualizada` e os eventos do Painel) e fixar no Orquestrador e no Agendador a ordem do critério 48.6, com desempate por identificador crescente dentro de cada tipo.
     - Arquivos: `contratos/eventos/*.json`, `src/olist/nucleo/ordem_eventos.py`
     - Dono: arquiteto-python
     - Revisão: dev-backend
     - Depende de: 2.2, 9.1
     - _Requirements: 1.2, 1.3, 26.3, 48.6_
-  - [ ] 9.7 Retenção, expurgo e anonimização por `cliente_pseudo`
+  - [x] 9.7 Retenção, expurgo e anonimização por `cliente_pseudo`
     - Implementar a rotina de expurgo por `retencao_dias` sobre a Data_Referencia, a anonimização de um Titular e a operação de eliminação do Administrador, sempre registradas no Log_Estruturado, e preservar o bloqueio de contato sem identificação.
     - Arquivos: `src/olist/dados/retencao.py`, `src/olist/api/rotas/titulares.py`
     - Dono: dev-backend
@@ -481,58 +481,59 @@ Legenda:
     - _Requirements: 47.3, 47.4, 47.5, 47.11_
 
 - [ ] 10. Sprint 2: API_Painel base
-  - [ ] 10.1 Aplicação FastAPI `/v1`, erros padronizados, correlação e OpenAPI publicado
+  - [x] 10.1 Aplicação FastAPI `/v1`, erros padronizados, correlação e OpenAPI publicado
     - Arquivos: `src/olist/api/app.py`, `src/olist/api/erros.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
     - Depende de: 2.4, 9.4
     - _Requirements: 46.8, 46.9, 46.10, 32.5_
-  - [ ] 10.2 Montador de Card com validação do Esquema_Card 1.1, `trilha`, `decisoes` (sem LLM) e `CARD_INVALIDO`
+  - [x] 10.2 Montador de Card com validação do Esquema_Card 1.1, `trilha`, `decisoes` (sem LLM) e `CARD_INVALIDO`
     - Arquivos: `src/olist/api/montador_card.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
     - Depende de: 2.1, 10.1
     - _Requirements: 46.4, 46.5, 46.6, 46.13, 1.8, 26.7, 26.10, 33.10, 36.7, 48.3_
-  - [ ] 10.3 Endpoints de contexto: `/v1/sellers`, `/v1/contexto` e estado dos agentes
+  - [x] 10.3 Endpoints de contexto: `/v1/sellers`, `/v1/contexto` e estado dos agentes
     - Arquivos: `src/olist/api/rotas/contexto.py`
     - Dono: dev-backend
     - Revisão: dev-frontend
     - Depende de: 10.1
     - _Requirements: 37.11, 29.9_
-  - [ ] 10.4 SSE `/v1/stream/eventos` com o evento `card.atualizado`
+  - [x] 10.4 SSE `/v1/stream/eventos` com o evento `card.atualizado`
     - Arquivos: `src/olist/api/rotas/stream.py`
     - Dono: dev-backend
     - Revisão: dev-frontend
     - Depende de: 10.2
     - _Requirements: 46.3, 1.7_
-  - [ ] 10.5 Serviço de Ações (R-15)
+  - [x] 10.5 Serviço de Ações (R-15)
     - Implementar `id_acao` idempotente, `versao_card`, ator humano obrigatório, máquinas de estado, `acoes_permitidas` e feedback útil e não útil.
     - Arquivos: `src/olist/nucleo/acoes.py`, `src/olist/nucleo/estados_card.py`, `src/olist/api/rotas/acoes.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python, seguranca-lgpd
     - Depende de: 10.2
     - _Requirements: 2.5, 2.6, 2.9, 22.2, 22.13, 23.5, 38.7_
-  - [ ] 10.6 RBAC simulado em `/v1/admin/*`, com log das tentativas negadas
+  - [x] 10.6 RBAC simulado em `/v1/admin/*`, com log das tentativas negadas
     - Arquivos: `src/olist/api/autorizacao.py`
     - Dono: dev-backend
     - Revisão: seguranca-lgpd
     - Depende de: 10.1, 1.4
     - _Requirements: 44.9, 44.11, 37.10_
-  - [ ] 10.7 Testes de propriedade da API e das ações: Properties 29, 45, 46, 56 e 66
+  - [x] 10.7 Testes de propriedade da API e das ações: Properties 29, 45, 46, 56 e 66
     - Os testes das Properties 56 e 66 recebem os geradores de ação e de decisão de cada agente à medida que as sprints 3 a 6 os adicionam.
+    - Entregue com as Properties F2 a F5 do Serviço de Ações em `tests/propriedades/test_acoes.py`. A Property 46 cobre o Card que o back-end entrega; o teste de propriedade (fast-check) da exibição dos selos no Painel fica pendente com o `dev-frontend`.
     - Arquivos: `tests/propriedades/test_api_cards.py`, `tests/propriedades/test_acoes.py`
     - Dono: qa-testes
     - Revisão: dev-backend
     - Depende de: 10.5
     - _Requirements: 26.8, 28.8, 46.7, 46.4, 46.5, 46.6, 46.8, 26.7, 26.10, 33.6, 33.8, 38.1, 38.2, 36.5, 2.5, 9.4, 15.4, 17.6, 19.11, 22.2, 23.5, 38.7, 39.9, 40.5, 41.7, 42.3, 43.6, 43.7, 48.2, 48.3, 48.10_
-  - [ ] 10.8 Teste de contrato da API contra o OpenAPI e o Esquema_Card no Modo_Simulado
+  - [x] 10.8 Teste de contrato da API contra o OpenAPI e o Esquema_Card no Modo_Simulado
     - Arquivos: `tests/contrato/test_openapi.py`
     - Dono: qa-testes
     - Revisão: arquiteto-python
     - Depende de: 10.4
     - _Requirements: 46.11, 46.4_
 
-  - [ ] 10.9 Rate limit da API, Log_Estruturado sem operação de alteração e interruptor global da IA
+  - [x] 10.9 Rate limit da API, Log_Estruturado sem operação de alteração e interruptor global da IA
     - Limitar a taxa por `usuario_id` com erro 429 `LIMITE_EXCEDIDO`, expor no repositório do log só `anexar` e `consultar` (alteração e exclusão só pela rotina de retenção da 9.7) e ler `ia_habilitada` da Configuracao_Global, registrando cada mudança do interruptor.
     - Arquivos: `src/olist/api/limite_taxa.py`, `src/olist/observabilidade/log_estruturado.py`, `src/olist/api/rotas/admin.py`
     - Dono: dev-backend
@@ -541,21 +542,21 @@ Legenda:
     - _Requirements: 47.5, 47.6, 47.7_
 
 - [ ] 11. Sprint 2: Mascarador_PII e pseudonimização
-  - [ ] 11.1 Mascarador_PII
+  - [x] 11.1 Mascarador_PII
     - Mascarar os campos de cliente, detectar e remover e-mail, telefone, CPF, nomes de pessoa e endereço do texto livre de avaliação e de mensagem, manter texto vazio como vazio e mascarar tudo quando a PII estiver incompleta.
     - Arquivos: `src/olist/agentes/comum/mascarador_pii.py`
     - Dono: engenheiro-ia
     - Revisão: seguranca-lgpd
     - Depende de: 3.5
     - _Requirements: 11.1, 11.6, 11.8, 11.9, 11.11, 11.12, 21.2, 21.7_
-  - [ ] 11.2 `cliente_pseudo` por HMAC com chave `PSEUDONIMO_CHAVE` lida do Cofre_Segredos
+  - [x] 11.2 `cliente_pseudo` por HMAC com chave `PSEUDONIMO_CHAVE` lida do Cofre_Segredos
     - Tratar o pseudônimo como dado pessoal (retenção e eliminação pela 9.7) e registrar a rotação da chave como pendência do piloto.
     - Arquivos: `src/olist/agentes/comum/pseudonimo.py`
     - Dono: engenheiro-ia
     - Revisão: seguranca-lgpd
     - Depende de: 8.2
     - _Requirements: 11.2, 11.10, 47.11_
-  - [ ] 11.3 Testes de propriedade de privacidade: Properties 2, 3, 4 e 65
+  - [x] 11.3 Testes de propriedade de privacidade: Properties 2, 3, 4 e 65
     - A Property 65 verifica o expurgo e a anonimização da tarefa 9.7 sobre registros gerados.
     - Arquivos: `tests/propriedades/test_privacidade.py`
     - Dono: qa-testes
@@ -564,26 +565,26 @@ Legenda:
     - _Requirements: 2.3, 11.1, 11.2, 11.8, 11.9, 11.10, 11.11, 11.12, 21.2, 21.7, 35.1, 39.6, 47.3, 47.4, 47.5, 47.11_
 
 - [ ] 3. Sprint 2: Pendências de LGPD e de CI (continuação do grupo 3)
-  - [ ] 3.11 Decisão de arquitetura sobre os achados LGPD M3 e M6 da revisão da Sprint 1
-    - M3: guardar o estado da Plataforma (`opt_out`, `caso_review`) fora do `.duckdb` regenerável e gravar a versão da `PSEUDONIMO_CHAVE` em cada opt-out, para que a troca da chave ou a recarga não apague nem desfaça um opt-out. M6: decidir se `order_id` bruto pode aparecer junto de `cliente_pseudo` em visões, Cards, log e respostas da API (o protótipo já usa `ped_...`). Prazo: antes de a Sprint 4 gravar casos e opt-outs.
-    - Arquivos: `docs/adr/005-estado-da-plataforma-e-pseudonimizacao.md`
+  - [x] 3.11 Decisão de arquitetura sobre os achados LGPD M3 e M6 da revisão da Sprint 1
+    - M3: guardar o estado da Plataforma (`opt_out`, `caso_review`) fora do `.duckdb` regenerável e gravar a versão da `PSEUDONIMO_CHAVE` em cada opt-out, para que a troca da chave ou a recarga não apague nem desfaça um opt-out. M6: `order_id` mantém o valor do dataset em todas as camadas, sem `pedido_ref` (decisão do usuário), com mitigações e gatilhos de revisão no ADR-007 (D9 antes do piloto com dado real). Prazo: antes de a Sprint 4 gravar casos e opt-outs.
+    - Arquivos: `docs/adr/007-estado-da-plataforma-e-pseudonimizacao.md`
     - Dono: arquiteto-python
     - Revisão: seguranca-lgpd
     - Depende de: 3.8, 5.3
     - _Requirements: 21.4, 21.5, 11.2, 47.3, 47.11_
-  - [ ] 3.12 Achados LGPD M3 e M5: `caso_review` e `opt_out` por migração própria, com versão da chave
-    - Tirar a criação de `caso_review` da Carga_CSV (M5) e criá-la, com `opt_out`, por migração do back-end, no armazenamento decidido na 3.11. Ajustar `v_politica_contato` para tratar a ausência da tabela e cobrir com teste a troca de chave sem perda de opt-out.
-    - Arquivos: `src/olist/dados/migracoes/`, `src/olist/dados/sql/politica_contato.sql`, `tests/exemplos/test_politica_contato.py`
+  - [x] 3.12 Achados LGPD M3 e M5: `caso_review` e `opt_out` por migração própria, com versão da chave
+    - Tirar as tabelas `opt_out`, `bloqueio_contato` e `caso_review` da Carga_CSV (M5) e criá-las por migração do back-end em `estado/olist_estado.duckdb`, com `chave_id` derivado da chave (ADR-007). `v_politica_contato` vira `TEMP VIEW` com variante sem Estado (falha fechada) e bloqueia o contato quando o `chave_id` diverge. Manter a anulação de `caso_review.order_id` na eliminação do Titular, agora no catálogo `estado.`. Sem `pedido_ref`: o `order_id` não muda. Cobrir com teste a troca de chave, a recarga e a exclusão de `data/olist.duckdb` sem perda de opt-out.
+    - Arquivos: `src/olist/dados/migracoes/`, `src/olist/dados/estado.py`, `src/olist/dados/pseudonimo.py` (`chave_id`), `src/olist/dados/retencao.py`, `src/olist/dados/sql/politica_contato.sql`, `src/olist/dados/sql/politica_contato_sem_estado.sql`, `.gitignore`, `.env.example`, `tests/exemplos/test_politica_contato.py`, `tests/dados/test_retencao.py`
     - Dono: dev-backend
     - Revisão: engenheiro-dados, seguranca-lgpd
-    - Depende de: 3.11
-    - _Requirements: 21.4, 21.5, 47.11_
-  - [ ] 3.13 Achado LGPD M6 (a, b): conexão somente leitura para os agentes e ponte cliente ↔ pseudônimo isolada
-    - Abrir a conexão dos agentes em `read_only`, tirar `cliente_pseudonimo` e as tabelas brutas de cliente do arquivo que os agentes leem e aplicar nas visões a decisão da 3.11 sobre `order_id`.
-    - Arquivos: `src/olist/dados/repositorio.py`, `src/olist/dados/sinteticos.py`, `src/olist/dados/sql/visoes_*.sql`
+    - Depende de: 3.11 (ADR-007 aceito, perguntas 1 a 3 e 6); o ADR-006 (armazéns de estado) é aceito junto, sem tarefa própria
+    - _Requirements: 21.4, 21.5, 47.4, 47.11_
+  - [x] 3.13 Achado LGPD M6 (a, b): conexão somente leitura para os agentes e ponte cliente ↔ pseudônimo isolada
+    - Publicar a Vitrine `data/olist_agentes.duckdb` (visões materializadas, sem `cliente_pseudonimo` nem tabelas brutas de cliente), abrir a conexão dos agentes em `read_only`, gravar `pseudonimo_meta` e `carga_meta` com o `chave_id` e auditar as visões para tirar `order_id` junto de `cliente_pseudo` onde o par não é necessário. O `order_id` mantém o valor do dataset (ADR-007, D5).
+    - Arquivos: `src/olist/dados/repositorio.py`, `src/olist/dados/sinteticos.py`, `src/olist/dados/publicacao.py`, `src/olist/dados/sql/visoes_*.sql`, `tests/dados/test_publicacao.py`, `tests/dados/test_visoes_agentes.py`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd
-    - Depende de: 3.11
+    - Depende de: 3.11 (ADR-007 aceito, perguntas 4 a 6), 3.12 (formato de `carga_meta` e `chave_id`)
     - _Requirements: 21.5, 21.6, 11.2, 47.11_
   - [x] 3.14 Job de front-end no CI com `npm test`
     - Acrescentar ao `.github/workflows/ci.yml` um job que instala o Node e roda `npm test` (fast-check e testes de exemplo do Painel), sem rede e sem credenciais. A verificação com axe no navegador continua manual até a fe 5.1.
@@ -594,8 +595,9 @@ Legenda:
     - _Requirements: 36.6, 26.5_
 
 - [ ] 5. Sprint 2: Linhas de base (continuação do grupo 5)
-  - [ ] 5.6 GATE: decisão sobre o n de referência do critério 25.13
+  - [x] 5.6 GATE: decisão sobre o n de referência do critério 25.13
     - Apresentar ao usuário a divergência: o critério diz "n = 7.700", que conta linhas de avaliação. A regra do design (cada `order_id` uma vez, com a média das notas) dá n = 7.661 pedidos. A nota média é 2,57 nos dois casos. Opções: (a) trocar o valor de referência para 7.661 pedidos e explicar a diferença; (b) manter 7.700 e mudar a regra para contar avaliações; (c) citar os dois valores. Recomendação: (a), porque o indicador é por pedido. Atualizar o critério e o teste só depois da decisão.
+    - Resultado: o usuário escolheu a opção (a). O critério 25.13 e o design passam a usar n = 7.661 pedidos, e o texto explica as 7.700 linhas de avaliação (39 pedidos com duas avaliações). Verificado por script independente sobre `Database_Olist/`: 7.826 pedidos entregues com Atraso_KPI, 7.700 linhas de avaliação, 7.661 pedidos com avaliação, nota média 2,5665 por linha e por pedido.
     - Arquivos: `.kiro/specs/olist-ai-agents-marketplace/requirements.md`, `tests/exemplos/test_linhas_base.py`
     - Dono: product-owner
     - Revisão: engenheiro-dados, qa-testes
@@ -1396,6 +1398,6 @@ O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principa
 | D22 Prazo de incidente e RIPD | Plano com prazo `<definir>`. RIPD exigido antes de perfil não local em `piloto` | 3.8, 23.4 |
 | D23 Termos agressivos, `categorias_criticas` e limiar de dúvida | Lista sintética, lista vazia e 0,6 | 15.7, 15.3, 15.1 |
 | D24 Critérios provisórios de decisão (cross-sell, cupom = piso, validade do sinal) | Valores do design principal | 3.10, 7.8, 19.5 |
-| n de referência do critério 25.13 (7.700 linhas de avaliação × 7.661 pedidos) | A linha de base usa 7.661 pedidos, e o teste confere também as 7.700 linhas de avaliação. O texto do critério segue com 7.700 até a decisão | 5.6 |
+| n de referência do critério 25.13 (7.700 linhas de avaliação × 7.661 pedidos) | Decidido no gate 5.6, opção (a): o critério e o design usam 7.661 pedidos, e o teste confere também as 7.700 linhas de avaliação | 5.6 |
 | Premissas do gate 6.6 | Ações reversíveis: aplicar preço sugerido, ajustar preço, ignorar recomendação e ignorar oportunidade. Resumo do relatório semanal por REGRA, sem LLM. Até 3 avisos visíveis (FE 12.8) | 13.7, 18.13, fe 3.4 |
 | Achados LGPD M3, M5 e M6 da revisão da Sprint 1 | Sem dono confirmado até o gate 6.6. Prazo: antes da Sprint 4 gravar casos e opt-outs | 3.11, 3.12, 3.13 |

@@ -41,7 +41,7 @@ import duckdb
 import yaml
 
 from olist.dados.data_referencia import ErroDataReferencia, parse_data_referencia
-from olist.dados.pseudonimo import ErroChavePseudonimo, chave_do_ambiente, pseudonimo
+from olist.dados.pseudonimo import ErroChavePseudonimo, chave_do_ambiente, chave_id, pseudonimo
 from olist.dados.visoes import criar_visoes_cliente
 
 ORIGEM: Final = "sintetico"
@@ -376,6 +376,9 @@ def gravar_sinteticos(
 
     pares = [(c, pseudonimo(c, chave)) for c in clientes]
     _anexar(con, "cliente_pseudonimo", pares)
+    # versão da chave desta carga (ADR-007, D2). A publicação a copia para carga_meta (3.13).
+    _recriar(con, "pseudonimo_meta", "chave_id VARCHAR NOT NULL")
+    con.execute("INSERT INTO pseudonimo_meta VALUES (?)", [chave_id(chave)])
     validade = ref + timedelta(days=config.validade_dias)
     _inserir(
         con,
