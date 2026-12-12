@@ -624,10 +624,11 @@ def _eliminar_e_conferir(mundo: _Mundo) -> None:
         "caso_review": sum(1 for r in casos_antes if r[2] == alvo),
         "opt_out": sum(1 for r in opt_antes if r[0] == alvo),
         "log_estruturado": len(citadas),
-        "grupo_reativacao": 0,
-        "feedback": 0,
     }
+    # grupo_reativacao e feedback ainda não têm DDL: a resposta não os cita, para não afirmar
+    # que algo foi eliminado numa tabela que nem existe (achado 28; contrato 1.1.1).
     assert corpo["anonimizados"] == esperado
+    assert not {"grupo_reativacao", "feedback"} & set(corpo["anonimizados"])
     assert corpo["total"] == sum(esperado.values())
     assert corpo["data_referencia"] == c.data_referencia.isoformat()
     assert alvo not in resposta.corpo.decode()

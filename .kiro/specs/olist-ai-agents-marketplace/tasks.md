@@ -572,7 +572,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 3.8, 5.3
     - _Requirements: 21.4, 21.5, 11.2, 47.3, 47.11_
-  - [ ] 3.12 Achados LGPD M3 e M5: `caso_review` e `opt_out` por migração própria, com versão da chave
+  - [x] 3.12 Achados LGPD M3 e M5: `caso_review` e `opt_out` por migração própria, com versão da chave
     - Tirar as tabelas `opt_out`, `bloqueio_contato` e `caso_review` da Carga_CSV (M5) e criá-las por migração do back-end em `estado/olist_estado.duckdb`, com `chave_id` derivado da chave (ADR-007). `v_politica_contato` vira `TEMP VIEW` com variante sem Estado (falha fechada) e bloqueia o contato quando o `chave_id` diverge. Manter a anulação de `caso_review.order_id` na eliminação do Titular, agora no catálogo `estado.`. Sem `pedido_ref`: o `order_id` não muda. Cobrir com teste a troca de chave, a recarga e a exclusão de `data/olist.duckdb` sem perda de opt-out.
     - Arquivos: `src/olist/dados/migracoes/`, `src/olist/dados/estado.py`, `src/olist/dados/pseudonimo.py` (`chave_id`), `src/olist/dados/retencao.py`, `src/olist/dados/sql/politica_contato.sql`, `src/olist/dados/sql/politica_contato_sem_estado.sql`, `.gitignore`, `.env.example`, `tests/exemplos/test_politica_contato.py`, `tests/dados/test_retencao.py`
     - Dono: dev-backend

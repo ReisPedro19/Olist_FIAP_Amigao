@@ -45,6 +45,16 @@ A pasta `config/` guarda a configuração em YAML:
 
 Segredos vêm só de variáveis de ambiente (veja `.env.example`). Nunca os escreva em YAML, código ou log.
 
+## Estado da Plataforma
+
+O que a Plataforma grava em uso (opt-out, casos de review e versões de configuração) fica em `estado/olist_estado.duckdb`, **fora** do arquivo da carga (ADR-006 e ADR-007). Por isso refazer a carga dos CSVs não apaga um opt-out.
+
+- A pasta `estado/` não é versionada. Mude o lugar com `OLIST_ESTADO_DIR`.
+- Em `demo` e `sandbox`, se o Estado não existir, ele é criado do zero e a Plataforma avisa que nenhum opt-out anterior existe nesta instalação. Sem o Estado, a política de contato fica fechada: ninguém recebe contato.
+- Para zerar a demonstração, apague a pasta `estado/`.
+- Em `piloto` e `expansao`, a subida falha sem o Estado e sem o registro da decisão D9 em `docs/governanca/lgpd.md`.
+- A chave `PSEUDONIMO_CHAVE` fica no ambiente. Se ela mudar sem re-chaveamento do Estado, a política bloqueia o contato de todos em vez de desfazer opt-outs.
+
 ## Verificações de qualidade
 
 ```powershell
