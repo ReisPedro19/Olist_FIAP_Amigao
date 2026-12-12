@@ -1,0 +1,217 @@
+"""Publicação da Vitrine (ADR-007, seção 6; tarefa 3.13; Req 21.5, 21.6, 47.11)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import duckdb
+import pytest
+
+from olist.dados.carga_csv import carregar, impressao_digital_arquivo
+from olist.dados.estado import criar_estado
+from olist.dados.pseudonimo import chave_id
+from olist.dados.publicacao import (
+    PROIBIDAS,
+    ErroPublicacao,
+    main,
+    publicar,
+    visoes_publicadas,
+)
+from olist.dados.sinteticos import carregar_sinteticos, ler_config
+from olist.dados.visoes import VISOES_POR_AGENTE, rota_p95
+from tests.dados.csv_util import escrever_csv, origem_vazia
+
+RAIZ = Path(__file__).resolve().parents[2]
+CHAVE = b"k" * 32
+COMPRA = "2018-01-10 12:00:00"
+O1 = "a" * 32
+
+
+@pytest.fixture
+def base(tmp_path: Path) -> Path:
+    o = origem_vazia(tmp_path)
+    escrever_csv(o, "customers", "c1,u1,01000,sao paulo,RJ", "c2,u2,02000,rio,SP")
+    escrever_csv(o, "sellers", "s1,01000,sp,SP")
+    escrever_csv(o, "products", "p1,beleza_saude,10,20,1,100,10,10,10")
+    escrever_csv(
+        o,
+        "orders",
+        f"{O1},c1,delivered,{COMPRA},,,2018-01-15 00:00:00,2018-01-20 00:00:00",
+        f"o2,c2,shipped,{COMPRA},,,,2018-01-20 00:00:00",
+    )
+    escrever_csv(
+        o,
+        "order_items",
+        f"{O1},1,p1,s1,2018-01-12 00:00:00,10.00,1.00",
+        "o2,1,p1,s1,2018-01-12 00:00:00,20.00,2.00",
+    )
+    escrever_csv(o, "order_reviews", f"r1,{O1},5,,ok,2018-01-16 00:00:00,2018-01-17 00:00:00")
+    destino = tmp_path / "o.duckdb"
+    carregar(o, banco=destino)
+    carregar_sinteticos(destino, ler_config(RAIZ / "config" / "sinteticos.yaml"), CHAVE)
+    return destino
+
+
+def _tabelas(arquivo: Path) -> set[str]:
+    con = duckdb.connect(str(arquivo), read_only=True)
+    try:
+        return {
+            str(r[0])
+            for r in con.execute(
+                "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
+            ).fetchall()
+        }
+    finally:
+        con.close()
+
+
+def test_a_vitrine_nao_tem_a_ponte_nem_as_tabelas_brutas(base: Path, tmp_path: Path) -> None:
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    nomes = _tabelas(vitrine)
+    assert not nomes & PROIBIDAS
+    assert {"cliente_pseudonimo", "customers", "orders", "order_items", "order_reviews"}.isdisjoint(
+        nomes
+    )
+    # a Base_Carga segue com a ponte: a publicação não a altera
+    assert "cliente_pseudonimo" in _tabelas(base)
+
+
+def test_a_vitrine_tem_as_visoes_os_sinteticos_e_o_apoio(base: Path, tmp_path: Path) -> None:
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    nomes = _tabelas(vitrine)
+    assert set(visoes_publicadas()) <= nomes
+    assert {"rota_pedido", "categoria_canonica", "carga_meta", "sinteticos_optin"} <= nomes
+    # v_politica_contato é TEMP VIEW por conexão: não entra no arquivo
+    assert "v_politica_contato" not in nomes
+
+
+def test_nenhuma_coluna_da_vitrine_identifica_o_cliente(base: Path, tmp_path: Path) -> None:
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    con = duckdb.connect(str(vitrine), read_only=True)
+    try:
+        colunas = {
+            str(r[0])
+            for r in con.execute("SELECT column_name FROM information_schema.columns").fetchall()
+        }
+    finally:
+        con.close()
+    assert colunas.isdisjoint(
+        {"customer_id", "customer_unique_id", "customer_zip_code_prefix", "customer_city"}
+    )
+
+
+def test_carga_meta_traz_carga_id_data_referencia_e_chave_id(base: Path, tmp_path: Path) -> None:
+    vitrine = tmp_path / "v.duckdb"
+    carga_id = publicar(base, vitrine)
+    con = duckdb.connect(str(vitrine), read_only=True)
+    try:
+        linhas = con.execute(
+            "SELECT carga_id, CAST(data_referencia AS VARCHAR), chave_id FROM carga_meta"
+        ).fetchall()
+    finally:
+        con.close()
+    assert linhas == [(carga_id, "2018-01-10", chave_id(CHAVE))]
+    assert carga_id == impressao_digital_arquivo(base)
+
+
+def test_a_vitrine_abre_somente_leitura_e_escrever_falha(base: Path, tmp_path: Path) -> None:
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    con = duckdb.connect(str(vitrine), read_only=True)
+    try:
+        with pytest.raises(duckdb.Error):
+            con.execute("DELETE FROM carga_meta")
+        with pytest.raises(duckdb.Error):
+            con.execute("CREATE TABLE intruso (x INTEGER)")
+    finally:
+        con.close()
+
+
+def test_publicacao_e_deterministica_com_a_mesma_chave(base: Path, tmp_path: Path) -> None:
+    a = publicar(base, tmp_path / "a.duckdb")
+    b = publicar(base, tmp_path / "b.duckdb")
+    assert a == b
+
+
+def test_visoes_e_macro_da_vitrine_dao_o_mesmo_resultado_da_base(
+    base: Path, tmp_path: Path
+) -> None:
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    con_base = duckdb.connect(str(base), read_only=True)
+    con_vit = duckdb.connect(str(vitrine), read_only=True)
+    try:
+        for visao in visoes_publicadas():
+            sql = f'SELECT * FROM "{visao}" ORDER BY ALL'
+            assert con_vit.execute(sql).fetchall() == con_base.execute(sql).fetchall(), visao
+        ref = con_base.execute("SELECT data_referencia FROM qualidade_carga").fetchone()
+        assert ref is not None
+        da_vitrine = rota_p95(con_vit, ref[0], 1)
+        assert da_vitrine
+        assert da_vitrine == rota_p95(con_base, ref[0], 1)
+    finally:
+        con_base.close()
+        con_vit.close()
+
+
+def test_toda_visao_de_agente_exceto_a_politica_esta_na_vitrine() -> None:
+    todas = {v for vs in VISOES_POR_AGENTE.values() for v in vs}
+    assert set(visoes_publicadas()) == todas - {"v_politica_contato"}
+
+
+def _estado_com_opt_out(tmp_path: Path, chave: str) -> Path:
+    arquivo = tmp_path / "estado" / "olist_estado.duckdb"
+    criar_estado(arquivo)
+    con = duckdb.connect(str(arquivo))
+    try:
+        con.execute(
+            "INSERT INTO opt_out VALUES (?, ?, TIMESTAMP '2018-01-01 00:00:00', 'cliente', 's1')",
+            ["cp1_" + "0" * 32, chave],
+        )
+    finally:
+        con.close()
+    return arquivo
+
+
+def test_publicacao_recusa_estado_de_outra_chave_e_mantem_a_vitrine_anterior(
+    base: Path, tmp_path: Path
+) -> None:
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    antes = vitrine.read_bytes()
+    estado = _estado_com_opt_out(tmp_path, chave_id(b"outra-chave" * 3))
+    with pytest.raises(ErroPublicacao, match="outra PSEUDONIMO_CHAVE"):
+        publicar(base, vitrine, estado)
+    assert vitrine.read_bytes() == antes
+    assert not vitrine.with_name(vitrine.name + ".tmp").exists()
+
+
+def test_publicacao_aceita_estado_da_mesma_chave(base: Path, tmp_path: Path) -> None:
+    estado = _estado_com_opt_out(tmp_path, chave_id(CHAVE))
+    publicar(base, tmp_path / "v.duckdb", estado)
+    assert (tmp_path / "v.duckdb").exists()
+
+
+def test_publicacao_sem_pseudonimo_meta_e_recusada(base: Path, tmp_path: Path) -> None:
+    con = duckdb.connect(str(base))
+    con.execute("DROP TABLE pseudonimo_meta")
+    con.close()
+    with pytest.raises(ErroPublicacao, match="pseudonimo_meta"):
+        publicar(base, tmp_path / "v.duckdb")
+    assert not (tmp_path / "v.duckdb").exists()
+
+
+def test_cli_recusa_com_codigo_1_e_publica_com_0(
+    base: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    saida = tmp_path / "v.duckdb"
+    estado = _estado_com_opt_out(tmp_path, chave_id(b"outra-chave" * 3))
+    args = ["--base", str(base), "--saida", str(saida)]
+    assert main([*args, "--estado", str(estado)]) == 1
+    assert "Publicação recusada" in capsys.readouterr().err
+    assert not saida.exists()
+    assert main([*args, "--estado", str(tmp_path / "nao_existe.duckdb")]) == 0
+    assert saida.exists()
