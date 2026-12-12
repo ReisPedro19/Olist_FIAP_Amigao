@@ -585,7 +585,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 3.11
     - _Requirements: 21.5, 21.6, 11.2, 47.11_
-  - [ ] 3.14 Job de front-end no CI com `npm test`
+  - [x] 3.14 Job de front-end no CI com `npm test`
     - Acrescentar ao `.github/workflows/ci.yml` um job que instala o Node e roda `npm test` (fast-check e testes de exemplo do Painel), sem rede e sem credenciais. A verificação com axe no navegador continua manual até a fe 5.1.
     - Arquivos: `.github/workflows/ci.yml`, `package.json`
     - Dono: devops
