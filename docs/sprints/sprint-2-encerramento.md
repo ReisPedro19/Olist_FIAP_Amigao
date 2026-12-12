@@ -1,5 +1,5 @@
 # Sprint 2: encerramento e contexto para a Sprint 3
-Spec: `olist-ai-agents-marketplace`. Estado: **código pronto e verificado em branches locais; publicação, revisões cruzadas e o CI de front-end ainda pendentes** (seção "O que ainda falta").
+Spec: `olist-ai-agents-marketplace`. Estado: **código publicado e com CI verde** em dois PRs: #235 (integração da Sprint 2) e #236 (3.14). Faltam as revisões cruzadas e o merge (seção "O que ainda falta").
 
 ## Resultado
 | Grupo | Tarefas | Situação |
@@ -10,7 +10,7 @@ Spec: `olist-ai-agents-marketplace`. Estado: **código pronto e verificado em br
 | 10 API_Painel base | 10.1 a 10.9 | Concluído, com as Properties 29, 45, 46 (lado back-end), 56, 66 e o teste de contrato |
 | 11 Mascarador_PII e pseudônimo | 11.1 a 11.3 | Concluído, com as Properties 2, 3, 4 e 65 |
 | 3 (continuação) | 3.11, 3.12, 3.13 | Concluído (ADR-006 e ADR-007 aceitos) |
-| 3 (continuação) | 3.14 | **Escrita, não verificada** (sem Node na máquina; falta o primeiro CI verde) |
+| 3 (continuação) | 3.14 | Concluído no PR #236: o job `frontend` (`npm ci` e `npm test`) passou no primeiro CI |
 | 5 (continuação) | 5.6 | Concluído (decisão do usuário, opção a: n = 7.661 pedidos) |
 
 Verificação na ponta da cadeia (branch `task/principal-integra-7.6-7.7`):
@@ -41,8 +41,8 @@ Dois achados ficaram como teste `xfail(strict=True)` de propósito, em `tests/in
 As tarefas 7.6 e 7.7 (Properties 34 a 37) estavam numa branch paralela e **nunca tinham rodado** contra o código posterior. Ao integrar, as Properties 36 e 37 quebraram: o gerador montava o `reviews_alertas` sem `dado_sensivel`, o que a regra do achado 13 passou a rejeitar. O gerador foi corrigido, sem enfraquecer nenhuma propriedade.
 
 ## O que ainda falta para dar a sprint por fechada
-1. **Publicação.** Nada foi enviado ao GitHub. Falta `gh auth login` (o `gh` 2.106.1 está em `~/.local/bin`). Depois, um PR por tarefa. A cadeia tem 48 branches `task/*` empilhadas, e a 3.12 carrega dois commits `wip` que devem ser reescritos antes do PR.
-2. **3.14.** O job `frontend` do CI não foi executado. Marcar a tarefa só depois do primeiro CI verde.
+1. **Merge dos PRs #235 e #236.** Os dois têm CI verde e juntam na `main` sem conflito, em qualquer ordem (simulado). Por decisão do usuário, a Sprint 2 vai num PR de integração e não em um por tarefa: o histórico foi construído em ordem de trabalho, e PRs intermediários ficariam com CI vermelho. Cada commit cita a sua tarefa.
+2. **Gitleaks.** O job `segredos` varre todas as branches. Os dois PRs trazem o mesmo `.gitleaks.toml`, que isenta só a chave de exemplo `AKIAABCDEFGHIJKLMNOP`.
 3. **Revisões cruzadas.** `arquiteto-python` (contratos e camadas: 10.1 a 10.8, matriz do ADR-003), `qa-testes` e `dev-backend` ainda não revisaram os PRs. O `seguranca-lgpd` revisou as tarefas e reteste as reprovadas, mas não leu as correções posteriores aos achados 42, 43 e 45.
 4. **Achados abertos sem alta severidade** (cerca de 20, com dono em `docs/revisoes/seguranca-sprint-2.md`): 4, 9, 10, 11, 14 a 18, 20 a 22, 25, 29 a 32, 34, 37 a 41, 44.
 5. **Decisão do encarregado (D9):** se o chat do seller pode ir a modelo externo (achados 4, 11 e 14).
