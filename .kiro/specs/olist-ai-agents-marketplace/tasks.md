@@ -343,13 +343,13 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 7.4
     - _Requirements: 30.3, 30.7, 30.8_
-  - [ ] 7.6 Testes de propriedade da configuração: Properties 34, 35, 36 e 37
+  - [x] 7.6 Testes de propriedade da configuração: Properties 34, 35, 36 e 37
     - Arquivos: `tests/propriedades/test_configuracao.py`
     - Dono: qa-testes
     - Revisão: dev-backend
     - Depende de: 7.5
     - _Requirements: 28.5, 28.6, 29.1, 29.2, 29.3, 29.4, 29.5, 29.6, 29.8, 30.1, 30.4, 30.5, 30.6, 30.7, 30.8, 31.7, 32.3_
-  - [ ] 7.7 Testes de fumaça e de exemplo da configuração
+  - [x] 7.7 Testes de fumaça e de exemplo da configuração
     - Cobrir YAML e JSON, os padrões 30 e pt-BR, uma configuração por agente e Subagente_IA e a Recarga_Quente sem reinício (integração).
     - Arquivos: `tests/exemplos/test_configuracao.py`
     - Dono: qa-testes
