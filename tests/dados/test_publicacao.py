@@ -8,7 +8,7 @@ import duckdb
 import pytest
 
 from olist.dados.carga_csv import carregar, impressao_digital_arquivo
-from olist.dados.estado import criar_estado
+from olist.dados.estado import criar_estado, criar_politica_contato
 from olist.dados.pseudonimo import chave_id
 from olist.dados.publicacao import (
     PROIBIDAS,
@@ -17,6 +17,7 @@ from olist.dados.publicacao import (
     publicar,
     visoes_publicadas,
 )
+from olist.dados.repositorio import ErroAcessoVisao, RepositorioDuckDB
 from olist.dados.sinteticos import carregar_sinteticos, ler_config
 from olist.dados.visoes import VISOES_POR_AGENTE, rota_p95
 from tests.dados.csv_util import escrever_csv, origem_vazia
@@ -215,3 +216,107 @@ def test_cli_recusa_com_codigo_1_e_publica_com_0(
     assert not saida.exists()
     assert main([*args, "--estado", str(tmp_path / "nao_existe.duckdb")]) == 0
     assert saida.exists()
+
+
+# ------------------------------------------------- repositório sobre a Vitrine (ADR-007, seção 6)
+def test_repositorio_da_vitrine_devolve_as_mesmas_linhas_da_base(
+    base: Path, tmp_path: Path
+) -> None:
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    filtros = {
+        "v_amigao_vendas": {"order_status": "delivered"},
+        "v_reviews_pedido": {"order_id": O1},
+    }
+    for agente, visoes in VISOES_POR_AGENTE.items():
+        with (
+            RepositorioDuckDB(agente, base) as da_base,
+            RepositorioDuckDB(agente, vitrine, vitrine=True) as da_vitrine,
+        ):
+            for visao in visoes:
+                for f in (None, filtros.get(visao)):
+                    assert da_vitrine.ler(visao, filtros=f) == da_base.ler(visao, filtros=f), visao
+                assert da_vitrine.colunas(visao) == da_base.colunas(visao), visao
+
+
+def test_repositorio_da_vitrine_nao_escreve_e_nao_ve_a_ponte(base: Path, tmp_path: Path) -> None:
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    with RepositorioDuckDB("amigao", vitrine, vitrine=True) as repo:
+        with pytest.raises(duckdb.Error):
+            repo._con.execute("CREATE TABLE intruso (x INTEGER)")
+        with pytest.raises(duckdb.Error):
+            repo._con.execute("DELETE FROM carga_meta")
+        for tabela in ("cliente_pseudonimo", "customers", "orders", "carga_meta"):
+            with pytest.raises(ErroAcessoVisao):
+                repo.ler(tabela)
+
+
+def test_vitrine_true_recusa_a_base_carga_e_conexao(base: Path, tmp_path: Path) -> None:
+    with pytest.raises(ErroAcessoVisao, match="não é a Vitrine"):
+        RepositorioDuckDB("amigao", base, vitrine=True)
+    con = duckdb.connect(":memory:")
+    try:
+        with pytest.raises(ErroAcessoVisao, match="caminho da Vitrine"):
+            RepositorioDuckDB("amigao", con, vitrine=True)
+    finally:
+        con.close()
+
+
+def test_politica_de_contato_sobre_a_vitrine_com_o_estado(base: Path, tmp_path: Path) -> None:
+    vitrine = tmp_path / "v.duckdb"
+    estado = _estado_com_opt_out(tmp_path, chave_id(CHAVE))
+    publicar(base, vitrine, estado)
+    pseudo = "cp1_" + "0" * 32
+    with RepositorioDuckDB("reativacao", vitrine, estado=estado, vitrine=True) as repo:
+        politica = {r["cliente_pseudo"]: r for r in repo.ler("v_politica_contato")}
+    with RepositorioDuckDB("reativacao", base, estado=estado) as repo:
+        assert repo.ler("v_politica_contato") == [politica[k] for k in sorted(politica)]
+    assert politica
+    opt_in = {r["cliente_pseudo"] for r in politica.values() if r["opt_in"]}
+    assert opt_in, "o fixture deveria ter ao menos um cliente com Opt_In"
+    alvo = sorted(opt_in)[0]
+    con = duckdb.connect(str(estado))
+    try:
+        con.execute(
+            "INSERT INTO opt_out VALUES (?, ?, TIMESTAMP '2018-01-02 00:00:00', 'cliente', 's1')",
+            [alvo, chave_id(CHAVE)],
+        )
+    finally:
+        con.close()
+    with RepositorioDuckDB("reativacao", vitrine, estado=estado, vitrine=True) as repo:
+        depois = {r["cliente_pseudo"]: r for r in repo.ler("v_politica_contato")}
+    assert (depois[alvo]["opt_in"], depois[alvo]["opt_out"]) == (False, True)
+    assert pseudo not in politica or politica[pseudo]["opt_in"] is False
+
+
+def test_politica_sobre_a_vitrine_com_estado_vazio_segue_os_sinteticos(
+    base: Path, tmp_path: Path
+) -> None:
+    """Em demo, sem arquivo de Estado, nasce um Estado vazio em memória (ADR-007, seção 2).
+    Estado vazio não tem opt-out: a política vem dos Dados_Sinteticos, como na Base_Carga."""
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    with RepositorioDuckDB("reativacao", vitrine, vitrine=True) as repo:
+        linhas = repo.ler("v_politica_contato")
+    assert linhas
+    assert any(r["opt_in"] is True for r in linhas)
+    assert all(r["opt_out"] is False for r in linhas)
+
+
+def test_politica_sobre_a_vitrine_sem_o_catalogo_do_estado_bloqueia_todos(
+    base: Path, tmp_path: Path
+) -> None:
+    """Falha fechada (ADR-007, seção 4): se a conexão nem tem o catálogo do Estado, a variante
+    sem Estado vale e ``opt_in = false`` para todos."""
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    con = duckdb.connect(str(vitrine), read_only=True)
+    try:
+        usou_estado = criar_politica_contato(con, "demo")
+        linhas = con.execute("SELECT opt_in FROM v_politica_contato").fetchall()
+    finally:
+        con.close()
+    assert usou_estado is False
+    assert linhas
+    assert all(r[0] is False for r in linhas)

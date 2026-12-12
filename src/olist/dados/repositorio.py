@@ -16,7 +16,8 @@ from typing import Any, Protocol
 
 import duckdb
 
-from olist.dados.estado import conectar, criar_politica_contato
+from olist.dados.estado import conectar, criar_politica_contato, tem_tabela
+from olist.dados.publicacao import PROIBIDAS
 from olist.dados.visoes import VISOES_POR_AGENTE
 
 Registro = dict[str, Any]
@@ -53,6 +54,7 @@ class RepositorioDuckDB:
         *,
         estado: Path | None = None,
         ambiente: str = "demo",
+        vitrine: bool = False,
     ) -> None:
         """``banco`` pode ser o caminho da carga ou uma conexão já preparada pelo chamador.
 
@@ -60,6 +62,11 @@ class RepositorioDuckDB:
         (``estado``, ou um Estado vazio em memória em ``demo`` e ``sandbox``) e cria a
         ``TEMP VIEW v_politica_contato`` desta conexão (ADR-007, seções 2 e 4). Com uma conexão, a
         montagem é do chamador (a API usa uma instância única por processo).
+
+        ``vitrine=True`` é o caminho de produção: ``banco`` é a Vitrine publicada pela 3.13
+        (``data/olist_agentes.duckdb``), aberta em somente leitura. O repositório confere que o
+        arquivo é uma Vitrine (tem ``carga_meta``, não tem a ponte nem tabelas brutas de cliente)
+        e recusa a Base_Carga, para que um agente nunca leia a ponte cliente ↔ pseudônimo.
         """
         if agente not in VISOES_POR_AGENTE:
             raise ErroAcessoVisao(f"agente desconhecido: {agente!r}")
@@ -68,10 +75,14 @@ class RepositorioDuckDB:
         if isinstance(banco, Path):
             self._con = conectar(banco, estado, ambiente)
             try:
+                if vitrine:
+                    _exigir_vitrine(self._con)
                 criar_politica_contato(self._con, ambiente)
             except Exception:
                 self._con.close()
                 raise
+        elif vitrine:
+            raise ErroAcessoVisao("vitrine=True exige o caminho da Vitrine, não uma conexão")
         else:
             self._con = banco
         self._proprio = isinstance(banco, Path)
@@ -135,6 +146,15 @@ class RepositorioDuckDB:
     def _autorizar(self, visao: str) -> None:
         if visao not in self._visoes:
             raise ErroAcessoVisao(f"visão {visao!r} não pertence ao agente {self.agente!r}")
+
+
+def _exigir_vitrine(con: duckdb.DuckDBPyConnection) -> None:
+    """Recusa um arquivo que não é a Vitrine (ADR-007, seção 6)."""
+    if not tem_tabela(con, "carga_meta"):
+        raise ErroAcessoVisao("o arquivo não é a Vitrine: falta carga_meta")
+    achadas = sorted(t for t in PROIBIDAS if tem_tabela(con, t))
+    if achadas:
+        raise ErroAcessoVisao(f"o arquivo não é a Vitrine: tem {', '.join(achadas)}")
 
 
 def _ident(nome: str) -> str:
