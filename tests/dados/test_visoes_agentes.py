@@ -151,3 +151,46 @@ def test_leitura_sem_colunas_omite_texto_livre(banco: Path) -> None:
         assert {"review_id", "order_id", "review_score"} <= set(linhas[0])
         explicito = repo.ler("v_reviews_avaliacao", ["review_id", "review_comment_message"])
         assert explicito == [{"review_id": "r1", "review_comment_message": "ok"}]
+
+
+#: Visões que podem ligar ``order_id`` a ``cliente_pseudo`` (ADR-007, D5): o caso precisa do par.
+VISOES_COM_PAR_AUTORIZADO = frozenset({"v_reviews_pedido", "v_reativacao_pedido"})
+
+
+def test_order_id_com_cliente_pseudo_so_nas_visoes_autorizadas(banco: Path) -> None:
+    """ADR-007, D5: o ``order_id`` mantém o valor do dataset, então o par ``order_id`` +
+    ``cliente_pseudo`` só pode existir na lista fechada. Outra visão que o exponha falha aqui."""
+    con = duckdb.connect(str(banco), read_only=True)
+    try:
+        com_par = set()
+        for visoes in VISOES_POR_AGENTE.values():
+            for visao in visoes:
+                try:
+                    colunas = {r[0] for r in con.execute(f'DESCRIBE "{visao}"').fetchall()}
+                except duckdb.CatalogException:
+                    continue  # v_politica_contato é TEMP VIEW e não tem order_id
+                if {"order_id", "cliente_pseudo"} <= colunas:
+                    com_par.add(visao)
+    finally:
+        con.close()
+    assert com_par == VISOES_COM_PAR_AUTORIZADO
+
+
+def test_nenhuma_visao_expoe_customer_id_unique_id_nem_cep(banco: Path) -> None:
+    """ADR-007, D5 e M6: o cliente só aparece como ``cliente_pseudo``, nunca pelos identificadores
+    do dataset nem pelo CEP, em nenhuma visão de nenhum agente."""
+    con = duckdb.connect(str(banco), read_only=True)
+    try:
+        achadas: dict[str, list[str]] = {}
+        for visoes in VISOES_POR_AGENTE.values():
+            for visao in visoes:
+                try:
+                    colunas = [r[0] for r in con.execute(f'DESCRIBE "{visao}"').fetchall()]
+                except duckdb.CatalogException:
+                    continue
+                ruins = [c for c in colunas if c in COLUNAS_CLIENTE or "zip" in c.lower()]
+                if ruins:
+                    achadas[visao] = ruins
+    finally:
+        con.close()
+    assert achadas == {}

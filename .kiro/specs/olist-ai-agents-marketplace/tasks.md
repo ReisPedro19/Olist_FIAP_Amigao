@@ -579,7 +579,7 @@ Legenda:
     - Revisão: engenheiro-dados, seguranca-lgpd
     - Depende de: 3.11 (ADR-007 aceito, perguntas 1 a 3 e 6); o ADR-006 (armazéns de estado) é aceito junto, sem tarefa própria
     - _Requirements: 21.4, 21.5, 47.4, 47.11_
-  - [ ] 3.13 Achado LGPD M6 (a, b): conexão somente leitura para os agentes e ponte cliente ↔ pseudônimo isolada
+  - [x] 3.13 Achado LGPD M6 (a, b): conexão somente leitura para os agentes e ponte cliente ↔ pseudônimo isolada
     - Publicar a Vitrine `data/olist_agentes.duckdb` (visões materializadas, sem `cliente_pseudonimo` nem tabelas brutas de cliente), abrir a conexão dos agentes em `read_only`, gravar `pseudonimo_meta` e `carga_meta` com o `chave_id` e auditar as visões para tirar `order_id` junto de `cliente_pseudo` onde o par não é necessário. O `order_id` mantém o valor do dataset (ADR-007, D5).
     - Arquivos: `src/olist/dados/repositorio.py`, `src/olist/dados/sinteticos.py`, `src/olist/dados/publicacao.py`, `src/olist/dados/sql/visoes_*.sql`, `tests/dados/test_publicacao.py`, `tests/dados/test_visoes_agentes.py`
     - Dono: engenheiro-dados
