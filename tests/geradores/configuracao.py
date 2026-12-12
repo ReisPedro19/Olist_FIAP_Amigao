@@ -35,9 +35,12 @@ def conjunto_pequeno() -> ConjuntoConfiguracao:
         global_=base.global_,
         agentes={
             "amigao": {"agente": "amigao", "tipo": "agente", "limites": {"max_frases": 3}},
+            # classificacao_dado_obrigatoria (Req 11.12, achado 13): o Reviews lê texto de cliente
+            # e nunca pode sair de dado_sensivel, nem por herança.
             "reviews_alertas": {
                 "agente": "reviews_alertas",
                 "tipo": "agente",
+                "llm": {"classificacao_dado": "dado_sensivel"},
                 "subagentes": {"classificador": {"tipo": "subagente_ia"}},
             },
         },
