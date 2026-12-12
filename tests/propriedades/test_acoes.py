@@ -16,7 +16,7 @@ payloads), conforme o docstring de ``tests/geradores/acoes.py``. Nada neste arqu
 
 **Oráculos.** O que a ação pode fazer sai de ``contratos/esquema_card/ciclo_de_vida.json`` e do
 diagrama de estados do design de front-end (``DESTINO_DO_DESIGN``), nunca da tabela de produção.
-O erro de cada rótulo de passo sai do contrato publicado (``openapi.yaml`` 1.1.0): ``id_acao``
+O erro de cada rótulo de passo sai do contrato publicado (``openapi.yaml`` 1.2.0): ``id_acao``
 reutilizado dá 422 ``ACAO_NAO_PERMITIDA`` com ``motivo = id_acao_reutilizado``, e o 403 é
 ``ACESSO_NEGADO``.
 """

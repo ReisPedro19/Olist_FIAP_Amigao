@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
 import pytest
 
 from olist.dados.carga_csv import carregar, impressao_digital_arquivo
-from olist.dados.estado import criar_estado, criar_politica_contato
+from olist.dados.estado import (
+    conectar,
+    criar_estado,
+    criar_politica_contato,
+    data_referencia_da_carga,
+    montar_servico_eliminacao,
+    tem_tabela,
+)
 from olist.dados.pseudonimo import chave_id
 from olist.dados.publicacao import (
     PROIBIDAS,
@@ -17,9 +25,14 @@ from olist.dados.publicacao import (
     publicar,
     visoes_publicadas,
 )
-from olist.dados.repositorio import ErroAcessoVisao, RepositorioDuckDB
+from olist.dados.repositorio import (
+    ErroAcessoVisao,
+    RepositorioDuckDB,
+    conferir_banco_do_ambiente,
+)
 from olist.dados.sinteticos import carregar_sinteticos, ler_config
 from olist.dados.visoes import VISOES_POR_AGENTE, rota_p95
+from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 from tests.dados.csv_util import escrever_csv, origem_vazia
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -320,3 +333,69 @@ def test_politica_sobre_a_vitrine_sem_o_catalogo_do_estado_bloqueia_todos(
     assert usou_estado is False
     assert linhas
     assert all(r[0] is False for r in linhas)
+
+
+#: Relógio fixo do log (a DoD proíbe a data atual nos testes).
+INSTANTE = datetime(2018, 9, 1, 12, 0, tzinfo=UTC)
+
+
+def test_data_referencia_e_lida_da_vitrine(base: Path, tmp_path: Path) -> None:
+    """A Vitrine não tem ``qualidade_carga``: a Data_Referencia vem de ``carga_meta``. Sem isso, a
+    eliminação de Titular sobre a Vitrine (caminho de produção) falhava com 500 (Req 47.4)."""
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    con_base = duckdb.connect(str(base), read_only=True)
+    con_vitrine = duckdb.connect(str(vitrine), read_only=True)
+    try:
+        assert not tem_tabela(con_vitrine, "qualidade_carga")
+        esperada = data_referencia_da_carga(con_base)
+        assert esperada is not None
+        assert data_referencia_da_carga(con_vitrine) == esperada
+    finally:
+        con_base.close()
+        con_vitrine.close()
+
+
+def test_eliminacao_sobre_a_vitrine_acha_a_data_referencia(base: Path, tmp_path: Path) -> None:
+    """O serviço de eliminação montado sobre a Vitrine com o Estado não levanta ``ErroEstado``."""
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    estado = tmp_path / "estado" / "olist_estado.duckdb"
+    estado.parent.mkdir(parents=True)
+    con = conectar(vitrine, estado, "demo")
+    try:
+        repo_log = RepositorioLogEmMemoria()
+        servico = montar_servico_eliminacao(
+            con,
+            registro=LogEstruturado(repo_log, relogio=lambda: INSTANTE),
+            repositorio_log=repo_log,
+        )
+        resultado = servico(cliente_pseudo="cp1_" + "a" * 32, ator="admin-demo", correlacao="c-1")
+    finally:
+        con.close()
+    assert resultado.total == 0
+
+
+@pytest.mark.parametrize("ambiente", ["piloto", "expansao"])
+def test_fora_de_demo_a_api_recusa_a_base_carga(base: Path, ambiente: str) -> None:
+    """ADR-007, seções 1 e 5: a Base_Carga tem a ponte cliente ↔ pseudônimo e não pode servir a
+    API em piloto nem em expansão."""
+    con = duckdb.connect(str(base), read_only=True)
+    try:
+        with pytest.raises(ErroAcessoVisao):
+            conferir_banco_do_ambiente(con, ambiente, com_banco=True)
+        with pytest.raises(ErroAcessoVisao):
+            conferir_banco_do_ambiente(con, ambiente, com_banco=False)
+        conferir_banco_do_ambiente(con, "demo", com_banco=True)  # desenvolvimento segue aceito
+    finally:
+        con.close()
+
+
+def test_fora_de_demo_a_api_aceita_a_vitrine(base: Path, tmp_path: Path) -> None:
+    vitrine = tmp_path / "v.duckdb"
+    publicar(base, vitrine)
+    con = duckdb.connect(str(vitrine), read_only=True)
+    try:
+        conferir_banco_do_ambiente(con, "piloto", com_banco=True)
+    finally:
+        con.close()

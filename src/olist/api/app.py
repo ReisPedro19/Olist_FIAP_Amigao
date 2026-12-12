@@ -69,6 +69,7 @@ from olist.dados.estado import (
     montar_servico_eliminacao,
     pasta_do_ambiente,
 )
+from olist.dados.repositorio import conferir_banco_do_ambiente
 from olist.nucleo.acoes import ServicoAcoes
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.observabilidade.log_estruturado import (
@@ -305,6 +306,11 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> FastAPI:
         lgpd_md=lgpd_md,
         avisar=avisar,
     )
+    try:
+        conferir_banco_do_ambiente(con, ambiente, com_banco=bool(banco))
+    except Exception:
+        con.close()
+        raise
     criar_politica_contato(con, ambiente, lgpd_md=lgpd_md, avisar=avisar)
     return criar_app(
         ambiente=ambiente,

@@ -16,7 +16,12 @@ from typing import Any, Protocol
 
 import duckdb
 
-from olist.dados.estado import conectar, criar_politica_contato, tem_tabela
+from olist.dados.estado import (
+    AMBIENTES_COM_CRIACAO,
+    conectar,
+    criar_politica_contato,
+    tem_tabela,
+)
 from olist.dados.publicacao import PROIBIDAS
 from olist.dados.visoes import VISOES_POR_AGENTE
 
@@ -76,7 +81,7 @@ class RepositorioDuckDB:
             self._con = conectar(banco, estado, ambiente)
             try:
                 if vitrine:
-                    _exigir_vitrine(self._con)
+                    exigir_vitrine(self._con)
                 criar_politica_contato(self._con, ambiente)
             except Exception:
                 self._con.close()
@@ -148,13 +153,29 @@ class RepositorioDuckDB:
             raise ErroAcessoVisao(f"visão {visao!r} não pertence ao agente {self.agente!r}")
 
 
-def _exigir_vitrine(con: duckdb.DuckDBPyConnection) -> None:
+def exigir_vitrine(con: duckdb.DuckDBPyConnection) -> None:
     """Recusa um arquivo que não é a Vitrine (ADR-007, seção 6)."""
     if not tem_tabela(con, "carga_meta"):
         raise ErroAcessoVisao("o arquivo não é a Vitrine: falta carga_meta")
     achadas = sorted(t for t in PROIBIDAS if tem_tabela(con, t))
     if achadas:
         raise ErroAcessoVisao(f"o arquivo não é a Vitrine: tem {', '.join(achadas)}")
+
+
+def conferir_banco_do_ambiente(
+    con: duckdb.DuckDBPyConnection, ambiente: str, *, com_banco: bool
+) -> None:
+    """Fora de ``demo`` e ``sandbox`` a API só sobe sobre a Vitrine (ADR-007, seções 1 e 5).
+
+    A Base_Carga tem a ponte ``cliente_pseudonimo`` e as tabelas brutas de cliente: apontar
+    ``OLIST_BANCO`` para ela em ``piloto`` ou ``expansao`` deixaria essa ponte no processo da API.
+    Em ``demo`` e ``sandbox`` a Base_Carga continua aceita, para desenvolvimento.
+    """
+    if ambiente in AMBIENTES_COM_CRIACAO:
+        return
+    if not com_banco:
+        raise ErroAcessoVisao(f"ambiente {ambiente!r} exige OLIST_BANCO apontando para a Vitrine")
+    exigir_vitrine(con)
 
 
 def _ident(nome: str) -> str:

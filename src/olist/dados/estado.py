@@ -503,11 +503,19 @@ class ArmazemCasoReview:
 
 # ------------------------------------------------------------------------ eliminação
 def data_referencia_da_carga(con: duckdb.DuckDBPyConnection) -> date | None:
-    """Data_Referencia gravada pela Carga_CSV em ``qualidade_carga``, ou ``None`` se não houver."""
-    if not tem_tabela(con, "qualidade_carga"):
-        return None
-    linha = con.execute("SELECT max(data_referencia) FROM qualidade_carga").fetchone()
-    return None if linha is None or linha[0] is None else linha[0]
+    """Data_Referencia da carga aberta nesta conexão, ou ``None`` se não houver.
+
+    A Vitrine (caminho de produção dos agentes e da API, ADR-007 seção 6) a guarda em
+    ``carga_meta``; a Base_Carga, em ``qualidade_carga``. Lê a Vitrine primeiro: sem isso a
+    eliminação de Titular sobre a Vitrine não acha a Data_Referencia e não acontece (Req 47.4).
+    """
+    for tabela in ("carga_meta", "qualidade_carga"):
+        if tem_tabela(con, tabela):
+            # ``tabela`` vem da tupla fechada acima, nunca de requisição
+            linha = con.execute(f"SELECT max(data_referencia) FROM {tabela}").fetchone()
+            if linha is not None and linha[0] is not None:
+                return linha[0] if isinstance(linha[0], date) else date.fromisoformat(str(linha[0]))
+    return None
 
 
 def montar_servico_eliminacao(
@@ -522,8 +530,8 @@ def montar_servico_eliminacao(
     É a composição que a ``api`` pode importar (ADR-003): ela liga ``dados.retencao`` à conexão
     única do processo, sem que a ``api`` importe ``dados.retencao``. As tabelas são lidas a cada
     pedido, então só entram as que têm DDL no Estado. O pseudônimo nunca vai ao log nem à resposta.
-    Sem Data_Referencia (nem injetada, nem em ``qualidade_carga``) o pedido falha, sem usar a data
-    atual.
+    Sem Data_Referencia (nem injetada, nem em ``carga_meta`` ou ``qualidade_carga``) o pedido falha,
+    sem usar a data atual.
     """
     from olist.dados.retencao import TabelaLog, eliminar_titular, tabelas_duckdb
 

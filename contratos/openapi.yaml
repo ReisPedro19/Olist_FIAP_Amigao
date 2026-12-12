@@ -2,14 +2,14 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: API_Painel do Olist Intelligent Marketplace
-  version: 1.1.0
+  version: 1.2.0
   summary: Contrato inicial da API_Painel, base /v1 (Req 46.1, 46.9, 46.10, 46.11).
   description: |
     Contrato da API_Painel, escrito à mão como fonte da verdade da tarefa 2.4. Ele reúne todas as rotas do design principal (seção API_Painel) e as adições do design de front-end (R-10, R-15, R-16, R-18, R-19).
 
     **Publicação (Req 46.10).** A aplicação publica este contrato em `GET /v1/openapi.json`. O FastAPI (ADR-001, Proposto) gera o OpenAPI 3.1 a partir dos modelos pydantic. O teste da tarefa 3.6 compara o documento publicado com este arquivo.
 
-    **Compatibilidade (Req 46.9).** Dentro de `/v1` só entram mudanças compatíveis: campo opcional novo, rota nova, valor novo de enumeração em resposta com aviso. Remover ou renomear campo, mudar tipo ou apertar validação exige `/v2`. `info.version` segue SemVer: a parte menor sobe com acréscimos e a maior só com `/v2`. O Esquema_Card em vigor é o 1.1, e os campos `decisoes` e `dado_sensivel` entraram como aditivos, sem mudar a versão do esquema. A versão 1.1.0 deste contrato (tarefa 2.5) acrescenta `GET /v1/categorias`, `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao`, a paginação das listas, o erro 429 `LIMITE_EXCEDIDO` e a ação `registrar_pedido_opt_out`. Dois pontos da 1.1.0 não são só acréscimo e valem porque nenhum cliente consome o contrato ainda: `opt_out` saiu do enum de ações e `oportunidade_id` saiu do `payload` de `seguir`.
+    **Compatibilidade (Req 46.9).** Dentro de `/v1` só entram mudanças compatíveis: campo opcional novo, rota nova, valor novo de enumeração em resposta com aviso. Remover ou renomear campo, mudar tipo ou apertar validação exige `/v2`. `info.version` segue SemVer: a parte menor sobe com acréscimos e a maior só com `/v2`. O Esquema_Card em vigor é o 1.1, e os campos `decisoes` e `dado_sensivel` entraram como aditivos, sem mudar a versão do esquema. A versão 1.1.0 deste contrato (tarefa 2.5) acrescenta `GET /v1/categorias`, `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao`, a paginação das listas, o erro 429 `LIMITE_EXCEDIDO` e a ação `registrar_pedido_opt_out`. Dois pontos da 1.1.0 não são só acréscimo e valem porque nenhum cliente consome o contrato ainda: `opt_out` saiu do enum de ações e `oportunidade_id` saiu do `payload` de `seguir`. A versão 1.2.0 (Sprint 2) torna opcionais as cinco tabelas de `EliminacaoTitular.anonimizados` (a resposta cita só as que existem) e troca o enum de `ParametroCalibravelRevisao.nome` por um padrão que cobre todo o catálogo de Parametros_Calibraveis. As duas mudanças apertam ou afrouxam validação e valem como menor pela mesma regra: nenhum cliente consome esses campos.
 
     **Mesmo contrato em Modo_Simulado (Req 46.11).** O Modo_Simulado troca só o adaptador do Gateway_LLM. Rotas, esquemas e erros são os mesmos, e o Card traz `modo_simulado = true`.
 
