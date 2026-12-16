@@ -147,6 +147,8 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/cards"),
         ("GET", "/v1/cards/{card_id}"),
         ("GET", "/v1/categorias"),
+        # Tarefa 13.8: reversão das ações do Amigão ("desfazer", gate 6.6, A-02).
+        ("POST", "/v1/acoes/{id_acao_revertida}/reversao"),
         # Tarefa 13.3: pipeline do Amigão ponta a ponta.
         ("POST", "/v1/agentes/amigao/analises"),
         # Tarefa 14.3: Chat_Agente no back-end (SSE do chat).

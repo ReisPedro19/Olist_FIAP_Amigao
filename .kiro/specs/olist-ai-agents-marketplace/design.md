@@ -832,6 +832,22 @@ stateDiagram-v2
 | reativacao_mensagem | aprovada | confirmar_reativacao, registrar_pedido_opt_out |
 | reativacao_mensagem | rejeitada, contato_confirmado ou indisponivel | nenhuma |
 
+#### Reversão de ações ("desfazer", gate 6.6, A-02, tarefa 13.7)
+Decisão do arquiteto, atende ao critério 46.15 e ao critério 12.6 da spec de front-end. A reversão é uma **rota própria**, `POST /v1/acoes/{id_acao_revertida}/reversao`, e não um `tipo` novo de `POST /v1/acoes` nem uma ação em `acoes_permitidas`. Motivo: a reversibilidade depende da ação que se desfaz e da janela de tempo, e não do estado do Card. Se `desfazer` entrasse em `acoes_permitidas`, a tabela acima deixaria de depender só do estado (Property F2 e F8) e os Cards em estado terminal (`decidido`, `ignorada`) passariam a ter ação. Com a rota, `tipo_acao`, `ciclo_de_vida.json` e o Esquema_Card 1.1 ficam como estão, e o OpenAPI sobe só para 1.3.0.
+| Item | Regra |
+|---|---|
+| Ações reversíveis | Amigão: `aplicar_preco_sugerido`, `ajustar_preco`, `ignorar_recomendacao`. Mercado: `ignorar` (Sprint 5). Não são reversíveis aprovar texto, escalar, rejeitar, editar, gerar rascunho, seguir, registrar interesse, confirmar reativação, registrar opt-out, feedback e a própria reversão |
+| Estado restaurado | Amigão: `decidido` volta a `analisado`, e `corpo.decisao` volta a `{acao: null, preco_final: null}`. Mercado: `ignorada` volta a `nova` ou `interesse`, o estado de antes da ação. O Serviço lê esse estado da linha de `acao_registrada` da ação desfeita, que passa a guardar `estado_anterior`, `versao_card` resultante e o instante |
+| Fora da tabela de transições | A reversão não entra em `TRANSICOES`. É uma operação do Serviço de Ações que restaura o estado guardado, e a máquina de estados continua só com as transições do seller. O estado restaurado precisa ser um destino que a ação desfeita tinha como origem |
+| `id_acao` | O corpo traz o `id_acao` novo, da reversão, e a ação desfeita vai no caminho. A chave de idempotência continua `(usuario_id, id_acao)`, no mesmo espaço de `POST /v1/acoes` |
+| `versao_card` | O corpo traz a versão exibida (a devolvida pela ação desfeita). A reversão sobe a versão em 1 (A2). Versão diferente da atual dá 409 `CONFLITO_VERSAO` com `card_atual` |
+| Janela | `reversivel_ate` = instante da ação + 15 minutos (provisório, `<definir>`), medido no relógio injetado (Data_Referencia). Vencida: 422 `ACAO_NAO_PERMITIDA`, motivo `janela_vencida`. Se o Card mudou depois da ação: motivo `card_mudou_depois` |
+| Erros | 403 `ACESSO_NEGADO` (ação inexistente ou alheia, sem ator humano), 409 `CONFLITO_VERSAO`, 422 `ACAO_NAO_PERMITIDA` com motivo `acao_nao_reversivel`, `acao_ja_revertida`, `janela_vencida`, `card_mudou_depois` ou `id_acao_reutilizado` |
+| Oferta ao Painel | `AcaoResposta.reversao = {reversivel_ate}` nas ações reversíveis (campo opcional). O Painel mostra "desfazer" na notificação e não consulta o Card para isso |
+| Resposta | `{aceita, id_acao, id_acao_revertida, card}`: o Card inteiro, com `versao_card` nova e as `acoes_permitidas` do estado restaurado |
+| Log_Estruturado | Entrada nova `reversao_registrada`, gravada antes do Card (2.9), com ator, `id_acao`, `id_acao_revertida`, tipo desfeito, `card_id`, versões e estados, sem preço nem texto. A entrada da ação original não muda |
+| Efeitos | Nenhum. A reversão não grava preço no cadastro nem envia algo ao cliente (2.5, 48.9) |
+Alternativas descartadas: (a) `tipo: desfazer` em `POST /v1/acoes`, que mistura uma operação sobre ação com as ações sobre Card e obriga o `payload` a referir outra ação; (b) `desfazer` em `acoes_permitidas`, pelo motivo acima; (c) reverter só pelo estado, sem janela, que deixa "desfazer" aberto para sempre e conflita com a mudança de Data_Referencia no Mercado.
 `primeira_resposta_em` é gravado na primeira ação `aprovar`. `rejeitar` descarta o rascunho atual. O encerramento de caso escalado acontece fora do Painel do seller. Na demonstração, o Administrador marca como resolvido (premissa F-D5).
 
 ### Gateway_LLM
@@ -930,6 +946,7 @@ Base `/v1`. Erros e Cards seguem os esquemas abaixo. A identidade e o papel vêm
 | GET `/v1/cards?agente=&seller_id=` | Lista Cards | 46.1 |
 | GET `/v1/reviews/casos` | Caixa de entrada com filtros | 41 |
 | POST `/v1/acoes` | Registra ação do seller | 38.7, 41.7, 42.3, 43.7 |
+| POST `/v1/acoes/{id_acao_revertida}/reversao` | Desfaz uma ação reversível ('desfazer', gate 6.6, A-02) | 46.15, 2.5 |
 | GET `/v1/mercado/oportunidades` | Top 5 | 42 |
 | GET `/v1/mercado/relatorio-semanal` | Relatório mais recente | 42.6 |
 | GET `/v1/reativacao/fila` | Elegíveis e excluídos | 43 |

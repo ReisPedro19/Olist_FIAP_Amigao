@@ -2,14 +2,14 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: API_Painel do Olist Intelligent Marketplace
-  version: 1.2.0
+  version: 1.3.0
   summary: Contrato inicial da API_Painel, base /v1 (Req 46.1, 46.9, 46.10, 46.11).
   description: |
     Contrato da API_Painel, escrito à mão como fonte da verdade da tarefa 2.4. Ele reúne todas as rotas do design principal (seção API_Painel) e as adições do design de front-end (R-10, R-15, R-16, R-18, R-19).
 
     **Publicação (Req 46.10).** A aplicação publica este contrato em `GET /v1/openapi.json`. O FastAPI (ADR-001, Proposto) gera o OpenAPI 3.1 a partir dos modelos pydantic. O teste da tarefa 3.6 compara o documento publicado com este arquivo.
 
-    **Compatibilidade (Req 46.9).** Dentro de `/v1` só entram mudanças compatíveis: campo opcional novo, rota nova, valor novo de enumeração em resposta com aviso. Remover ou renomear campo, mudar tipo ou apertar validação exige `/v2`. `info.version` segue SemVer: a parte menor sobe com acréscimos e a maior só com `/v2`. O Esquema_Card em vigor é o 1.1, e os campos `decisoes` e `dado_sensivel` entraram como aditivos, sem mudar a versão do esquema. A versão 1.1.0 deste contrato (tarefa 2.5) acrescenta `GET /v1/categorias`, `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao`, a paginação das listas, o erro 429 `LIMITE_EXCEDIDO` e a ação `registrar_pedido_opt_out`. Dois pontos da 1.1.0 não são só acréscimo e valem porque nenhum cliente consome o contrato ainda: `opt_out` saiu do enum de ações e `oportunidade_id` saiu do `payload` de `seguir`. A versão 1.2.0 (Sprint 2) torna opcionais as cinco tabelas de `EliminacaoTitular.anonimizados` (a resposta cita só as que existem) e troca o enum de `ParametroCalibravelRevisao.nome` por um padrão que cobre todo o catálogo de Parametros_Calibraveis. As duas mudanças apertam ou afrouxam validação e valem como menor pela mesma regra: nenhum cliente consome esses campos.
+    **Compatibilidade (Req 46.9).** Dentro de `/v1` só entram mudanças compatíveis: campo opcional novo, rota nova, valor novo de enumeração em resposta com aviso. Remover ou renomear campo, mudar tipo ou apertar validação exige `/v2`. `info.version` segue SemVer: a parte menor sobe com acréscimos e a maior só com `/v2`. O Esquema_Card em vigor é o 1.1, e os campos `decisoes` e `dado_sensivel` entraram como aditivos, sem mudar a versão do esquema. A versão 1.1.0 deste contrato (tarefa 2.5) acrescenta `GET /v1/categorias`, `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao`, a paginação das listas, o erro 429 `LIMITE_EXCEDIDO` e a ação `registrar_pedido_opt_out`. Dois pontos da 1.1.0 não são só acréscimo e valem porque nenhum cliente consome o contrato ainda: `opt_out` saiu do enum de ações e `oportunidade_id` saiu do `payload` de `seguir`. A versão 1.2.0 (Sprint 2) torna opcionais as cinco tabelas de `EliminacaoTitular.anonimizados` (a resposta cita só as que existem) e troca o enum de `ParametroCalibravelRevisao.nome` por um padrão que cobre todo o catálogo de Parametros_Calibraveis. As duas mudanças apertam ou afrouxam validação e valem como menor pela mesma regra: nenhum cliente consome esses campos. A versão 1.3.0 (tarefa 13.7, gate 6.6, A-02) acrescenta só itens compatíveis: a rota `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer") e o campo opcional `reversao` em `AcaoResposta`. O Esquema_Card continua `1.1`: `acoes_permitidas`, `ciclo_de_vida.json` e `tipo_acao` não mudam.
 
     **Mesmo contrato em Modo_Simulado (Req 46.11).** O Modo_Simulado troca só o adaptador do Gateway_LLM. Rotas, esquemas e erros são os mesmos, e o Card traz `modo_simulado = true`.
 
@@ -336,6 +336,57 @@ paths:
         "429": {$ref: "#/components/responses/Erro429"}
         "500": {$ref: "#/components/responses/Erro500"}
 
+  /v1/acoes/{id_acao_revertida}/reversao:
+    post:
+      operationId: reverter_acao
+      tags: [Ações]
+      summary: Desfaz uma ação reversível do seller
+      description: |
+        Desfaz ("desfazer") uma ação já aceita e devolve o Card no estado anterior a ela, com `versao_card` nova e com as `acoes_permitidas` desse estado (gate 6.6, A-02; Req 46.15, FE 12.6 e 12.10). Não é um `tipo` de `POST /v1/acoes`: a reversibilidade depende da ação que se desfaz e da janela de validade, não do estado do Card, então `acoes_permitidas`, `ciclo_de_vida.json` e `tipo_acao` não mudam (Property F2 e F8 intactas).
+        **Ações reversíveis.** No Amigão, `aplicar_preco_sugerido`, `ajustar_preco` e `ignorar_recomendacao` (o Card volta de `decidido` a `analisado`, e `corpo.decisao` volta a `{acao: null, preco_final: null}`). No Mercado, `ignorar` (o Card volta ao estado em que estava, `nova` ou `interesse`). Nenhuma outra: aprovar texto, escalar caso, rejeitar, editar, gerar rascunho, seguir, registrar interesse, confirmar reativação, registrar pedido de opt-out e feedback não se desfazem, e a reversão também não (não existe "refazer"). O Painel só oferece o "desfazer" na notificação da ação aceita, quando a resposta de `POST /v1/acoes` traz `reversao`. Nenhuma reversão grava preço no cadastro nem envia algo ao cliente (Req 2.5, 48.9).
+        **Janela de validade.** A reversão vale até `reversao.reversivel_ate`, que é o instante da ação (relógio injetado, Data_Referencia, nunca a data atual) mais a janela de reversão. A janela padrão é provisória, 15 minutos (`<definir>`). Vencida, o resultado é 422 `ACAO_NAO_PERMITIDA` com o motivo `janela_vencida`. Só a ação mais recente do Card pode ser desfeita: se o Card mudou depois dela (por exemplo, nova Data_Referencia), o motivo é `card_mudou_depois`.
+        **Ordem das verificações.** Idempotência, dono, versão, reversibilidade. Assim, `versao_card` desatualizada sempre dá `CONFLITO_VERSAO` com o Card atual, e nada muda.
+        | Situação | Resposta |
+        |---|---|
+        | Mesmo `id_acao` reenviado com o mesmo `id_acao_revertida` | 200 com o mesmo resultado, sem nova entrada no log (idempotência) |
+        | `id_acao` já usado por outra ação ou por outra reversão | 422 `ACAO_NAO_PERMITIDA` com `detalhes[].motivo = id_acao_reutilizado` |
+        | `id_acao_revertida` inexistente, de outro usuário ou de Card de outro `seller_id` | 403 `ACESSO_NEGADO` (a resposta não revela se a ação existe) |
+        | `versao_card` diferente da atual | 409 `CONFLITO_VERSAO`, com o Card atual em `detalhes[].card_atual` |
+        | Ação que não é reversível, ou que é uma reversão | 422 `ACAO_NAO_PERMITIDA` com `detalhes[].motivo = acao_nao_reversivel` |
+        | Ação já desfeita | 422 `ACAO_NAO_PERMITIDA` com `detalhes[].motivo = acao_ja_revertida` |
+        | Fora da janela de validade | 422 `ACAO_NAO_PERMITIDA` com `detalhes[].motivo = janela_vencida` |
+        | O Card mudou depois da ação | 422 `ACAO_NAO_PERMITIDA` com `detalhes[].motivo = card_mudou_depois` |
+        | Sem ator humano, ou `ator` diferente da identidade autenticada | 403 `ACESSO_NEGADO` |
+        | Papel administrador | 403 `ACESSO_NEGADO` |
+        **Efeito.** O Card volta ao estado anterior à ação, a `versao_card` sobe 1 (regra A2: nunca volta ao número antigo) e `acoes_permitidas` é recalculada pela tabela do estado restaurado. O Serviço grava no Log_Estruturado a entrada `reversao_registrada`, antes de gravar o Card (Req 2.9), com ator, `id_acao`, `id_acao_revertida`, tipo da ação desfeita, `card_id`, versões e estados. A entrada original da ação não muda (o log só recebe acréscimos). Em seguida publica `card.atualizado`. Só respostas 200 ficam guardadas para a idempotência, como em `POST /v1/acoes`.
+      x-papeis: [seller]
+      parameters:
+        - {$ref: "#/components/parameters/IdAcaoRevertida"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "reversao_requisicao.json"}
+            examples:
+              desfazer_preco_sugerido:
+                summary: Desfazer "aplicar preço sugerido"
+                value:
+                  id_acao: 6b1f0c3e-4d2a-4f8b-9a7c-1e2d3c4b5a69
+                  versao_card: 4
+                  ator: {usuario_id: "seller:seller_001", papel: seller}
+      responses:
+        "200":
+          description: Reversão aceita, ou reenvio do mesmo `id_acao` com o resultado original.
+          content:
+            application/json:
+              schema: {$ref: "reversao_resposta.json"}
+        "400": {$ref: "#/components/responses/Erro400"}
+        "401": {$ref: "#/components/responses/Erro401"}
+        "403": {$ref: "#/components/responses/Erro403"}
+        "409": {$ref: "#/components/responses/Erro409"}
+        "422": {$ref: "#/components/responses/Erro422Acao"}
+        "429": {$ref: "#/components/responses/Erro429"}
+        "500": {$ref: "#/components/responses/Erro500"}
   /v1/agentes/{agente}/chat:
     post:
       operationId: conversar_com_agente
@@ -1297,6 +1348,12 @@ components:
       required: true
       description: Identificador do caso (`caso_id`).
       schema: {$ref: "esquema_card/comum.json#/$defs/identificador"}
+    IdAcaoRevertida:
+      name: id_acao_revertida
+      in: path
+      required: true
+      description: "`id_acao` da ação a desfazer, o devolvido por `POST /v1/acoes`."
+      schema: {type: string, format: uuid}
     AgenteConfigId:
       name: id
       in: path
@@ -1384,7 +1441,7 @@ components:
             correlacao: c-9d27
             detalhes: []
     Erro422Acao:
-      description: Erro semântico de ação. `ACAO_NAO_PERMITIDA` (ação fora de `acoes_permitidas`, decisão já registrada, ou `id_acao` reutilizado com conteúdo diferente, com `detalhes[].motivo = id_acao_reutilizado`) ou `VALIDACAO_TEXTO` (texto editado reprovado, com um detalhe por check).
+      description: Erro semântico de ação. `ACAO_NAO_PERMITIDA` (ação fora de `acoes_permitidas`, decisão já registrada, `id_acao` reutilizado com conteúdo diferente, com `detalhes[].motivo = id_acao_reutilizado`, ou reversão recusada, com `detalhes[].motivo` em `acao_nao_reversivel`, `acao_ja_revertida`, `janela_vencida` ou `card_mudou_depois`) ou `VALIDACAO_TEXTO` (texto editado reprovado, com um detalhe por check).
       content:
         application/json:
           schema:
@@ -1730,6 +1787,11 @@ components:
           description: Só na ação `seguir`.
           oneOf:
             - {$ref: "#/components/schemas/RascunhoCadastro"}
+            - {type: "null"}
+        reversao:
+          description: Oferta de "desfazer" (gate 6.6, A-02). Só vem preenchida quando a ação aceita é reversível (`aplicar_preco_sugerido`, `ajustar_preco`, `ignorar_recomendacao` e `ignorar`); nas demais fica nula ou ausente. Campo opcional da 1.3.0.
+          oneOf:
+            - {$ref: "reversao_resposta.json#/$defs/oferta"}
             - {type: "null"}
       required: [aceita, id_acao, card, validacao]
       additionalProperties: false

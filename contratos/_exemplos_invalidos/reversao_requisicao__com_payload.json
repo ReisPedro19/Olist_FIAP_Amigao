@@ -1,0 +1,11 @@
+{
+  "id_acao": "6b1f0c3e-4d2a-4f8b-9a7c-1e2d3c4b5a69",
+  "versao_card": 4,
+  "payload": {
+    "preco": "92.50"
+  },
+  "ator": {
+    "usuario_id": "seller:seller_001",
+    "papel": "seller"
+  }
+}

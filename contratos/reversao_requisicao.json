@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://olist-amigao.example/contratos/reversao_requisicao.json",
+  "title": "Reversão de ação (\"desfazer\"): corpo da requisição",
+  "description": "Corpo de `POST /v1/acoes/{id_acao_revertida}/reversao` (gate 6.6, A-02; Req 46.15, FE 12.6 e 12.10). O `id_acao_revertida` vai no caminho. `id_acao` é o identificador da própria reversão, gerado no Painel a cada clique, e divide o espaço de chaves de idempotência de `POST /v1/acoes`: `(usuario_id, id_acao)`. `versao_card` é a versão que o Painel exibe, a devolvida pela ação que se quer desfazer. Não leva `card_id`, `tipo` nem `payload`: o servidor lê o Card da ação revertida. `ator` não está em `required`, como em `AcaoRequisicao`, para a ausência gerar 403 `ACESSO_NEGADO` (Req 23.5) e não o 400 de forma.",
+  "type": "object",
+  "properties": {
+    "id_acao": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identificador desta reversão. Reenviar o mesmo valor com o mesmo `id_acao_revertida` devolve o mesmo resultado, sem nova entrada no log."
+    },
+    "versao_card": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Versão do Card que o Painel exibe. Diferente da atual, o resultado é 409 `CONFLITO_VERSAO`."
+    },
+    "ator": {
+      "type": "object",
+      "properties": {
+        "usuario_id": {
+          "$ref": "esquema_card/comum.json#/$defs/identificador"
+        },
+        "papel": {
+          "enum": [
+            "seller",
+            "administrador"
+          ],
+          "description": "Mesmo enum de `Papel` do OpenAPI. Só `seller` é aceito (administrador recebe 403)."
+        }
+      },
+      "required": [
+        "usuario_id",
+        "papel"
+      ],
+      "additionalProperties": false,
+      "description": "Ator humano autenticado (Req 23.5). Deve coincidir com a identidade de `X-Demo-Usuario`."
+    }
+  },
+  "required": [
+    "id_acao",
+    "versao_card"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "id_acao": "6b1f0c3e-4d2a-4f8b-9a7c-1e2d3c4b5a69",
+      "versao_card": 4,
+      "ator": {
+        "usuario_id": "seller:seller_001",
+        "papel": "seller"
+      }
+    }
+  ]
+}
