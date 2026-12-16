@@ -15,7 +15,8 @@ Limites conhecidos:
   S3 e o M1 entra na tarefa 18.x.
 - O "contabilizados" da Property 12 (Req 6.9) é do Relatorio_Qualidade: o teste usa o
   ``VerificadorQualidade`` com os mesmos pedidos e confere as contagens.
-- Dois defeitos do S1 achados aqui estão como ``xfail(strict=True)`` no fim do arquivo.
+- Dois defeitos do S1 achados aqui (preço enorme e preço que arredonda para 0,00) foram
+  corrigidos e viraram testes de regressão no fim do arquivo.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
@@ -1353,33 +1354,15 @@ def test_property_59_calculo_do_preco_alvo(
         assert r.n == len(precos)
 
 
-# =========================================================================== defeitos do S1
+# ============================================== regressão de dois defeitos do S1 (corrigidos)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=InvalidOperation,
-    reason=(
-        "s1_normalizador.py:_formatar_preco (linha ~151): Decimal(repr(1e30)).quantize(0.01) "
-        "estoura a precisão do contexto (28 dígitos) e levanta decimal.InvalidOperation. Preço "
-        "muito grande vira erro não tratado em vez de status invalido. Corrigir: dev-backend."
-    ),
-)
 @pytest.mark.parametrize("preco", [1e30, 1e300])
 def test_defeito_s1_preco_enorme_nao_deve_estourar(preco: float) -> None:
     r = s1.normalizar({**_BASE_VALIDA, "preco": preco}, fator_cubagem=FATOR_CUBAGEM, mapear=mapear)
     assert r.status in {"valido", "com_avisos", "invalido", "categoria_nao_mapeada"}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "s1_normalizador.py:normalizar (linha ~180): preço positivo que arredonda para 0,00 "
-        "(0,004) sai valido com preco_brl '0.00', e o S2 e o S3 recusam esse preço com "
-        "ValueError('preco deve ser positivo'). Corrigir: dev-backend (decidir com o "
-        "product-owner se é invalido/preco_nao_positivo)."
-    ),
-)
 @pytest.mark.parametrize("preco", [0.004, 0.0049, 5e-324])
 def test_defeito_s1_preco_que_arredonda_para_zero_nao_pode_seguir_como_valido(preco: float) -> None:
     r = s1.normalizar({**_BASE_VALIDA, "preco": preco}, fator_cubagem=FATOR_CUBAGEM, mapear=mapear)
