@@ -607,7 +607,7 @@ Legenda:
 ## Sprint 3: Amigão
 
 - [ ] 12. Sprint 3: Amigão, subagentes determinísticos
-  - [ ] 12.1 S1 Normalizador
+  - [x] 12.1 S1 Normalizador
     - Implementar a validação, `erros[{campo, motivo}]` (R-02), a padronização, a cubagem, a idempotência por `id_formulario`, o mapeamento de campos e o aviso `dimensao_ausente`.
     - Arquivos: `src/olist/agentes/amigao/s1_normalizador.py`
     - Dono: dev-backend
