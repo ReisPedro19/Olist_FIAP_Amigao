@@ -314,7 +314,11 @@ def montar_conexao(pedidos: Sequence[PedidoGerado]) -> duckdb.DuckDBPyConnection
         [{"seller_id": f"s_{uf}", "seller_state": uf} for uf in UFS_ORIGEM],
     )
     con.executemany(
-        "INSERT INTO categoria_canonica VALUES (?, ?, NULL, 'teste')",
+        # Colunas nomeadas: a tabela ganhou nome_exibicao na 12.8 (anulável), e um INSERT sem
+        # nomes quebra quando a contagem de colunas muda.
+        "INSERT INTO categoria_canonica "
+        "(categoria_canonica, product_category_name, traducao_en, origem) "
+        "VALUES (?, ?, NULL, 'teste')",
         [[c, c] for c in (*CATEGORIAS, CATEGORIA_SEM_PRODUTOS)],
     )
     produtos, linhas_pedido, itens = [], [], []
