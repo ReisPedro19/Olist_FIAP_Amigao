@@ -33,9 +33,11 @@ LEFT JOIN categoria_canonica AS cc ON cc.product_category_name = p.product_categ
 CREATE OR REPLACE VIEW v_amigao_seller AS
 SELECT seller_id, seller_state FROM sellers;
 
--- Pedidos por Rota para o Risco_Logistico (S4). Só UFs, datas e as marcas de atraso.
+-- Pedidos por Rota para o Risco_Logistico (S4). Só UFs, datas e as marcas de atraso. O order_id
+-- (que já está em v_amigao_vendas) liga a Rota à categoria no agregado ponderado (R-01).
 CREATE OR REPLACE VIEW v_amigao_rota AS
 SELECT
+    order_id,
     seller_state AS uf_origem,
     customer_state AS uf_destino,
     order_status,
