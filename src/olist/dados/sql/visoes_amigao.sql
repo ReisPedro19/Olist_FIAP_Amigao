@@ -7,6 +7,7 @@ SELECT
     oi.product_id,
     oi.seller_id,
     cc.categoria_canonica,
+    cc.nome_exibicao,
     oi.price,
     oi.freight_value,
     o.order_status,
@@ -20,6 +21,7 @@ CREATE OR REPLACE VIEW v_amigao_produto AS
 SELECT
     p.product_id,
     cc.categoria_canonica,
+    cc.nome_exibicao,
     p.product_name_lenght,
     p.product_description_lenght,
     p.product_photos_qty,

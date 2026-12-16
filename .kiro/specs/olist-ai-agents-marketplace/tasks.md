@@ -651,7 +651,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 12.5
     - _Requirements: 3.1, 3.4, 3.12, 3.14, 4.6, 4.7, 4.10, 5.1, 5.3, 5.8, 6.5, 6.6, 7.7, 7.8_
-  - [ ] 12.8 Nome de exibição da Categoria_Canonica (gate 6.6, A-07)
+  - [x] 12.8 Nome de exibição da Categoria_Canonica (gate 6.6, A-07)
     - Criar o dicionário versionado com o nome em pt-BR e com acentos de cada `product_category_name` (por exemplo, `cama_mesa_banho` → "Cama, mesa e banho"), gravar `nome_exibicao` na Categoria_Canonica e entregá-lo em `GET /v1/categorias`, nos Cards do Amigão e do Mercado e no `rascunho_cadastro`. Categoria sem nome no dicionário falha no teste. Atualizar o OpenAPI e os JSON Schemas.
     - Arquivos: `config/categorias_nome.yaml`, `src/olist/dados/categoria_canonica.py`, `contratos/openapi.yaml`, `contratos/esquema_card/*.json`, `tests/exemplos/test_categoria_nome.py`
     - Dono: engenheiro-dados

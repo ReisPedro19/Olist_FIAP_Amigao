@@ -12,6 +12,10 @@ O arquivo ``product_category_name_translation.csv`` é opcional (Req 27.11). Qua
 associa a tradução em inglês a cada Categoria_Canonica. Quando não existe, ``traducao_en``
 fica nula.
 
+O nome de exibição (gate 6.6, A-07) é só apresentação: a Categoria_Canonica continua sendo a
+chave. A fonte única é ``config/categorias_nome.yaml``. Código sem nome no arquivo cai no
+fallback determinístico de ``nome_exibicao_padrao``.
+
 ``mapear`` é a consulta do Normalizador (Req 3.3): devolve a Categoria_Canonica de uma
 categoria informada, ou ``None`` quando não há mapeamento (``categoria_nao_mapeada``, Req 3.4).
 """
@@ -26,6 +30,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
 
+import yaml
+
 from olist.dados.tipos import COLUNAS_TIPADAS, Valor
 
 ARQUIVO_TRADUCAO: Final = "product_category_name_translation.csv"
@@ -33,12 +39,54 @@ COLUNA_PT: Final = "product_category_name"
 COLUNA_EN: Final = "product_category_name_english"
 ORIGEM_DATASET: Final = "dataset_olist"
 
+CAMINHO_NOMES: Final = Path("config/categorias_nome.yaml")
+
 _RE_SEPARADOR: Final = re.compile(r"[^a-z0-9]+")
 _INDICE_CATEGORIA: Final = [n for n, _ in COLUNAS_TIPADAS["products"]].index(COLUNA_PT)
 
 
 class ErroTraducao(ValueError):
     """O arquivo de tradução foi fornecido, mas não tem as colunas esperadas."""
+
+
+class ErroNomes(ValueError):
+    """``categorias_nome.yaml`` existe, mas não tem o formato esperado."""
+
+
+def nome_exibicao_padrao(categoria_canonica: str) -> str:
+    """Fallback determinístico: ``_`` vira espaço e a primeira letra fica maiúscula.
+
+    >>> nome_exibicao_padrao("cama_mesa_banho")
+    'Cama mesa banho'
+    """
+    texto = " ".join(p for p in categoria_canonica.replace("_", " ").split())
+    return texto[:1].upper() + texto[1:]
+
+
+def ler_nomes(caminho: Path | None = None) -> dict[str, str]:
+    """Lê ``categoria_canonica -> nome de exibição``. Sem arquivo, devolve ``{}``.
+
+    Nome vazio ou que não seja texto reprova o arquivo, para o seller nunca ver um nome em branco.
+    """
+    caminho = CAMINHO_NOMES if caminho is None else caminho
+    if not caminho.is_file():
+        return {}
+    bruto = yaml.safe_load(caminho.read_text(encoding="utf-8"))
+    nomes = bruto.get("nomes") if isinstance(bruto, dict) else None
+    if not isinstance(nomes, dict):
+        raise ErroNomes(f"{caminho.name}: falta o mapa `nomes`")
+    saida: dict[str, str] = {}
+    for codigo, nome in nomes.items():
+        if not isinstance(codigo, str) or not isinstance(nome, str) or not nome.strip():
+            raise ErroNomes(f"{caminho.name}: nome inválido para {codigo!r}")
+        saida[codigo] = nome.strip()
+    return saida
+
+
+def nome_exibicao(categoria_canonica: str, nomes: Mapping[str, str] | None = None) -> str:
+    """Nome de exibição da Categoria_Canonica: o do dicionário ou o fallback (A-07)."""
+    nome = (nomes or {}).get(categoria_canonica, "").strip()
+    return nome or nome_exibicao_padrao(categoria_canonica)
 
 
 def normalizar_categoria(texto: str | None) -> str | None:
@@ -62,6 +110,11 @@ class EntradaCategoria:
     product_category_name: str  # valor original do dataset, que é o sinônimo
     traducao_en: str | None
     origem: str = ORIGEM_DATASET
+    nome_exibicao: str = ""  # vazio vira o fallback em __post_init__ (A-07)
+
+    def __post_init__(self) -> None:
+        if not self.nome_exibicao.strip():
+            object.__setattr__(self, "nome_exibicao", nome_exibicao_padrao(self.categoria_canonica))
 
 
 @dataclass(frozen=True)
@@ -118,14 +171,28 @@ class ConstrutorCategorias:
             else:
                 self._nulas += 1
 
-    def resultado(self, traducao: Mapping[str, str] | None = None) -> TabelaCategorias:
-        """Monta a tabela. ``traducao`` mapeia a categoria normalizada para o nome em inglês."""
+    def resultado(
+        self,
+        traducao: Mapping[str, str] | None = None,
+        nomes: Mapping[str, str] | None = None,
+    ) -> TabelaCategorias:
+        """Monta a tabela. ``traducao`` mapeia a categoria normalizada para o nome em inglês.
+
+        ``nomes`` mapeia a Categoria_Canonica para o nome de exibição (A-07).
+        """
         traducao = traducao or {}
         entradas: list[EntradaCategoria] = []
         for valor in sorted(self._valores):
             canonica = normalizar_categoria(valor)
             assert canonica is not None  # garantido por ``observar``
-            entradas.append(EntradaCategoria(canonica, valor, traducao.get(canonica)))
+            entradas.append(
+                EntradaCategoria(
+                    canonica,
+                    valor,
+                    traducao.get(canonica),
+                    nome_exibicao=nome_exibicao(canonica, nomes),
+                )
+            )
         entradas.sort(key=lambda e: (e.categoria_canonica, e.product_category_name))
         return TabelaCategorias(
             entradas=tuple(entradas),

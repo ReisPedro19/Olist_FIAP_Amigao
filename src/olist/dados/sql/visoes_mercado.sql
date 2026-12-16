@@ -5,6 +5,7 @@ SELECT
     oi.order_id,
     oi.seller_id,
     cc.categoria_canonica,
+    cc.nome_exibicao,
     c.customer_state AS uf_destino,
     oi.price,
     oi.freight_value,

@@ -28,6 +28,11 @@
       "$ref": "comum.json#/$defs/identificador",
       "description": "Categoria_Canonica."
     },
+    "nome_exibicao": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Nome da categoria em pt-BR para o seller (gate 6.6, A-07), de `config/categorias_nome.yaml`. Opcional e só apresentação: a lógica usa `categoria`."
+    },
     "uf": {
       "$ref": "comum.json#/$defs/uf",
       "description": "UF de destino (customer_state)."

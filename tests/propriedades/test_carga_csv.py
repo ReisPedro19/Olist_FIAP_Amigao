@@ -333,7 +333,13 @@ def test_property_33_categoria_canonica_e_estavel(
     assert outra.entradas == tabela.entradas  # a ordem das linhas não muda o mapeamento
     assert _ordenadas(no_banco) == _ordenadas(
         [
-            (e.categoria_canonica, e.product_category_name, e.traducao_en, e.origem)
+            (
+                e.categoria_canonica,
+                e.product_category_name,
+                e.traducao_en,
+                e.origem,
+                e.nome_exibicao,
+            )
             for e in tabela.entradas
         ]
     )

@@ -1607,7 +1607,7 @@ components:
             type: object
             properties:
               valor: {type: string, pattern: "^[a-z0-9_]+$", description: "Categoria_Canonica, o valor que o formulário envia em `categoria`."}
-              rotulo: {type: string, minLength: 1, description: Rótulo em pt-BR para exibição.}
+              rotulo: {type: string, minLength: 1, description: "Nome de exibição da Categoria_Canonica em pt-BR, com acentos e caixa de frase (gate 6.6, A-07). Vem de `config/categorias_nome.yaml`, o mesmo `nome_exibicao` dos Cards."}
             required: [valor, rotulo]
             additionalProperties: false
       required: [itens]
@@ -1699,6 +1699,7 @@ components:
           required: [tipo, oportunidade_id]
           additionalProperties: false
         categoria: {type: string, minLength: 1, description: Categoria_Canonica da oportunidade.}
+        nome_exibicao: {type: string, minLength: 1, description: "Nome de exibição da categoria em pt-BR (gate 6.6, A-07). Opcional e só apresentação."}
         uf_vendedor: {$ref: "esquema_card/comum.json#/$defs/uf"}
         uf_destino_oportunidade: {$ref: "esquema_card/comum.json#/$defs/uf"}
         referencia_faixa:

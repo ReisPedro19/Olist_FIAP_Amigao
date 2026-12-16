@@ -35,6 +35,11 @@
           "$ref": "comum.json#/$defs/identificador",
           "description": "Categoria_Canonica normalizada por S1."
         },
+        "nome_exibicao": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nome da categoria em pt-BR para o seller (gate 6.6, A-07), de `config/categorias_nome.yaml`. Opcional e só apresentação: a lógica usa `categoria_canonica`."
+        },
         "preco_brl": {
           "$ref": "comum.json#/$defs/decimal_brl",
           "description": "Preço pretendido pelo seller, em BRL."
