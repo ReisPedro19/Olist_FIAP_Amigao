@@ -192,7 +192,7 @@ O Product Owner não decide por conta própria. O padrão provisório continua e
 |---|---|---|---|
 | D4 | Fórmula do `score_comb` (D-M1) | Soma ponderada 0,5, 0,3 e 0,2 | Uso produtivo do Mercado. Gate na tarefa 18.12 |
 | D5 | Alçada e cupons (D-A2) | `sinteticos_cupom` | Valores reais da Olist |
-| D23 | Termos agressivos, `categorias_criticas` e limiar de dúvida 0,6 (D-R1 a D-R3) | Lista sintética, lista vazia e 0,6 | Calibração do Reviews antes do piloto. Gate na tarefa 15.7 |
+| D23 | Termos agressivos, `categorias_criticas` e limiar de dúvida 0,6 (D-R1 a D-R3) | Lista sintética, lista vazia e 0,6 | Calibração do Reviews antes do piloto. O gate 15.7 aceitou os valores provisórios (`docs/decisoes/reviews-criterios.md`) |
 | D24 | Cross-sell, cupom = piso, validade de 30 dias do sinal e limites do `padrao_recorrente` (D-A1, D-A2, D-O2) | Valores do design | Calibração no primeiro checkpoint PDCA |
 | F-D3, F-D4 | Limites do `padrao_recorrente` e validade do sinal | 5 casos e 20% em 30 dias, e 30 dias | Revisão no PDCA |
 | A18 | `sinais_contexto` do Card: 2 ou 4 tipos | Contrato da 2.5 com 4 tipos | Decisão do usuário (ver 8.1) |
