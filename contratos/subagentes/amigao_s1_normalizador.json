@@ -295,7 +295,7 @@
         "l": 20,
         "c": 30
       },
-      "volume_cm3": 1000,
+      "volume_cm3": null,
       "avisos": [
         "cubagem_indefinida"
       ],
