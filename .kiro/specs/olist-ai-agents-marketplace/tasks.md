@@ -638,7 +638,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 12.2, 12.3, 12.4
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
-  - [ ] 12.6 Testes de propriedade do Amigão determinístico: Properties 5, 6, 7, 8, 9, 10, 11, 12, 13 e 59
+  - [x] 12.6 Testes de propriedade do Amigão determinístico: Properties 5, 6, 7, 8, 9, 10, 11, 12, 13 e 59
     - Arquivos: `tests/propriedades/test_amigao_deterministico.py`
     - Dono: qa-testes
     - Revisão: engenheiro-dados, dev-backend

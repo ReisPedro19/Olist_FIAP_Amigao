@@ -418,6 +418,7 @@ def _resumo_risco(r: s4.ResultadoRisco) -> dict[str, Any]:
 # Feature: olist-ai-agents-marketplace, Property 7: Idempotência e determinismo dos subagentes SQL e REGRA  # noqa: E501
 @CONFIG
 @given(
+    usar_foco=st.booleans(),
     c=cenarios(max_pedidos=25),
     formulario=formularios(preco=precos_validos, uf=ufs_validas_variadas),
     outro_fator=fatores_de_cubagem,
@@ -430,6 +431,7 @@ def _resumo_risco(r: s4.ResultadoRisco) -> dict[str, Any]:
     limites=limiares_de_confianca(),
 )
 def test_property_7_idempotencia_e_determinismo(
+    usar_foco: bool,
     c: Cenario,
     formulario: dict[str, Any],
     outro_fator: float | None,
@@ -441,6 +443,10 @@ def test_property_7_idempotencia_e_determinismo(
     trio: tuple[Any, ...],
     limites: tuple[int, int],
 ) -> None:
+    if usar_foco:
+        categoria = c.categoria
+        uf = c.uf_origem
+        volume = c.volume
     # S1 (Req 3.11): o mesmo id_formulario devolve o mesmo resultado, sem reprocessar.
     mapeador = _Mapeador()
     normalizador = s1.Normalizador(mapeador)
@@ -565,12 +571,14 @@ def test_property_7_nada_le_a_data_atual() -> None:
 # Feature: olist-ai-agents-marketplace, Property 8: Estatísticas e posição do benchmark
 @CONFIG
 @given(
+    usar_foco=st.booleans(),
     c=cenarios(),
     categoria=categorias_consultadas,
     preco=precos_pretendidos,
     escolha=escolhas_de_minimo,
 )
 @example(
+    usar_foco=False,
     c=Cenario(
         date(2018, 8, 29),
         (
@@ -587,8 +595,10 @@ def test_property_7_nada_le_a_data_atual() -> None:
     escolha=0,
 )
 def test_property_8_estatisticas_e_posicao_do_benchmark(
-    c: Cenario, categoria: str, preco: Decimal, escolha: int
+    usar_foco: bool, c: Cenario, categoria: str, preco: Decimal, escolha: int
 ) -> None:
+    if usar_foco:
+        categoria = c.categoria
     precos = vendas_s2(c.pedidos, categoria, c.ref)
     n = len(precos)
     minimo = resolver_minimo(n, escolha)
@@ -624,6 +634,7 @@ def test_property_8_estatisticas_e_posicao_do_benchmark(
 # Feature: olist-ai-agents-marketplace, Property 9: Dados insuficientes não classificam
 @CONFIG
 @given(
+    usar_foco=st.booleans(),
     c=cenarios(),
     categoria=categorias_consultadas,
     uf=st.sampled_from(UFS_ORIGEM),
@@ -633,6 +644,7 @@ def test_property_8_estatisticas_e_posicao_do_benchmark(
     escolha_s3=escolhas_de_minimo,
 )
 def test_property_9_dados_insuficientes_nao_classificam(
+    usar_foco: bool,
     c: Cenario,
     categoria: str,
     uf: str,
@@ -641,6 +653,10 @@ def test_property_9_dados_insuficientes_nao_classificam(
     escolha_s2: int,
     escolha_s3: int,
 ) -> None:
+    if usar_foco:
+        categoria = c.categoria
+        uf = c.uf_origem
+        volume = c.volume
     precos = vendas_s2(c.pedidos, categoria, c.ref)
     minimo_s2 = resolver_minimo(len(precos), escolha_s2)
     fretes = amostra_s3(c.pedidos, categoria, uf, c.ref, volume) if volume is not None else []
@@ -687,7 +703,8 @@ def test_property_9_dados_insuficientes_nao_classificam(
     else:
         assert f.motivo is None
         assert f.n == len(fretes)
-        medio = arredondar_2(Fraction(sum(fretes), len(fretes)))
+        # os fretes são Decimal: Fraction(Decimal, int) não existe, então converte a soma antes
+        medio = arredondar_2(Fraction(sum(fretes, Decimal(0))) / len(fretes))
         assert f.frete_medio == medio
         assert f.frete_p75 == arredondar_2(referencia_python(fretes, Fraction(3, 4)))
         mediana = referencia_python(
@@ -988,6 +1005,7 @@ def _linha_de_pedido(p: PedidoGerado, i: int) -> tuple[object, ...]:
 # Feature: olist-ai-agents-marketplace, Property 12: Classificação de risco logístico
 @CONFIG
 @given(
+    usar_foco=st.booleans(),
     c=cenarios(),
     categoria=categorias_consultadas,
     uf=st.sampled_from([*UFS_ORIGEM, "BA"]),
@@ -995,6 +1013,7 @@ def _linha_de_pedido(p: PedidoGerado, i: int) -> tuple[object, ...]:
     bordas=st.lists(_bordas(), min_size=1, max_size=10),
 )
 @example(
+    usar_foco=False,
     c=Cenario(
         date(2020, 2, 29),
         (
@@ -1028,12 +1047,16 @@ def _linha_de_pedido(p: PedidoGerado, i: int) -> tuple[object, ...]:
     bordas=[(20, 1), (20, 3), (20, 4), (29, 29), (30, 0), (199, 10), (200, 30)],
 )
 def test_property_12_classificacao_de_risco_logistico(
+    usar_foco: bool,
     c: Cenario,
     categoria: str,
     uf: str,
     limiares: dict[str, Any],
     bordas: list[tuple[int, int]],
 ) -> None:
+    if usar_foco:
+        categoria = c.categoria
+        uf = c.uf_origem
     lim = s4.LimiaresRisco.de_configuracao(**limiares)
     media, alta = (
         Fraction(str(limiares["prob_atraso_media"])),
@@ -1260,24 +1283,28 @@ def preco_alvo_esperado(precos: list[Decimal]) -> Decimal:
 # Feature: olist-ai-agents-marketplace, Property 59: Cálculo do Preco_Alvo
 @CONFIG
 @given(
+    usar_foco=st.booleans(),
     c=cenarios(),
     categoria=categorias_consultadas,
     preco=precos_pretendidos,
     escolha=escolhas_de_minimo,
 )
 @example(  # p50 = 10,005: round(p50, 2) = 10,01, e o arredondamento para o par daria 10,00
+    usar_foco=False,
     c=Cenario(date(2018, 8, 29), (pedido(preco=Decimal("10.00")), pedido(preco=Decimal("10.01")))),
     categoria=CATEGORIAS[0],
     preco=Decimal("10.00"),
     escolha=0,
 )
 @example(  # p50 = 0,285 com n par: meio para cima dá 0,29
+    usar_foco=False,
     c=Cenario(date(2018, 8, 29), (pedido(preco=Decimal("0.28")), pedido(preco=Decimal("0.29")))),
     categoria=CATEGORIAS[0],
     preco=Decimal("0.28"),
     escolha=0,
 )
 @example(  # só dados de fora da janela e de outro status: sem vendas
+    usar_foco=False,
     c=Cenario(
         date(2018, 8, 29),
         (pedido(compra=datetime(2018, 5, 1)), pedido(status="canceled")),
@@ -1287,8 +1314,10 @@ def preco_alvo_esperado(precos: list[Decimal]) -> Decimal:
     escolha=0,
 )
 def test_property_59_calculo_do_preco_alvo(
-    c: Cenario, categoria: str, preco: Decimal, escolha: int
+    usar_foco: bool, c: Cenario, categoria: str, preco: Decimal, escolha: int
 ) -> None:
+    if usar_foco:
+        categoria = c.categoria
     precos = vendas_s2(c.pedidos, categoria, c.ref)
     minimo = resolver_minimo(len(precos), escolha)
     with banco(c.pedidos) as repo:

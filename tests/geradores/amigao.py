@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import calendar
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from fractions import Fraction
@@ -98,8 +98,13 @@ class PedidoGerado:
 
 @dataclass(frozen=True)
 class Cenario:
+    """Data_Referencia, pedidos e o foco dos pedidos (a consulta que costuma acertar a amostra)."""
+
     ref: date
     pedidos: tuple[PedidoGerado, ...]
+    categoria: str = CATEGORIAS[0]
+    uf_origem: str = "SP"
+    volume: float = 2.0
 
 
 def cents(valor: int) -> Decimal:
@@ -125,9 +130,39 @@ _medida = st.one_of(
 _status = st.sampled_from(["delivered"] * 6 + ["canceled", "shipped"])
 
 
+#: Volumes (cm3 / 6000) colados nos limites de faixa 1 e 10: 1,0 e 10,0 exatos e vizinhos.
+TRIPLAS_DE_BORDA = (
+    (10, 20, 30),
+    (15, 20, 20),
+    (30, 40, 50),
+    (25, 40, 60),
+    (10, 20, 29),
+    (11, 20, 30),
+    (30, 40, 49),
+    (30, 40, 51),
+    (20, 20, 20),
+    (5, 5, 5),
+)
+
+
 @st.composite
-def _compra(draw: st.DrawFn, ref: date) -> datetime:
+def _compra(draw: st.DrawFn, ref: date, foco: bool = False) -> datetime:
     """Compras dentro, nas bordas e fora das janelas de 90 dias e de 12 meses."""
+    instantes = (
+        inicio_janela_dias(ref),
+        inicio_janela_dias(ref) - timedelta(seconds=1),
+        fim_janela(ref) - timedelta(seconds=1),
+        fim_janela(ref),
+        datetime.combine(um_ano_antes(ref), time.min),
+        datetime.combine(um_ano_antes(ref), time.min) - timedelta(seconds=1),
+    )
+    sorteio = draw(st.integers(0, 99))
+    if sorteio < 20:
+        return draw(st.sampled_from(instantes))
+    if foco and sorteio < 70:
+        return datetime.combine(
+            ref - timedelta(days=draw(st.integers(0, 85))), time.min
+        ) + timedelta(seconds=draw(st.integers(0, 86_399)))
     borda_90 = (inicio_janela_dias(ref).date() - ref).days
     borda_12m = (um_ano_antes(ref) - ref).days
     dia = draw(
@@ -145,8 +180,10 @@ def _compra(draw: st.DrawFn, ref: date) -> datetime:
 
 
 @st.composite
-def pedidos_gerados(draw: st.DrawFn, ref: date) -> PedidoGerado:
-    compra = draw(_compra(ref))
+def pedidos_gerados(draw: st.DrawFn, ref: date, foco: Cenario | None = None) -> PedidoGerado:
+    """Um pedido. Com ``foco``, a maioria dos campos repete o do foco para a amostra ficar densa."""
+    no_foco = foco is not None
+    compra = draw(_compra(ref, no_foco))
     # Estimativa à meia-noite (como no dataset) ou com hora; a entrega mede o atraso em torno dela.
     estimada_dia = compra.date() + timedelta(days=draw(st.integers(1, 20)))
     estimada = datetime.combine(estimada_dia, time.min) + timedelta(
@@ -170,21 +207,37 @@ def pedidos_gerados(draw: st.DrawFn, ref: date) -> PedidoGerado:
     elif chance_nulo == 2:
         entrega = None
         estimada_final = None
+    categoria = draw(st.sampled_from([CATEGORIAS[0]] * 3 + list(CATEGORIAS[1:])))
+    uf_origem = draw(st.sampled_from(UFS_ORIGEM))
+    status = draw(_status)
+    peso: int | None = draw(st.one_of(st.integers(1, 5_000), st.none()))
+    medidas: tuple[int | None, int | None, int | None] = (
+        draw(_medida),
+        draw(_medida),
+        draw(_medida),
+    )
+    if foco is not None and draw(st.integers(0, 99)) < 65:
+        categoria, uf_origem = foco.categoria, foco.uf_origem
+    if foco is not None and draw(st.integers(0, 99)) < 75:
+        status = "delivered"
+    if foco is not None and draw(st.integers(0, 99)) < 70:
+        peso = draw(st.integers(1, 5_000))
+        medidas = draw(st.sampled_from(TRIPLAS_DE_BORDA))
     return PedidoGerado(
-        categoria=draw(st.sampled_from([CATEGORIAS[0]] * 3 + list(CATEGORIAS[1:]))),
+        categoria=categoria,
         preco=draw(_precos),
         frete=draw(_fretes),
-        status=draw(_status),
+        status=status,
         compra=compra,
         entrega=entrega,
         estimada=estimada_final,
-        uf_origem=draw(st.sampled_from(UFS_ORIGEM)),
+        uf_origem=uf_origem,
         uf_destino=draw(st.sampled_from(UFS_DESTINO_GERADAS)),
         itens=draw(st.sampled_from([1, 1, 1, 2])),
-        peso_g=draw(st.one_of(st.integers(1, 5_000), st.none())),
-        altura_cm=draw(_medida),
-        largura_cm=draw(_medida),
-        comprimento_cm=draw(_medida),
+        peso_g=peso,
+        altura_cm=medidas[0],
+        largura_cm=medidas[1],
+        comprimento_cm=medidas[2],
     )
 
 
@@ -192,8 +245,16 @@ def pedidos_gerados(draw: st.DrawFn, ref: date) -> PedidoGerado:
 def cenarios(draw: st.DrawFn, max_pedidos: int = 40) -> Cenario:
     """Data_Referencia (todos os dias da semana e viradas de ano) e os pedidos em torno dela."""
     ref = draw(datas_referencia)
-    pedidos = draw(st.lists(pedidos_gerados(ref), min_size=0, max_size=max_pedidos))
-    return Cenario(ref, tuple(pedidos))
+    alt, lar, comp = draw(st.sampled_from(TRIPLAS_DE_BORDA))
+    foco = Cenario(
+        ref,
+        (),
+        categoria=draw(st.sampled_from(CATEGORIAS)),
+        uf_origem=draw(st.sampled_from(UFS_ORIGEM)),
+        volume=alt * lar * comp / FATOR_CUBAGEM,
+    )
+    pedidos = draw(st.lists(pedidos_gerados(ref, foco), min_size=0, max_size=max_pedidos))
+    return replace(foco, pedidos=tuple(pedidos))
 
 
 # --------------------------------------------------------------------------- banco
