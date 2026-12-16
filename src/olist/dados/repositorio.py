@@ -37,7 +37,10 @@ COLUNAS_TEXTO_LIVRE: Mapping[str, frozenset[str]] = {
 #: Consultas nomeadas que cada agente pode pedir (script em ``olist/dados/sql``). Cada script lê só
 #: as visões do próprio agente (``tests/dados/test_repositorio_consultas.py`` confere).
 CONSULTAS_POR_AGENTE: Mapping[str, Mapping[str, str]] = {
-    "amigao": {"amigao_benchmark": "amigao_benchmark.sql"},
+    "amigao": {
+        "amigao_benchmark": "amigao_benchmark.sql",
+        "amigao_frete": "amigao_frete.sql",
+    },
 }
 
 
