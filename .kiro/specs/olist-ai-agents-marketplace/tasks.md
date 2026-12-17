@@ -773,8 +773,9 @@ Legenda:
     - _Requirements: 46.16, 40.1, 42.7_
 
 - [ ] 15. Sprint 3: Gate de decisões do Reviews (continuação do grupo 15)
-  - [ ] 15.7 GATE: decisões D-R1 a D-R5 aceitas antes da 15.3
+  - [x] 15.7 GATE: decisões D-R1 a D-R5 aceitas antes da 15.3
     - Apresentar ao usuário e registrar a decisão sobre: D-R1 (dúvida por `contraditorio`, `confianca_clf` abaixo de 0,6 ou classificação ausente), D-R2 (`tom_agressivo` do S3 e termo da lista agressiva; opt-out só com os dois), D-R3 (`categorias_criticas` vazia por padrão), D-R4 (severidade com 3 valores) e D-R5 (ordem da caixa de entrada). Fechar a lista de termos agressivos provisória em `config/sinteticos.yaml`.
+    - Resultado (issue #210): o usuário aceitou os critérios D-R1 a D-R5 como estão, os provisórios do design, sem mudança. Registro em `docs/decisoes/reviews-criterios.md`. A lista de termos agressivos fica como está em `config/sinteticos.yaml`, fechada como provisória para a demonstração. Termos, `categorias_criticas` e o limiar 0,6 seguem para calibração antes do piloto (D23), pelo Serviço de Configuração.
     - Arquivos: `docs/decisoes/reviews-criterios.md`, `config/sinteticos.yaml`
     - Dono: product-owner
     - Revisão: seguranca-lgpd

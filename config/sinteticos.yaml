@@ -24,6 +24,7 @@ cupom:
 termos:
   critico: [fraude, golpe, processo, procon, advogado, justiça, ameaça, "danos morais", "dano moral", "reclame aqui"]
   proibido: ["garantia de recompra", "dinheiro de volta garantido", "melhor preço do mercado", "100% garantido"]
+  # Lista fechada pelo gate 15.7 como provisória para a demonstração; calibrar antes do piloto (D23).
   agressivo: [absurdo, vergonha, lixo, incompetentes, palhaçada, ridículo]
 
 # Templates de mensagem aprovados (Req 14.5, D6). `variaveis` deve ser exatamente o conjunto
