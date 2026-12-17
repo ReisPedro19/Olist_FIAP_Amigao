@@ -644,7 +644,7 @@ Legenda:
     - Revisão: engenheiro-dados, dev-backend
     - Depende de: 12.5
     - _Requirements: 3.2, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 4.1, 4.2, 4.3, 4.4, 4.5, 4.7, 4.8, 4.9, 5.2, 5.4, 5.5, 5.6, 5.7, 6.2, 6.3, 6.4, 6.7, 6.8, 6.9, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 16.5, 26.2, 26.4, 26.6, 26.9_
-  - [ ] 12.7 Testes de exemplo do Amigão determinístico
+  - [x] 12.7 Testes de exemplo do Amigão determinístico
     - Cobrir campo ausente, cadeia interrompida, `categoria_ausente`, as 27 UFs, rota sem dados, risco alto com confiança baixa e mudança de limiar que cria versão.
     - Arquivos: `tests/exemplos/test_amigao_deterministico.py`
     - Dono: qa-testes
