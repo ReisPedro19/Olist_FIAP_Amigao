@@ -239,7 +239,9 @@ def test_orfaos_inconsistentes_e_carga(origem: Path, tmp_path: Path) -> None:
         (1, 2, 1, 2, False)
     ]  # o2 e o3 sem entrega; só o3 sem estimativa
     sql = "SELECT * FROM categoria_canonica"
-    assert _consultar(banco, sql) == [("cama_mesa_banho", "cama_mesa_banho", None, "dataset_olist")]
+    assert _consultar(banco, sql) == [
+        ("cama_mesa_banho", "cama_mesa_banho", None, "dataset_olist", "Cama, mesa e banho")
+    ]
 
 
 def test_sem_pedidos_grava_data_referencia_nula(tmp_path: Path) -> None:

@@ -1,0 +1,81 @@
+# Nome de exibição da Categoria_Canonica (gate 6.6, A-07; Req 46.16, 27.10, 20.13).
+# Fonte única do nome legível ao seller: pt-BR, com acentos, em caixa de frase.
+# A chave é a Categoria_Canonica (o código usado em toda a lógica). O nome é só apresentação.
+# Código ausente aqui cai no fallback determinístico (código com "_" por espaço, inicial maiúscula),
+# mas o teste tests/exemplos/test_categoria_nome.py falha se alguma das categorias do dataset faltar.
+# Dono: engenheiro-dados. Sem tradução por serviço externo.
+versao: 1
+nomes:
+  agro_industria_e_comercio: Agro, indústria e comércio
+  alimentos: Alimentos
+  alimentos_bebidas: Alimentos e bebidas
+  artes: Artes
+  artes_e_artesanato: Artes e artesanato
+  artigos_de_festas: Artigos de festas
+  artigos_de_natal: Artigos de Natal
+  audio: Áudio
+  automotivo: Automotivo
+  bebes: Bebês
+  bebidas: Bebidas
+  beleza_saude: Beleza e saúde
+  brinquedos: Brinquedos
+  cama_mesa_banho: Cama, mesa e banho
+  casa_conforto: Casa e conforto
+  casa_conforto_2: Casa e conforto (linha 2)
+  casa_construcao: Casa e construção
+  cds_dvds_musicais: CDs e DVDs musicais
+  cine_foto: Cine e foto
+  climatizacao: Climatização
+  consoles_games: Consoles e games
+  construcao_ferramentas_construcao: Construção e ferramentas, construção
+  construcao_ferramentas_ferramentas: Construção e ferramentas, ferramentas
+  construcao_ferramentas_iluminacao: Construção e ferramentas, iluminação
+  construcao_ferramentas_jardim: Construção e ferramentas, jardim
+  construcao_ferramentas_seguranca: Construção e ferramentas, segurança
+  cool_stuff: Produtos descolados
+  dvds_blu_ray: DVDs e Blu-ray
+  eletrodomesticos: Eletrodomésticos
+  eletrodomesticos_2: Eletrodomésticos (linha 2)
+  eletronicos: Eletrônicos
+  eletroportateis: Eletroportáteis
+  esporte_lazer: Esporte e lazer
+  fashion_bolsas_e_acessorios: Moda, bolsas e acessórios
+  fashion_calcados: Moda, calçados
+  fashion_esporte: Moda esportiva
+  fashion_roupa_feminina: Moda feminina
+  fashion_roupa_infanto_juvenil: Moda infantojuvenil
+  fashion_roupa_masculina: Moda masculina
+  fashion_underwear_e_moda_praia: Moda íntima e moda praia
+  ferramentas_jardim: Ferramentas de jardim
+  flores: Flores
+  fraldas_higiene: Fraldas e higiene
+  industria_comercio_e_negocios: Indústria, comércio e negócios
+  informatica_acessorios: Informática e acessórios
+  instrumentos_musicais: Instrumentos musicais
+  la_cuisine: La cuisine
+  livros_importados: Livros importados
+  livros_interesse_geral: Livros de interesse geral
+  livros_tecnicos: Livros técnicos
+  malas_acessorios: Malas e acessórios
+  market_place: Marketplace
+  moveis_colchao_e_estofado: Móveis, colchões e estofados
+  moveis_cozinha_area_de_servico_jantar_e_jardim: Móveis de cozinha, área de serviço, jantar e jardim
+  moveis_decoracao: Móveis e decoração
+  moveis_escritorio: Móveis de escritório
+  moveis_quarto: Móveis de quarto
+  moveis_sala: Móveis de sala
+  musica: Música
+  papelaria: Papelaria
+  pc_gamer: PC gamer
+  pcs: Computadores
+  perfumaria: Perfumaria
+  pet_shop: Pet shop
+  portateis_casa_forno_e_cafe: Portáteis para casa, forno e café
+  portateis_cozinha_e_preparadores_de_alimentos: Portáteis de cozinha e preparadores de alimentos
+  relogios_presentes: Relógios e presentes
+  seguros_e_servicos: Seguros e serviços
+  sinalizacao_e_seguranca: Sinalização e segurança
+  tablets_impressao_imagem: Tablets, impressão e imagem
+  telefonia: Telefonia
+  telefonia_fixa: Telefonia fixa
+  utilidades_domesticas: Utilidades domésticas

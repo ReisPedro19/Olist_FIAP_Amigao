@@ -43,6 +43,7 @@ from olist.dados.categoria_canonica import (
     ErroTraducao,
     TabelaCategorias,
     formatar_categorias,
+    ler_nomes,
     ler_traducao,
     localizar_traducao,
 )
@@ -262,7 +263,7 @@ def ler_blocos(
 DDL_DERIVADAS: Final[Mapping[str, str]] = {
     "categoria_canonica": (
         "categoria_canonica VARCHAR, product_category_name VARCHAR, "
-        "traducao_en VARCHAR, origem VARCHAR"
+        "traducao_en VARCHAR, origem VARCHAR, nome_exibicao VARCHAR"
     ),
     "qualidade_relatorio": (
         "arquivo VARCHAR, linhas_lidas BIGINT, aceitas BIGINT, rejeitadas BIGINT, "
@@ -323,7 +324,13 @@ def _gravar_relatorio(con: duckdb.DuckDBPyConnection, relatorio: RelatorioQualid
         con,
         "categoria_canonica",
         [
-            (e.categoria_canonica, e.product_category_name, e.traducao_en, e.origem)
+            (
+                e.categoria_canonica,
+                e.product_category_name,
+                e.traducao_en,
+                e.origem,
+                e.nome_exibicao,
+            )
             for e in cat.entradas
         ],
     )
@@ -488,7 +495,7 @@ def _ler_e_gravar(
         if appender is not None:
             appender.flush()
     relatorio.qualidade = verificador.resultado()
-    relatorio.categorias = construtor.resultado(traducao)
+    relatorio.categorias = construtor.resultado(traducao, ler_nomes())
     relatorio.data_referencia = resolver_data_referencia(data_referencia, maxima.valor)
     return relatorio
 
