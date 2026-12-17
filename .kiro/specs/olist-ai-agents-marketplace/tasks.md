@@ -626,7 +626,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 5.2, 12.1
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 26.6_
-  - [ ] 12.4 S4 Risco_Logistico com 27 rotas, agregado ponderado (R-01), cache de 12 h e sinal `risco_logistico_alto`
+  - [x] 12.4 S4 Risco_Logistico com 27 rotas, agregado ponderado (R-01), cache de 12 h e sinal `risco_logistico_alto`
     - Arquivos: `src/olist/agentes/amigao/s4_risco_logistico.py`
     - Dono: engenheiro-dados
     - Revisão: dev-backend
