@@ -672,7 +672,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 13.1
     - _Requirements: 8.5, 8.9, 2.1_
-  - [ ] 13.3 Pipeline do Amigão ponta a ponta
+  - [x] 13.3 Pipeline do Amigão ponta a ponta
     - Executar S1, depois S2 a S4 em paralelo, depois S5 e S6, montar a trilha e o Card e expor `POST /v1/agentes/amigao/analises` dentro do orçamento de 3 s.
     - Arquivos: `src/olist/agentes/amigao/pipeline.py`, `src/olist/api/rotas/amigao.py`
     - Dono: dev-backend
