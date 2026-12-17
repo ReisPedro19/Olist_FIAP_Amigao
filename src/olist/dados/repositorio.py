@@ -23,7 +23,7 @@ from olist.dados.estado import (
     tem_tabela,
 )
 from olist.dados.publicacao import PROIBIDAS
-from olist.dados.visoes import VISOES_POR_AGENTE
+from olist.dados.visoes import VISOES_POR_AGENTE, ler_sql
 
 Registro = dict[str, Any]
 #: Colunas de texto livre por visão. Ficam fora da leitura padrão: o agente precisa pedi-las pelo
@@ -31,6 +31,13 @@ Registro = dict[str, Any]
 #: 11.12). Ler sem ``colunas`` devolve a visão sem elas.
 COLUNAS_TEXTO_LIVRE: Mapping[str, frozenset[str]] = {
     "v_reviews_avaliacao": frozenset({"review_comment_title", "review_comment_message"}),
+}
+
+
+#: Consultas nomeadas que cada agente pode pedir (script em ``olist/dados/sql``). Cada script lê só
+#: as visões do próprio agente (``tests/dados/test_repositorio_consultas.py`` confere).
+CONSULTAS_POR_AGENTE: Mapping[str, Mapping[str, str]] = {
+    "amigao": {"amigao_benchmark": "amigao_benchmark.sql"},
 }
 
 
@@ -47,6 +54,12 @@ class FonteLeitura(Protocol):
         colunas: Sequence[str] | None = None,
         filtros: Mapping[str, object] | None = None,
     ) -> list[Registro]: ...
+
+
+class FonteConsulta(FonteLeitura, Protocol):
+    """``FonteLeitura`` que também roda as consultas nomeadas do agente (agregações em SQL)."""
+
+    def consultar(self, nome: str, parametros: Mapping[str, object]) -> list[Registro]: ...
 
 
 class RepositorioDuckDB:
@@ -147,6 +160,18 @@ class RepositorioDuckDB:
         sql += " ORDER BY ALL"  # saída determinística
         linhas = self._con.execute(sql, parametros).fetchall()
         return [dict(zip(escolhidas, linha, strict=True)) for linha in linhas]
+
+    def consultar(self, nome: str, parametros: Mapping[str, object]) -> list[Registro]:
+        """Roda a consulta nomeada ``nome`` do agente, com ``parametros`` nomeados (``$nome``).
+
+        O nome vem de ``CONSULTAS_POR_AGENTE`` (lista fechada) e os valores vão sempre como
+        parâmetros, nunca no texto do SQL."""
+        arquivo = CONSULTAS_POR_AGENTE.get(self.agente, {}).get(nome)
+        if arquivo is None:
+            raise ErroAcessoVisao(f"consulta {nome!r} não pertence ao agente {self.agente!r}")
+        cursor = self._con.execute(ler_sql(arquivo), dict(parametros))
+        colunas = [d[0] for d in cursor.description]
+        return [dict(zip(colunas, linha, strict=True)) for linha in cursor.fetchall()]
 
     def _autorizar(self, visao: str) -> None:
         if visao not in self._visoes:

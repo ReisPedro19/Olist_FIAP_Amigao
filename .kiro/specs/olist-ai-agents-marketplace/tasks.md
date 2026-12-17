@@ -614,8 +614,8 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 4.4, 7.3
     - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.14_
-  - [ ] 12.2 S2 Benchmark_Preco e Preco_Alvo em SQL
-    - Arquivos: `src/olist/agentes/amigao/s2_benchmark_preco.py`, `sql/amigao_benchmark.sql`
+  - [x] 12.2 S2 Benchmark_Preco e Preco_Alvo em SQL
+    - Arquivos: `src/olist/agentes/amigao/s2_benchmark_preco.py`, `src/olist/dados/sql/amigao_benchmark.sql` (o projeto guarda o SQL em `src/olist/dados/sql/`), `src/olist/dados/repositorio.py` (`FonteConsulta.consultar`)
     - Dono: engenheiro-dados
     - Revisão: product-owner
     - Depende de: 5.2, 12.1
