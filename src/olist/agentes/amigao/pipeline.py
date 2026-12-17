@@ -195,10 +195,6 @@ class AnaliseAmigao:
     def falhou(self) -> bool:
         return bool(self.falhas)
 
-    @property
-    def dentro_do_orcamento(self) -> bool:
-        return self.duracao_ms <= ORCAMENTO_MS
-
     def campos_do_card(self) -> dict[str, Any]:
         """Campos de ``EntradaCard`` que vêm do pipeline. O resto vem do envelope e da rota."""
         return {

@@ -58,7 +58,8 @@ from olist.api.limite_taxa import (
     LimiteTaxaMiddleware,
     exigir_limite_definido,
 )
-from olist.api.rotas import acoes, admin, contexto, stream, titulares
+from olist.api.rotas import acoes, admin, amigao, contexto, stream, titulares
+from olist.api.rotas.amigao import ServicoAmigao
 from olist.api.rotas.contexto import FontesDeContexto
 from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
@@ -180,6 +181,7 @@ def criar_app(
     fontes_contexto: FontesDeContexto | None = None,
     fonte_eventos: FonteEventos | None = None,
     servico_acoes: ServicoAcoes | None = None,
+    servico_amigao: ServicoAmigao | None = None,
     configuracao: ConfiguracaoViva | None = None,
     intervalo_keepalive_s: float = INTERVALO_KEEPALIVE_PADRAO_S,
     relogio_monotonico: Callable[[], float] = time.monotonic,
@@ -194,6 +196,8 @@ def criar_app(
     ``servico_eliminacao`` atende ``POST /v1/admin/titulares/{cliente_pseudo}/eliminacao``
     (tarefa 9.7). Sem ele, a rota responde 500 ``ERRO_INTERNO``.
 
+    ``servico_amigao`` atende ``POST /v1/agentes/amigao/analises`` (tarefa 13.3): encaminha o evento
+    ao Orquestrador e monta o Card. Sem ele, a rota responde 500 ``ERRO_INTERNO``.
     ``configuracao`` é a Configuração viva: dela saem o limite de taxa (``rate_limit``, Req 47.6) e
     a rota ``PUT /v1/admin/agentes/{id}/config`` (interruptor ``ia_habilitada``, Req 47.7). Sem ela
     não há limite, o que a subida só aceita em ``demo`` e ``sandbox``: nos demais ambientes o
@@ -235,6 +239,7 @@ def criar_app(
     app.state.contexto = fontes_contexto
     app.state.fonte_eventos = fonte_eventos
     app.state.servico_acoes = servico_acoes
+    app.state.servico_amigao = servico_amigao
     app.state.configuracao = configuracao
     app.state.intervalo_keepalive_s = intervalo_keepalive_s
     app.state.relogio_monotonico = relogio_monotonico
@@ -258,6 +263,7 @@ def criar_app(
     app.include_router(titulares.router)
     app.include_router(stream.router)
     app.include_router(acoes.router)
+    app.include_router(amigao.router)
     app.include_router(admin.router)
 
     @app.get("/v1/openapi.json", include_in_schema=False)
