@@ -620,7 +620,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 5.2, 12.1
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 26.4_
-  - [ ] 12.3 S3 Estimador_Frete com cache de 24 h
+  - [x] 12.3 S3 Estimador_Frete com cache de 24 h
     - Arquivos: `src/olist/agentes/amigao/s3_estimador_frete.py`, `src/olist/dados/cache.py`
     - Dono: engenheiro-dados
     - Revisão: dev-backend
