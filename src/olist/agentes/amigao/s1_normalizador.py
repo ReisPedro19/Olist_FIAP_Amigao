@@ -39,7 +39,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import Any, Final, Literal
 
 Status = Literal["valido", "com_avisos", "invalido", "categoria_nao_mapeada"]
@@ -241,7 +241,12 @@ def _formatar_preco(preco: float) -> str | None:
     if not math.isfinite(preco):
         return None
     # repr() evita o ruído binário: 89.9 vira Decimal("89.9"), não 89.900000000000005684...
-    valor = Decimal(repr(float(preco))).quantize(_CASAS, rounding=ROUND_HALF_UP)
+    bruto = Decimal(repr(float(preco)))
+    # A precisão padrão (28 dígitos) não comporta um preço como 1e30 com duas casas, e quantize
+    # levantaria InvalidOperation. O contexto local tem os dígitos da parte inteira mais folga.
+    with localcontext() as ctx:
+        ctx.prec = max(ctx.prec, bruto.adjusted() + 1 + 2 + 2)
+        valor = bruto.quantize(_CASAS, rounding=ROUND_HALF_UP)
     return format(valor, "f")
 
 
@@ -263,7 +268,11 @@ def normalizar(
     erros: list[tuple[str, str]] = []
     if categoria is None:
         erros.append(("categoria", "categoria_nao_mapeada"))
-    preco_ruim = not math.isfinite(preco) or preco <= 0
+    # Preço positivo que arredonda para 0,00 (por exemplo 0,004) também é inválido: o preço que
+    # segue para o S2 e o S3 é o arredondado, e eles exigem preço positivo (Req 3.5).
+    preco_ruim = (
+        not math.isfinite(preco) or preco <= 0 or preco_brl is None or Decimal(preco_brl) <= 0
+    )
     if preco_ruim:
         erros.append(("preco", "preco_nao_positivo"))
     if uf not in UFS_VALIDAS:
