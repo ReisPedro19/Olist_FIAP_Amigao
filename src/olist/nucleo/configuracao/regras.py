@@ -22,8 +22,8 @@ a tolerância da soma de pesos.
 
 from __future__ import annotations
 
-import json
 import itertools
+import json
 import math
 import re
 from collections.abc import Iterator, Mapping
