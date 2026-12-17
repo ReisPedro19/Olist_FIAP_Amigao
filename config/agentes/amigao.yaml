@@ -37,6 +37,12 @@ padrao_recorrente:
 parametros_amigao:
   fator_cubagem: 6000
   tempo_estimado_sql_regra_ms: 1000
+  # Limites das faixas de cubagem do S3, em cm³ (altura x largura x comprimento), crescentes: a faixa i cobre
+  # [limites[i-1], limites[i]), a primeira começa em 0 e a última não tem teto. O pipeline divide cada limite
+  # pelo fator_cubagem para comparar com o volume do S1. <definir>: provisório, o product-owner confirma.
+  # Origem: tercis (1/3 e 2/3) do volume altura x largura x comprimento dos 32.949 produtos do Dataset_Olist com
+  # peso e as três dimensões, 4000 e 12837,33 cm³ (12837 arredondado), calculados uma vez com quantile_cont.
+  faixas_cubagem: [4000, 12837]
 
 # Subagentes (S1 a S6) e o tipo de cada um (contratos/subagentes). Só o S6 usa LLM (Req 29.4).
 # O S6 herda perfil, timeouts e prompt da Global até a engenheiro-ia definir os do explicador.

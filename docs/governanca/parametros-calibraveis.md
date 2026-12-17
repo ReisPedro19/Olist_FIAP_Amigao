@@ -34,6 +34,7 @@ Fora desta lista, por serem premissas técnicas e não limiares de decisão: tem
 | amigao | `padrao_recorrente.limiar_analises_risco_alto` | `3` | R-10, F-D3 | provisório (`<definir>`) |
 | amigao | `parametros_amigao.fator_cubagem` | `6000` | 3.6, 3.7 | requisito |
 | amigao | `parametros_amigao.tempo_estimado_sql_regra_ms` | `1000` | 9, 33.4 | requisito |
+| amigao | `parametros_amigao.faixas_cubagem` | `[4000, 12837]` | 5.1, 3.12 | provisório (`<definir>`, o product-owner confirma) |
 | reviews_alertas | `limites.max_frases` | `4` | 14.1, 14.10 | requisito |
 | reviews_alertas | `severidade.limite_baixa_dias` | `3` | 10.3 | requisito |
 | reviews_alertas | `severidade.limite_media_dias` | `7` | 10.3 | requisito |

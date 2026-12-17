@@ -277,6 +277,12 @@
           "type": "integer",
           "minimum": 0,
           "default": 1000
+        },
+        "faixas_cubagem": {
+          "description": "Limites das faixas de cubagem do S3 Estimador_Frete, em cm³ (altura x largura x comprimento), estritamente crescentes. A faixa i cobre [limites[i-1], limites[i]), a primeira começa em 0 e a última não tem teto. O pipeline divide cada limite por fator_cubagem. Opcional: sem a lista (ou vazia) vale uma faixa só. Valor provisório derivado dos tercis do dataset (<definir>, o product-owner confirma).",
+          "type": "array",
+          "items": { "type": "number", "exclusiveMinimum": 0 },
+          "uniqueItems": true
         }
       }
     },
@@ -482,7 +488,7 @@
       "agente": "amigao",
       "tipo": "agente",
       "limites": { "amostra_minima": 30, "max_frases": 3 },
-      "parametros_amigao": { "fator_cubagem": 6000, "tempo_estimado_sql_regra_ms": 1000 },
+      "parametros_amigao": { "fator_cubagem": 6000, "tempo_estimado_sql_regra_ms": 1000, "faixas_cubagem": [4000, 12837] },
       "padrao_recorrente": { "janela_dias": 30, "limiar_analises_risco_alto": 3 },
       "sinais": { "validade_risco_logistico_alto_dias": 90, "validade_atendimento_recentemente_aberto_dias": 30 },
       "risco": { "prob_atraso_media": 0.05, "prob_atraso_alta": 0.15 },

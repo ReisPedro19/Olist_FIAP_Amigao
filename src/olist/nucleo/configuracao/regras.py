@@ -23,6 +23,7 @@ a tolerância da soma de pesos.
 from __future__ import annotations
 
 import json
+import itertools
 import math
 import re
 from collections.abc import Iterator, Mapping
@@ -393,6 +394,7 @@ def _regra_limiares(conjunto: ConjuntoConfiguracao, pasta_contratos: Path) -> li
         achados += _limites_de_amostra(doc, rotulo)
         for bloco, menor, maior in LIMIARES_EM_ORDEM:
             achados += _limiares_em_ordem(doc, bloco, menor, maior, rotulo, pasta_contratos)
+        achados += _faixas_de_cubagem(doc, rotulo)
         ranking = doc.get("ranking")
         pesos = ranking.get("pesos") if isinstance(ranking, Mapping) else None
         if isinstance(pesos, Mapping):
@@ -424,6 +426,18 @@ def _limiares_em_ordem(
     if dois[0] is None or dois[1] is None or dois[0] < dois[1]:
         return []
     return [_v(f"{bloco}.{menor}", "limiar_invalido", arquivo)]
+
+
+def _faixas_de_cubagem(doc: Mapping[str, Any], arquivo: str) -> list[Violacao]:
+    """``parametros_amigao.faixas_cubagem`` precisa ser estritamente crescente (Req 5.1)."""
+    bloco = doc.get("parametros_amigao")
+    faixas = bloco.get("faixas_cubagem") if isinstance(bloco, Mapping) else None
+    if not isinstance(faixas, list):
+        return []
+    numeros = [n for n in map(_numero, faixas) if n is not None]  # tipo errado é do esquema
+    if any(a >= b for a, b in itertools.pairwise(numeros)):
+        return [_v("parametros_amigao.faixas_cubagem", "limiar_invalido", arquivo)]
+    return []
 
 
 def _limites_de_amostra(doc: Mapping[str, Any], arquivo: str) -> list[Violacao]:

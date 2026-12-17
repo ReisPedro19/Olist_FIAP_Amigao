@@ -136,6 +136,25 @@ def test_lista_de_subagentes_ia_confere_com_os_contratos() -> None:
     assert nomes == SUBAGENTES_IA
 
 
+# ---- faixas de cubagem do S3 (tarefa 13.3; Req 5.1)
+@pytest.mark.parametrize(
+    ("faixas", "invalido"),
+    [
+        ([4000, 12837], False),
+        ([], False),
+        ([4000], False),
+        ([12837, 4000], True),
+        ([4000, 4000], True),
+    ],
+)
+def test_faixas_de_cubagem_precisam_crescer(faixas: list[float], invalido: bool) -> None:
+    conjunto = conjunto_basico(
+        amigao=_agente("amigao", parametros_amigao={"faixas_cubagem": faixas})
+    )
+    achados = _pares(validar_regras(conjunto))
+    assert (("parametros_amigao.faixas_cubagem", "limiar_invalido") in achados) is invalido
+
+
 # ---- limiar_invalido (29.6, 10.3, 16.15)
 
 

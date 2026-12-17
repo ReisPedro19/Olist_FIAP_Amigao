@@ -68,6 +68,7 @@ PARAMETROS_CALIBRAVEIS: Final[tuple[ParametroCalibravel, ...]] = (
         "padrao_recorrente.limiar_analises_risco_alto",
         "parametros_amigao.fator_cubagem",
         "parametros_amigao.tempo_estimado_sql_regra_ms",
+        "parametros_amigao.faixas_cubagem",
     ),
     *_p(
         "reviews_alertas",
