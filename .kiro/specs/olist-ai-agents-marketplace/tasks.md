@@ -632,7 +632,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 5.1, 12.3, 9.2
     - _Requirements: 6.1, 6.3, 6.4, 6.5, 6.6, 6.7, 6.9, 20.2, 9.6_
-  - [ ] 12.5 S5 Regras_Confianca
+  - [x] 12.5 S5 Regras_Confianca
     - Arquivos: `src/olist/agentes/amigao/s5_regras_confianca.py`
     - Dono: dev-backend
     - Revisão: product-owner
