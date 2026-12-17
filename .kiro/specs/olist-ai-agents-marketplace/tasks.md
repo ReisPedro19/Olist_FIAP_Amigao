@@ -700,7 +700,7 @@ Legenda:
     - Revisão: dev-backend, engenheiro-dados
     - Depende de: 13.4
     - _Requirements: 9.1, 26.1, 6.1, 9.3, 9.6, 8.4, 8.5, 8.6, 8.8, 8.10, 8.11, 2.1_
-  - [ ] 13.7 Contrato da reversão de ações ("desfazer", gate 6.6, A-02)
+  - [x] 13.7 Contrato da reversão de ações ("desfazer", gate 6.6, A-02)
     - Definir no OpenAPI e nas máquinas de estado do design o tipo de ação da reversão, a referência ao `id_acao` revertido, a lista de ações reversíveis (aplicar preço sugerido, ajustar preço e ignorar recomendação no Amigão; ignorar oportunidade no Mercado) e o erro para ação não reversível ou já revertida. Aprovar texto e escalar caso não são reversíveis.
     - Arquivos: `contratos/openapi.yaml`, `.kiro/specs/olist-ai-agents-marketplace/design.md`, `docs/adr/` (se a decisão exigir)
     - Dono: arquiteto-python

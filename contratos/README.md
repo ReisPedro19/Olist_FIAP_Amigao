@@ -11,7 +11,8 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.2.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.3.0 |
+| `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
 ## Tarefa 2.5: o que mudou
@@ -47,6 +48,16 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel 1.3.0 (tarefa 13.7, gate 6.6 A-02: arquiteto-python; dev-backend na 13.8, dev-frontend na fe 4.12)
+Só mudanças compatíveis. O Esquema_Card continua `1.1`, e `tipo_acao`, `acoes_permitidas` e `ciclo_de_vida.json` não mudam.
+| Mudança | Requisitos |
+|---|---|
+| Rota nova `POST /v1/acoes/{id_acao_revertida}/reversao`. Corpo `{id_acao, versao_card, ator}`, resposta `{aceita, id_acao, id_acao_revertida, card}`. Reversíveis: `aplicar_preco_sugerido`, `ajustar_preco`, `ignorar_recomendacao` (Amigão) e `ignorar` (Mercado). A reversão não é reversível | 46.15, FE 12.6, FE 12.10, 2.5 |
+| Campo opcional `AcaoResposta.reversao = {reversivel_ate}`, preenchido só nas ações reversíveis. É o que o Painel usa para mostrar "desfazer" na notificação | 46.15, FE 12.6 |
+| Motivos novos de `ACAO_NAO_PERMITIDA` em `detalhes[].motivo`: `acao_nao_reversivel`, `acao_ja_revertida`, `janela_vencida`, `card_mudou_depois`. Valor novo em campo que já é texto livre, sem mudar o enum de `codigo` | 46.15, 46.8 |
+| Entrada nova `reversao_registrada` no Log_Estruturado, gravada antes do Card | 2.9, 46.15 |
+Por que rota e não `tipo` nem item de `acoes_permitidas`: a reversibilidade depende da ação desfeita e da janela, e não do estado do Card. Colocar `desfazer` em `acoes_permitidas` quebraria a regra "a lista deriva só do estado" (Property F2 e F8) e daria ação a Cards terminais. A decisão e as alternativas estão no `design.md`, seção "Reversão de ações".
+Premissas da 13.7 para o product-owner: (1) a janela de 15 minutos é provisória (`<definir>`); (2) com o relógio fixo na Data_Referencia da demonstração a janela nunca vence, só os testes com relógio injetado a exercitam; (3) o Mercado só ganha a reversão na 18.15, mas o contrato já a prevê; (4) o Painel só oferece "desfazer" na notificação, então depois de recarregar a tela a oferta some, embora a rota continue válida até `reversivel_ate`.
 ### API_Painel 1.2.0 (Sprint 2: dev-backend, seguranca-lgpd, arquiteto-python)
 | Mudança | Requisitos |
 |---|---|
