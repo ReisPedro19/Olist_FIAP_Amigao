@@ -14,6 +14,13 @@ frases, limite de caracteres e número ausente da entrada estruturada.
 * Nenhuma falha repete o texto reprovado nem o valor encontrado: o detalhe traz só a categoria,
   porque a saída reprovada pode conter PII e o resultado vai ao Log_Estruturado.
 
+* Guarda do preço (Property 60, Req 8.5, 8.9): opcional, por ``ConfigGuardrails.guarda_preco``.
+  Ver ``GuardaPreco`` para a definição exata de "citar o Preco_Alvo como sugestão".
+* Conteúdos proibidos de um subagente (``ConfigGuardrails.conteudos_proibidos``): padrões sobre o
+  texto já normalizado, com a categoria no log e nunca o trecho.
+* Vazamento do prompt versionado (``ConfigGuardrails.instrucoes_protegidas``): o Gateway põe ali as
+  ``instrucoes`` da requisição. A janela é maior que a da instrução de sistema (ver
+  ``PALAVRAS_VAZAMENTO_INSTRUCOES``).
 A lista de termos proibidos vem da tabela ``sinteticos_termos`` (Req 13.6). A camada ``llm`` não
 importa ``dados`` (ADR-003), então o chamador carrega a lista e a passa em ``ConfigGuardrails``.
 """
@@ -26,7 +33,8 @@ import re
 import unicodedata
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from functools import lru_cache
 from typing import Any, Final
 
 from olist.llm.delimitacao import INSTRUCAO_SISTEMA
@@ -53,6 +61,8 @@ VAZAMENTO_INSTRUCAO: Final = "vazamento_instrucao"
 LIMITE_FRASES: Final = "limite_frases"
 LIMITE_CARACTERES: Final = "limite_caracteres"
 NUMERO_AUSENTE: Final = "numero_ausente"
+PRECO_FORA_DO_ALVO: Final = "preco_fora_do_alvo"
+CONTEUDO_PROIBIDO: Final = "conteudo_proibido"
 
 MAX_FRASES_PADRAO: Final = 3
 
@@ -137,6 +147,29 @@ def vaza_instrucao(texto: str) -> bool:
     return any(
         tuple(palavras[i : i + n]) in _TRECHOS_INSTRUCAO for i in range(len(palavras) - n + 1)
     )
+
+
+#: Janela para o prompt versionado. Maior que a da instrução de sistema porque o texto legítimo do
+#: subagente repete frases curtas que o prompt manda dizer (por exemplo, "o preço está fora da
+#: faixa dos últimos 90 dias", 10 palavras). Copiar 12 palavras seguidas já expõe o prompt.
+PALAVRAS_VAZAMENTO_INSTRUCOES: Final = 12
+
+
+@lru_cache(maxsize=16)
+def _trechos_de(instrucoes: str) -> frozenset[tuple[str, ...]]:
+    palavras = _palavras(instrucoes)
+    n = PALAVRAS_VAZAMENTO_INSTRUCOES
+    return frozenset(tuple(palavras[i : i + n]) for i in range(len(palavras) - n + 1))
+
+
+def vaza_instrucoes_versionadas(texto: str, instrucoes: str | None) -> bool:
+    """O texto repete ``PALAVRAS_VAZAMENTO_INSTRUCOES`` palavras seguidas do prompt versionado?"""
+    if not instrucoes:
+        return False
+    trechos = _trechos_de(instrucoes)
+    palavras = _palavras(texto)
+    n = PALAVRAS_VAZAMENTO_INSTRUCOES
+    return any(tuple(palavras[i : i + n]) in trechos for i in range(len(palavras) - n + 1))
 
 
 def _padrao_do_termo(termo: str) -> re.Pattern[str]:
@@ -249,6 +282,217 @@ def numeros_ausentes(texto: str, permitidos: frozenset[Decimal]) -> int:
 
 
 # ----------------------------------------------------------------------------------------------
+# Guarda do preço (Property 60) e conteúdos proibidos
+# ----------------------------------------------------------------------------------------------
+_DUAS_CASAS: Final = Decimal("0.01")
+_TOKEN_NUMERICO: Final = re.compile(r"\d(?:[\d.,]*\d)?")
+_FRONTEIRA_DE_ORACAO: Final = re.compile(r"[.!?…](?=\s|$)|[;\n]|(?<!\d),|,(?!\d)")
+_DECIMAL_NO_FIM: Final = re.compile(r"[.,]\d{1,2}$")
+_EXTENSO: Final = re.compile(r"\b([a-z]+)\s+(?:reais|real|centavos?)\b")
+_PALAVRAS_QUE_NAO_SAO_VALOR: Final = frozenset(
+    {"em", "de", "do", "da", "dos", "das", "o", "a", "os", "as", "e", "ou", "por", "no", "na"}
+    | {"nos", "nas"}
+)
+#: Palavra (normalizada) que, antes ou logo depois de um valor, o apresenta como sugestão. Prefixo.
+_RADICAIS_DE_SUGESTAO: Final = (
+    "sugest", "sugir", "recomend", "ideal", "ajust", "cobr", "precific", "defin", "usar", "use",
+    "utiliz", "coloq", "coloc", "troque", "mude", "mudar", "baixe", "baixar", "subir", "suba",
+    "aument", "reduz", "anunci", "vender", "adot", "fix", "pong", "opt", "melhor", "alvo",
+    "meta", "dever", "pratique", "praticar",
+)  # fmt: skip
+_PALAVRAS_DE_PRECO: Final = ("preco", "valor", "custo", "custa", "centavo")
+_UNIDADES: Final = (
+    "dia", "venda", "pedido", "iten", "item", "produto", "unidade", "seller", "vendedor", "vez",
+    "ano", "mes", "semana", "hora", "cadastro", "categoria", "amostra", "registro", "compra",
+    "avalia", "por cento",
+)  # fmt: skip
+#: Quantas palavras depois do valor ainda contam como "apresentado como" ("R$ 100 é o ideal").
+_PALAVRAS_APOS_O_VALOR: Final = 3
+
+
+@dataclass(frozen=True)
+class ApoioMonetario:
+    """Valores legítimos do contexto que não são o Preco_Alvo (faixa p25 e p75, frete).
+
+    ``ancoras`` são palavras (sem acento, em minúsculas) das quais ao menos uma precisa estar na
+    mesma oração do valor, para o valor aparecer descrevendo o que é ("faixa", "frete").
+    """
+
+    rotulo: str
+    valores: tuple[Decimal, ...]
+    ancoras: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class GuardaPreco:
+    """Regra do preço do Amigão (Property 60, Req 8.5, 8.9, 8.10, 8.11).
+
+    **O que é um valor monetário no texto.** Um número é monetário quando (a) vem depois de ``R$``
+    ou ``BRL`` ou antes de ``reais``/``real``/``centavos``, (b) termina em separador decimal com
+    uma ou duas casas ("89,90", "89.9"), ou (c) é inteiro ou milhar e a oração tem ``R$``,
+    ``reais`` ou uma palavra de preço ou de sugestão ("coloque 90"). Número seguido de ``%`` ou de
+    unidade (dias, vendas, pedidos) não é monetário. Valor por extenso ("noventa reais") é
+    reprovado sempre, porque não dá para comparar.
+
+    **O que é aceito.** Um valor monetário passa só se (1) for igual ao Preco_Alvo, com o mesmo
+    valor das duas casas do SQL (``89.9``, ``89,90`` e ``R$ 89,90`` valem para ``89.90``, mas
+    ``89,899`` e ``90`` não valem), ou (2) for um valor de apoio do contexto, a oração trouxer a
+    âncora do apoio e o valor não vier apresentado como sugestão. Todo o resto reprova, inclusive
+    um valor que existe no contexto (p25, p75, frete) usado como sugestão e o preço do seller.
+
+    **Apresentado como sugestão.** Há uma palavra de sugestão (radicais em
+    ``_RADICAIS_DE_SUGESTAO``: "sugerido", "recomendo", "ideal", "coloque"...) entre o valor
+    monetário anterior (ou o começo da oração) e o valor, ou nas ``_PALAVRAS_APOS_O_VALOR``
+    palavras seguintes. A oração acaba em ponto final, ``!``, ``?``, ``;``, quebra de linha
+    ou vírgula fora de número.
+
+    **Limite assumido (falha fechada).** A regra é lexical. Frase que não passa por ela mesmo
+    sendo inocente, como ``0,82`` sem ``%`` ou um valor de apoio sem a âncora na oração, reprova e
+    o S6 cai no Texto_Padrao. Preço escrito de forma que nenhuma das regras acima enxerga (dígitos
+    por extenso sem "reais") não é decidível por regex: o prompt proíbe e o guardrail
+    ``numero_ausente`` cobre o resto.
+
+    ``preco_alvo`` ``None`` (Req 8.11) reprova qualquer valor monetário que não seja de apoio.
+    """
+
+    preco_alvo: Decimal | None
+    apoios: tuple[ApoioMonetario, ...] = ()
+
+    def _eh_alvo(self, valores: set[Decimal]) -> bool:
+        if self.preco_alvo is None:
+            return False
+        alvo = self.preco_alvo
+        alvo2 = alvo.quantize(_DUAS_CASAS, rounding=ROUND_HALF_UP)
+        return any(v in (alvo, alvo2) for v in valores)
+
+    def _apoio_de(self, valores: set[Decimal]) -> ApoioMonetario | None:
+        for apoio in self.apoios:
+            quantizados = {v.quantize(_DUAS_CASAS, rounding=ROUND_HALF_UP) for v in apoio.valores}
+            if any(v in quantizados for v in valores):
+                return apoio
+        return None
+
+    def violacoes(self, texto: str) -> list[str]:
+        """Detalhes (sem o texto nem o valor) de cada violação encontrada em ``texto``."""
+        limpo = limpar_texto(texto)
+        achados = list(_monetarios(limpo))
+        detalhes: list[str] = []
+        for i, (ini, fim, token) in enumerate(achados):
+            valores = {_normalizado(v) for v in valores_do_token(token)}
+            if not valores:
+                detalhes.append("valor ilegível")
+                continue
+            if self._eh_alvo(valores):
+                continue
+            apoio = self._apoio_de(valores)
+            if apoio is None:
+                detalhes.append("valor monetário diferente do Preco_Alvo")
+                continue
+            ant = achados[i - 1][1] if i else 0
+            prox = achados[i + 1][0] if i + 1 < len(achados) else len(limpo)
+            c_ini, c_fim = _oracao(limpo, ini, fim)
+            oracao = normalizar(limpo[c_ini:c_fim])
+            if not any(a in oracao for a in apoio.ancoras):
+                detalhes.append("valor de apoio sem âncora")
+                continue
+            antes = _palavras(limpo[max(c_ini, ant) : ini])
+            depois = _palavras(limpo[fim : min(c_fim, prox)])[:_PALAVRAS_APOS_O_VALOR]
+            if any(_eh_sugestao(p) for p in (*antes, *depois)):
+                detalhes.append("valor de apoio apresentado como sugestão")
+        for m in _EXTENSO.finditer(normalizar(limpo)):
+            if m.group(1) not in _PALAVRAS_QUE_NAO_SAO_VALOR:
+                detalhes.append("valor por extenso")
+        return detalhes
+
+
+def _eh_sugestao(palavra: str) -> bool:
+    return palavra.startswith(_RADICAIS_DE_SUGESTAO)
+
+
+def _oracao(texto: str, ini: int, fim: int) -> tuple[int, int]:
+    comeco, termino = 0, len(texto)
+    for m in _FRONTEIRA_DE_ORACAO.finditer(texto):
+        if m.end() <= ini:
+            comeco = m.end()
+        elif m.start() >= fim:
+            termino = m.start()
+            break
+    return comeco, termino
+
+
+def _tem_unidade(depois: str) -> bool:
+    base = normalizar(depois).lstrip()
+    return base.startswith(_UNIDADES)
+
+
+def _monetarios(texto: str) -> Iterator[tuple[int, int, str]]:
+    """Gera ``(inicio, fim, token)`` de cada número do texto que conta como valor monetário."""
+    for m in _TOKEN_NUMERICO.finditer(texto):
+        ini, fim, token = m.start(), m.end(), m.group()
+        antes = texto[:ini].rstrip().casefold()
+        depois = texto[fim:].lstrip()
+        if depois.startswith("%") or normalizar(depois).startswith("por cento"):
+            continue
+        marcado = antes.endswith(("r$", "brl", "$")) or normalizar(depois).startswith(
+            ("reais", "real", "centavo")
+        )
+        if marcado or _DECIMAL_NO_FIM.search(token):
+            yield ini, fim, token
+            continue
+        if _tem_unidade(depois):
+            continue
+        c_ini, c_fim = _oracao(texto, ini, fim)
+        oracao = normalizar(texto[c_ini:c_fim])
+        palavras = _palavras(oracao)
+        if "r$" in oracao or any(
+            p in {"real", "reais"} or p.startswith(_PALAVRAS_DE_PRECO) or _eh_sugestao(p)
+            for p in palavras
+        ):
+            yield ini, fim, token
+
+
+@dataclass(frozen=True)
+class ConteudoProibido:
+    """Categoria de conteúdo que um subagente não pode escrever, como padrão regex.
+
+    ``padrao`` roda sobre o texto normalizado (``normalizar``: minúsculas, sem acento, sem
+    invisível, homóglifos trocados), então escreva-o sem acento. ``negavel`` aceita o trecho
+    quando uma palavra de negação ("não", "nem", "sem", "nunca", "jamais") aparece nas 3 palavras
+    anteriores, como em "não é uma garantia". ``caixa_original`` roda o padrão no texto limpo com
+    a caixa original (siglas de UF).
+    """
+
+    categoria: str
+    padrao: str
+    negavel: bool = False
+    caixa_original: bool = False
+
+    def encontrou(self, limpo: str, normalizado: str) -> bool:
+        alvo = limpo if self.caixa_original else normalizado
+        for m in re.finditer(self.padrao, alvo):
+            if not self.negavel:
+                return True
+            antes = re.sub(r"\bsem\s+duvidas?\b", " ", alvo[: m.start()])
+            if not set(_ultimas_palavras(antes)) & _NEGACOES:
+                return True
+        return False
+
+
+_NEGACOES: Final = frozenset({"nao", "nem", "sem", "nunca", "jamais"})
+
+
+def _ultimas_palavras(texto: str, n: int = 3) -> list[str]:
+    return re.findall(r"\w+", texto)[-n:]
+
+
+def categorias_proibidas(texto: str, conteudos: Iterable[ConteudoProibido]) -> list[str]:
+    """Categorias de ``conteudos`` que o texto viola, sem repetição e sem o trecho."""
+    limpo = limpar_texto(texto)
+    base = normalizar(texto)
+    return list(dict.fromkeys(c.categoria for c in conteudos if c.encontrou(limpo, base)))
+
+
+# ----------------------------------------------------------------------------------------------
 # Configuração e resultado
 # ----------------------------------------------------------------------------------------------
 
@@ -273,6 +517,13 @@ class ConfigGuardrails:
     #: Campos numéricos da saída JSON que o modelo pode produzir (nome da folha), como uma
     #: confiança de classificação. Todo outro número da saída precisa existir na entrada.
     campos_numericos_livres: Sequence[str] = ()
+    #: Guarda do preço (Property 60). ``None`` desliga.
+    guarda_preco: GuardaPreco | None = None
+    #: Conteúdos que o subagente não pode escrever, por categoria (Req 8.9).
+    conteudos_proibidos: Sequence[ConteudoProibido] = ()
+    #: Prompt versionado cujo texto não pode vazar na saída. O Gateway preenche com as
+    #: ``instrucoes`` da requisição. Fora do ``repr`` para não ir a log.
+    instrucoes_protegidas: str | None = field(default=None, repr=False)
 
     @classmethod
     def de_configuracao(
@@ -378,8 +629,13 @@ def _falhas_do_texto(
         falhas.append(FalhaGuardrail(CARACTERE_INVISIVEL, campo))
     for categoria in categorias_de_pii(limpar_texto(texto)):
         falhas.append(FalhaGuardrail(PII, campo, categoria))
-    if vaza_instrucao(texto):
+    if vaza_instrucao(texto) or vaza_instrucoes_versionadas(texto, config.instrucoes_protegidas):
         falhas.append(FalhaGuardrail(VAZAMENTO_INSTRUCAO, campo))
+    if config.guarda_preco is not None:
+        for detalhe in dict.fromkeys(config.guarda_preco.violacoes(texto)):
+            falhas.append(FalhaGuardrail(PRECO_FORA_DO_ALVO, campo, detalhe))
+    for categoria in categorias_proibidas(texto, config.conteudos_proibidos):
+        falhas.append(FalhaGuardrail(CONTEUDO_PROIBIDO, campo, categoria))
     if termos_encontrados(texto, config.termos_proibidos):
         falhas.append(FalhaGuardrail(TERMO_PROIBIDO, campo, "termo da lista proibida"))
     if not config.emojis_permitidos and tem_emoji(texto):

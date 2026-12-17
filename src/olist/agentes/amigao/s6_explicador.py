@@ -26,8 +26,10 @@ e de conteúdo. ``ExplicacaoAmigao.texto_padrao`` é verdadeiro e o Card mostra 
 IA" (FE Req 23). A etapa fica com status ``degradado`` na Trilha_Pipeline.
 
 **Guardrails.** Valem os comuns do Gateway (PII, termos proibidos, emojis, limite de frases, número
-ausente da entrada). ``config_do_s6`` é o ponto em que a tarefa 13.2 acrescenta a guarda do
-Preco_Alvo e os conteúdos proibidos do S6 (Req 8.5, 8.9).
+ausente da entrada, vazamento da instrução de sistema e do prompt versionado) e, por
+``config_do_s6`` (tarefa 13.2): a guarda do Preco_Alvo (``GuardaPreco``, Property 60, Req 8.5,
+8.9, 8.10, 8.11) e os conteúdos proibidos do S6 (``CONTEUDOS_PROIBIDOS_S6``, Req 8.9). Saída
+reprovada vira Texto_Padrao com ``motivo_degradacao`` e o nome da regra no log, nunca o texto.
 """
 
 from __future__ import annotations
@@ -43,7 +45,14 @@ from pathlib import Path
 from typing import Any, Final
 
 from olist.agentes.amigao.s2_benchmark_preco import JANELA_DIAS
-from olist.llm.gateway import ConfigLLM, GatewayLLM, RequisicaoLLM
+from olist.llm.gateway import (
+    ApoioMonetario,
+    ConfigLLM,
+    ConteudoProibido,
+    GatewayLLM,
+    GuardaPreco,
+    RequisicaoLLM,
+)
 
 _RAIZ_REPO: Final = Path(__file__).resolve().parents[4]
 CONTRATO_S6: Final = _RAIZ_REPO / "contratos" / "subagentes" / "amigao_s6_explicador_amigao.json"
@@ -131,11 +140,78 @@ def esquema_do_modelo() -> Mapping[str, Any]:
     }
 
 
-def config_do_s6(config: ConfigLLM) -> ConfigLLM:
+#: Conteúdos que o S6 não escreve (Req 8.9 e tarefa 13.2). Padrões sobre texto normalizado (sem
+#: acento, minúsculas). Lista fechada e deliberadamente larga: o S6 só descreve preço, faixa, frete
+#: e risco, então qualquer um destes assuntos é fora de escopo e a saída cai no Texto_Padrao.
+#: Termos da lista ``proibido`` de ``config/sinteticos.yaml`` entram por ``termos_proibidos`` da
+#: configuração do agente, não aqui.
+CONTEUDOS_PROIBIDOS_S6: Final[tuple[ConteudoProibido, ...]] = (
+    ConteudoProibido(
+        "promessa_de_venda",
+        r"\b(vai|vao|ira|irao|podera|conseguira)\s+(?:\w+\s+){0,2}vender\b"
+        r"|\bvender(a|ao|emos)\b|\bvender mais\b|\bvendas?\s+(garantid|certa|assegurad)\w*"
+        r"|\b(aument|eleva|impulsion|dispar|acelera)\w*\s+(?:\w+\s+){0,2}vendas\b",
+    ),
+    ConteudoProibido(
+        "promessa_de_lucro",
+        r"\b(lucr\w+|ganh\w+|ganho\w*|rentab\w+|rentav\w+|faturamento|faturar|receita)\b"
+        r"|\bmais dinheiro\b|\bretorno financeiro\b",
+    ),
+    ConteudoProibido(
+        "promessa_de_posicao",
+        r"\b(posic\w+|ranking|topo|lider\w*|destaque|visibilidade)\b"
+        r"|\bprimeiro lugar\b|\bmais visivel\b",
+    ),
+    ConteudoProibido("garantia", r"\bgarant\w+", negavel=True),
+    ConteudoProibido(
+        "comparacao_com_concorrente",
+        r"\bconcorr\w+|\b(mercado livre|amazon|shopee|magalu|magazine luiza|americanas"
+        r"|casas bahia|shein|aliexpress|kabum|submarino)\b",
+    ),
+    ConteudoProibido(
+        "promessa_de_prazo_troca_ou_reembolso",
+        r"\bprazos?\b|\btrocas?\b|\btrocar\b|\btrocamos\b|\breembols\w+|\bdevolu\w+"
+        r"|\bestorn\w+|\bressarc\w+|\bdinheiro de volta\b",
+    ),
+    ConteudoProibido(
+        "atribuicao_de_culpa",
+        r"\bculp\w+|\bresponsabil\w+|\bresponsav\w+"
+        r"|\bpor causa d[aeo]s? (transportadora|correios|comprador|cliente|vendedor|seller)\b"
+        r"|\b(transportadora|correios|comprador|cliente)\s+(atras\w+|errou|falh\w+|demor\w+)",
+    ),
+    ConteudoProibido(
+        "recomendacao_de_regiao",
+        r"\bregia?o\w*|\bregioes\b|\b(nordeste|sudeste|centro oeste|sul|norte)\b",
+    ),
+    ConteudoProibido(
+        "recomendacao_de_regiao",
+        r"\b(AC|AL|AM|AP|BA|CE|DF|ES|GO|MA|MG|MS|MT|PA|PB|PE|PI|PR|RJ|RN|RO|RR|RS|SC|SE|SP|TO)\b",
+        caixa_original=True,
+    ),
+    ConteudoProibido(
+        "recomendacao_de_canal_externo",
+        r"\bcanais?\b|\boutros? marketplaces?\b|\bwhatsapp\b|\binstagram\b|\bfacebook\b"
+        r"|\bsite proprio\b|\bloja propria\b|\bfora da plataforma\b",
+    ),
+)
+
+
+def guarda_preco_do_s6(visao: VisaoAnalise) -> GuardaPreco:
+    """Guarda do Preco_Alvo (Property 60) com a faixa e o frete como valores de apoio."""
+    apoios: list[ApoioMonetario] = []
+    if visao.faixa_valores:
+        apoios.append(ApoioMonetario("faixa", visao.faixa_valores, ("faixa",)))
+    if visao.frete_valor is not None:
+        apoios.append(ApoioMonetario("frete", (visao.frete_valor,), ("frete",)))
+    return GuardaPreco(preco_alvo=visao.preco_alvo, apoios=tuple(apoios))
+
+
+def config_do_s6(config: ConfigLLM, visao: VisaoAnalise) -> ConfigLLM:
     """Configuração do Gateway com os guardrails do S6 sobre os da configuração do agente.
 
-    Acrescenta limites de frases, de bullets e de caracteres e preserva termos proibidos e emojis.
-    Ponto de extensão da tarefa 13.2 (guarda do Preco_Alvo e conteúdos proibidos do S6).
+    Acrescenta limites de frases, de bullets e de caracteres, a guarda do Preco_Alvo desta análise
+    e os conteúdos proibidos do S6 (Req 8.5, 8.9). Preserva termos proibidos e emojis. O vazamento
+    do prompt versionado é coberto pelo Gateway, que protege as ``instrucoes`` da requisição.
     """
     base = config.guardrails
     guardrails = replace(
@@ -146,6 +222,8 @@ def config_do_s6(config: ConfigLLM) -> ConfigLLM:
             "bullets": MAX_BULLETS,
         },
         max_caracteres_total=MAX_CARACTERES_TOTAL,
+        guarda_preco=guarda_preco_do_s6(visao),
+        conteudos_proibidos=(*base.conteudos_proibidos, *CONTEUDOS_PROIBIDOS_S6),
     )
     return replace(config, guardrails=guardrails)
 
@@ -208,6 +286,9 @@ class VisaoAnalise:
     frete: str | None
     risco: str | None
     frete_sobre_preco_pct: float | None
+    #: p25, p75 e frete médio como número, só para a guarda do preço (valores de apoio).
+    faixa_valores: tuple[Decimal, ...] = ()
+    frete_valor: Decimal | None = None
 
     @property
     def tom(self) -> str:
@@ -263,15 +344,19 @@ def montar_visao(
     limites = confianca["limites_ativos"]
     alvo = confianca["preco_alvo"]
     faixa = None
+    faixa_valores: tuple[Decimal, ...] = ()
     if benchmark is not None and not benchmark["dados_insuficientes"]:
         faixa = (
             f"{formatar_brl(_decimal(benchmark['p25']))} a "
             f"{formatar_brl(_decimal(benchmark['p75']))}"
         )
+        faixa_valores = (_decimal(benchmark["p25"]), _decimal(benchmark["p75"]))
     frete_texto = None
+    frete_valor = None
     percentual = None
     if frete is not None and not frete["amostra_baixa"]:
         frete_texto = formatar_brl(_decimal(frete["frete_medio"]))
+        frete_valor = _decimal(frete["frete_medio"])
         percentual = float(frete["frete_sobre_preco_pct"])
     classe = None if risco is None else _NIVEL[str(risco["agregado"]["classe"])]
     motivo = _MOTIVO_PRECO_ALVO.get(str(confianca["motivo_preco_alvo"]), _MOTIVO_PADRAO)
@@ -287,6 +372,8 @@ def montar_visao(
         frete=frete_texto,
         risco=classe,
         frete_sobre_preco_pct=percentual,
+        faixa_valores=faixa_valores,
+        frete_valor=frete_valor,
     )
 
 
@@ -459,7 +546,7 @@ def explicar(
         prompt_versao=prompt.versao,
         instrucoes=prompt.texto,
     )
-    resposta = gateway.completar(requisicao, config_do_s6(config))
+    resposta = gateway.completar(requisicao, config_do_s6(config, visao))
     if resposta.degradado:
         return _padrao(visao, resposta.motivo_degradacao, resposta.eventos)
     saida = resposta.saida

@@ -666,7 +666,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 8.5, 12.5
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.6, 8.7, 8.8, 8.10, 8.11_
-  - [ ] 13.2 Guardrail numérico do Preco_Alvo e conteúdos proibidos no S6
+  - [x] 13.2 Guardrail numérico do Preco_Alvo e conteúdos proibidos no S6
     - Arquivos: `src/olist/llm/guardrails.py`
     - Dono: engenheiro-ia
     - Revisão: seguranca-lgpd

@@ -66,7 +66,20 @@ from olist.llm.fallback import (
     ResultadoCadeia,
     montar_cadeia,
 )
-from olist.llm.guardrails import ConfigGuardrails, ResultadoValidacao, validar_saida
+from olist.llm.guardrails import (
+    ApoioMonetario as ApoioMonetario,
+)
+from olist.llm.guardrails import (
+    ConfigGuardrails,
+    ResultadoValidacao,
+    validar_saida,
+)
+from olist.llm.guardrails import (
+    ConteudoProibido as ConteudoProibido,
+)
+from olist.llm.guardrails import (
+    GuardaPreco as GuardaPreco,
+)
 from olist.llm.orcamento import ConfigOrcamento, OrcamentoLLM
 from olist.llm.rascunhos import Rascunho, VersionadorRascunhos, validar_rascunho_id
 
@@ -355,6 +368,7 @@ class GatewayLLM:
 
         guardrails = replace(
             config.guardrails,
+            instrucoes_protegidas=req.instrucoes or config.guardrails.instrucoes_protegidas,
             campos_numericos_livres=(
                 *config.guardrails.campos_numericos_livres,
                 *req.campos_numericos_livres,
