@@ -707,7 +707,7 @@ Legenda:
     - Revisão: dev-backend, dev-frontend, product-owner
     - Depende de: 10.5
     - _Requirements: 46.15, 46.9, 2.5_
-  - [ ] 13.8 Reversão no Serviço de Ações para as ações do Amigão
+  - [x] 13.8 Reversão no Serviço de Ações para as ações do Amigão
     - Restaurar o estado anterior do Card, devolver nova `versao_card` com as `acoes_permitidas` desse estado, manter a idempotência por `id_acao` e registrar a reversão no Log_Estruturado.
     - Arquivos: `src/olist/nucleo/acoes.py`, `src/olist/nucleo/estados_card.py`, `src/olist/agentes/amigao/acoes.py`
     - Dono: dev-backend
