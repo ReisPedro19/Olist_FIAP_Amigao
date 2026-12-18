@@ -85,3 +85,23 @@ def test_property_60_explicador_nao_cita_preco_diferente_do_preco_alvo(
             resultado.motivo_degradacao,
         )
         assert resultado.perfil_usado is not None
+
+
+# Feature: olist-ai-agents-marketplace, Property 15: Tom conforme confiança
+@settings(suppress_health_check=SEM_LENTIDAO, deadline=None)
+@given(_entrada_e_saida())
+def test_property_15_tom_conforme_confianca(par: tuple[EntradaS6, SaidaDoModelo]) -> None:
+    """Req 8.2, 8.3: tom direto só com confiança alta e dados suficientes; senão, conservador."""
+    entrada, saida = par
+    direto = entrada.nivel == "alta" and not entrada.dados_insuficientes
+    esperado = "direto" if direto else "neutro_conservador"
+    event(f"tom={esperado}")
+    resultado, chamadas = explicar_com(entrada, saida.texto)
+    # O tom vale para o contexto enviado ao modelo e para o resultado, com ou sem Texto_Padrao.
+    assert chamadas[0][1].contexto["tom"] == esperado
+    assert resultado.tom == esperado
+    frases = " ".join(resultado.frases)
+    if entrada.alvo is not None and resultado.texto_padrao:
+        # A frase do preço no Texto_Padrao muda com o tom (ela é da REGRA, não do modelo).
+        assert ("O preço sugerido é" in frases) is direto
+        assert ("só uma referência" in frases or "de referência" in frases) is not direto
