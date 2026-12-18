@@ -77,7 +77,6 @@ def test_piloto_e_expansao_nao_sobem_sem_o_estado(
 #: peça de produção que não existe: o SSE (``fonte_eventos`` e o publicador do Serviço de Ações) e
 #: a lista curada de Personas_Seller. Quando a raiz ligar um deles, o teste obriga a tirá-lo daqui.
 AINDA_NAO_LIGADOS = {
-    "servico_acoes": "falta a porta de SSE de produção (FonteEventos) e os armazéns de ação",
     "fontes_contexto": "falta a fonte de Personas_Seller de produção",
 }
 
@@ -107,7 +106,9 @@ def test_app_do_ambiente_liga_tudo_que_criar_app_aceita(
     """Um agente novo com ``servico_<agente>`` em ``criar_app`` e sem ligação na raiz derruba este
     teste: é a trava contra repetir o 500 do Amigão nas Sprints 4 a 6."""
     exigidos = _exigidos_por_criar_app()
-    assert {"servico_eliminacao", "servico_amigao", "configuracao"} <= set(exigidos)
+    assert {"servico_eliminacao", "servico_amigao", "servico_acoes", "configuracao"} <= set(
+        exigidos
+    )
     sem_valor = sorted(
         n for n in exigidos if n not in AINDA_NAO_LIGADOS and argumentos_de_criar_app.get(n) is None
     )
@@ -226,3 +227,4 @@ def test_os_sinais_sem_barramento_vao_ao_log_sem_o_payload() -> None:
     assert entrada.correlacao == "c-1"
     assert entrada.detalhes == {"tipo": "risco_logistico_alto", "motivo": "barramento_nao_montado"}
     assert "cp1_" not in str(entrada)
+

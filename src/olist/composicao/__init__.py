@@ -24,6 +24,7 @@ from datetime import datetime
 from pathlib import Path
 
 from olist.api.app import Aplicacao, correlacao_aleatoria, criar_app
+from olist.composicao.acoes import montar_servico_acoes
 from olist.composicao.amigao import (
     EVENTO_SINAL_DESCARTADO,
     VISAO_CATEGORIAS,
@@ -64,6 +65,7 @@ __all__ = [
     "montar_configuracao_viva",
     "montar_fabrica_emissor_descartado",
     "montar_pipeline_amigao",
+    "montar_servico_acoes",
     "montar_servico_amigao",
     "montar_servico_eliminacao",
 ]
@@ -114,6 +116,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
     conferir_banco_do_ambiente(con, ambiente, com_banco=bool(banco))
     criar_politica_contato(con, ambiente, lgpd_md=lgpd_md, avisar=avisar)
     configuracao = montar_configuracao_viva(con, agora_utc)
+    repositorio_cards = RepositorioCardsEmMemoria()
     return criar_app(
         ambiente=ambiente,
         auth_modo=os.environ.get("OLIST_AUTH_MODO", "oidc"),
@@ -126,7 +129,10 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
             con=con,
             configuracao=configuracao,
             log=log,
-            repositorio_cards=RepositorioCardsEmMemoria(),
+            repositorio_cards=repositorio_cards,
+        ),
+        servico_acoes=montar_servico_acoes(
+            log=log, repositorio_cards=repositorio_cards, correlacao=correlacao_aleatoria
         ),
         configuracao=configuracao,
     )
