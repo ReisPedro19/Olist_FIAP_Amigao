@@ -9,6 +9,13 @@ inválidos.
 Reviews, Mercado e Reativação). Os efeitos dos agentes (``gerar_rascunho`` do Reviews) são
 dublês: devolvem o ``RASCUNHO_NOVO`` de ``tests/nucleo/apoio_acoes.py``.
 
+**Reversão (tarefa 13.9).** ``passos_do_seller`` mistura passos de ``POST /v1/acoes`` e de
+``POST /v1/acoes/{id}/reversao``: reversão válida, repetida, de ação não reversível (inclusive de
+outra reversão e de feedback), na borda da janela (com o relógio injetado andando), com versão
+velha, reenviada, com ``id_acao`` reutilizado, sem ator, de outro seller e de ação inexistente. O
+rótulo diz a **intenção** do passo. O desfecho esperado sai do estado da sequência, no oráculo da
+Property 56. As ações reversíveis vêm de ``REVERSIVEIS_DO_DESIGN``, em
+``tests/api/ambiente_acoes.py``.
 **Como acrescentar o gerador de ação de um agente (sprints 3 a 6).** Quando o agente passar a ter
 efeito, validador ou Card próprios, acrescente um ``CenarioDeAcoes`` a ``CENARIOS_DE_ACOES``. As
 Properties 56 e F2 a F5 rodam sobre ele sem mudar o teste:
@@ -31,7 +38,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 from hypothesis import strategies as st
@@ -43,8 +50,11 @@ from tests.api.ambiente_acoes import (
     ATOR_SELLER,
     CABECALHOS_OUTRO,
     CABECALHOS_SELLER,
+    JANELA_REVERSAO,
+    REVERSIVEIS_DO_DESIGN,
     AmbienteDeAcoes,
     PassoDeAcao,
+    PassoDeReversao,
     acoes_do_contrato,
 )
 from tests.geradores.datas import datas_referencia
@@ -240,6 +250,26 @@ def passos_de_acao(
         outro = draw(st.sampled_from([t for t in TIPOS_DE_ACAO if t != previo.tipo]))
         return rotulo, replace(previo, tipo=outro, payload={})
 
+    if rotulo == "reversivel":
+        # Ação que o "desfazer" reverte, para a sequência ter o que reverter.
+        pares = [
+            (i, a)
+            for i in cenario.ids
+            if ambiente.card(i)["tipo"] in REVERSIVEIS_DO_DESIGN
+            for a in acoes_do_contrato(ambiente.card(i))
+            if a in REVERSIVEIS_DO_DESIGN[ambiente.card(i)["tipo"]]
+        ]
+        if pares:
+            card_id, tipo = draw(st.sampled_from(pares))
+            card = ambiente.card(card_id)
+            return rotulo, PassoDeAcao(
+                tipo,
+                card_id,
+                str(draw(st.uuids(version=4))),
+                int(card["versao_card"]),
+                draw(cenario.payload(tipo, card)),
+            )
+        rotulo = "permitida"
     card_id = draw(st.sampled_from(cenario.ids))
     card = ambiente.card(card_id)
     id_acao = str(draw(st.uuids(version=4)))
@@ -264,3 +294,122 @@ def passos_de_acao(
     if rotulo == "outro_seller":
         return rotulo, replace(passo, ator=dict(ATOR_OUTRO), cabecalhos=dict(CABECALHOS_OUTRO))
     return rotulo, replace(passo, cabecalhos=dict(CABECALHOS_SELLER))
+
+
+# --------------------------------------------------------------------------- reversão
+#: Rótulos dos passos de reversão e o peso de cada um. ``reversivel`` é uma ação comum que o
+#: "desfazer" reverte, para a sequência ter o que desfazer.
+ROTULOS_DE_REVERSAO: Final = (
+    *("reversao_valida",) * 6,
+    *("reversao_repetida",) * 4,
+    *("reversao_nao_reversivel",) * 3,
+    *("reversao_versao_velha",) * 3,
+    *("reversao_janela",) * 6,
+    *("reversao_reenvio",) * 4,
+    *("reversao_id_reutilizado",) * 3,
+    *("reversao_sem_ator",) * 1,
+    *("reversao_outro_seller",) * 1,
+    *("reversao_inexistente",) * 1,
+)
+ROTULOS_COM_REVERSAO: Final = (*ROTULOS, *("reversivel",) * 14, *ROTULOS_DE_REVERSAO)
+#: Quanto o relógio passa do limite da janela: um segundo antes, no limite (ainda vale) e depois.
+FOLGAS_DA_JANELA: Final = (
+    timedelta(seconds=-1),
+    timedelta(0),
+    timedelta(seconds=1),
+    timedelta(hours=2),
+)
+avancos_curtos = st.integers(min_value=0, max_value=600).map(lambda s: timedelta(seconds=s))
+
+
+def _passo_de_acao(
+    ambiente: AmbienteDeAcoes,
+    cenario: CenarioDeAcoes,
+    aceitos: Sequence[PassoDeAcao],
+    rotulo: str,
+) -> st.SearchStrategy[tuple[str, PassoDeAcao | PassoDeReversao]]:
+    return passos_de_acao(ambiente, cenario, aceitos, [rotulo])
+
+
+def _card_do_id(
+    aceitos: Sequence[PassoDeAcao], reversoes: Sequence[PassoDeReversao]
+) -> dict[str, str]:
+    """``id_acao`` -> ``card_id`` de cada ação e de cada reversão aceita."""
+    por_acao = {p.id_acao: p.card_id for p in aceitos}
+    return {**por_acao, **{r.id_acao: por_acao[r.id_acao_revertida] for r in reversoes}}
+
+
+@st.composite
+def passos_do_seller(
+    draw: st.DrawFn,
+    ambiente: AmbienteDeAcoes,
+    cenario: CenarioDeAcoes,
+    aceitos: Sequence[PassoDeAcao],
+    reversoes: Sequence[PassoDeReversao],
+    instantes_aceitos: Mapping[str, datetime],
+    rotulos: Sequence[str] = ROTULOS_COM_REVERSAO,
+) -> tuple[str, PassoDeAcao | PassoDeReversao]:
+    """Próximo passo, de ação ou de reversão, a partir do estado atual da sequência.
+    ``aceitos`` e ``reversoes`` são os passos **aceitos** até agora, e ``instantes_aceitos`` guarda
+    o instante em que cada ação foi aceita (``id_acao`` -> instante), para mirar a borda da janela.
+    Rótulo de reversão sem a ação de que precisa (por exemplo, repetida sem nenhuma revertida) vira
+    ``reversivel``, e este, sem Card que o permita, vira ``permitida``.
+    """
+    rotulo = draw(st.sampled_from(rotulos))
+    if not rotulo.startswith("reversao_"):
+        return draw(_passo_de_acao(ambiente, cenario, aceitos, rotulo))
+    card_do_id = _card_do_id(aceitos, reversoes)
+    revertidos = {r.id_acao_revertida for r in reversoes}
+    reversiveis = [
+        p
+        for p in aceitos
+        if p.tipo in REVERSIVEIS_DO_DESIGN.get(str(ambiente.card(p.card_id)["tipo"]), ())
+    ]
+    ainda_validas = [p.id_acao for p in reversiveis if p.id_acao not in revertidos]
+    ja_revertidas = [p.id_acao for p in reversiveis if p.id_acao in revertidos]
+    ids_reversiveis = {p.id_acao for p in reversiveis}
+    nao_reversiveis = [i for i in card_do_id if i not in ids_reversiveis]
+    candidatos: dict[str, list[str]] = {
+        "reversao_valida": ainda_validas,
+        "reversao_janela": ainda_validas,
+        "reversao_repetida": ja_revertidas,
+        "reversao_nao_reversivel": nao_reversiveis,
+        "reversao_versao_velha": list(card_do_id),
+        "reversao_reenvio": [r.id_acao for r in reversoes],
+        "reversao_id_reutilizado": list(card_do_id),
+        "reversao_sem_ator": ainda_validas or list(card_do_id),
+        "reversao_outro_seller": ainda_validas or list(card_do_id),
+        "reversao_inexistente": [""],
+    }
+    if not candidatos[rotulo]:
+        return draw(_passo_de_acao(ambiente, cenario, aceitos, "reversivel"))
+    alvo = draw(st.sampled_from(candidatos[rotulo]))
+    novo_id = str(draw(st.uuids(version=4)))
+    if rotulo == "reversao_inexistente":
+        return rotulo, PassoDeReversao(novo_id, str(draw(st.uuids(version=4))), 1)
+    versao = int(ambiente.card(card_do_id[alvo])["versao_card"])
+    if rotulo == "reversao_reenvio":
+        previo = next(r for r in reversoes if r.id_acao == alvo)
+        outra = draw(st.integers(min_value=1, max_value=versao + 3))
+        return rotulo, replace(previo, versao_card=outra, avanco=timedelta(0))
+    if rotulo == "reversao_id_reutilizado":
+        # O ``id_acao`` de uma ação ou de uma reversão aceita, agora para desfazer outra coisa.
+        outra_revertida = draw(st.sampled_from(list(card_do_id)))
+        previa = next((r for r in reversoes if r.id_acao == alvo), None)
+        if previa is not None and previa.id_acao_revertida == outra_revertida:
+            outra_revertida = novo_id  # mesmo ``id_acao_revertida`` seria reenvio
+        return rotulo, PassoDeReversao(alvo, outra_revertida, versao)
+    passo = PassoDeReversao(novo_id, alvo, versao)
+    if rotulo == "reversao_versao_velha":
+        return rotulo, replace(passo, versao_card=draw(_versao_diferente(versao)))
+    if rotulo == "reversao_sem_ator":
+        return rotulo, replace(passo, ator=None)
+    if rotulo == "reversao_outro_seller":
+        return rotulo, replace(passo, ator=dict(ATOR_OUTRO), cabecalhos=dict(CABECALHOS_OUTRO))
+    if rotulo == "reversao_janela":
+        limite = instantes_aceitos[alvo] + JANELA_REVERSAO
+        folga = draw(st.sampled_from(FOLGAS_DA_JANELA))
+        return rotulo, replace(passo, avanco=max(timedelta(0), limite + folga - ambiente.agora))
+    if rotulo == "reversao_valida":
+        return rotulo, replace(passo, avanco=draw(avancos_curtos))
+    return rotulo, passo  # repetida e não reversível: o passo é o próprio pedido

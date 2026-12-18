@@ -18,7 +18,7 @@ import urllib.request
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import cache
 from typing import Any, Final
 from unittest import mock
@@ -55,6 +55,17 @@ ATOR_SELLER: Final = {"usuario_id": f"seller:{SELLER}", "papel": "seller"}
 ATOR_OUTRO: Final = {"usuario_id": f"seller:{OUTRO_SELLER}", "papel": "seller"}
 CAMINHO: Final = "/v1/acoes"
 EVENTO_ACAO: Final = "acao_registrada"
+EVENTO_REVERSAO: Final = "reversao_registrada"
+#: Janela do "desfazer" do ambiente, a padrão do contrato (``openapi.yaml`` 1.3.0, 15 minutos).
+JANELA_REVERSAO: Final = timedelta(minutes=15)
+#: Ações que o "desfazer" reverte, por tipo de Card, como o contrato publica (``openapi.yaml``
+#: 1.3.0, gate 6.6 A-02). Oráculo da reversão, escrito do contrato e não de ``REVERSIVEIS``. Hoje
+#: só o Amigão: o ``ignorar`` do Mercado entra com a tarefa 18.15 (Sprint 5), e quando entrar basta
+#: acrescentar aqui ``("mercado_oportunidade", {"ignorar"})`` e o estado anterior que ele restaura.
+REVERSIVEIS_DO_DESIGN: Final[Mapping[str, frozenset[str]]] = {
+    "amigao": frozenset({"aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"}),
+}
+CAMINHO_REVERSAO: Final = "/v1/acoes/{}/reversao"
 
 
 # --------------------------------------------------------------------------- oráculos
@@ -299,8 +310,30 @@ class PassoDeAcao:
         return corpo
 
 
+@dataclass(frozen=True)
+class PassoDeReversao:
+    """Uma chamada a ``POST /v1/acoes/{id_acao_revertida}/reversao``.
+    ``avanco`` é quanto o relógio injetado anda antes do envio (o "tempo passou" do seller).
+    """
+
+    id_acao: str
+    id_acao_revertida: str
+    versao_card: int
+    ator: Mapping[str, str] | None = field(default_factory=lambda: dict(ATOR_SELLER))
+    cabecalhos: Mapping[str, str] = field(default_factory=lambda: dict(CABECALHOS_SELLER))
+    avanco: timedelta = timedelta(0)
+
+    def corpo(self) -> dict[str, Any]:
+        corpo: dict[str, Any] = {"id_acao": self.id_acao, "versao_card": self.versao_card}
+        if self.ator is not None:
+            corpo["ator"] = dict(self.ator)
+        return corpo
+
+
 class AmbienteDeAcoes:
-    """Instalação isolada: Cards em memória, Serviço real, log, SSE falso e validador gravador."""
+    """Instalação isolada: Cards em memória, Serviço real, log, SSE falso e validador gravador.
+    O relógio é injetado e só anda por ``avancar``: ``agora`` é o instante do Serviço e do log.
+    """
 
     def __init__(
         self,
@@ -312,6 +345,7 @@ class AmbienteDeAcoes:
     ) -> None:
         compartilhado = _app_compartilhado()
         self.instante = instante
+        self.agora = instante
         self.repo_log = RepositorioLogEmMemoria()
         compartilhado.log.alvo = self.repo_log
         self.fonte = FonteEventosFalsa()
@@ -325,10 +359,11 @@ class AmbienteDeAcoes:
             feedback=self.feedback,
             validar_card=validar_card or violacoes_do_card,
             publicador=PublicadorCardSse(self.fonte),
-            log=LogEstruturado(self.repo_log, relogio=lambda: instante),
-            instante=lambda: instante,
+            log=LogEstruturado(self.repo_log, relogio=lambda: self.agora),
+            instante=lambda: self.agora,
             validador_texto=self.validador,
             efeitos=dict(efeitos or {}),
+            janela_reversao=lambda: JANELA_REVERSAO,
         )
         compartilhado.app.state.servico_acoes = self.servico
         self._cliente = compartilhado.cliente
@@ -337,6 +372,17 @@ class AmbienteDeAcoes:
     def agir(self, passo: PassoDeAcao) -> Resposta:
         return self._cliente.post(CAMINHO, json_corpo=passo.corpo(), cabecalhos=passo.cabecalhos)
 
+    def avancar(self, quanto: timedelta) -> None:
+        self.agora += quanto
+
+    def reverter(self, passo: PassoDeReversao) -> Resposta:
+        self.avancar(passo.avanco)
+        return self._cliente.post(
+            CAMINHO_REVERSAO.format(passo.id_acao_revertida),
+            json_corpo=passo.corpo(),
+            cabecalhos=passo.cabecalhos,
+        )
+
     def card(self, card_id: str) -> dict[str, Any]:
         atual = self.cards.obter(card_id)
         assert atual is not None, card_id
@@ -344,6 +390,9 @@ class AmbienteDeAcoes:
 
     def entradas(self, evento: str = EVENTO_ACAO) -> list[EntradaLog]:
         return [e for e in self.repo_log.consultar() if e.evento == evento]
+
+    def entradas_de_reversao(self) -> list[EntradaLog]:
+        return self.entradas(EVENTO_REVERSAO)
 
     def eventos_de_card(self) -> list[Any]:
         return list(self.fonte.historico)

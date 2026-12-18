@@ -14,6 +14,12 @@ porque as sequências sorteiam qualquer ação que o ``ciclo_de_vida.json`` admi
 o agente que a sprint entrega, acrescente um ``CenarioDeAcoes`` àquela lista (Cards, efeitos reais,
 payloads), conforme o docstring de ``tests/geradores/acoes.py``. Nada neste arquivo muda.
 
+**Reversão (tarefa 13.9).** A Property 56 também sorteia passos de ``POST /v1/acoes/{id}/reversao``
+(``passos_do_seller``): reversão válida, repetida, de ação não reversível, na borda da janela com o
+relógio injetado andando, com versão velha, reenviada, com ``id_acao`` reutilizado, sem ator, de
+outro seller e de ação inexistente. Cada reversão aceita ganha uma entrada ``reversao_registrada``
+no log, e a recusada não deixa rastro. O desfecho esperado sai do contrato (``openapi.yaml`` 1.3.0)
+e do estado da sequência, não da tabela de produção.
 **Oráculos.** O que a ação pode fazer sai de ``contratos/esquema_card/ciclo_de_vida.json`` e do
 diagrama de estados do design de front-end (``DESTINO_DO_DESIGN``), nunca da tabela de produção.
 O erro de cada rótulo de passo sai do contrato publicado (``openapi.yaml`` 1.2.0): ``id_acao``
@@ -25,7 +31,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -37,9 +43,12 @@ from olist.api.erros import CodigoErro
 from olist.nucleo.estados_card import FEEDBACK
 from tests.api.ambiente_acoes import (
     ATOR_SELLER,
+    JANELA_REVERSAO,
+    REVERSIVEIS_DO_DESIGN,
     AmbienteDeAcoes,
     EspiaoDeEnvio,
     PassoDeAcao,
+    PassoDeReversao,
     acoes_do_contrato,
     conferir_erro_padronizado,
     destino_do_design,
@@ -47,11 +56,12 @@ from tests.api.ambiente_acoes import (
 )
 from tests.api.contratos import erros_de_componente, erros_de_esquema
 from tests.geradores.acoes import (
-    ROTULOS,
+    ROTULOS_COM_REVERSAO,
     CenarioDeAcoes,
     cenarios_de_acoes,
     instantes,
     passos_de_acao,
+    passos_do_seller,
     textos_do_seller,
 )
 from tests.nucleo.apoio_acoes import validador_guardrails
@@ -74,6 +84,18 @@ REJEITADOS_NA_BORDA = {
 # --------------------------------------------------------------------------- oráculo do passo
 
 
+@dataclass
+class Registro:
+    """O que a sequência sabe de uma ação aceita (ou de uma reversão aceita)."""
+
+    tipo: str  # tipo da ação, ou ``reversao``
+    card_id: str
+    card_antes: dict[str, Any]
+    card_depois: dict[str, Any]
+    instante: datetime
+    revertida: bool = False
+
+
 class Sequencia:
     """Estado da sequência: passos aceitos (para reenvio e reutilização) e as respostas deles."""
 
@@ -81,14 +103,25 @@ class Sequencia:
         self.ambiente = ambiente
         self.cenario = cenario
         self.aceitos: list[PassoDeAcao] = []
+        self.reversoes: list[PassoDeReversao] = []
         self.respostas: dict[str, Any] = {}
+        self.registros: dict[str, Registro] = {}
 
     def cards(self) -> dict[str, dict[str, Any]]:
         return {i: self.ambiente.card(i) for i in self.cenario.ids}
 
-    def contadores(self) -> tuple[int, int, int]:
+    def contadores(self) -> tuple[int, int, int, int]:
+        """Entradas de ação, eventos de Card, feedbacks e entradas de reversão."""
         a = self.ambiente
-        return len(a.entradas()), len(a.eventos_de_card()), len(a.feedback.itens)
+        return (
+            len(a.entradas()),
+            len(a.eventos_de_card()),
+            len(a.feedback.itens),
+            len(a.entradas_de_reversao()),
+        )
+
+    def instantes_aceitos(self) -> dict[str, datetime]:
+        return {i: r.instante for i, r in self.registros.items()}
 
 
 def conferir_passo(seq: Sequencia, rotulo: str, passo: PassoDeAcao) -> bool:
@@ -162,14 +195,145 @@ def conferir_passo(seq: Sequencia, rotulo: str, passo: PassoDeAcao) -> bool:
     outros = {i: c for i, c in cards_antes.items() if i != passo.card_id}
     assert {i: c for i, c in seq.cards().items() if i != passo.card_id} == outros
     # Uma entrada no log, um evento no SSE (só quando o Card muda) e um feedback quando é o caso.
-    log, eventos, feedbacks = contadores_antes
+    log, eventos, feedbacks, reversoes = contadores_antes
     assert seq.contadores() == (
         log + 1,
         eventos + (0 if feedback else 1),
         feedbacks + (1 if feedback else 0),
+        reversoes,
     )
+    # O "desfazer" é oferecido só às ações que o contrato diz reversíveis, com a janela do contrato.
+    if passo.tipo in REVERSIVEIS_DO_DESIGN.get(str(card_antes["tipo"]), ()):
+        assert corpo["reversao"] == {
+            "reversivel_ate": (ambiente.agora + JANELA_REVERSAO).isoformat()
+        }
+    else:
+        assert "reversao" not in corpo
     seq.aceitos.append(passo)
     seq.respostas[passo.id_acao] = corpo
+    seq.registros[passo.id_acao] = Registro(
+        passo.tipo, passo.card_id, card_antes, novo, ambiente.agora
+    )
+    return True
+
+
+MOTIVO_DA_REVERSAO = "ACAO_NAO_PERMITIDA"
+
+
+def _desfecho_da_reversao(seq: Sequencia, rotulo: str, passo: PassoDeReversao) -> tuple[str, Any]:
+    """Desfecho que o contrato manda para a reversão, dado o estado da sequência e o relógio.
+    Devolve ``("borda", (codigo, status))``, ``("reenvio", None)``, ``("reutilizado", None)``,
+    ``("conflito", registro)``, ``("recusada", (registro, motivos))`` ou ``("aceita", registro)``.
+    Ordem do contrato: identidade, idempotência, dono, versão, reversibilidade. Dentro da
+    reversibilidade, ação não reversível vem antes de ação já desfeita (que sempre tem o Card
+    mudado depois, então o motivo ``acao_ja_revertida`` só existe se vier antes de
+    ``card_mudou_depois``). ``card_mudou_depois`` e ``janela_vencida`` não têm ordem entre si.
+    """
+    if rotulo in {"reversao_sem_ator", "reversao_outro_seller"}:
+        return "borda", (CodigoErro.ACESSO_NEGADO, 403)
+    previa = next((r for r in seq.reversoes if r.id_acao == passo.id_acao), None)
+    if previa is not None and previa.id_acao_revertida == passo.id_acao_revertida:
+        return "reenvio", None
+    if passo.id_acao in seq.registros:
+        return "reutilizado", None
+    registro = seq.registros.get(passo.id_acao_revertida)
+    if registro is None:
+        return "borda", (CodigoErro.ACESSO_NEGADO, 403)
+    atual = seq.ambiente.card(registro.card_id)
+    if passo.versao_card != atual["versao_card"]:
+        return "conflito", registro
+    if registro.tipo not in REVERSIVEIS_DO_DESIGN.get(str(atual["tipo"]), ()):
+        return "recusada", (registro, {"acao_nao_reversivel"})
+    if registro.revertida:
+        return "recusada", (registro, {"acao_ja_revertida"})
+    motivos = set()
+    if atual["versao_card"] != registro.card_depois["versao_card"]:
+        motivos.add("card_mudou_depois")
+    if seq.ambiente.agora + passo.avanco > registro.instante + JANELA_REVERSAO:
+        motivos.add("janela_vencida")
+    return ("recusada", (registro, motivos)) if motivos else ("aceita", registro)
+
+
+def conferir_reversao(seq: Sequencia, rotulo: str, passo: PassoDeReversao) -> bool:
+    """Envia a reversão e confere o desfecho do contrato. ``True`` se foi aceita agora."""
+    ambiente = seq.ambiente
+    cards_antes = seq.cards()
+    contadores_antes = seq.contadores()
+    # O desfecho depende do relógio já com o avanço do passo (ele anda antes do envio).
+    desfecho, dado = _desfecho_da_reversao(seq, rotulo, passo)
+    resposta = ambiente.reverter(passo)
+    event(f"desfecho={desfecho}")
+
+    def nada_mudou() -> None:
+        assert seq.cards() == cards_antes, (rotulo, desfecho)
+        assert seq.contadores() == contadores_antes, (rotulo, desfecho)
+
+    if desfecho == "borda":
+        codigo, status = dado
+        conferir_erro_padronizado(resposta, codigo, status)
+        nada_mudou()
+        return False
+    if desfecho == "reenvio":
+        assert resposta.status == 200, resposta.corpo
+        assert resposta.json() == seq.respostas[passo.id_acao]
+        nada_mudou()
+        return False
+    if desfecho == "reutilizado":
+        corpo = conferir_erro_padronizado(resposta, CodigoErro.ACAO_NAO_PERMITIDA, 422)
+        assert corpo["detalhes"] == [{"campo": "id_acao", "motivo": "id_acao_reutilizado"}]
+        nada_mudou()
+        return False
+    if desfecho == "conflito":
+        corpo = conferir_erro_padronizado(resposta, CodigoErro.CONFLITO_VERSAO, 409)
+        assert corpo["detalhes"][0]["card_atual"] == cards_antes[dado.card_id]
+        nada_mudou()
+        return False
+    if desfecho == "recusada":
+        _, motivos = dado
+        event(f"motivos={sorted(motivos)}")
+        corpo = conferir_erro_padronizado(resposta, CodigoErro.ACAO_NAO_PERMITIDA, 422)
+        (detalhe,) = corpo["detalhes"]
+        assert detalhe["campo"] == "id_acao_revertida" and detalhe["motivo"] in motivos, (
+            detalhe,
+            motivos,
+        )
+        nada_mudou()
+        return False
+    # Aceita: o Card volta ao estado anterior, com a versão nova (A2), e a reversão não se desfaz.
+    registro: Registro = dado
+    assert resposta.status == 200, resposta.corpo
+    corpo = resposta.json()
+    assert erros_de_esquema("reversao_resposta.json", corpo) == []
+    assert corpo["id_acao"] == passo.id_acao
+    assert corpo["id_acao_revertida"] == passo.id_acao_revertida
+    novo = ambiente.card(registro.card_id)
+    assert corpo["card"] == novo
+    assert erros_de_esquema(ESQUEMA_CARD, novo) == []
+    assert novo["versao_card"] == registro.card_depois["versao_card"] + 1
+    assert novo == {**registro.card_antes, "versao_card": novo["versao_card"]}
+    assert novo["corpo"]["decisao"] == {"acao": None, "preco_final": None}
+    outros = {i: c for i, c in cards_antes.items() if i != registro.card_id}
+    assert {i: c for i, c in seq.cards().items() if i != registro.card_id} == outros
+    log, eventos, feedbacks, reversoes = contadores_antes
+    assert seq.contadores() == (log, eventos + 1, feedbacks, reversoes + 1)
+    entrada = ambiente.entradas_de_reversao()[-1]
+    assert entrada.acao["id_acao"] == passo.id_acao
+    assert entrada.acao["id_acao_revertida"] == passo.id_acao_revertida
+    assert entrada.acao["tipo_desfeito"] == registro.tipo
+    assert entrada.acao["card_id"] == registro.card_id
+    assert entrada.acao["versao_card_anterior"] == registro.card_depois["versao_card"]
+    assert entrada.acao["versao_card_nova"] == novo["versao_card"]
+    assert entrada.ts == ambiente.agora and entrada.correlacao
+    assert entrada.decisao_humana == {
+        "usuario_id": ATOR_SELLER["usuario_id"],
+        "papel": ATOR_SELLER["papel"],
+    }
+    registro.revertida = True
+    seq.reversoes.append(passo)
+    seq.respostas[passo.id_acao] = corpo
+    seq.registros[passo.id_acao] = Registro(
+        "reversao", registro.card_id, cards_antes[registro.card_id], novo, ambiente.agora
+    )
     return True
 
 
@@ -179,12 +343,24 @@ def executar_sequencia(
     rotulos: Sequence[str],
     *,
     minimo: int = 1,
-) -> list[tuple[str, PassoDeAcao]]:
+) -> list[tuple[str, PassoDeAcao | PassoDeReversao]]:
     """Sorteia e envia de ``minimo`` a ``MAX_PASSOS`` passos, conferindo cada um."""
-    historico: list[tuple[str, PassoDeAcao]] = []
+    historico: list[tuple[str, PassoDeAcao | PassoDeReversao]] = []
     for _ in range(data.draw(st.integers(min_value=minimo, max_value=MAX_PASSOS))):
-        rotulo, passo = data.draw(passos_de_acao(seq.ambiente, seq.cenario, seq.aceitos, rotulos))
-        conferir_passo(seq, rotulo, passo)
+        rotulo, passo = data.draw(
+            passos_do_seller(
+                seq.ambiente,
+                seq.cenario,
+                seq.aceitos,
+                seq.reversoes,
+                seq.instantes_aceitos(),
+                rotulos,
+            )
+        )
+        if isinstance(passo, PassoDeReversao):
+            conferir_reversao(seq, rotulo, passo)
+        else:
+            conferir_passo(seq, rotulo, passo)
         historico.append((rotulo, passo))
     return historico
 
@@ -224,14 +400,17 @@ def test_property_56_toda_acao_e_registrada_e_nenhuma_envia(
     Em qualquer sequência de ações (válidas, fora do ciclo de vida, repetidas, com versão velha, de
     outro seller e sem ator humano), o Log_Estruturado ganha exatamente uma entrada por ação aceita,
     com tipo, ator, alvo e data e hora. Nenhuma ação abre conexão nem envia algo ao cliente. Pedido
-    sem ator humano é recusado e não deixa rastro de ação.
+    sem ator humano é recusado e não deixa rastro de ação. As sequências incluem reversões
+    ("desfazer"): cada reversão aceita ganha uma entrada ``reversao_registrada``, e a recusada (ação
+    não reversível, já desfeita, fora da janela, versão velha, de outro seller) não deixa rastro. O
+    Card segue sempre válido no Esquema_Card 1.1.
     """
     event(f"cenario={cenario.nome}")
     ambiente = novo_ambiente(cenario, instante)
     seq = Sequencia(ambiente, cenario)
     espiao = EspiaoDeEnvio()
     with espiao.ativo():
-        historico = executar_sequencia(data, seq, ROTULOS)
+        historico = executar_sequencia(data, seq, ROTULOS_COM_REVERSAO)
     for rotulo, _ in historico:
         event(f"rotulo={rotulo}")
     assert espiao.chamadas == []
@@ -247,7 +426,7 @@ def test_property_56_toda_acao_e_registrada_e_nenhuma_envia(
             "usuario_id": ATOR_SELLER["usuario_id"],
             "papel": ATOR_SELLER["papel"],
         }
-        assert entrada.ts == instante
+        assert entrada.ts == seq.registros[passo.id_acao].instante >= instante
         assert entrada.correlacao
     # Pedido sem ator humano nunca vira ação: nenhum passo aceito deixou de ter ator.
     assert all(p.ator is not None and p.cabecalhos for p in seq.aceitos)
