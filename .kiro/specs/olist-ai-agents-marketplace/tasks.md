@@ -714,7 +714,7 @@ Legenda:
     - Revisão: arquiteto-python, seguranca-lgpd
     - Depende de: 13.7, 13.4
     - _Requirements: 46.15, 2.5, 22.2_
-  - [ ] 13.9 Testes da reversão de ações
+  - [x] 13.9 Testes da reversão de ações
     - Cobrir reversão de cada ação reversível do Amigão, ação não reversível recusada, segunda reversão recusada, reenvio com o mesmo `id_acao`, `versao_card` antiga com `CONFLITO_VERSAO` e o registro no log. Ampliar os geradores da Property 56 com a reversão.
     - Arquivos: `tests/exemplos/test_reversao_acoes.py`, `tests/propriedades/test_acoes.py`
     - Dono: qa-testes
