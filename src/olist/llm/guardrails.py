@@ -365,12 +365,16 @@ class GuardaPreco:
         alvo2 = alvo.quantize(_DUAS_CASAS, rounding=ROUND_HALF_UP)
         return any(v in (alvo, alvo2) for v in valores)
 
-    def _apoio_de(self, valores: set[Decimal]) -> ApoioMonetario | None:
+    def _apoios_de(self, valores: set[Decimal]) -> tuple[ApoioMonetario, ...]:
+        """Todos os apoios que têm o valor. Um mesmo valor pode ser, ao mesmo tempo, o frete e
+        um percentil da faixa: olhar só o primeiro exigiria a âncora errada ("faixa" numa frase
+        sobre o frete) e reprovaria uma frase legítima."""
+        casados = []
         for apoio in self.apoios:
             quantizados = {v.quantize(_DUAS_CASAS, rounding=ROUND_HALF_UP) for v in apoio.valores}
             if any(v in quantizados for v in valores):
-                return apoio
-        return None
+                casados.append(apoio)
+        return tuple(casados)
 
     def violacoes(self, texto: str) -> list[str]:
         """Detalhes (sem o texto nem o valor) de cada violação encontrada em ``texto``."""
@@ -384,15 +388,15 @@ class GuardaPreco:
                 continue
             if self._eh_alvo(valores):
                 continue
-            apoio = self._apoio_de(valores)
-            if apoio is None:
+            apoios = self._apoios_de(valores)
+            if not apoios:
                 detalhes.append("valor monetário diferente do Preco_Alvo")
                 continue
             ant = achados[i - 1][1] if i else 0
             prox = achados[i + 1][0] if i + 1 < len(achados) else len(limpo)
             c_ini, c_fim = _oracao(limpo, ini, fim)
             oracao = normalizar(limpo[c_ini:c_fim])
-            if not any(a in oracao for a in apoio.ancoras):
+            if not any(a in oracao for apoio in apoios for a in apoio.ancoras):
                 detalhes.append("valor de apoio sem âncora")
                 continue
             antes = _palavras(limpo[max(c_ini, ant) : ini])
