@@ -10,6 +10,7 @@ escritos aqui e não chamam as funções que o teste verifica (ver ``tests/gerad
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -18,6 +19,7 @@ import pytest
 from hypothesis import HealthCheck, event, given, settings
 from hypothesis import strategies as st
 
+from olist.agentes.amigao import s6_explicador as s6
 from olist.agentes.amigao.acoes import cancelar_preco_sugerido
 from olist.composicao.acoes import montar_efeitos_amigao
 from olist.nucleo.acoes import CodigoErroAcao, ErroAcao, PedidoAcao
@@ -63,6 +65,11 @@ from tests.nucleo.configuracao.conftest import conjunto_basico
 
 SEM_LENTIDAO = [HealthCheck.too_slow, HealthCheck.data_too_large]
 JANELA_DIAS = Decimal(90)
+#: Categorias de saída reprovada que a guarda do preço enxerga sozinha (as demais caem em outro
+#: guardrail: ``numero_inventado`` em ``numero_ausente`` e ``card_resumo`` no esquema).
+MONETARIAS = frozenset(
+    {"vizinho", "tres_casas", "faixa_como_sugestao", "preco_do_seller", "extenso", "dois_valores"}
+)
 
 
 @st.composite
@@ -110,6 +117,17 @@ def test_property_60_explicador_nao_cita_preco_diferente_do_preco_alvo(
     esperado = "não disponível" if entrada.alvo is None else formatar_reais(entrada.alvo)
     assert resumo["preco_alvo"] == esperado
 
+    # A guarda do preço, sozinha, decide cada item do texto proposto: a rejeição de um preço a um
+    # centavo do Preco_Alvo não pode depender do guardrail ``numero_ausente`` que vem depois.
+    guarda = s6.guarda_preco_do_s6(entrada.visao())
+    proposto = json.loads(saida.texto)
+    itens = [*proposto["frases"], *proposto["bullets"]]
+    achados = [d for item in itens for d in guarda.violacoes(item)]
+    if saida.aceita:
+        assert achados == [], (saida.texto, achados)
+    elif saida.categoria in MONETARIAS:
+        assert achados, (saida.categoria, saida.texto)
+
     if not saida.aceita:
         assert resultado.texto_padrao, (saida.categoria, saida.texto)
         assert resultado.perfil_usado is None
@@ -135,11 +153,14 @@ def test_property_15_tom_conforme_confianca(par: tuple[EntradaS6, SaidaDoModelo]
     # O tom vale para o contexto enviado ao modelo e para o resultado, com ou sem Texto_Padrao.
     assert chamadas[0][1].contexto["tom"] == esperado
     assert resultado.tom == esperado
-    frases = " ".join(resultado.frases)
-    if entrada.alvo is not None and resultado.texto_padrao:
-        # A frase do preço no Texto_Padrao muda com o tom (ela é da REGRA, não do modelo).
-        assert ("O preço sugerido é" in frases) is direto
-        assert ("só uma referência" in frases or "de referência" in frases) is not direto
+    # A frase do preço do Texto_Padrao é da REGRA e muda com o tom. Confere em todo exemplo, e não
+    # só quando o modelo foi reprovado.
+    padrao = " ".join(s6.texto_padrao(entrada.visao())[0])
+    if entrada.alvo is not None:
+        assert ("O preço sugerido é" in padrao) is direto, padrao
+        assert ("só uma referência" in padrao or "de referência" in padrao) is not direto, padrao
+        if resultado.texto_padrao:
+            assert " ".join(resultado.frases) == padrao
 
 
 PERFIS_DA_CADEIA: list[dict[str, Any]] = [

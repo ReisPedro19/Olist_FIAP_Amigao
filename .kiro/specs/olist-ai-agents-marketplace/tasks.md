@@ -686,7 +686,7 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: 13.3, 10.5
     - _Requirements: 9.2, 9.4, 9.7, 9.8, 40.13, 20.3, 20.10, 23.4_
-  - [ ] 13.5 Testes de propriedade do Amigão com IA: Properties 14, 15, 40, 60, 61 e 62
+  - [x] 13.5 Testes de propriedade do Amigão com IA: Properties 14, 15, 40, 60, 61 e 62
     - A Property 14 é um único teste de guardrails, com geradores ampliados nas tarefas 16.6, 18.10 e 20.6.
     - Arquivos: `tests/propriedades/test_amigao_ia.py`, `tests/propriedades/test_guardrails_texto.py`
     - Dono: qa-testes

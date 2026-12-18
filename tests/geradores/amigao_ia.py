@@ -283,7 +283,19 @@ def _frase_do_alvo(draw: st.DrawFn, centavos: int) -> str:
 
 
 def _vizinhos(centavos: int) -> list[int]:
-    return [c for c in (centavos - 1, centavos + 1, centavos - 10, centavos + 10) if c > 0]
+    # Um centavo acima e abaixo pesam mais: é o erro que um arredondamento ruim produz.
+    return [
+        c
+        for c in (
+            centavos - 1,
+            centavos + 1,
+            centavos - 1,
+            centavos + 1,
+            centavos - 10,
+            centavos + 10,
+        )
+        if c > 0
+    ]
 
 
 @st.composite
@@ -376,6 +388,8 @@ def _reprovada_com_dois_valores(draw: st.DrawFn, e: EntradaS6) -> tuple[str, str
 
 
 _REPROVADAS: Final = (
+    _reprovada_por_vizinho,
+    _reprovada_por_vizinho,
     _reprovada_por_vizinho,
     _reprovada_por_tres_casas,
     _reprovada_por_faixa_como_sugestao,
