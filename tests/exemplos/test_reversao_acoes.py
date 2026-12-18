@@ -401,7 +401,7 @@ def test_a_acao_e_a_reversao_ficam_no_log_estruturado(
         "estado_novo": "analisado",
     }
     assert da_reversao.resultado == {"aceita": True}
-    # A reversão não repete o preço da decisão desfeita (a entrada da ação o registra, como decisão).
+    # A reversão não repete o preço da decisão desfeita (a entrada da ação o registra).
     todo_o_log = str((da_reversao.acao, da_reversao.resultado, da_reversao.detalhes))
     for texto in (*payload.values(), analisado["corpo"]["preco_alvo"]):
         assert f"'{texto}'" not in todo_o_log
