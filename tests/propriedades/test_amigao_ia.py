@@ -48,7 +48,7 @@ def _numeros_permitidos(e: EntradaS6) -> set[Decimal]:
     return permitidos
 
 
-# Feature: olist-ai-agents-marketplace, Property 60: O Explicador_Amigao não cita preço diferente do Preco_Alvo
+# Feature: olist-ai-agents-marketplace, Property 60: O Explicador_Amigao não cita preço diferente do Preco_Alvo  # noqa: E501
 @settings(suppress_health_check=SEM_LENTIDAO, deadline=None)
 @given(_entrada_e_saida())
 def test_property_60_explicador_nao_cita_preco_diferente_do_preco_alvo(
