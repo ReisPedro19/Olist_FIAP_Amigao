@@ -11,13 +11,19 @@ escritos aqui e não chamam as funções que o teste verifica (ver ``tests/gerad
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any
 
 from hypothesis import HealthCheck, event, given, settings
 from hypothesis import strategies as st
 
+from olist.nucleo.configuracao.modelos import ConjuntoConfiguracao
+from olist.nucleo.configuracao.regras import ORCAMENTO_LATENCIA_AMIGAO_MS, validar_conjunto
 from tests.geradores.amigao_ia import (
+    ORCAMENTO_MS,
+    ConfigDeLatencia,
     EntradaS6,
     SaidaDoModelo,
+    configs_de_latencia,
     decimais_do_resumo,
     decimal_de,
     entradas_s6,
@@ -25,6 +31,7 @@ from tests.geradores.amigao_ia import (
     formatar_reais,
     saidas_do_modelo,
 )
+from tests.nucleo.configuracao.conftest import conjunto_basico
 
 SEM_LENTIDAO = [HealthCheck.too_slow, HealthCheck.data_too_large]
 JANELA_DIAS = Decimal(90)
@@ -105,3 +112,64 @@ def test_property_15_tom_conforme_confianca(par: tuple[EntradaS6, SaidaDoModelo]
         # A frase do preço no Texto_Padrao muda com o tom (ela é da REGRA, não do modelo).
         assert ("O preço sugerido é" in frases) is direto
         assert ("só uma referência" in frases or "de referência" in frases) is not direto
+
+
+PERFIS_DA_CADEIA: list[dict[str, Any]] = [
+    {
+        "id": "openai-gpt",
+        "provedor": "openai",
+        "modelo": "modelo-a-definir",
+        "endpoint": "https://api.openai.com/v1",
+        "segredo_ref": "OPENAI_API_KEY",
+        "local": False,
+        "regiao_processamento": "regiao-a-definir",
+    },
+    {
+        "id": "ollama-local",
+        "provedor": "ollama",
+        "modelo": "modelo-a-definir",
+        "endpoint": "http://localhost:11434",
+        "segredo_ref": None,
+        "local": True,
+    },
+]
+
+
+def _conjunto_do_amigao(c: ConfigDeLatencia) -> ConjuntoConfiguracao:
+    """Configuração do Amigão com a cadeia do S6 (no subagente ou no agente) e o tempo de SQL."""
+    llm: dict[str, Any] = {
+        "timeout_ms": c.timeout_ms,
+        "retentativas": c.retentativas,
+        "fallback": list(c.fallback),
+    }
+    if c.timeout_total_ms is not None:
+        llm["timeout_total_ms"] = c.timeout_total_ms
+    amigao: dict[str, Any] = {"agente": "amigao", "tipo": "agente"}
+    if c.no_subagente:
+        amigao["subagentes"] = {"explicador_amigao": {"tipo": "subagente_ia", "llm": llm}}
+    else:
+        amigao["llm"] = llm
+    if c.sql_regra_ms is not None:
+        amigao["parametros_amigao"] = {"tempo_estimado_sql_regra_ms": c.sql_regra_ms}
+    conjunto = conjunto_basico(amigao=amigao)
+    conjunto.perfis.extend(dict(p) for p in PERFIS_DA_CADEIA)
+    if c.timeout_total_ms is None:
+        conjunto.global_["llm"].pop("timeout_total_ms", None)
+    return conjunto
+
+
+# Feature: olist-ai-agents-marketplace, Property 40: Orçamento de latência do Amigão
+@settings(suppress_health_check=SEM_LENTIDAO, deadline=None)
+@given(configs_de_latencia())
+def test_property_40_orcamento_de_latencia_do_amigao(c: ConfigDeLatencia) -> None:
+    """Req 33.4, 33.5: soma de S6 e SQL/REGRA acima de 3 s dá ``orcamento_latencia_excedido``."""
+    assert ORCAMENTO_LATENCIA_AMIGAO_MS == ORCAMENTO_MS
+    soma = c.soma_ms(padrao_sql_ms=1000)
+    achados = validar_conjunto(_conjunto_do_amigao(c))
+    motivos = [v.motivo for v in achados]
+    event("soma=" + ("acima" if soma > ORCAMENTO_MS else "dentro"))
+    event(f"cadeia={'total' if c.timeout_total_ms is not None else 'pior_caso'}")
+    if soma > ORCAMENTO_MS:
+        assert motivos.count("orcamento_latencia_excedido") == 1, (soma, motivos)
+    else:
+        assert motivos == [], (soma, motivos)
