@@ -590,3 +590,75 @@ def cenarios_do_formulario(draw: st.DrawFn) -> CenarioDoFormulario:
 
 
 Json = Mapping[str, Any]
+
+
+# ----------------------------------------------------------------------------------------------
+# Property 61: cadastro, snapshot do banco e sequência de sinais
+# ----------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class SnapshotDoBanco:
+    """Linhas que o SQL de S2, S3 e S4 devolveria (``tests.api.apoio_amigao.FonteFalsa``)."""
+
+    benchmark: dict[str, Any]
+    frete: dict[str, Any]
+    risco: list[dict[str, Any]]
+
+
+@st.composite
+def snapshots_do_banco(draw: st.DrawFn) -> SnapshotDoBanco:
+    """Categoria com muitas, poucas ou nenhuma venda; frete e risco em qualquer classe."""
+    n = draw(st.sampled_from([0, 9, 29, 30, 31, 45, 45, 45, 200, 201]))
+    p25 = draw(st.integers(min_value=100, max_value=500_000))
+    p50 = draw(st.integers(min_value=p25, max_value=p25 + 500_000))
+    p75 = draw(st.integers(min_value=p50, max_value=p50 + 500_000))
+    benchmark = {
+        "categoria_existe": draw(st.booleans()) or n > 0,
+        "n": n,
+        "preco_min": decimal_de(p25 // 2),
+        "p25": decimal_de(p25),
+        "p50": decimal_de(p50),
+        "p75": decimal_de(p75),
+        "preco_max": decimal_de(p75 * 2),
+        "preco_alvo": decimal_de(p50),
+        "n_ate_preco": draw(st.integers(min_value=0, max_value=n)),
+    }
+    amostra = draw(st.sampled_from([0, 5, 29, 30, 40, 100]))
+    frete = {
+        "categoria_existe": True,
+        "n": amostra,
+        "soma_frete": decimal_de(draw(st.integers(0, 500_000)) * max(amostra, 1)),
+        "frete_p75": decimal_de(draw(st.integers(0, 50_000))),
+        "mediana_categoria": decimal_de(draw(st.integers(0, 50_000))),
+    }
+    risco = []
+    for uf in ("SP", "RJ", "MG"):
+        total = draw(st.sampled_from([0, 10, 50, 300]))
+        risco.append(
+            {
+                "uf_destino": uf,
+                "n": total,
+                "atrasados": draw(st.integers(0, total)),
+                "prazo_medio_dias": 12.0,
+                "pedidos_categoria": total,
+            }
+        )
+    return SnapshotDoBanco(benchmark, frete, risco)
+
+
+@st.composite
+def cadastros_do_amigao(draw: st.DrawFn) -> dict[str, Any]:
+    """Campos do formulário (categoria conhecida ou não, preço dentro e fora da faixa)."""
+    return {
+        "categoria": draw(
+            st.sampled_from(["cama_mesa_banho"] * 4 + ["moveis_escritorio", "desconhecida"])
+        ),
+        "preco": draw(st.sampled_from([0.01, 1, 89.9, 95, 150.5, 1234.56, 99999.99])),
+        "peso_g": draw(st.sampled_from([50, 1200, 30000])),
+        "altura_cm": draw(st.sampled_from([1, 10, 100])),
+        "largura_cm": draw(st.sampled_from([1, 30, 100])),
+        "comprimento_cm": draw(st.sampled_from([1, 40, 100])),
+        "uf_vendedor": draw(st.sampled_from(["SP", "RJ", "MG", "BA", "RS"])),
+    }
+
+
+TIPOS_DE_SINAL_DO_AMIGAO: Final = ("padrao_recorrente", "log_de_jornada", "risco_logistico_alto")

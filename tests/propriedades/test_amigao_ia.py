@@ -10,19 +10,27 @@ escritos aqui e não chamam as funções que o teste verifica (ver ``tests/gerad
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
 from hypothesis import HealthCheck, event, given, settings
 from hypothesis import strategies as st
 
+from olist.nucleo.analise_humana import FilaAnaliseHumana, RepositorioAnaliseHumanaEmMemoria
+from olist.nucleo.barramento import AGENTE_DO_DESTINO, Barramento
 from olist.nucleo.configuracao.modelos import ConjuntoConfiguracao
 from olist.nucleo.configuracao.regras import ORCAMENTO_LATENCIA_AMIGAO_MS, validar_conjunto
+from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
+from tests.api.apoio_amigao import FonteFalsa, Montagem, formulario, montar_amigao
 from tests.geradores.amigao_ia import (
     ORCAMENTO_MS,
+    TIPOS_DE_SINAL_DO_AMIGAO,
     ConfigDeLatencia,
     EntradaS6,
     SaidaDoModelo,
+    SnapshotDoBanco,
+    cadastros_do_amigao,
     configs_de_latencia,
     decimais_do_resumo,
     decimal_de,
@@ -30,7 +38,9 @@ from tests.geradores.amigao_ia import (
     explicar_com,
     formatar_reais,
     saidas_do_modelo,
+    snapshots_do_banco,
 )
+from tests.geradores.nucleo import sinais_validos
 from tests.nucleo.configuracao.conftest import conjunto_basico
 
 SEM_LENTIDAO = [HealthCheck.too_slow, HealthCheck.data_too_large]
@@ -173,3 +183,72 @@ def test_property_40_orcamento_de_latencia_do_amigao(c: ConfigDeLatencia) -> Non
         assert motivos.count("orcamento_latencia_excedido") == 1, (soma, motivos)
     else:
         assert motivos == [], (soma, motivos)
+
+
+CAMPOS_DO_PRECO = ("preco_alvo", "motivo_preco_alvo", "base_preco_alvo", "faixa")
+INSTANTE = datetime(2018, 8, 20, 12, 0, tzinfo=UTC)
+
+
+def _fonte(snapshot: SnapshotDoBanco) -> FonteFalsa:
+    return FonteFalsa(
+        benchmark=dict(snapshot.benchmark),
+        frete=dict(snapshot.frete),
+        risco=[dict(r) for r in snapshot.risco],
+    )
+
+
+def _preco_e_faixa(card: dict[str, Any]) -> dict[str, Any]:
+    corpo = card["corpo"]
+    return {campo: corpo.get(campo) for campo in CAMPOS_DO_PRECO}
+
+
+def _com_barramento(m: Montagem) -> Barramento:
+    """Barramento real com o Amigão e os demais consumidores ligados. Os sinais que o próprio
+    pipeline emite (``risco_logistico_alto``) também passam por ele, como em produção."""
+    log = LogEstruturado(RepositorioLogEmMemoria(), lambda: INSTANTE)
+    fila = FilaAnaliseHumana(RepositorioAnaliseHumanaEmMemoria(), log, lambda: INSTANTE)
+    barramento = Barramento(m.viva, log, fila)
+    for destino in AGENTE_DO_DESTINO:
+        barramento.registrar_consumidor(destino, lambda _sinal: None)
+    return barramento
+
+
+@st.composite
+def _cenario_de_sinais(
+    draw: st.DrawFn,
+) -> tuple[SnapshotDoBanco, dict[str, Any], list[dict[str, Any]], int]:
+    snapshot = draw(snapshots_do_banco())
+    cadastro = draw(cadastros_do_amigao())
+    sinais = draw(
+        st.lists(st.sampled_from(TIPOS_DE_SINAL_DO_AMIGAO).flatmap(sinais_validos), max_size=6)
+    )
+    return snapshot, cadastro, sinais, draw(st.integers(0, len(sinais)))
+
+
+# Feature: olist-ai-agents-marketplace, Property 61: Sinais não alteram o Preco_Alvo
+@settings(suppress_health_check=SEM_LENTIDAO, deadline=None)
+@given(_cenario_de_sinais())
+def test_property_61_sinais_nao_alteram_o_preco_alvo(
+    cenario: tuple[SnapshotDoBanco, dict[str, Any], list[dict[str, Any]], int],
+) -> None:
+    """Req 20.3, 20.10: com sinais recebidos e emitidos, ``preco_alvo`` e faixa são os mesmos."""
+    snapshot, cadastro, sinais, corte = cenario
+    event(f"sinais={min(len(sinais), 3)}")
+    sem_sinais = montar_amigao(fonte=_fonte(snapshot)).servico.analisar(
+        formulario(**cadastro), correlacao="c-sem-sinais"
+    )
+
+    m = montar_amigao(fonte=_fonte(snapshot))
+    barramento = _com_barramento(m)
+    entregues = [barramento.emitir(sinal).status for sinal in sinais[:corte]]
+    assert all(status in ("entregue", "fila_analise_humana") for status in entregues), entregues
+    antes = m.servico.analisar(formulario(**cadastro), correlacao="c-com-sinais-1")
+    entregues = [barramento.emitir(sinal).status for sinal in sinais[corte:]]
+    assert all(status in ("entregue", "fila_analise_humana") for status in entregues), entregues
+    depois = m.servico.analisar(formulario(**cadastro), correlacao="c-com-sinais-2")
+
+    esperado = _preco_e_faixa(sem_sinais)
+    event("preco_alvo=" + ("nulo" if esperado["preco_alvo"] is None else "presente"))
+    event("sinais_do_pipeline=" + str(bool(m.sinais.sinais)))
+    assert _preco_e_faixa(antes) == esperado
+    assert _preco_e_faixa(depois) == esperado
