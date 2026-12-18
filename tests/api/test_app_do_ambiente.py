@@ -5,15 +5,23 @@ Roda em ``tmp_path``, sem rede e sem data atual: a Data_Referencia vem de ``qual
 
 from __future__ import annotations
 
-from datetime import date
+import inspect
+from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import pytest
 
-from olist.composicao import app_do_ambiente
+import olist.composicao as composicao
+from olist.api.app import criar_app
+from olist.composicao import app_do_ambiente, montar_fabrica_emissor_descartado
 from olist.dados.estado import ErroEstadoAusente, ErroRegistroD9
+from olist.nucleo.orquestrador import Envelope
+from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
+from tests.api.apoio_amigao import formulario
 from tests.api.cliente_asgi import ClienteAsgi
+from tests.api.contratos import erros_de_esquema
 
 PSEUDO = "cp1_" + "9f2c4b7a1d3e5f60a8b9c0d1e2f30415"
 ADMIN = {"X-Demo-Usuario": "admin-demo"}
@@ -62,3 +70,159 @@ def test_piloto_e_expansao_nao_sobem_sem_o_estado(
     with pytest.raises((ErroEstadoAusente, ErroRegistroD9)):
         app_do_ambiente()
     assert not (ambiente / "estado").exists()
+
+
+# ------------------------------------------------------------------ tudo ligado (ADR-008, regra 7)
+#: Parâmetros de ``criar_app`` que a raiz ainda não liga, com o motivo. Cada um precisa de uma
+#: peça de produção que não existe: o SSE (``fonte_eventos`` e o publicador do Serviço de Ações) e
+#: a lista curada de Personas_Seller. Quando a raiz ligar um deles, o teste obriga a tirá-lo daqui.
+AINDA_NAO_LIGADOS = {
+    "servico_acoes": "falta a porta de SSE de produção (FonteEventos) e os armazéns de ação",
+    "fontes_contexto": "falta a fonte de Personas_Seller de produção",
+}
+
+
+def _exigidos_por_criar_app() -> list[str]:
+    nomes = inspect.signature(criar_app).parameters
+    return [n for n in nomes if n.startswith(("servico_", "fontes_")) or n == "configuracao"]
+
+
+@pytest.fixture
+def argumentos_de_criar_app(ambiente: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Sobe ``app_do_ambiente`` e devolve o que ela passou a ``criar_app``."""
+    recebidos: dict[str, Any] = {}
+
+    def espiar(**kwargs: Any) -> Any:
+        recebidos.update(kwargs)
+        return criar_app(**kwargs)
+
+    monkeypatch.setattr(composicao, "criar_app", espiar)
+    app_do_ambiente()
+    return recebidos
+
+
+def test_app_do_ambiente_liga_tudo_que_criar_app_aceita(
+    argumentos_de_criar_app: dict[str, Any],
+) -> None:
+    """Um agente novo com ``servico_<agente>`` em ``criar_app`` e sem ligação na raiz derruba este
+    teste: é a trava contra repetir o 500 do Amigão nas Sprints 4 a 6."""
+    exigidos = _exigidos_por_criar_app()
+    assert {"servico_eliminacao", "servico_amigao", "configuracao"} <= set(exigidos)
+    sem_valor = sorted(
+        n for n in exigidos if n not in AINDA_NAO_LIGADOS and argumentos_de_criar_app.get(n) is None
+    )
+    assert not sem_valor, f"app_do_ambiente não liga: {sem_valor}"
+
+
+def test_a_lista_de_pendencias_so_tem_o_que_ainda_nao_esta_ligado(
+    argumentos_de_criar_app: dict[str, Any],
+) -> None:
+    exigidos = set(_exigidos_por_criar_app())
+    assert set(AINDA_NAO_LIGADOS) <= exigidos, "parâmetro pendente que criar_app não aceita mais"
+    ligados = sorted(n for n in AINDA_NAO_LIGADOS if argumentos_de_criar_app.get(n) is not None)
+    assert not ligados, f"já ligados, tire de AINDA_NAO_LIGADOS: {ligados}"
+
+
+# ------------------------------------------------------------------ rota do Amigão na app real
+DATA_REFERENCIA = date(2018, 8, 29)
+SELLER_DEMO = "seller_001"
+CAB_SELLER = {"X-Demo-Usuario": f"seller:{SELLER_DEMO}"}
+ANALISE = "/v1/agentes/amigao/analises"
+
+
+def _criar_dados_do_amigao(banco: Path) -> None:
+    """Base pequena com o formato da Base_Carga: tabelas de entrada e as visões ``v_amigao_*``."""
+    from olist.dados.visoes import ler_sql
+
+    con = duckdb.connect(str(banco))
+    con.execute("CREATE TABLE sellers (seller_id VARCHAR, seller_state VARCHAR)")
+    con.execute("INSERT INTO sellers VALUES (?, 'SP')", [SELLER_DEMO])
+    con.execute(
+        "CREATE TABLE categoria_canonica "
+        "(categoria_canonica VARCHAR, product_category_name VARCHAR, nome_exibicao VARCHAR)"
+    )
+    con.execute(
+        "INSERT INTO categoria_canonica VALUES "
+        "('cama_mesa_banho', 'cama_mesa_banho', 'Cama, mesa e banho')"
+    )
+    con.execute(
+        "CREATE TABLE products (product_id VARCHAR, product_category_name VARCHAR, "
+        "product_name_lenght INTEGER, product_description_lenght INTEGER, "
+        "product_photos_qty INTEGER, product_weight_g INTEGER, product_length_cm INTEGER, "
+        "product_height_cm INTEGER, product_width_cm INTEGER)"
+    )
+    con.execute(
+        "CREATE TABLE orders (order_id VARCHAR, order_status VARCHAR, "
+        "order_purchase_timestamp TIMESTAMP)"
+    )
+    con.execute(
+        "CREATE TABLE order_items (order_id VARCHAR, order_item_id INTEGER, product_id VARCHAR, "
+        "seller_id VARCHAR, price DECIMAL(10, 2), freight_value DECIMAL(10, 2))"
+    )
+    con.execute(
+        "CREATE TABLE rota_pedido (order_id VARCHAR, seller_state VARCHAR, customer_state VARCHAR, "
+        "order_status VARCHAR, order_purchase_timestamp TIMESTAMP, "
+        "order_delivered_customer_date TIMESTAMP, order_estimated_delivery_date TIMESTAMP, "
+        "prazo_dias DOUBLE, dias_diff INTEGER, atraso_operacional BOOLEAN, valido BOOLEAN)"
+    )
+    con.execute(
+        "INSERT INTO products VALUES ('p1', 'cama_mesa_banho', 40, 300, 2, 1200, 40, 10, 30)"
+    )
+    inicio = datetime(2018, 8, 1, 10)
+    for n in range(60):
+        pedido = f"o{n:03d}"
+        compra = inicio + timedelta(hours=11 * n)
+        entrega = compra + timedelta(days=9)
+        con.execute("INSERT INTO orders VALUES (?, 'delivered', ?)", [pedido, compra])
+        con.execute(
+            "INSERT INTO order_items VALUES (?, 1, 'p1', ?, ?, ?)",
+            [pedido, SELLER_DEMO, 80 + n % 20, 15 + n % 7],
+        )
+        con.execute(
+            "INSERT INTO rota_pedido "
+            "VALUES (?, 'SP', ?, 'delivered', ?, ?, ?, 9.0, -3, false, true)",
+            [pedido, ("SP", "RJ", "MG")[n % 3], compra, entrega, entrega + timedelta(days=3)],
+        )
+    con.execute(ler_sql("visoes_amigao.sql"))
+    con.close()
+
+
+@pytest.fixture
+def ambiente_amigao(ambiente: Path) -> Path:
+    _criar_dados_do_amigao(ambiente / "carga.duckdb")
+    return ambiente
+
+
+def test_a_rota_do_amigao_responde_200_com_card_valido_na_app_real(ambiente_amigao: Path) -> None:
+    """Antes do ADR-008 a rota respondia 500 ``ERRO_INTERNO`` em ``app_do_ambiente``."""
+    app = app_do_ambiente([SELLER_DEMO])
+    r = ClienteAsgi(app).post(ANALISE, json_corpo=formulario(), cabecalhos=CAB_SELLER)
+    assert r.status == 200, r.corpo
+    card = r.json()
+    assert erros_de_esquema("esquema_card/card.json", card) == []
+    assert card["tipo"] == "amigao"
+    assert card["modo_simulado"] is True
+    assert card["estado"] != "invalido"
+    assert card["seller_id"] == SELLER_DEMO
+    assert card["data_referencia"] == DATA_REFERENCIA.isoformat()
+
+
+def test_os_sinais_sem_barramento_vao_ao_log_sem_o_payload() -> None:
+    log = LogEstruturado(RepositorioLogEmMemoria())
+    envelope = Envelope(
+        correlacao="c-1",
+        evento="cadastro_editado",
+        agente="amigao",
+        seller_id=SELLER_DEMO,
+        data_referencia=DATA_REFERENCIA,
+        versao_config=3,
+        modo_simulado=True,
+        iniciado_em=datetime(2018, 8, 29, 12),
+    )
+    emitir = montar_fabrica_emissor_descartado(log)(envelope)
+    emitir({"tipo": "risco_logistico_alto", "payload": {"cliente_pseudo": "cp1_" + "a" * 32}})
+    (entrada,) = log.consultar()
+    assert entrada.evento == "sinal_descartado"
+    assert entrada.correlacao == "c-1"
+    assert entrada.detalhes == {"tipo": "risco_logistico_alto", "motivo": "barramento_nao_montado"}
+    assert "cp1_" not in str(entrada)
