@@ -11,7 +11,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from olist.api.app import app_do_ambiente
+from olist.composicao import app_do_ambiente
 from olist.dados.estado import ErroEstadoAusente, ErroRegistroD9
 from tests.api.cliente_asgi import ClienteAsgi
 

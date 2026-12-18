@@ -25,7 +25,6 @@ Nenhum cálculo usa a data atual. O relógio do log é injetado em ``LogEstrutur
 
 from __future__ import annotations
 
-import os
 import secrets
 import time
 from collections.abc import Callable, Collection, MutableMapping
@@ -63,26 +62,15 @@ from olist.api.rotas.amigao import ServicoAmigao
 from olist.api.rotas.contexto import FontesDeContexto
 from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
-from olist.dados.estado import (
-    arquivo_do_estado,
-    conectar,
-    criar_politica_contato,
-    montar_servico_eliminacao,
-    pasta_do_ambiente,
-)
-from olist.dados.repositorio import conferir_banco_do_ambiente
 from olist.nucleo.acoes import ServicoAcoes
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
-from olist.observabilidade.log_estruturado import (
-    LogEstruturado,
-    RepositorioLogEmMemoria,
-)
+from olist.observabilidade.log_estruturado import LogEstruturado
 
 CONTRATO_OPENAPI: Final = Path(__file__).resolve().parents[3] / "contratos" / "openapi.yaml"
 CABECALHO_CORRELACAO: Final = "X-Correlacao"
 EVENTO_ERRO: Final = "api_erro"
 EVENTO_SUBIDA: Final = "api_subida"
-EVENTO_AVISO_ESTADO: Final = "estado_aviso"
+Aplicacao = FastAPI  # a raiz de composição anota ``app_do_ambiente`` sem importar o FastAPI
 
 RegistrarErro = Callable[[Request, ErroApi, str], None]
 
@@ -279,60 +267,10 @@ def criar_app(
     return app
 
 
-def app_do_ambiente(sellers_demo: Collection[str] = ()) -> FastAPI:
-    """Fábrica para o servidor (``uvicorn olist.api.app:app_do_ambiente --factory``).
-
-    Os padrões são os restritivos do ADR-004: sem ``OLIST_AMBIENTE`` e ``OLIST_AUTH_MODO``
-    explícitos (``demo`` e ``simulado``, como no ``.env.example``), a subida é recusada.
-
-    O processo abre uma única conexão (ADR-007): a Carga em ``OLIST_BANCO`` (opcional; sem ela a
-    conexão é em memória) mais o Estado em ``OLIST_ESTADO_DIR``. ``demo`` e ``sandbox`` criam o
-    Estado na primeira subida e registram o aviso no log. ``piloto`` e ``expansao`` falham sem o
-    Estado e sem o registro da D9. O log é em memória até o armazém de log existir: o registro se
-    perde quando o processo termina.
-    """
-    ambiente = os.environ.get("OLIST_AMBIENTE", "piloto")
-    repositorio_log = RepositorioLogEmMemoria()
-    log = LogEstruturado(repositorio_log)
-
-    def avisar(mensagem: str) -> None:
-        log.registrar(
-            correlacao=correlacao_aleatoria(),
-            evento=EVENTO_AVISO_ESTADO,
-            detalhes={"mensagem": mensagem},
-        )
-
-    raiz = Path.cwd()
-    banco = os.environ.get("OLIST_BANCO")
-    lgpd_md = raiz / "docs" / "governanca" / "lgpd.md"
-    con = conectar(
-        Path(banco) if banco else None,
-        arquivo_do_estado(pasta_do_ambiente(raiz)),
-        ambiente,
-        lgpd_md=lgpd_md,
-        avisar=avisar,
-    )
-    try:
-        conferir_banco_do_ambiente(con, ambiente, com_banco=bool(banco))
-    except Exception:
-        con.close()
-        raise
-    criar_politica_contato(con, ambiente, lgpd_md=lgpd_md, avisar=avisar)
-    return criar_app(
-        ambiente=ambiente,
-        auth_modo=os.environ.get("OLIST_AUTH_MODO", "oidc"),
-        log=log,
-        sellers_demo=sellers_demo,
-        servico_eliminacao=montar_servico_eliminacao(
-            con, registro=log, repositorio_log=repositorio_log
-        ),
-    )
-
-
 __all__ = [
     "CONTRATO_OPENAPI",
+    "Aplicacao",
     "CorrelacaoMiddleware",
-    "app_do_ambiente",
     "carregar_contrato",
     "correlacao_aleatoria",
     "criar_app",
