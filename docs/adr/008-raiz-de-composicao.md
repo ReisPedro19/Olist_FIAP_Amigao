@@ -81,14 +81,26 @@ Funções `montar_*` que constroem objetos e os ligam por construtor, mais `app_
 
 ```python
 def montar_pipeline_amigao(
-    *, fabrica_fonte=None, mapeador=None, gateway=None,
-    cache_frete=None, cache_risco=None, relogio_monotonico=time.monotonic,
+    *,
+    fabrica_fonte=None,
+    mapeador=None,
+    gateway=None,
+    cache_frete=None,
+    cache_risco=None,
+    relogio_monotonico=time.monotonic,
 ) -> PipelineAmigao: ...
 
+
 def montar_servico_amigao(
-    *, con, configuracao: ConfiguracaoViva, log: LogEstruturado,
-    repositorio_cards, pipeline: PipelineAmigao | None = None,
-    data_referencia=None, relogio_monotonico=time.monotonic, gerar_card_id=None,
+    *,
+    con,
+    configuracao: ConfiguracaoViva,
+    log: LogEstruturado,
+    repositorio_cards,
+    pipeline: PipelineAmigao | None = None,
+    data_referencia=None,
+    relogio_monotonico=time.monotonic,
+    gerar_card_id=None,
     modo_simulado=lambda: True,
 ) -> ServicoAmigao: ...
 ```
