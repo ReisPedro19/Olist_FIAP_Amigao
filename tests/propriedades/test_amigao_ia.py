@@ -14,23 +14,30 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+import pytest
 from hypothesis import HealthCheck, event, given, settings
 from hypothesis import strategies as st
 
+from olist.agentes.amigao.acoes import cancelar_preco_sugerido
+from olist.composicao.acoes import montar_efeitos_amigao
+from olist.nucleo.acoes import CodigoErroAcao, ErroAcao, PedidoAcao
 from olist.nucleo.analise_humana import FilaAnaliseHumana, RepositorioAnaliseHumanaEmMemoria
 from olist.nucleo.barramento import AGENTE_DO_DESTINO, Barramento
 from olist.nucleo.configuracao.modelos import ConjuntoConfiguracao
 from olist.nucleo.configuracao.regras import ORCAMENTO_LATENCIA_AMIGAO_MS, validar_conjunto
+from olist.nucleo.estados_card import PayloadAcao
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 from tests.api.apoio_amigao import FonteFalsa, Montagem, formulario, montar_amigao
 from tests.geradores.amigao_ia import (
     ORCAMENTO_MS,
     TIPOS_DE_SINAL_DO_AMIGAO,
+    CenarioDoFormulario,
     ConfigDeLatencia,
     EntradaS6,
     SaidaDoModelo,
     SnapshotDoBanco,
     cadastros_do_amigao,
+    cenarios_do_formulario,
     configs_de_latencia,
     decimais_do_resumo,
     decimal_de,
@@ -39,8 +46,19 @@ from tests.geradores.amigao_ia import (
     formatar_reais,
     saidas_do_modelo,
     snapshots_do_banco,
+    texto_sql,
 )
 from tests.geradores.nucleo import sinais_validos
+from tests.nucleo.apoio_acoes import (
+    AMIGAO,
+    AMIGAO_SEM_PRECO,
+    SELLER,
+    USUARIO,
+    UUIDS,
+    exemplo,
+    montar,
+    recalcular,
+)
 from tests.nucleo.configuracao.conftest import conjunto_basico
 
 SEM_LENTIDAO = [HealthCheck.too_slow, HealthCheck.data_too_large]
@@ -252,3 +270,91 @@ def test_property_61_sinais_nao_alteram_o_preco_alvo(
     event("sinais_do_pipeline=" + str(bool(m.sinais.sinais)))
     assert _preco_e_faixa(antes) == esperado
     assert _preco_e_faixa(depois) == esperado
+
+
+APLICAR = "aplicar_preco_sugerido"
+
+
+def _card_do_formulario(alvo: int | None) -> dict[str, Any]:
+    if alvo is None:
+        return exemplo(AMIGAO_SEM_PRECO)
+    card = exemplo(AMIGAO)
+    card["corpo"]["preco_alvo"] = texto_sql(alvo)
+    return recalcular(card)
+
+
+def _pedido(card: dict[str, Any], n: int) -> PedidoAcao:
+    return PedidoAcao(
+        id_acao=UUIDS[n],
+        tipo=APLICAR,
+        card_id=card["card_id"],
+        versao_card=card["versao_card"],
+        payload=PayloadAcao(),
+        usuario_id=USUARIO,
+        seller_id=SELLER,
+        correlacao="c-formulario",
+    )
+
+
+# Feature: olist-ai-agents-marketplace, Property 62: Aplicar preço sugerido
+@settings(suppress_health_check=SEM_LENTIDAO, deadline=None)
+@given(cenarios_do_formulario())
+def test_property_62_aplicar_preco_sugerido(cenario: CenarioDoFormulario) -> None:
+    """Req 9.2, 9.7, 40.4 a 40.6, 40.9, 40.10, com o Serviço de Ações e o cancelamento reais.
+
+    O campo de preço é do front-end e não tem equivalente em Python. O teste o mantém num modelo
+    do formulário (``campo``) e liga cada ação do diálogo ao back-end real: confirmar chama o
+    Serviço de Ações, cancelar chama ``cancelar_preco_sugerido``. O Card é a prova de que abrir,
+    cancelar e editar não aplicam nada.
+    """
+    servico = montar(
+        cards=[_card_do_formulario(cenario.alvo)], efeitos=dict(montar_efeitos_amigao())
+    )
+    card_id = AMIGAO_SEM_PRECO if cenario.alvo is None else AMIGAO
+    log = LogEstruturado(RepositorioLogEmMemoria(), lambda: INSTANTE)
+    alvo = None if cenario.alvo is None else texto_sql(cenario.alvo)
+    campo = cenario.preco_inicial
+    dialogo = False
+    aplicacoes = 0
+    for passo, (operacao, digitado) in enumerate(cenario.operacoes):
+        card = servico.card(card_id)
+        habilitada = APLICAR in card["acoes_permitidas"]
+        # Req 40.9, 40.10: sem Preco_Alvo, a ação nunca está habilitada nem altera o campo.
+        assert (not habilitada) if alvo is None else (habilitada or card["estado"] != "analisado")
+        campo_antes = campo
+        if operacao == "abrir":
+            dialogo = habilitada
+            assert campo == campo_antes
+            assert servico.card(card_id) == card
+        elif operacao == "editar":
+            assert digitado is not None
+            campo = digitado  # o campo segue editável, antes e depois de aplicar (Req 40.5)
+            assert servico.card(card_id) == card
+        elif operacao == "cancelar" and dialogo:
+            devolvido = cancelar_preco_sugerido(
+                card=card, usuario_id=USUARIO, seller_id=SELLER, correlacao="c-formulario", log=log
+            )
+            dialogo = False
+            assert devolvido == card and servico.card(card_id) == card  # Req 40.6
+        elif operacao == "confirmar" and dialogo:
+            resposta = servico.servico.registrar(_pedido(card, passo))
+            dialogo = False
+            aplicacoes += 1
+            assert alvo is not None
+            decisao = resposta["card"]["corpo"]["decisao"]
+            assert decisao == {"acao": APLICAR, "preco_final": alvo}  # Req 9.2, 9.7, 40.4
+            campo = decisao["preco_final"]
+            assert campo == alvo
+        event(f"operacao={operacao}")
+    event(f"aplicacoes={min(aplicacoes, 2)}")
+    if alvo is None:
+        # Pedido direto ao back-end sem Preco_Alvo: recusado, Card intocado (Req 40.9).
+        card = servico.card(card_id)
+        with pytest.raises(ErroAcao) as erro:
+            servico.servico.registrar(_pedido(card, 59))
+        assert erro.value.codigo == CodigoErroAcao.ACAO_NAO_PERMITIDA
+        assert servico.card(card_id) == card
+    else:
+        # Só o Card muda quando houve confirmação, e no máximo uma vez (depois vem ``decidido``).
+        assert aplicacoes <= 1
+        assert (servico.card(card_id)["estado"] == "decidido") is (aplicacoes == 1)
