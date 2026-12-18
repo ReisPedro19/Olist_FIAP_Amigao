@@ -1,5 +1,5 @@
 # ADR-008: Raiz de composição da aplicação (`olist.composicao`), emenda ao ADR-003
-- Status: **Proposto**. É emenda ao ADR-003 (Aceito no gate 1.5), então só vale depois do aceite do usuário.
+- Status: **Aceito** pelo usuário (opção 1 e as seis perguntas de aceite). Emenda o ADR-003.
 - Data: 2026-12-17
 - Autor: arquiteto-python
 - Revisão: dev-backend (obrigatória), qa-testes (obrigatória, dono do `test_camadas.py`), engenheiro-dados, engenheiro-ia, devops
@@ -60,7 +60,7 @@ Mesma ideia da Opção 1, mas hospedada na `api`. A matriz ganha "`api.composica
 | Custo | Emenda à matriz, regras novas no teste, mover `app_do_ambiente` | Nenhum agora, custo recorrente depois | Igual à Opção 1 |
 | Superfície da exceção | Pequena e verificável: um módulo, sem lógica | Difusa | Média |
 
-## Decisão (recomendada)
+## Decisão
 **Opção 1.** Criar `src/olist/composicao.py`, a raiz de composição. É a única exceção à matriz, e ela é fechada por regras de teste.
 
 ### Nome e lugar
