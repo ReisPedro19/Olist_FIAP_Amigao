@@ -27,6 +27,7 @@ import json
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final
@@ -50,6 +51,14 @@ def limites_requisicao_padrao() -> tuple[int, int]:
         "properties"
     ]
     return int(props["max_texto_editado"]["default"]), int(props["max_corpo_bytes"]["default"])
+
+
+@lru_cache(maxsize=1)
+def janela_reversao_padrao_minutos() -> int:
+    """Padrão provisório (``<definir>``) da janela do "desfazer", lido do contrato (``comum.json``),
+    sem literal no código. Vale quando a Global não traz ``reversao.janela_minutos``."""
+    props = json.loads(_COMUM.read_text(encoding="utf-8"))["$defs"]["reversao"]["properties"]
+    return int(props["janela_minutos"]["default"])
 
 
 @dataclass(frozen=True)
@@ -109,6 +118,17 @@ class ConfiguracaoVigente:
             if isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
                 raise ValueError("limites_requisicao precisa ter inteiros positivos")
         return texto, corpo
+
+    def janela_reversao(self) -> timedelta:
+        """Janela do "desfazer" (``reversao.janela_minutos`` da Global, gate 6.6).
+        Campo ausente vale o padrão do contrato. Valor que não é inteiro positivo levanta
+        ``ValueError``.
+        """
+        bloco = self._efetivas[ID_GLOBAL].valores.get("reversao") or {}
+        minutos = bloco.get("janela_minutos", janela_reversao_padrao_minutos())
+        if isinstance(minutos, bool) or not isinstance(minutos, int) or minutos < 1:
+            raise ValueError("reversao.janela_minutos precisa ser inteiro positivo")
+        return timedelta(minutes=minutos)
 
     def valores_llm(self, id_config: str) -> Documento:
         """Valores efetivos de ``id_config`` mais o interruptor global, para o ``ConfigLLM``.

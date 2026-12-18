@@ -27,3 +27,5 @@ retencao_dias: {log_estruturado: null, caso_review: null, grupo_reativacao: null
 rate_limit: {requisicoes_por_minuto: null}
 # Achado 35 (seguranca): tamanho maximo das requisicoes de POST /v1/acoes. Valores provisorios, <definir> com o Product Owner.
 limites_requisicao: {max_texto_editado: 2000, max_corpo_bytes: 16384}
+# Tarefa 13.8 (gate 6.6, A-02): janela do "desfazer" das ações do seller, em minutos, no relógio injetado. Valor provisório, <definir> com o Product Owner.
+reversao: {janela_minutos: 15}

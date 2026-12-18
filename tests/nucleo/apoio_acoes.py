@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -141,6 +142,8 @@ def montar(
     efeitos: dict[str, EfeitoAcao] | None = None,
     validar_card: Any = violacoes_do_card,
     publicador_externo: PublicadorCard | None = None,
+    instante: Callable[[], datetime] | None = None,
+    janela_reversao: Callable[[], timedelta] | None = None,
 ) -> Montagem:
     repo_log = RepositorioLogEmMemoria()
     repo_cards = RepositorioCardsEmMemoria(cards if cards is not None else EXEMPLOS)
@@ -154,7 +157,8 @@ def montar(
         validar_card=validar_card,
         publicador=publicador_externo or publicador,
         log=LogEstruturado(repo_log, relogio=lambda: INSTANTE),
-        instante=lambda: INSTANTE,
+        instante=instante or (lambda: INSTANTE),
+        janela_reversao=janela_reversao,
         validador_texto=validador_texto,
         efeitos=efeitos,
     )

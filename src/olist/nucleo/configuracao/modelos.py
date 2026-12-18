@@ -62,7 +62,7 @@ Nivel = tuple[Origem, Mapping[str, Any]]
 CHAVES_DE_ESTRUTURA: Final = frozenset({"versao_esquema", "agente", "tipo", "subagentes"})
 # Existem só na Configuracao_Global (openapi, parâmetro `AgenteConfigId`): não descem aos agentes.
 CHAVES_SO_GLOBAIS: Final = frozenset(
-    {"ia_habilitada", "retencao_dias", "rate_limit", "limites_requisicao"}
+    {"ia_habilitada", "retencao_dias", "rate_limit", "limites_requisicao", "reversao"}
 )
 
 

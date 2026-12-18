@@ -22,6 +22,9 @@ O corpo e o ``texto_editado`` têm tamanho máximo, lido da Configuracao_Global
 validação do texto (achado 35). O Serviço é síncrono e roda em thread (``run_in_threadpool``),
 para a revalidação do texto não parar o laço de eventos. As travas por ``id_acao`` e por
 ``card_id`` do Serviço garantem a exclusão entre threads.
+``POST /v1/acoes/{id_acao_revertida}/reversao`` ("desfazer", tarefa 13.8) segue as mesmas regras de
+borda (papel, ator humano, forma e tamanho do corpo) e entrega ao ``ServicoAcoes.reverter``. O
+``id_acao_revertida`` vem do caminho e precisa ser UUID.
 Nenhuma rota de envio, de lote ou de preço existe: o Serviço só registra a decisão (Req 48.9).
 """
 
@@ -54,7 +57,7 @@ from olist.api.erros import (
 )
 from olist.api.identidade import Papel, Principal
 from olist.api.rotas.stream import EventoSse, PublicadorEventos
-from olist.nucleo.acoes import ErroAcao, PedidoAcao, ServicoAcoes
+from olist.nucleo.acoes import ErroAcao, PedidoAcao, PedidoReversao, ServicoAcoes
 from olist.nucleo.configuracao.recarga import limites_requisicao_padrao
 from olist.nucleo.estados_card import TIPOS_DE_ACAO, PayloadAcao
 
@@ -71,6 +74,15 @@ class AtorEntrada(BaseModel):
 
     usuario_id: str = Field(min_length=1)
     papel: Annotated[str, Field(pattern=r"^(seller|administrador)$")]
+
+
+class ReversaoEntrada(BaseModel):
+    """``reversao_requisicao.json``: o ``id_acao_revertida`` vai no caminho, não no corpo."""
+
+    model_config = ConfigDict(extra="forbid")
+    id_acao: UUID
+    versao_card: Annotated[StrictInt, Field(ge=1)]
+    ator: AtorEntrada | None = None
 
 
 class PayloadEntrada(BaseModel):
@@ -186,6 +198,28 @@ class PublicadorCardSse:
         )
 
 
+def _servico(request: Request) -> ServicoAcoes:
+    servico: ServicoAcoes | None = getattr(request.app.state, "servico_acoes", None)
+    if servico is None:
+        raise ErroApi(
+            CodigoErro.ERRO_INTERNO,
+            "Ações indisponíveis nesta instalação. Informe o código de correlação ao suporte.",
+        )
+    return servico
+
+
+async def _corpo_json(request: Request, limite: int) -> Any:
+    corpo = await _ler_corpo(request, limite)
+    try:
+        return json.loads(corpo)
+    except ValueError:
+        raise ErroApi(
+            CodigoErro.REQUISICAO_INVALIDA,
+            _MENSAGEM_REQUISICAO,
+            detalhes=[{"campo": "corpo", "motivo": "json_invalido"}],
+        ) from None
+
+
 router = APIRouter(prefix="/v1", tags=["Ações"])
 
 
@@ -199,22 +233,9 @@ async def registrar_acao(
     request: Request,
     principal: Annotated[Principal, Depends(exigir_papel(Papel.SELLER))],
 ) -> JSONResponse:
-    servico: ServicoAcoes | None = getattr(request.app.state, "servico_acoes", None)
-    if servico is None:
-        raise ErroApi(
-            CodigoErro.ERRO_INTERNO,
-            "Ações indisponíveis nesta instalação. Informe o código de correlação ao suporte.",
-        )
+    servico = _servico(request)
     max_texto, max_corpo = _limites_de_tamanho(request)
-    corpo = await _ler_corpo(request, max_corpo)
-    try:
-        bruto = json.loads(corpo)
-    except ValueError:
-        raise ErroApi(
-            CodigoErro.REQUISICAO_INVALIDA,
-            _MENSAGEM_REQUISICAO,
-            detalhes=[{"campo": "corpo", "motivo": "json_invalido"}],
-        ) from None
+    bruto = await _corpo_json(request, max_corpo)
     try:
         entrada = AcaoEntrada.model_validate(bruto)
     except ValidationError as excecao:
@@ -239,6 +260,50 @@ async def registrar_acao(
     )
     try:
         resposta = await run_in_threadpool(servico.registrar, pedido)
+    except ErroAcao as erro:
+        raise _erro_api(erro) from None
+    return JSONResponse(resposta)
+
+
+@router.post(
+    "/acoes/{id_acao_revertida}/reversao",
+    operation_id="reverter_acao",
+    response_model=None,
+    summary="Desfaz uma ação reversível do seller",
+)
+async def reverter_acao(
+    id_acao_revertida: str,
+    request: Request,
+    principal: Annotated[Principal, Depends(exigir_papel(Papel.SELLER))],
+) -> JSONResponse:
+    """Reversão ("desfazer", gate 6.6, A-02; Req 46.15). As regras são do ``ServicoAcoes``."""
+    servico = _servico(request)
+    _, max_corpo = _limites_de_tamanho(request)
+    bruto = await _corpo_json(request, max_corpo)
+    try:
+        entrada = ReversaoEntrada.model_validate(bruto)
+        revertida = UUID(id_acao_revertida)
+    except ValidationError as excecao:
+        raise _erro_de_forma(excecao) from None
+    except ValueError:
+        raise ErroApi(
+            CodigoErro.REQUISICAO_INVALIDA,
+            _MENSAGEM_REQUISICAO,
+            detalhes=[{"campo": "id_acao_revertida", "motivo": "uuid_parsing"}],
+        ) from None
+    _exigir_ator_humano(entrada.ator, principal)
+    if principal.seller_id is None:  # o seller autenticado sempre tem seller_id
+        raise ErroApi(CodigoErro.ACESSO_NEGADO, MENSAGEM_ACESSO_NEGADO)
+    pedido = PedidoReversao(
+        id_acao=str(entrada.id_acao),
+        id_acao_revertida=str(revertida),
+        versao_card=entrada.versao_card,
+        usuario_id=principal.usuario_id,
+        seller_id=principal.seller_id,
+        correlacao=correlacao_da(request),
+    )
+    try:
+        resposta = await run_in_threadpool(servico.reverter, pedido)
     except ErroAcao as erro:
         raise _erro_api(erro) from None
     return JSONResponse(resposta)

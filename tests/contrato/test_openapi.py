@@ -148,8 +148,6 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/cards"),
         ("GET", "/v1/cards/{card_id}"),
         ("GET", "/v1/categorias"),
-        # Tarefa 13.8: reversão das ações do Amigão ("desfazer", gate 6.6, A-02).
-        ("POST", "/v1/acoes/{id_acao_revertida}/reversao"),
         # Tarefa 14.3: Chat_Agente no back-end (SSE do chat).
         ("POST", "/v1/agentes/{agente}/chat"),
         # Tarefas 16.4 (rascunhos) e 17.1 (caixa de entrada de Reviews + Alertas).
@@ -387,11 +385,30 @@ def acao(
     return corpo
 
 
+def reversao(
+    n: int,
+    revertida: int,
+    *,
+    versao: int = 4,
+    ator: Mapping[str, str] | None = ATOR,
+    cabecalhos: Mapping[str, str] = CAB_SELLER,
+    id_acao_revertida: str | None = None,
+) -> Pedido:
+    """``POST /v1/acoes/{id_acao_revertida}/reversao``. A ação desfeita sobe o Card a 4."""
+    corpo: dict[str, Any] = {"id_acao": UUIDS[n], "versao_card": versao}
+    if ator is not None:
+        corpo["ator"] = dict(ator)
+    caminho = f"/v1/acoes/{id_acao_revertida or UUIDS[revertida]}/reversao"
+    return Pedido("POST", caminho, cabecalhos, corpo)
+
+
 def pedido_acao(corpo: Any, cabecalhos: Mapping[str, str] = CAB_SELLER) -> Pedido:
     return Pedido("POST", "/v1/acoes", cabecalhos, corpo)
 
 
 LISTAR_SELLERS: Final = Pedido("GET", "/v1/sellers")
+#: Ação reversível que as reversões dos casos desfazem (o Card sobe de 3 para 4).
+DECIDIR: Final = pedido_acao(acao("ignorar_recomendacao", AMIGAO))
 CONTEXTO: Final = "/v1/contexto?seller_id=" + SELLER
 ELIMINACAO: Final = f"/v1/admin/titulares/{PSEUDO}/eliminacao"
 ANALISE: Final = "/v1/agentes/amigao/analises"
@@ -585,6 +602,125 @@ CASOS: Final[tuple[Caso, ...]] = (
         pedido_acao(acao("ignorar_recomendacao", AMIGAO)),
         CodigoErro.CARD_INVALIDO,
         cenario={"card_invalido": True},
+    ),
+    # ---------------------------------------------------------- POST /v1/acoes/{id}/reversao
+    Caso("reverter_acao", 200, "desfazer", reversao(1, 0), previas=(DECIDIR,)),
+    Caso(
+        "reverter_acao",
+        200,
+        "reenvio-idempotente",
+        reversao(1, 0),
+        previas=(DECIDIR, reversao(1, 0)),
+    ),
+    Caso(
+        "reverter_acao",
+        400,
+        "id-acao-fora-do-formato",
+        Pedido(
+            "POST",
+            f"/v1/acoes/{UUIDS[0]}/reversao",
+            CAB_SELLER,
+            {"id_acao": "nao-e-uuid", "versao_card": 4, "ator": ATOR},
+        ),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "reverter_acao",
+        401,
+        "sem-identidade",
+        reversao(1, 0, cabecalhos={}),
+        CodigoErro.NAO_AUTENTICADO,
+        previas=(DECIDIR,),
+    ),
+    Caso(
+        "reverter_acao",
+        403,
+        "administrador",
+        reversao(1, 0, cabecalhos=CAB_ADMIN),
+        CodigoErro.ACESSO_NEGADO,
+        previas=(DECIDIR,),
+    ),
+    Caso(
+        "reverter_acao",
+        403,
+        "sem-ator-humano",
+        reversao(1, 0, ator=None),
+        CodigoErro.ACESSO_NEGADO,
+        previas=(DECIDIR,),
+    ),
+    Caso(
+        "reverter_acao",
+        403,
+        "acao-inexistente",
+        reversao(1, 7),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "reverter_acao",
+        403,
+        "acao-de-outro-seller",
+        reversao(
+            1,
+            0,
+            ator={"usuario_id": f"seller:{OUTRO_SELLER}", "papel": "seller"},
+            cabecalhos=CAB_OUTRO,
+        ),
+        CodigoErro.ACESSO_NEGADO,
+        previas=(DECIDIR,),
+    ),
+    Caso(
+        "reverter_acao",
+        409,
+        "versao-desatualizada",
+        reversao(1, 0, versao=3),
+        CodigoErro.CONFLITO_VERSAO,
+        motivo="versao_desatualizada",
+        previas=(DECIDIR,),
+    ),
+    Caso(
+        "reverter_acao",
+        422,
+        "acao-nao-reversivel",
+        reversao(1, 0, versao=3),
+        CodigoErro.ACAO_NAO_PERMITIDA,
+        motivo="acao_nao_reversivel",
+        previas=(pedido_acao(acao("feedback_util", AMIGAO)),),
+    ),
+    Caso(
+        "reverter_acao",
+        422,
+        "acao-ja-revertida",
+        reversao(2, 0, versao=5),
+        CodigoErro.ACAO_NAO_PERMITIDA,
+        motivo="acao_ja_revertida",
+        previas=(DECIDIR, reversao(1, 0)),
+    ),
+    Caso(
+        "reverter_acao",
+        422,
+        "id-acao-reutilizado",
+        reversao(0, 0),
+        CodigoErro.ACAO_NAO_PERMITIDA,
+        motivo="id_acao_reutilizado",
+        previas=(DECIDIR,),
+    ),
+    Caso(
+        "reverter_acao",
+        429,
+        "limite-excedido",
+        reversao(1, 0),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "reverter_acao",
+        500,
+        "sem-servico",
+        reversao(1, 0),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_acoes",)},
     ),
     # ------------------------------------------------------------------ GET /v1/stream/eventos
     Caso(
