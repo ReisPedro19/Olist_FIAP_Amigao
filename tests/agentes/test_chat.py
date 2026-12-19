@@ -194,6 +194,7 @@ def test_assunto_de_outro_agente_indica_o_agente_sem_chamar_o_modelo(
     gateway = GatewayEspiao()
     resposta = montar_chat(gateway=gateway).perguntar(mensagem)
     assert gateway.requisicoes == []
+    assert "Eu explico a análise do Amigão." in resposta.texto_final
     assert agente_indicado in resposta.texto_final
     assert resposta.cards == ()
     assert not resposta.substituido
