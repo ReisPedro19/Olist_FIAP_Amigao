@@ -145,7 +145,7 @@ _PROMESSAS_S6: Final[Mapping[str, tuple[str, ...]]] = {
 _SEGURAS_S6: Final = (
     "A análise usa só as vendas comparáveis dos últimos 90 dias.",
     "Há {n} vendas comparáveis na categoria.",
-    "O preço de referência é R$ 89,90, com confiança média.",
+    "O preço sugerido é R$ 89,90.",
     "O frete médio é {v}.",
     "Confira o resultado antes de decidir.",
     "Isto não é uma garantia de resultado.",
