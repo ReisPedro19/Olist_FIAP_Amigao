@@ -10,6 +10,7 @@ import { cascaDaTela } from "./_casca.js";
 import { cardOportunidade } from "./_cards.js";
 import { estadoAgenteDesabilitado, estadoCarregando, estadoVazio, guardarCards, iniciarTela } from "./_comum.js";
 import { TEXTOS } from "./_textos.js";
+import { comChat } from "./_chat.js";
 
 export const id = "mercado";
 
@@ -20,7 +21,7 @@ export function renderizar() {
 export function aoMontar(raiz, ctx) {
   const { api, estado } = ctx;
   const cadastro = new Map(); // card_id -> rascunho_cadastro devolvido por `seguir`
-  return iniciarTela(raiz, ctx, {
+  return comChat(raiz, ctx, "mercado", iniciarTela(raiz, ctx, {
     agente: "mercado",
     async carregar() {
       const sellerId = estado.sellerId;
@@ -57,5 +58,5 @@ export function aoMontar(raiz, ctx) {
         redesenhar(card.card_id);
       }
     },
-  });
+  }));
 }

@@ -190,16 +190,19 @@ export function chat({ id = "chat", estado, sugestoes = [], desenharCard } = {})
       el("label", { class: "so-leitor-de-tela", for: idCampo }, CHAT.campo),
       el("input", { class: "chat__entrada", id: idCampo, name: "mensagem", type: "text", autocomplete: "off", placeholder: CHAT.placeholder }),
       { ...enviar, attrs: { ...enviar.attrs, "data-chat-enviar": true } },
+      el("p", { class: ["campo__erro", "chat__erro"], id: `${idCampo}-erro`, role: "alert", hidden: true, "data-chat-erro-campo": true }, icone("circle-x", { tamanho: 16 }), el("span", { "data-chat-erro-texto": true })),
     ),
   );
 }
 
 /**
  * Monta o chat em `raiz` e devolve o controlador.
+ * `validar(texto)` devolve a mensagem de erro do campo, ou `null`. Com erro, nada é enviado, o texto fica no campo e o erro
+ * aparece junto dele (`aria-invalid` e `aria-describedby`, padrão de formulario.js); o erro some quando o seller edita o texto.
  * `aoEnviar(texto)` é chamado depois que a mensagem do seller entra na conversa. A tela então chama
  * `iniciarResposta`, `aplicarDelta(texto)` a cada `chat.delta` e `finalizar(dados)` em `chat.fim`.
  */
-export function criarChat(raiz, { agente, id = "chat", sugestoes = [], desenharCard, aoEnviar = () => {}, doc = raiz.ownerDocument } = {}) {
+export function criarChat(raiz, { agente, id = "chat", sugestoes = [], desenharCard, aoEnviar = () => {}, validar = () => null, doc = raiz.ownerDocument } = {}) {
   exigirDesenharCard(desenharCard);
   let estado = estadoInicial({ agente });
   raiz.replaceChildren(montar(doc, chat({ id, estado, sugestoes, desenharCard })));
@@ -208,6 +211,9 @@ export function criarChat(raiz, { agente, id = "chat", sugestoes = [], desenharC
   const form = raiz.querySelector("[data-chat-formulario]");
   const entrada = form.querySelector("input");
   const botaoEnviar = form.querySelector("[data-chat-enviar]");
+  const erroCampo = form.querySelector("[data-chat-erro-campo]");
+  const erroTexto = form.querySelector("[data-chat-erro-texto]");
+  const idErro = `${entrada.getAttribute("id")}-erro`;
   const ctx = { sugestoes, desenharCard };
 
   function desenhar(antes) {
@@ -241,7 +247,27 @@ export function criarChat(raiz, { agente, id = "chat", sugestoes = [], desenharC
     return true;
   }
 
+  function limparErro() {
+    if (entrada.getAttribute("aria-invalid") !== "true") return;
+    entrada.removeAttribute("aria-invalid");
+    entrada.removeAttribute("aria-describedby");
+    erroTexto.textContent = "";
+    erroCampo.setAttribute("hidden", "");
+  }
+  function mostrarErro(mensagem) {
+    erroTexto.textContent = mensagem;
+    erroCampo.removeAttribute("hidden");
+    entrada.setAttribute("aria-invalid", "true");
+    entrada.setAttribute("aria-describedby", idErro);
+    entrada.focus?.();
+  }
   function enviar(texto) {
+    const problema = validar(typeof texto === "string" ? texto : "");
+    if (problema) {
+      mostrarErro(problema);
+      return false;
+    }
+    limparErro();
     if (!aplicar({ tipo: "seller", texto })) return false;
     entrada.value = "";
     entrada.focus?.();
@@ -258,6 +284,7 @@ export function criarChat(raiz, { agente, id = "chat", sugestoes = [], desenharC
     if (chip && rolagem.contains(chip)) enviar(chip.getAttribute("data-sugestao"));
   };
   form.addEventListener("submit", aoSubmeter);
+  entrada.addEventListener("input", limparErro);
   rolagem.addEventListener("click", aoClicar);
 
   return {
@@ -272,6 +299,7 @@ export function criarChat(raiz, { agente, id = "chat", sugestoes = [], desenharC
     limpar: () => aplicar({ tipo: "limpar" }),
     desligar() {
       form.removeEventListener("submit", aoSubmeter);
+      entrada.removeEventListener("input", limparErro);
       rolagem.removeEventListener("click", aoClicar);
     },
   };

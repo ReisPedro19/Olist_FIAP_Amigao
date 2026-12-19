@@ -167,3 +167,10 @@
   color: var(--cor-texto-secundario);
   opacity: 1;
 }
+/* Erro do campo de mensagem (Req 39.1): linha inteira abaixo do campo, mesmo padrão de .campo__erro. */
+.chat__erro {
+  flex: 1 0 100%;
+}
+.chat__erro[hidden] {
+  display: none;
+}

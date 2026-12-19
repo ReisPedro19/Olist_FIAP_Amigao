@@ -239,8 +239,14 @@ export const CHAT = {
   com_resultados: (n) => (n === 1 ? "A resposta traz 1 resultado." : `A resposta traz ${n.toLocaleString("pt-BR")} resultados.`),
   resultados: "Resultados da resposta",
   interrompida: "A resposta foi interrompida. Envie a mensagem de novo.",
+  titulo: (agente) => `Conversar com ${agente}`,
+  sugestoes_por_agente: {
+    amigao: ["qual preço devo usar?", "como calculou o frete?", "a confiança é alta?"],
+    reviews: ["quais casos são urgentes?", "como escolheu a resposta?"],
+    mercado: ["qual oportunidade vem primeiro?", "o que traz o relatório semanal?"],
+    reativacao: ["quem está na fila?", "por que este cliente?"],
+  },
   limite_mensagem: (n) => `Escreva até ${n.toLocaleString("pt-BR")} caracteres.`,
-  contador_mensagem: (usado, limite) => `${usado.toLocaleString("pt-BR")} de ${limite.toLocaleString("pt-BR")} caracteres`,
 };
 // ---- Termos sem jargão, com dica (FE Req 14.3, 14.6) ----
 // `texto` é o que aparece. `tecnico` é o termo original, mostrado só na dica.

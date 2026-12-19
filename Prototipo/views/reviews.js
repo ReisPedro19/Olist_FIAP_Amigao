@@ -13,6 +13,7 @@ import { cascaDaTela } from "./_casca.js";
 import { cardCaso, payloadDoCard, tituloDoCaso } from "./_cards.js";
 import { estadoAgenteDesabilitado, estadoCarregando, estadoVazio, guardarCards, iniciarTela } from "./_comum.js";
 import { TEXTOS } from "./_textos.js";
+import { comChat } from "./_chat.js";
 
 export const id = "reviews";
 const TIPOS = ["atraso", "iminente", "avaliacao", "mensagem"];
@@ -41,7 +42,7 @@ export function aoMontar(raiz, ctx) {
   const doc = raiz.ownerDocument;
   const { api, estado } = ctx;
   const sel = { tipo: null, status: null, id: null, vista: "lista" };
-  return iniciarTela(raiz, ctx, {
+  return comChat(raiz, ctx, "reviews", iniciarTela(raiz, ctx, {
     agente: "reviews",
     async carregar() {
       const { itens } = await api.listarCasosReviews({ sellerId: estado.sellerId, tipo: sel.tipo ?? undefined, status: sel.status ?? undefined });
@@ -114,6 +115,6 @@ export function aoMontar(raiz, ctx) {
       area.addEventListener("click", aoClicar);
       return () => area.removeEventListener("click", aoClicar);
     },
-  });
+  }));
 }
 

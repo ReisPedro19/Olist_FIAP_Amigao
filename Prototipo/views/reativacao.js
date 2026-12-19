@@ -12,6 +12,7 @@ import { cascaDaTela } from "./_casca.js";
 import { cardMensagem, payloadDoCard } from "./_cards.js";
 import { clienteCurto, estadoAgenteDesabilitado, estadoCarregando, estadoVazio, guardarCards, iniciarTela } from "./_comum.js";
 import { TEXTOS } from "./_textos.js";
+import { comChat } from "./_chat.js";
 
 export const id = "reativacao";
 
@@ -27,7 +28,7 @@ export function aoMontar(raiz, ctx) {
   const mensagens = new Map();
   let ids = [];
   const persona = () => ctx.contexto?.vendedores?.find((v) => v.id === estado.sellerId);
-  return iniciarTela(raiz, ctx, {
+  return comChat(raiz, ctx, "reativacao", iniciarTela(raiz, ctx, {
     agente: "reativacao",
     async carregar() {
       const sellerId = estado.sellerId;
@@ -140,5 +141,5 @@ export function aoMontar(raiz, ctx) {
       area.addEventListener("click", aoClicar);
       return () => area.removeEventListener("click", aoClicar);
     },
-  });
+  }));
 }
