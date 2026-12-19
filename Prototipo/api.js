@@ -38,6 +38,7 @@ export const OPERACOES = Object.freeze([
   "obterResumoReativacao",
   "obterMensagemReativacao",
   "consultarLog",
+  "conversarComAgente",
   "assinarEventos",
 ]);
 
