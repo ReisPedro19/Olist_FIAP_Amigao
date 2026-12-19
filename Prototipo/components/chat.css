@@ -1,0 +1,167 @@
+/*
+ * Chat_Agente (FE Req 13.1 a 13.6, 23.5). Carregue depois de theme/tokens.css, theme/base.css,
+ * theme/agentes.css, components/botao.css, components/chip.css e components/card.css.
+ * Só Tokens_Design. O anel de foco vem de :focus-visible em theme/base.css.
+ */
+.chat {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  max-block-size: min(80vh, 44rem);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-lg);
+  background: var(--cor-branco);
+  color: var(--cor-texto);
+}
+
+/* Área rolável. O campo fica fora dela, sempre visível na base (Req 13.6). */
+.chat__rolagem {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: var(--esp-4);
+  border-radius: var(--raio-lg) var(--raio-lg) 0 0;
+}
+.chat__rolagem:focus-visible {
+  outline-offset: calc(-1 * var(--foco-largura));
+}
+
+.chat__vazio {
+  display: grid;
+  gap: var(--esp-4);
+  justify-items: start;
+}
+.chat__convite {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+}
+.chat__sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.chat__mensagens {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat__mensagem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  max-inline-size: min(100%, 36rem);
+  min-inline-size: 0;
+}
+/* Seller à direita (Req 13.1), agente à esquerda (Req 13.2). */
+.chat__mensagem--seller {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.chat__mensagem--agente {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+/* Com Card, a resposta usa a largura toda para o Card ter o mesmo tamanho das telas (Req 13.5). */
+.chat__mensagem--com-cards {
+  align-self: stretch;
+  max-inline-size: 100%;
+}
+
+.chat__autor {
+  margin: 0;
+  font-size: var(--texto-apoio);
+}
+
+.chat__bolha {
+  display: grid;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: var(--esp-3) var(--esp-4);
+  border-radius: var(--raio-md);
+  line-height: var(--altura-linha-corpo);
+  overflow-wrap: anywhere;
+}
+.chat__mensagem--seller .chat__bolha {
+  background: var(--cor-marca);
+  color: var(--cor-branco);
+  border-end-end-radius: var(--raio-xs);
+}
+.chat__mensagem--agente .chat__bolha {
+  border: 1px solid var(--cor-borda);
+  background: var(--cor-fundo-neutro);
+  color: var(--cor-marinho);
+  border-end-start-radius: var(--raio-xs);
+}
+.chat__mensagem--com-cards .chat__bolha {
+  justify-self: start;
+  max-inline-size: min(100%, 36rem);
+}
+.chat__mensagem--agente .chat__bolha--erro {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  border-color: var(--cor-erro);
+  background: var(--cor-erro-fundo);
+  color: var(--cor-erro);
+}
+.chat__texto,
+.chat__selo {
+  margin: 0;
+}
+
+/* Indicador de digitação: pontos estáticos, sem animação em laço (FE Req 18.2, 18.4). */
+.chat__digitando {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  color: var(--cor-texto-secundario);
+  font-size: var(--texto-apoio);
+}
+.chat__pontos {
+  display: inline-flex;
+  gap: var(--esp-1);
+}
+.chat__pontos > span {
+  inline-size: var(--esp-2);
+  block-size: var(--esp-2);
+  border-radius: var(--raio-pilula);
+  background: currentcolor;
+}
+
+.chat__cards {
+  display: grid;
+  gap: var(--esp-4);
+  inline-size: 100%;
+}
+
+/* Campo fixo na base (Req 13.6). `sticky` cobre também a tela que rola a página inteira. */
+.chat__formulario {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  padding: var(--esp-3) var(--esp-4);
+  border-top: 1px solid var(--cor-borda);
+  border-radius: 0 0 var(--raio-lg) var(--raio-lg);
+  background: var(--cor-branco);
+}
+.chat__entrada {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  min-block-size: var(--alvo-minimo);
+  box-sizing: border-box;
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-sm);
+  background: var(--cor-branco);
+  color: var(--cor-texto);
+  font: inherit;
+}
+.chat__entrada::placeholder {
+  color: var(--cor-texto-secundario);
+  opacity: 1;
+}

@@ -191,6 +191,22 @@ export const TRILHA = {
   motivo: (m) => `motivo: ${m}`,
 };
 
+// ---- Chat_Agente (FE Req 13.1 a 13.6, 23.5) ----
+// `agente` é o nome fixo do agente (AGENTES.<chave>.nome). As frases evitam artigo antes do nome.
+export const CHAT = {
+  conversa: (agente) => `Conversa com ${agente}`,
+  vazio: "Faça uma pergunta sobre os seus resultados ou escolha uma sugestão.",
+  sugestoes: "Sugestões de pergunta",
+  voce: "Você",
+  campo: "Sua mensagem",
+  placeholder: "Escreva sua pergunta",
+  digitando: "escrevendo a resposta…",
+  anuncio_resposta: (agente, texto) => `${agente} respondeu: ${texto}`,
+  anuncio_substituido: (texto) => `A resposta foi trocada por um texto padrão, sem IA: ${texto}`,
+  com_resultados: (n) => (n === 1 ? "A resposta traz 1 resultado." : `A resposta traz ${n.toLocaleString("pt-BR")} resultados.`),
+  resultados: "Resultados da resposta",
+  interrompida: "A resposta foi interrompida. Envie a mensagem de novo.",
+};
 // ---- Termos sem jargão, com dica (FE Req 14.3, 14.6) ----
 // `texto` é o que aparece. `tecnico` é o termo original, mostrado só na dica.
 // Use sempre o mesmo termo para o mesmo conceito.
