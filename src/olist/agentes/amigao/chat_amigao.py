@@ -51,14 +51,17 @@ RESPOSTAS_FIXAS: Final[Mapping[str, tuple[str, ...]]] = {
         "Para aplicar ou ajustar o preço, use os botões do Card do Amigão.",
     ),
     "outro_agente_reviews_alertas": (
+        "Eu explico a análise do Amigão.",
         "Esse assunto é do agente Reviews + Alertas.",
         "Abra a área dele para ver avaliações e alertas.",
     ),
     "outro_agente_mercado": (
+        "Eu explico a análise do Amigão.",
         "Esse assunto é do agente Olist Plus · Mercado.",
         "Abra a área dele para ver as oportunidades de mercado.",
     ),
     "outro_agente_reativacao": (
+        "Eu explico a análise do Amigão.",
         "Esse assunto é do agente Olist Plus · Reativação.",
         "Abra a área dele para ver as mensagens de reativação.",
     ),
