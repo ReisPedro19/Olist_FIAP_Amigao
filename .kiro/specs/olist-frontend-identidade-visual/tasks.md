@@ -269,7 +269,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: principal 9.2, principal 15.3
     - _Requirements: 24.4_
-  - [ ] 4.7 Teste de propriedade do streaming validado: Property F7 (Sprint 3)
+  - [x] 4.7 Teste de propriedade do streaming validado: Property F7 (Sprint 3)
     - Arquivos: `tests/propriedades/test_streaming_validado.py`
     - Dono: qa-testes
     - Revisão: engenheiro-ia
