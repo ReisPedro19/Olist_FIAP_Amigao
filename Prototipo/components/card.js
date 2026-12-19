@@ -14,10 +14,15 @@
  * Card clicável (Req 8.6): o título vira um link que cobre o Card inteiro (`.card__link::after`).
  * Assim o Card entra na ordem do Tab, ganha foco visível e o leitor de tela lê o destino.
  * Os botões internos ficam acima do link e continuam acionáveis.
+ *
+ * Transparência (FE Req 23.6, 23.7, tarefa fe 4.9): `transparenciaDoCard` junta a Trilha_Pipeline e
+ * "por que esta decisão" (`decisoes`). O aviso de dado sensível aparece só com `dadoSensivel === true`.
  */
 import { AGENTES, CARD, CONFIANCA, SELOS, formatarData } from "../i18n/pt-BR.js";
 import { el, icone, soLeitor } from "../lib/elemento.js";
 import { botao } from "./botao.js";
+import { decisoes } from "./decisoes.js";
+import { trilha } from "./trilha.js";
 import { selo, seloFallback, seloIA, seloModoSimulado, seloTextoPadrao } from "./selo.js";
 /** Limite de caracteres da frase do Destaque_Agente (Req 8.4). */
 export const MAX_FRASE_DESTAQUE = 160;
@@ -78,6 +83,23 @@ export function metadadosDoCard({ confianca, dataReferencia, n, dadosInsuficient
   );
 }
 /**
+ * Aviso de dado sensível (FE Req 23.7): ícone e texto, sem depender só de cor. Informativo, em
+ * `role="note"`. O Painel não deduz nada: o aviso só existe quando o Card traz `dado_sensivel = true`.
+ */
+export const avisoDadoSensivel = () =>
+  el("p", { class: ["aviso-status", "aviso-status--info", "card__aviso-sensivel", "texto-apoio"], role: "note", "data-aviso": "dado-sensivel" }, icone("info", { tamanho: 20 }), el("span", {}, SELOS.dado_sensivel));
+
+/**
+ * Trilha_Pipeline e "por que esta decisão", lado a lado abaixo do Card (FE Req 23.1, 23.6).
+ * Recebe o Card da API (Esquema_Card 1.1) e devolve `null` quando ele não traz nenhum dos dois.
+ */
+export function transparenciaDoCard(c) {
+  const t = trilha({ cardId: c.card_id, etapas: c.trilha });
+  const d = decisoes({ cardId: c.card_id, itens: c.decisoes });
+  return t || d ? el("div", { class: "card__transparencia" }, t, d) : null;
+}
+
+/**
  * Card (Req 8.1 a 8.8).
  *
  * @param {object} o
@@ -94,6 +116,7 @@ export function metadadosDoCard({ confianca, dataReferencia, n, dadosInsuficient
  * @param {string} [o.href] torna o Card clicável (link do título cobre o Card)
  * @param {string} [o.destino] texto que anuncia o destino do clique, ex.: "abre o caso"
  * @param {boolean} [o.feedback] mostra "útil" e "não útil" (padrão: sim, Req 38.7)
+ * @param {boolean} [o.dadoSensivel] `card.dado_sensivel`: mostra o aviso só quando for `true` (FE Req 23.7)
  */
 export function card({
   agente,
@@ -116,6 +139,7 @@ export function card({
   destino = CARD.destino_padrao,
   feedback = true,
   selecionado = false,
+  dadoSensivel = false,
 } = {}) {
   agenteValido(agente, "card");
   if (!titulo) throw new TypeError("card: informe `titulo`.");
@@ -147,6 +171,7 @@ export function card({
         el("strong", { class: "card__dado-valor" }, dadoChave),
       ),
     texto && el("p", { class: "card__texto" }, texto),
+    dadoSensivel === true && avisoDadoSensivel(),
     el("footer", { class: "card__rodape" }, metadadosDoCard({ confianca, dataReferencia, n, dadosInsuficientes }), temAcoes && el("div", { class: "card__acoes" }, acoes, feedback && controlesDeFeedback())),
   );
 }

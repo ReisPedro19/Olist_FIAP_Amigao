@@ -12,10 +12,11 @@
  */
 import { ligarAcoes, criarControladorDeAcoes, acoesDoCard, blocoDeChecks } from "../components/acoes.js";
 import { botao } from "../components/botao.js";
-import { esqueletoDeCard } from "../components/card.js";
+import { esqueletoDeCard, transparenciaDoCard } from "../components/card.js";
+import { ligarDecisoes } from "../components/decisoes.js";
 import { confirmar } from "../components/modal.js";
 import { criarNotificacoes } from "../components/notificacao.js";
-import { ligarTrilhas, trilha } from "../components/trilha.js";
+import { ligarTrilhas } from "../components/trilha.js";
 import { CARD, CONTROLES, ERROS, ESTADOS_TELA, mensagemDeErro } from "../i18n/pt-BR.js";
 import { el, montar, soLeitor } from "../lib/elemento.js";
 import { TEXTOS } from "./_textos.js";
@@ -49,8 +50,11 @@ export const estadoVazio = (texto, tipo = "vazio") => el("div", { class: "tela__
 export const estadoAgenteDesabilitado = () => estadoVazio(ERROS.AGENTE_DESABILITADO, "desabilitado");
 
 // ---- Trilha (nomes dos subagentes só aqui, no log e no console) ----
-/** Trilha do pipeline do Card, recolhida (FE Req 23.1 a 23.4). Veja `components/trilha.js`. */
-export const trilhaDoCard = (card) => trilha({ cardId: card.card_id, etapas: card.trilha });
+/**
+ * Trilha do pipeline do Card e "por que esta decisão", recolhidas (FE Req 23.1 a 23.4, 23.6).
+ * Veja `transparenciaDoCard` em `components/card.js`.
+ */
+export const trilhaDoCard = transparenciaDoCard;
 /** Aviso de "dados insuficientes" do Card (Req 38.5). */
 export const avisoDadosInsuficientes = () => el("p", { class: ["tela__aviso", "texto-apoio"], role: "note" }, ESTADOS_TELA.dados_insuficientes);
 
@@ -178,6 +182,7 @@ export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, aoDe
   desligadores.push(() => area.removeEventListener("click", aoClicar));
 
   desligadores.push(ligarTrilhas(area));
+  desligadores.push(ligarDecisoes(area));
   desligadores.push(
     ligarAcoes(area, controlador, {
       estado,

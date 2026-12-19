@@ -221,3 +221,13 @@
     flex-wrap: wrap;
   }
 }
+
+/* Transparência (FE Req 23.6, 23.7): trilha e "por que esta decisão" juntas; aviso de dado sensível. */
+.card__transparencia {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+}
+.card__aviso-sensivel {
+  margin: 0;
+}

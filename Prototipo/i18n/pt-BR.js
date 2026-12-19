@@ -191,6 +191,39 @@ export const TRILHA = {
   motivo: (m) => `motivo: ${m}`,
 };
 
+// ---- "Por que esta decisão" (FE Req 23.6; Esquema_Card 1.1, `decisoes`) ----
+// Códigos da Matriz_Decisao traduzidos para o seller. Código fora da tabela aparece como veio.
+export const DECISOES = {
+  rotulo: "decisões aplicadas",
+  valor: "valor medido",
+  limiar: "limiar",
+  resultado: "resultado",
+  nao_se_aplica: "não se aplica",
+  regras: {
+    risco_rota: "risco da rota",
+    sinal_pesa: "peso do frete no preço",
+    confianca_agente: "confiança do agente",
+    severidade_atraso: "severidade do atraso",
+    score_risco: "pontuação de risco",
+    escalonamento: "escalonamento",
+    score_comb: "pontuação combinada",
+    elegibilidade: "elegibilidade",
+    janela_reativacao: "janela de reativação",
+    cupom_alcada: "alçada do cupom",
+  },
+  resultados: {
+    alta: "alta",
+    media: "média",
+    baixa: "baixa",
+    pesa: "pesa",
+    nao_pesa: "não pesa",
+    escalar: "escalar",
+  },
+  valores: {
+    termo_critico: "termo crítico",
+  },
+};
+
 // ---- Chat_Agente (FE Req 13.1 a 13.6, 23.5) ----
 // `agente` é o nome fixo do agente (AGENTES.<chave>.nome). As frases evitam artigo antes do nome.
 export const CHAT = {
