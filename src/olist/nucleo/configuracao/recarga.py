@@ -157,6 +157,21 @@ class ConfiguracaoViva:
             )
         return atual
 
+    def na_versao(self, versao: int) -> ConfiguracaoVigente:
+        """A fotografia da ``versao`` pedida (Req 30.7, 30.8).
+
+        Quem fixou ``versao`` no envelope no início da execução a recupera aqui, mesmo que uma
+        recarga tenha trocado o ponteiro no meio. Na versão vigente devolve a própria fotografia.
+        ``RuntimeError`` se a versão não existe.
+        """
+        atual = self.vigente()
+        if atual.versao == versao:
+            return atual
+        conjunto = self._versoes.conjunto_em(versao) if 1 <= versao <= atual.versao else None
+        if conjunto is None:
+            raise RuntimeError(f"Versão de configuração {versao} não existe.")
+        return ConfiguracaoVigente.montar(versao, conjunto)
+
     # ---------------------------------------------------------------- escrita
 
     def iniciar(self, conjunto: ConjuntoConfiguracao, responsavel: str) -> ConfiguracaoVigente:

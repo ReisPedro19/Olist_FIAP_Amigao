@@ -48,6 +48,7 @@ from olist.api.rotas.contexto import FontesDeContexto, PersonaSeller
 from olist.api.rotas.stream import EventoSse
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 from tests.api.ambiente_acoes import conferir_erro_padronizado
+from tests.api.apoio_amigao import FonteFalsa, configuracao_amigao, formulario, montar_amigao
 from tests.api.apoio_configuracao import RelogioMonotonico, configuracao_viva, global_com
 from tests.api.cliente_asgi import ClienteAsgi, Resposta
 from tests.api.contratos import erros_de_esquema, erros_de_schema_openapi
@@ -149,8 +150,6 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/categorias"),
         # Tarefa 13.8: reversão das ações do Amigão ("desfazer", gate 6.6, A-02).
         ("POST", "/v1/acoes/{id_acao_revertida}/reversao"),
-        # Tarefa 13.3: pipeline do Amigão ponta a ponta.
-        ("POST", "/v1/agentes/amigao/analises"),
         # Tarefa 14.3: Chat_Agente no back-end (SSE do chat).
         ("POST", "/v1/agentes/{agente}/chat"),
         # Tarefas 16.4 (rascunhos) e 17.1 (caixa de entrada de Reviews + Alertas).
@@ -195,6 +194,9 @@ PENDENTES: Final = frozenset(
 NAO_EXERCITAVEIS: Final[Mapping[str, Mapping[int, str]]] = {
     "listar_sellers": {
         400: "a rota não tem parâmetro nem corpo, então não há o que recusar por forma",
+    },
+    "gerar_analise_amigao": {
+        404: "a rota não busca recurso por id: o seller vem do corpo e o 403 cobre o alheio",
     },
     "registrar_acao": {
         404: (
@@ -241,6 +243,7 @@ DEPENDENCIAS: Final = (
     "servico_acoes",
     "configuracao",
     "servico_eliminacao",
+    "servico_amigao",
 )
 
 
@@ -259,6 +262,8 @@ class Cenario:
         sem: tuple[str, ...] = (),
         limite: int | None = None,
         card_invalido: bool = False,
+        amigao_desabilitado: bool = False,
+        amigao_falha_sql: bool = False,
     ) -> None:
         assert set(sem) <= set(DEPENDENCIAS), sem
         self.fonte = FonteEventosFalsa()
@@ -270,7 +275,14 @@ class Cenario:
             self.montagem = montar(publicador_externo=publicador, validar_card=reprovar)
         else:
             self.montagem = montar(publicador_externo=publicador)
+        fonte_amigao = FonteFalsa()
+        if amigao_falha_sql:
+            fonte_amigao.falhas["amigao_benchmark"] = RuntimeError("falha de SQL")
+        self.montagem_amigao = montar_amigao(
+            fonte=fonte_amigao, viva=configuracao_amigao(habilitado=not amigao_desabilitado)
+        )
         dependencias: dict[str, Any] = {
+            "servico_amigao": self.montagem_amigao.servico,
             "fontes_contexto": FontesDeContexto(
                 personas=PersonasEmMemoria(),
                 configuracao=self.viva,
@@ -382,6 +394,7 @@ def pedido_acao(corpo: Any, cabecalhos: Mapping[str, str] = CAB_SELLER) -> Pedid
 LISTAR_SELLERS: Final = Pedido("GET", "/v1/sellers")
 CONTEXTO: Final = "/v1/contexto?seller_id=" + SELLER
 ELIMINACAO: Final = f"/v1/admin/titulares/{PSEUDO}/eliminacao"
+ANALISE: Final = "/v1/agentes/amigao/analises"
 CONFIG_GLOBAL: Final = "/v1/admin/agentes/global/config"
 
 
@@ -732,6 +745,69 @@ CASOS: Final[tuple[Caso, ...]] = (
         Pedido("POST", ELIMINACAO, CAB_ADMIN),
         CodigoErro.ERRO_INTERNO,
         cenario={"sem": ("servico_eliminacao",)},
+    ),
+    # ------------------------------------------------------- POST /v1/agentes/amigao/analises
+    Caso("gerar_analise_amigao", 200, "card-completo", Pedido("POST", ANALISE, corpo=formulario())),
+    Caso(
+        "gerar_analise_amigao",
+        200,
+        "cadastro-invalido-em-s1",
+        Pedido("POST", ANALISE, corpo=formulario(preco=-1)),
+    ),
+    Caso(
+        "gerar_analise_amigao",
+        400,
+        "corpo-nao-e-json",
+        Pedido("POST", ANALISE, bruto=b"{nao-json"),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "gerar_analise_amigao",
+        401,
+        "sem-identidade",
+        Pedido("POST", ANALISE, {}, formulario()),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "gerar_analise_amigao",
+        403,
+        "outro-seller",
+        Pedido("POST", ANALISE, CAB_OUTRO, formulario()),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "gerar_analise_amigao",
+        409,
+        "agente-desabilitado",
+        Pedido("POST", ANALISE, corpo=formulario()),
+        CodigoErro.AGENTE_DESABILITADO,
+        cenario={"amigao_desabilitado": True},
+    ),
+    Caso(
+        "gerar_analise_amigao",
+        429,
+        "limite-excedido",
+        Pedido("POST", ANALISE, corpo=formulario()),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "gerar_analise_amigao",
+        500,
+        "sem-servico",
+        Pedido("POST", ANALISE, corpo=formulario()),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_amigao",)},
+    ),
+    Caso(
+        "gerar_analise_amigao",
+        500,
+        "falha-de-etapa-sql",
+        Pedido("POST", ANALISE, corpo=formulario()),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"amigao_falha_sql": True},
     ),
     # ------------------------------------------------------------------ GET /v1/openapi.json
     Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),
@@ -1258,3 +1334,12 @@ def test_caso_novo_no_sse_traz_o_card_inteiro_do_contrato() -> None:
     card = json.loads(quadro(rodar(caso()))["data"])["card"]
     assert card["corpo"]["order_id"] == enviado.evento.dados["card"]["corpo"]["order_id"]
     assert {"card": card} == enviado.evento.dados
+
+
+def test_resposta_200_do_amigao_traz_card_no_esquema_card_1_1_em_modo_simulado() -> None:
+    cenario = Cenario()
+    resposta = Pedido("POST", ANALISE, corpo=formulario()).enviar(cenario)
+    assert resposta.status == 200
+    card = resposta.json()
+    assert erros_de_esquema("esquema_card/card.json", card) == []
+    assert (card["tipo"], card["versao_esquema"], card["modo_simulado"]) == ("amigao", "1.1", True)
