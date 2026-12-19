@@ -9,9 +9,10 @@ falhar na subida é melhor do que responder 500 depois.
 
 O ADR-008 manda virar pacote ao passar de 300 linhas, e o módulo único chegou a 300. A divisão é
 por agente e por serviço: ``amigao`` (fonte, pipeline e ``ServicoAmigao``), ``acoes`` (Serviço de
-Ações e os efeitos do Amigão) e ``eliminacao``. Este ``__init__`` guarda a configuração viva e
-``app_do_ambiente``, e reexporta os ``montar_*`` para o caminho ``olist.composicao.<nome>`` não
-mudar. Cada agente novo ganha o seu ``montar_servico_<agente>`` num arquivo próprio.
+Ações e os efeitos do Amigão), ``chat`` (Chat_Agente de cada agente) e ``eliminacao``. Este
+``__init__`` guarda a configuração viva e ``app_do_ambiente``, e reexporta os ``montar_*`` para o
+caminho ``olist.composicao.<nome>`` não mudar. Cada agente novo ganha o seu
+``montar_servico_<agente>`` num arquivo próprio.
 
 Servidor: ``uvicorn olist.composicao:app_do_ambiente --factory``.
 """
@@ -34,6 +35,7 @@ from olist.composicao.amigao import (
     montar_pipeline_amigao,
     montar_servico_amigao,
 )
+from olist.composicao.chat import montar_config_do_agente, montar_servico_chat
 from olist.composicao.eliminacao import montar_servico_eliminacao
 from olist.dados.estado import (
     ArmazemConfigVersao,
@@ -43,6 +45,8 @@ from olist.dados.estado import (
     pasta_do_ambiente,
 )
 from olist.dados.repositorio import conferir_banco_do_ambiente
+from olist.llm.adaptadores.simulado import AdaptadorSimulado
+from olist.llm.gateway import GatewayLLM
 from olist.nucleo.acoes import RepositorioCardsEmMemoria
 from olist.nucleo.configuracao.carregador import carregar_conjunto
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
@@ -62,11 +66,13 @@ __all__ = [
     "Conexao",
     "FabricaEmissor",
     "app_do_ambiente",
+    "montar_config_do_agente",
     "montar_configuracao_viva",
     "montar_fabrica_emissor_descartado",
     "montar_pipeline_amigao",
     "montar_servico_acoes",
     "montar_servico_amigao",
+    "montar_servico_chat",
     "montar_servico_eliminacao",
 ]
 
@@ -117,6 +123,8 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
     criar_politica_contato(con, ambiente, lgpd_md=lgpd_md, avisar=avisar)
     configuracao = montar_configuracao_viva(con, agora_utc)
     repositorio_cards = RepositorioCardsEmMemoria()
+    # Um só Gateway_LLM: o Orcamento_LLM do Amigão conta a análise e o chat juntos.
+    gateway = GatewayLLM({"simulado": AdaptadorSimulado()})
     return criar_app(
         ambiente=ambiente,
         auth_modo=os.environ.get("OLIST_AUTH_MODO", "oidc"),
@@ -130,6 +138,14 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
             configuracao=configuracao,
             log=log,
             repositorio_cards=repositorio_cards,
+            pipeline=montar_pipeline_amigao(con=con, gateway=gateway),
+        ),
+        servico_chat=montar_servico_chat(
+            con=con,
+            configuracao=configuracao,
+            log=log,
+            repositorio_cards=repositorio_cards,
+            gateway=gateway,
         ),
         servico_acoes=montar_servico_acoes(
             log=log,

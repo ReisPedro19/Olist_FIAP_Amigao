@@ -46,6 +46,7 @@ from olist.api.erros import CodigoErro
 from olist.api.rotas.acoes import PublicadorCardSse
 from olist.api.rotas.contexto import FontesDeContexto, PersonaSeller
 from olist.api.rotas.stream import EventoSse
+from olist.composicao import montar_servico_chat
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 from tests.api.ambiente_acoes import conferir_erro_padronizado
 from tests.api.apoio_amigao import FonteFalsa, configuracao_amigao, formulario, montar_amigao
@@ -148,8 +149,6 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/cards"),
         ("GET", "/v1/cards/{card_id}"),
         ("GET", "/v1/categorias"),
-        # Tarefa 14.3: Chat_Agente no back-end (SSE do chat).
-        ("POST", "/v1/agentes/{agente}/chat"),
         # Tarefas 16.4 (rascunhos) e 17.1 (caixa de entrada de Reviews + Alertas).
         ("GET", "/v1/reviews/casos"),
         ("GET", "/v1/reviews/casos/{id}"),
@@ -242,6 +241,7 @@ DEPENDENCIAS: Final = (
     "configuracao",
     "servico_eliminacao",
     "servico_amigao",
+    "servico_chat",
 )
 
 
@@ -266,7 +266,11 @@ class Cenario:
         assert set(sem) <= set(DEPENDENCIAS), sem
         self.fonte = FonteEventosFalsa()
         self.repo_log = RepositorioLogEmMemoria()
-        self.viva = configuracao_viva(limite=limite)
+        self.viva = (
+            configuracao_amigao(habilitado=False)
+            if amigao_desabilitado
+            else configuracao_viva(limite=limite)
+        )
         publicador = PublicadorCardSse(self.fonte)
         if card_invalido:
             reprovar = lambda _card: [{"campo": "corpo", "motivo": "incoerente"}]  # noqa: E731
@@ -279,8 +283,15 @@ class Cenario:
         self.montagem_amigao = montar_amigao(
             fonte=fonte_amigao, viva=configuracao_amigao(habilitado=not amigao_desabilitado)
         )
+        log = LogEstruturado(self.repo_log, relogio=lambda: datetime(2018, 8, 20, 12, tzinfo=UTC))
         dependencias: dict[str, Any] = {
             "servico_amigao": self.montagem_amigao.servico,
+            "servico_chat": montar_servico_chat(
+                configuracao=self.montagem_amigao.viva,
+                log=log,
+                repositorio_cards=self.montagem_amigao.cards,
+                data_referencia=lambda: DATA_REFERENCIA,
+            ),
             "fontes_contexto": FontesDeContexto(
                 personas=PersonasEmMemoria(),
                 configuracao=self.viva,
@@ -298,9 +309,7 @@ class Cenario:
         self.app = criar_app(
             ambiente="demo",
             auth_modo="simulado",
-            log=LogEstruturado(
-                self.repo_log, relogio=lambda: datetime(2018, 8, 20, 12, tzinfo=UTC)
-            ),
+            log=log,
             sellers_demo=[SELLER, OUTRO_SELLER],
             gerar_correlacao=lambda: f"c-{next(contador):04d}",
             relogio_monotonico=RelogioMonotonico(),
@@ -412,6 +421,9 @@ DECIDIR: Final = pedido_acao(acao("ignorar_recomendacao", AMIGAO))
 CONTEXTO: Final = "/v1/contexto?seller_id=" + SELLER
 ELIMINACAO: Final = f"/v1/admin/titulares/{PSEUDO}/eliminacao"
 ANALISE: Final = "/v1/agentes/amigao/analises"
+CHAT: Final = "/v1/agentes/amigao/chat"
+PERGUNTA: Final = {"seller_id": SELLER, "mensagem": "Por que o frete pesa no meu preço?"}
+GERAR_ANALISE: Final = Pedido("POST", ANALISE, corpo=formulario())
 CONFIG_GLOBAL: Final = "/v1/admin/agentes/global/config"
 
 
@@ -945,6 +957,107 @@ CASOS: Final[tuple[Caso, ...]] = (
         CodigoErro.ERRO_INTERNO,
         cenario={"amigao_falha_sql": True},
     ),
+    # ------------------------------------------------------- POST /v1/agentes/{agente}/chat
+    Caso(
+        "conversar_com_agente",
+        200,
+        "resposta-do-modelo",
+        Pedido("POST", CHAT, corpo=PERGUNTA),
+        previas=(GERAR_ANALISE,),
+        streaming=True,
+    ),
+    Caso(
+        "conversar_com_agente",
+        200,
+        "sem-analise",
+        Pedido("POST", CHAT, corpo=PERGUNTA),
+        streaming=True,
+    ),
+    Caso(
+        "conversar_com_agente",
+        400,
+        "corpo-nao-e-json",
+        Pedido("POST", CHAT, bruto=b"{nao-json"),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "conversar_com_agente",
+        400,
+        "campo-fora-do-contrato",
+        Pedido("POST", CHAT, corpo={**PERGUNTA, "extra": 1}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "conversar_com_agente",
+        400,
+        "mensagem-longa-demais",
+        Pedido("POST", CHAT, corpo={**PERGUNTA, "mensagem": "a" * 1001}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        motivo="mensagem_longa_demais",
+    ),
+    Caso(
+        "conversar_com_agente",
+        400,
+        "mensagem-so-com-espacos",
+        Pedido("POST", CHAT, corpo={**PERGUNTA, "mensagem": "   "}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        motivo="mensagem_vazia",
+    ),
+    Caso(
+        "conversar_com_agente",
+        401,
+        "sem-identidade",
+        Pedido("POST", CHAT, {}, PERGUNTA),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "conversar_com_agente",
+        403,
+        "outro-seller",
+        Pedido("POST", CHAT, CAB_OUTRO, PERGUNTA),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "conversar_com_agente",
+        403,
+        "administrador",
+        Pedido("POST", CHAT, CAB_ADMIN, PERGUNTA),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "conversar_com_agente",
+        404,
+        "agente-sem-chat",
+        Pedido("POST", "/v1/agentes/mercado/chat", corpo=PERGUNTA),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "conversar_com_agente",
+        409,
+        "agente-desabilitado",
+        Pedido("POST", CHAT, corpo=PERGUNTA),
+        CodigoErro.AGENTE_DESABILITADO,
+        cenario={"amigao_desabilitado": True},
+    ),
+    Caso(
+        "conversar_com_agente",
+        429,
+        "limite-excedido",
+        Pedido("POST", CHAT, corpo=PERGUNTA),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "conversar_com_agente",
+        500,
+        "sem-servico",
+        Pedido("POST", CHAT, corpo=PERGUNTA),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_chat",)},
+    ),
     # ------------------------------------------------------------------ GET /v1/openapi.json
     Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),
     Caso("obter_openapi", 200, "seller", Pedido("GET", "/v1/openapi.json")),
@@ -1006,7 +1119,12 @@ def abrir_stream(cenario: Cenario, pedido: Pedido) -> Resposta:
     """Abre o SSE, lê o primeiro bloco e fecha. A resposta tem o início do corpo."""
 
     async def caso() -> Resposta:
-        async with cenario.cliente.transmitir(pedido.caminho, cabecalhos=pedido.cabecalhos) as f:
+        async with cenario.cliente.transmitir(
+            pedido.caminho,
+            cabecalhos=pedido.cabecalhos,
+            metodo=pedido.metodo,
+            json_corpo=pedido.json_do_corpo(cenario),
+        ) as f:
             return Resposta(f.status, f.cabecalhos, await f.ler_bloco())
 
     return rodar(caso())

@@ -191,6 +191,9 @@ def _fallbacks_de(resposta: RespostaLLM) -> tuple[FallbackOcorrido, ...]:
 class ChatAgente:
     """Responde a uma mensagem do seller sobre o resultado do agente (Req 39)."""
 
+    #: Limite de caracteres da mensagem, que a rota confere antes de abrir o stream.
+    max_mensagem: int = MAX_MENSAGEM
+
     def __init__(
         self,
         perfil: PerfilChat,
