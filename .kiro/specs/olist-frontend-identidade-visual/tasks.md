@@ -302,7 +302,7 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 4.9, 4.10
     - _Requirements: 23.6, 23.7, 25.8_
-  - [ ] 4.12 "desfazer" na notificação de ações reversíveis (Sprint 3, gate 6.6, A-02)
+  - [x] 4.12 "desfazer" na notificação de ações reversíveis (Sprint 3, gate 6.6, A-02)
     - Passar `aoDesfazer` ao componente de notificação nas ações reversíveis do Amigão (e do Mercado na Sprint 5), enviar a reversão definida na principal 13.7 com `id_acao` novo, trocar o Card pela versão devolvida com as ações de volta e anunciar o resultado. Usar a reversão simulada no `api.js` até a principal 13.8. Cobrir com teste de exemplo.
     - Arquivos: `Prototipo/components/notificacao.js`, `Prototipo/components/acoes.js`, `Prototipo/views/amigao.js`, `Prototipo/api-simulada.js`, `tests/frontend/desfazer.test.js`
     - Dono: dev-frontend
