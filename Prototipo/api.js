@@ -10,6 +10,9 @@
  *  - erros rejeitam com `{status, codigo, correlacao, detalhes}` (`ErroDaApi`);
  *  - `enviarAcao` recebe o pedido de `POST /v1/acoes` (`id_acao`, `tipo`, `card_id`, `versao_card`, `payload`, `ator`).
  *    Nas ações reversíveis a resposta traz `reversao.reversivel_ate` (oferta de "desfazer", OpenAPI 1.3.0).
+ *  - `conversarComAgente({agente, sellerId, mensagem}, {aoEvento, sinal})` é `POST /v1/agentes/{agente}/chat` (`conversar_com_agente`,
+ *    principal 14.3; Req 39.1, 39.3). Entrega `{tipo, dado}` de `chat.delta`, `chat.fim`, `fallback.ocorrido` e `erro` e resolve ao fim
+ *    do stream. Erro antes do stream rejeita com `ErroDaApi`.
  *  - `reverterAcao(idAcaoRevertida, {id_acao, versao_card, ator})` é `POST /v1/acoes/{id_acao_revertida}/reversao`
  *    (`reverter_acao`, principal 13.7; Req 46.15, FE 12.10). Devolve `{aceita, id_acao, id_acao_revertida, card}`.
  *    Na implementação real: `fetch(`${base}/v1/acoes/${encodeURIComponent(idAcaoRevertida)}/reversao`, {method: "POST"})`
@@ -18,6 +21,9 @@
 import { criarApiSimulada } from "./api-simulada.js";
 
 export { ErroDaApi } from "./api-simulada.js";
+// `conversarComAgente` (POST + SSE) na API real: `criarChatReal({base, fetchImpl, cabecalhos})` em `api-chat-real.js`
+// devolve a função com o mesmo contrato da simulada. As demais operações reais entram com o Painel final.
+export { criarChatReal } from "./api-chat-real.js";
 
 /** Operações que toda implementação precisa ter. */
 export const OPERACOES = Object.freeze([
