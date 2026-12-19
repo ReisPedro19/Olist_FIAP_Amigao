@@ -467,6 +467,13 @@ export const NOTIFICACAO = {
   regiao: "Notificações",
   desfeito: "Ação desfeita.",
   falha_ao_desfazer: "Não foi possível desfazer. Tente de novo em alguns segundos.",
+  // Reversão recusada (422 ACAO_NAO_PERMITIDA, `detalhes[].motivo`; principal 13.7, fe 4.12). Premissa: texto provisório, revisão do designer-ux-a11y.
+  desfazer_recusado: {
+    janela_vencida: "O prazo para desfazer esta ação terminou. A decisão registrada continua valendo.",
+    acao_ja_revertida: "Esta ação já foi desfeita. O item mostra a versão atual.",
+    card_mudou_depois: "Este item mudou depois da ação, então ela não pode mais ser desfeita. Revise a versão atual.",
+    acao_nao_reversivel: "Esta ação não pode ser desfeita. A decisão registrada continua valendo.",
+  },
 };
 // ---- Avisos globais (FE Req 4.3) ----
 export const AVISOS = {

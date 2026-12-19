@@ -5,6 +5,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ACOES_REVERSIVEIS, JANELA_REVERSAO_MS, criarApiSimulada } from "../../Prototipo/api-simulada.js";
+import { criarControladorDeAcoes } from "../../Prototipo/components/acoes.js";
+import { ACAO_CONCLUIDA, ERROS, NOTIFICACAO } from "../../Prototipo/i18n/pt-BR.js";
+import { criarEstado } from "../../Prototipo/state.js";
 
 const DADOS = JSON.parse(readFileSync(new URL("../../Prototipo/dados/exemplo.json", import.meta.url), "utf8"));
 const ID_COM_ALVO = "card-amigao-0001";
@@ -107,4 +110,144 @@ test("reversão sem ator seller, ou de ação inexistente, dá 403", async () =>
   const { resposta } = await aplicar(api);
   assert.equal((await motivoDe(api.reverterAcao("a-1", { id_acao: "r-1", versao_card: resposta.card.versao_card }))).codigo, "ACESSO_NEGADO");
   assert.equal((await motivoDe(api.reverterAcao("nao-existe", { id_acao: "r-2", versao_card: 1, ator: ATOR }))).codigo, "ACESSO_NEGADO");
+});
+
+// ---- Controlador de ações: "desfazer" na notificação (Req 12.6, 12.10, 25.4, 25.7) ----
+
+/** API simulada + estado + controlador, com notificações e resultados de reversão capturados. */
+function montar({ envolverApi = (a) => a } = {}) {
+  const base = apiComRelogio();
+  const api = envolverApi(base.api);
+  const estado = criarEstado();
+  const avisos = [];
+  const revertidos = [];
+  let seq = 0;
+  const controlador = criarControladorDeAcoes({
+    api,
+    estado,
+    confirmar: async () => true,
+    notificar: (n) => avisos.push(n),
+    ator: () => ATOR,
+    gerarId: () => `id-${++seq}`,
+    aoReverter: (r) => revertidos.push(r),
+  });
+  return { ...base, api, estado, controlador, avisos, revertidos };
+}
+const carregarCard = async (m) => {
+  m.estado.aplicarCard(await m.api.obterCard(ID_COM_ALVO));
+  return m.estado.card(ID_COM_ALVO);
+};
+
+test("ação reversível: a notificação de sucesso traz `aoDesfazer`; feedback não traz (Req 12.6)", async () => {
+  const m = montar();
+  const card = await carregarCard(m);
+  await m.controlador.executar({ card, acao: "aplicar_preco_sugerido" });
+  assert.equal(m.avisos.at(-1).texto, ACAO_CONCLUIDA.aplicar_preco_sugerido);
+  assert.equal(typeof m.avisos.at(-1).aoDesfazer, "function");
+  await m.controlador.executar({ card: m.estado.card(ID_COM_ALVO), acao: "feedback_util" });
+  assert.deepEqual(m.avisos.at(-1), { texto: ACAO_CONCLUIDA.feedback_util, tipo: "sucesso" });
+});
+
+test("desfazer envia a reversão com id_acao novo e a versão exibida, troca o Card e anuncia (Req 12.10, 25.4, 25.7)", async () => {
+  const m = montar({
+    envolverApi: (a) => ({ ...a, reverterAcao: (id, p) => (pedidos.push([id, p]), a.reverterAcao(id, p)) }),
+  });
+  const pedidos = [];
+  const antes = await carregarCard(m);
+  const { idAcao, card: decidido } = await m.controlador.executar({ card: antes, acao: "aplicar_preco_sugerido" });
+  const r = await m.avisos.at(-1).aoDesfazer();
+  assert.equal(pedidos.length, 1);
+  const [idRevertida, corpo] = pedidos[0];
+  assert.equal(idRevertida, idAcao);
+  assert.notEqual(corpo.id_acao, idAcao, "a reversão usa um id_acao próprio");
+  assert.equal(corpo.versao_card, decidido.versao_card);
+  assert.deepEqual(corpo.ator, ATOR);
+  assert.equal(r.resultado, "desfeita");
+  const atual = m.estado.card(ID_COM_ALVO);
+  assert.equal(atual.versao_card, decidido.versao_card + 1);
+  assert.equal(atual.estado, "analisado");
+  assert.deepEqual(atual.acoes_permitidas, antes.acoes_permitidas);
+  assert.deepEqual(m.avisos.at(-1), { texto: NOTIFICACAO.desfeito, tipo: "sucesso" });
+  assert.deepEqual(m.revertidos.map((x) => [x.resultado, x.cardId, x.acao]), [["desfeita", ID_COM_ALVO, "aplicar_preco_sugerido"]]);
+});
+
+test("falha transitória: aviso de erro com nova tentativa que reenvia o MESMO id_acao (Req 25.4)", async () => {
+  const pedidos = [];
+  let falhas = 1;
+  const m = montar({
+    envolverApi: (a) => ({
+      ...a,
+      reverterAcao: async (id, p) => {
+        pedidos.push(p.id_acao);
+        if (falhas-- > 0) throw Object.assign(new Error("rede"), { codigo: "SEM_CONEXAO" });
+        return a.reverterAcao(id, p);
+      },
+    }),
+  });
+  const card = await carregarCard(m);
+  await m.controlador.executar({ card, acao: "ajustar_preco", payload: { texto_editado: null, preco: "99.90" } });
+  const r1 = await m.avisos.at(-1).aoDesfazer();
+  assert.equal(r1.resultado, "tentar_de_novo");
+  assert.equal(m.avisos.at(-1).texto, NOTIFICACAO.falha_ao_desfazer);
+  assert.equal(m.avisos.at(-1).tipo, "erro");
+  const r2 = await m.avisos.at(-1).aoDesfazer();
+  assert.equal(r2.resultado, "desfeita");
+  assert.equal(pedidos.length, 2);
+  assert.equal(pedidos[0], pedidos[1], "a nova tentativa reutiliza o id_acao");
+  assert.equal(m.estado.card(ID_COM_ALVO).estado, "analisado");
+});
+
+test("janela vencida: mensagem clara em pt-BR e o Card continua decidido", async () => {
+  const m = montar();
+  const card = await carregarCard(m);
+  await m.controlador.executar({ card, acao: "ignorar_recomendacao" });
+  const desfazer = m.avisos.at(-1).aoDesfazer;
+  m.avancar(JANELA_REVERSAO_MS + 1000);
+  const r = await desfazer();
+  assert.equal(r.resultado, "recusada");
+  assert.equal(r.motivo, "janela_vencida");
+  assert.deepEqual(m.avisos.at(-1), { texto: NOTIFICACAO.desfazer_recusado.janela_vencida, tipo: "erro" });
+  assert.equal(m.estado.card(ID_COM_ALVO).estado, "decidido");
+});
+
+test("segundo desfazer da mesma ação: id_acao novo e mensagem `acao_ja_revertida`", async () => {
+  const pedidos = [];
+  const m = montar({ envolverApi: (a) => ({ ...a, reverterAcao: (id, p) => (pedidos.push(p.id_acao), a.reverterAcao(id, p)) }) });
+  const card = await carregarCard(m);
+  await m.controlador.executar({ card, acao: "aplicar_preco_sugerido" });
+  const desfazer = m.avisos.at(-1).aoDesfazer;
+  await desfazer();
+  const r = await desfazer();
+  assert.equal(r.motivo, "acao_ja_revertida");
+  assert.notEqual(pedidos[0], pedidos[1]);
+  assert.equal(m.avisos.at(-1).texto, NOTIFICACAO.desfazer_recusado.acao_ja_revertida);
+});
+
+test("Card mudou depois (card.atualizado com versão maior): recusa `card_mudou_depois` e mantém a versão nova (Req 25.7)", async () => {
+  const m = montar();
+  const card = await carregarCard(m);
+  await m.controlador.executar({ card, acao: "aplicar_preco_sugerido" });
+  const externo = m.api.simularAtualizacaoExterna(ID_COM_ALVO);
+  m.estado.aplicarCard(externo);
+  const r = await m.avisos.at(-1).aoDesfazer();
+  assert.equal(r.motivo, "card_mudou_depois");
+  assert.equal(m.avisos.at(-1).texto, NOTIFICACAO.desfazer_recusado.card_mudou_depois);
+  assert.equal(m.estado.card(ID_COM_ALVO).versao_card, externo.versao_card);
+});
+
+test("textos de recusa existem para cada motivo do contrato e motivo novo usa a mensagem geral", async () => {
+  for (const motivo of ["janela_vencida", "acao_ja_revertida", "card_mudou_depois", "acao_nao_reversivel"]) assert.equal(typeof NOTIFICACAO.desfazer_recusado[motivo], "string", motivo);
+  const m = montar({
+    envolverApi: (a) => ({ ...a, reverterAcao: async () => Promise.reject(Object.assign(new Error("x"), { status: 422, codigo: "ACAO_NAO_PERMITIDA", detalhes: [{ motivo: "motivo_futuro" }] })) }),
+  });
+  const card = await carregarCard(m);
+  await m.controlador.executar({ card, acao: "aplicar_preco_sugerido" });
+  await m.avisos.at(-1).aoDesfazer();
+  assert.equal(m.avisos.at(-1).texto, ERROS.ACAO_NAO_PERMITIDA);
+});
+
+test("a tela liga o foco do desfazer ao botão da ação desfeita (Req 12.10)", () => {
+  const fonte = readFileSync(new URL("../../Prototipo/views/_comum.js", import.meta.url), "utf8");
+  assert.match(fonte, /aoReverter: focarDepoisDeDesfazer/);
+  assert.match(fonte, /button\[data-acao="\$\{acao\}"\]/);
 });
