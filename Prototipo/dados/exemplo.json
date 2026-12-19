@@ -31,6 +31,40 @@
       "assinante_olist_plus": false
     }
   ],
+  "categorias": [
+    {
+      "valor": "beleza_saude",
+      "rotulo": "Beleza e saúde"
+    },
+    {
+      "valor": "cama_mesa_banho",
+      "rotulo": "Cama, mesa e banho"
+    },
+    {
+      "valor": "esporte_lazer",
+      "rotulo": "Esporte e lazer"
+    },
+    {
+      "valor": "informatica_acessorios",
+      "rotulo": "Informática e acessórios"
+    },
+    {
+      "valor": "moveis_decoracao",
+      "rotulo": "Móveis e decoração"
+    },
+    {
+      "valor": "relogios_presentes",
+      "rotulo": "Relógios e presentes"
+    },
+    {
+      "valor": "sinalizacao_e_seguranca",
+      "rotulo": "Sinalização e segurança"
+    },
+    {
+      "valor": "utilidades_domesticas",
+      "rotulo": "Utilidades domésticas"
+    }
+  ],
   "cards": [
     {
       "card_id": "card-amigao-0001",
@@ -127,6 +161,7 @@
         "estado": "analisado",
         "cadastro": {
           "categoria_canonica": "relogios_presentes",
+          "nome_exibicao": "Relógios e presentes",
           "preco_brl": "123.93",
           "uf_vendedor": "SP"
         },
@@ -277,6 +312,7 @@
         "estado": "analisado",
         "cadastro": {
           "categoria_canonica": "sinalizacao_e_seguranca",
+          "nome_exibicao": "Sinalização e segurança",
           "preco_brl": "75.00",
           "uf_vendedor": "SP"
         },
@@ -780,6 +816,7 @@
         "posicao_ranking": 1,
         "status": "nova",
         "categoria": "cama_mesa_banho",
+        "nome_exibicao": "Cama, mesa e banho",
         "uf": "SP",
         "score": 0.74,
         "metricas": {
@@ -791,7 +828,7 @@
           "prazo_medio": 6.5
         },
         "texto": {
-          "titulo": "Cama mesa banho em SP",
+          "titulo": "Cama, mesa e banho em SP",
           "dado_chave": "88 concorrentes e 50% da receita nos maiores sellers.",
           "frases": [
             "A categoria teve 462 pedidos entregues em 90 dias neste destino."
@@ -876,6 +913,7 @@
         "posicao_ranking": 2,
         "status": "nova",
         "categoria": "utilidades_domesticas",
+        "nome_exibicao": "Utilidades domésticas",
         "uf": "SP",
         "score": 0.62,
         "metricas": {
@@ -887,7 +925,7 @@
           "prazo_medio": 6.0
         },
         "texto": {
-          "titulo": "Utilidades domesticas em SP",
+          "titulo": "Utilidades domésticas em SP",
           "dado_chave": "158 concorrentes e 43% da receita nos maiores sellers.",
           "frases": [
             "A categoria teve 420 pedidos entregues em 90 dias neste destino."
@@ -972,6 +1010,7 @@
         "posicao_ranking": 3,
         "status": "nova",
         "categoria": "esporte_lazer",
+        "nome_exibicao": "Esporte e lazer",
         "uf": "SP",
         "score": 0.55,
         "metricas": {
@@ -983,7 +1022,7 @@
           "prazo_medio": 5.5
         },
         "texto": {
-          "titulo": "Esporte lazer em SP",
+          "titulo": "Esporte e lazer em SP",
           "dado_chave": "115 concorrentes e 46% da receita nos maiores sellers.",
           "frases": [
             "A categoria teve 314 pedidos entregues em 90 dias neste destino."
@@ -1068,6 +1107,7 @@
         "posicao_ranking": 4,
         "status": "nova",
         "categoria": "informatica_acessorios",
+        "nome_exibicao": "Informática e acessórios",
         "uf": "SP",
         "score": 0.52,
         "metricas": {
@@ -1079,7 +1119,7 @@
           "prazo_medio": 7.3
         },
         "texto": {
-          "titulo": "Informatica acessorios em SP",
+          "titulo": "Informática e acessórios em SP",
           "dado_chave": "76 concorrentes e 50% da receita nos maiores sellers.",
           "frases": [
             "A categoria teve 255 pedidos entregues em 90 dias neste destino."
@@ -1164,6 +1204,7 @@
         "posicao_ranking": 5,
         "status": "nova",
         "categoria": "automotivo",
+        "nome_exibicao": "Automotivo",
         "uf": "SP",
         "score": 0.47,
         "metricas": {

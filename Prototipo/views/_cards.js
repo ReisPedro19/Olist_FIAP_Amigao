@@ -87,6 +87,7 @@ function numerosDaAnalise(c) {
     "section",
     { class: "tela__numeros", "aria-label": ca.numeros },
     dl([
+      k.cadastro?.nome_exibicao ? [ca.categoria, k.cadastro.nome_exibicao] : null,
       base ? [ca.base_rotulo, ca.base(base.n, formatarData(base.data_referencia))] : null,
       comFaixa ? [ca.faixa, `${moeda(k.faixa.p25)} a ${moeda(k.faixa.p75)}`] : null,
       comFaixa ? [ca.metade, moeda(k.faixa.p50)] : null,
@@ -202,7 +203,7 @@ function cadastroGuiado(r) {
     el("h3", {}, TEXTOS.mercado.cadastro),
     el("p", { class: "texto-apoio" }, TEXTOS.mercado.cadastro_aviso),
     dl([
-      [TEXTOS.mercado.cadastro_categoria, r.categoria],
+      r.nome_exibicao ? [TEXTOS.mercado.cadastro_categoria, r.nome_exibicao] : null,
       [TEXTOS.mercado.cadastro_destino, r.uf_destino_oportunidade],
       [TEXTOS.mercado.cadastro_faixa, `${formatarMoeda(r.referencia_faixa.p25)} a ${formatarMoeda(r.referencia_faixa.p75)} (${formatarData(r.referencia_faixa.data_referencia)})`],
     ]),

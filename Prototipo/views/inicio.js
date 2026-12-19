@@ -93,7 +93,7 @@ function previaDoCard(c) {
   const linhas = {
     amigao: () => [t.previas.preco, corpo.card_resumo?.preco_alvo],
     reviews_alertas: () => [TEXTOS.reviews.tipos[corpo.tipo] ?? corpo.tipo, corpo.rascunho?.resumo],
-    mercado: () => [corpo.texto?.titulo ?? corpo.categoria, corpo.texto?.dado_chave],
+    mercado: () => [corpo.texto?.titulo ?? corpo.nome_exibicao, corpo.texto?.dado_chave],
     reativacao: () => [t.previas.reativacao_cliente(clienteCurto(corpo.cliente_pseudo)), corpo.segmento?.cluster_rfm?.replaceAll("_", " ")],
   }[c.agente];
   if (!linhas) return cardInvalido(c.card_id);

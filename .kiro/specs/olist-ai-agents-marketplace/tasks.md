@@ -764,7 +764,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 14.1
     - _Requirements: 40.3, 37.7_
-  - [ ] 14.7 Nome de exibição da categoria no Painel (gate 6.6, A-07)
+  - [x] 14.7 Nome de exibição da categoria no Painel (gate 6.6, A-07)
     - Usar `nome_exibicao` no seletor de categoria e no Card do Amigão e, no protótipo, no Cadastro guiado e nos títulos do Mercado. Manter o identificador interno só na trilha, no log e em Configurações. A tela do Mercado (18.9) reaproveita.
     - Arquivos: `Prototipo/views/amigao.js`, `Prototipo/views/mercado.js`, `Prototipo/api-simulada.js`, `Prototipo/dados/exemplo.json`
     - Dono: dev-frontend

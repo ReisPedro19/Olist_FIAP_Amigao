@@ -47,17 +47,6 @@ const STATUS_DO_CODIGO = Object.freeze({
 const FEEDBACK = ["feedback_util", "feedback_nao_util"];
 /** UFs aceitas pelo S1 simulado (o servidor real valida o domínio em S1, Req 3.9). */
 const UFS = Object.freeze("AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" "));
-/** Categorias do exemplo para `GET /v1/categorias`: `valor` para a API, `rotulo` em pt-BR, em ordem alfabética do rótulo. */
-const CATEGORIAS = Object.freeze([
-  { valor: "beleza_saude", rotulo: "Beleza e saúde" },
-  { valor: "cama_mesa_banho", rotulo: "Cama, mesa e banho" },
-  { valor: "esporte_lazer", rotulo: "Esporte e lazer" },
-  { valor: "informatica_acessorios", rotulo: "Informática e acessórios" },
-  { valor: "moveis_decoracao", rotulo: "Móveis e decoração" },
-  { valor: "relogios_presentes", rotulo: "Relógios e presentes" },
-  { valor: "sinalizacao_e_seguranca", rotulo: "Sinalização e segurança" },
-  { valor: "utilidades_domesticas", rotulo: "Utilidades domésticas" },
-]);
 /** Limiar do frete sobre o preço acima do qual `sinal_pesa` é verdadeiro (Configuracao_Agente simulada, Req 5). */
 const LIMIAR_SINAL_PESA = 20;
 const CAMPOS_NUMERICOS = ["preco", "peso_g", "altura_cm", "largura_cm", "comprimento_cm"];
@@ -236,7 +225,7 @@ const TITULO_DO_NIVEL = [
   () => "Caso escalado para atendimento humano",
   () => "Caso de severidade alta para responder",
   () => "Mensagem de reativação para aprovar",
-  (c) => `Nova oportunidade: ${c.corpo.texto?.titulo ?? c.corpo.categoria}`,
+  (c) => `Nova oportunidade: ${c.corpo.texto?.titulo ?? c.corpo.nome_exibicao}`,
 ];
 function montarInicio({ sellerId, dataReferencia, cards, habilitados, assinante, previas }) {
   const ativos = cards.filter((c) => habilitados[c.agente]);
@@ -276,6 +265,8 @@ function montarInicio({ sellerId, dataReferencia, cards, habilitados, assinante,
 export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0, cenario = "normal" } = {}) {
   if (!dados?.cards) throw new TypeError("api-simulada: informe `dados` (Prototipo/dados/exemplo.json).");
   const meta = dados.meta;
+  /** Categorias do exemplo para `GET /v1/categorias`: `valor` para a API e `rotulo` (nome de exibição) em pt-BR, de `dados.categorias`. */
+  const CATEGORIAS = Object.freeze(clonar(dados.categorias ?? []));
   const agora = relogio ?? (() => `${meta.data_referencia}T12:00:00+00:00`);
   let seq = 0;
   let seqAnalise = 0;
@@ -348,6 +339,7 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       id: `rc-${c.corpo.oportunidade_id}`,
       origem: { tipo: "mercado_oportunidade", oportunidade_id: c.corpo.oportunidade_id },
       categoria: c.corpo.categoria,
+      nome_exibicao: c.corpo.nome_exibicao,
       uf_vendedor: dados.personas.find((p) => p.seller_id === c.seller_id).uf,
       uf_destino_oportunidade: c.corpo.uf,
       referencia_faixa: { p25: c.corpo.metricas.preco_p25, p75: c.corpo.metricas.preco_p75, data_referencia: meta.data_referencia },
@@ -427,7 +419,7 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       } else {
         const corpo = card.corpo;
         corpo.estado = "analisado";
-        corpo.cadastro = { categoria_canonica: f.categoria, preco_brl: f.preco.toFixed(2), uf_vendedor: f.uf_vendedor };
+        corpo.cadastro = { categoria_canonica: f.categoria, nome_exibicao: CATEGORIAS.find((c) => c.valor === f.categoria).rotulo, preco_brl: f.preco.toFixed(2), uf_vendedor: f.uf_vendedor };
         corpo.erros = [];
         corpo.decisao = { acao: null, preco_final: null };
         if (!card.dados_insuficientes) {
