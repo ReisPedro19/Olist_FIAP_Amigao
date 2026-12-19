@@ -148,14 +148,13 @@ def test_assunto_de_outro_agente_indica_o_agente_e_nao_chama_o_modelo(
     assert pilha.chamadas_do_chat() == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Req 39.5: as respostas fixas outro_agente_* (chat_amigao.RESPOSTAS_FIXAS) indicam o "
-    "agente adequado, mas não informam o escopo do Amigão. Defeito de produção, ver Pendências.",
-)
 @pytest.mark.parametrize(
     "mensagem",
-    ["Como estão minhas avaliações?", "Quais são as oportunidades de mercado?"],
+    [
+        "Como estão minhas avaliações?",
+        "Quais são as oportunidades de mercado?",
+        "Quero reativar clientes inativos",
+    ],
 )
 def test_assunto_de_outro_agente_tambem_informa_o_escopo_do_amigao(mensagem: str) -> None:
     """Req 39.5, parte "informar o escopo do agente"."""
