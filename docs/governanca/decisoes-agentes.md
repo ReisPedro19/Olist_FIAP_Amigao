@@ -196,6 +196,7 @@ O Product Owner não decide por conta própria. O padrão provisório continua e
 | D24 | Cross-sell, cupom = piso, validade de 30 dias do sinal e limites do `padrao_recorrente` (D-A1, D-A2, D-O2) | Valores do design | Calibração no primeiro checkpoint PDCA |
 | F-D3, F-D4 | Limites do `padrao_recorrente` e validade do sinal | 5 casos e 20% em 30 dias, e 30 dias | Revisão no PDCA |
 | A18 | `sinais_contexto` do Card: 2 ou 4 tipos | Contrato da 2.5 com 4 tipos | Decisão do usuário (ver 8.1) |
+| D9 (chat) | Classificação do fluxo do Chat_Agente: `dado_sensivel` ou `normal` com aviso na tela | `dado_sensivel` nos agentes com chat (ver 8.2) | Encarregado de dados. Achados 11 e 14 da revisão de segurança da Sprint 2 |
 
 ### 8.1 A18: tipos de `sinais_contexto` no Card (decisão a levar ao usuário)
 
@@ -216,6 +217,14 @@ Recomendação do Product Owner: 2 tipos no Card, porque `log_de_jornada` e `pad
 
 Pergunta ao usuário: o enum de `sinais_contexto` do Card fica com 2 ou 4 tipos? Enquanto não houver resposta, vale o contrato da 2.5 (4 tipos). Se a resposta for 2 tipos, o dono da mudança é o `arquiteto-python` (`contratos/esquema_card/sinais_contexto.json`, exemplos inválidos e testes de contrato), com revisão do `dev-frontend`. Este documento não depende da resposta, porque os sinais aparecem aqui só como decisões de N0 e N1.
 
+### 8.2 D9 no Chat_Agente: classificação do fluxo (tarefa 14.3)
+Situação. A mensagem do seller (Req 39.6) é texto de terceiro: ele pode colar nome, e-mail ou dado de um cliente. O Mascarador_PII cobre o que reconhece por regra e por lista, e um nome raro pode passar (achados 3 a 5 da revisão da Sprint 1). Os achados 11 e 14 da revisão de segurança da Sprint 2 pedem uma decisão do encarregado: o chat é `dado_sensivel` ou `normal` com aviso na tela ("não cole dados de clientes").
+Padrão provisório em uso, no Amigão: **o chat sempre usa `dado_sensivel`**, qualquer que seja a configuração do agente. O motor (`agentes/comum/chat.py`, `CLASSIFICACAO_DO_CHAT`) troca a classificação da configuração efetiva só na chamada do chat, e a requisição leva `contem_texto_de_cliente = True` (achado 13). Por isso só Perfis_Locais e o Modo_Simulado atendem o chat, e a mensagem nunca vai a modelo externo.
+| Opção | A favor | Contra |
+|---|---|---|
+| `dado_sensivel` (em uso) | Não depende de aviso na tela nem de o seller obedecer. Falha fechada: sem Perfil_Local o chat mostra a indisponibilidade e o Card com os números calculados (Req 39.8) | Em produção com só perfis externos o chat fica sempre indisponível, até haver um Perfil_Local |
+| `normal` com aviso | O chat funciona com qualquer perfil | A mensagem, mascarada só por regra e lista, pode chegar a provedor externo. Depende do aviso e do seller |
+Efeito no código se o encarregado escolher `normal`: trocar `CLASSIFICACAO_DO_CHAT`, retirar o `contem_texto_de_cliente` (ou configurá-lo por agente) e acrescentar o aviso na tela (tarefa 14.4). Enquanto não houver resposta, vale `dado_sensivel`. Os outros três agentes herdam o mesmo motor quando ganharem o perfil de chat.
 ## 9. Rastreabilidade
 
 | Critério | Onde está neste documento |

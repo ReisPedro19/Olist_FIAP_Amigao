@@ -23,7 +23,7 @@ ferramentas de leitura e o prompt versionado. A cadeia de uma mensagem é esta:
    Perfis_Locais atendem, e a mensagem nunca vai a modelo externo. É a opção mais restritiva e a
    que não depende de aviso na tela. A decisão D9 do encarregado (achados 11 e 14) segue pendente:
    se ele aceitar perfil externo com aviso, a mudança é trocar ``CLASSIFICACAO_DO_CHAT``
-   (``docs/governanca/decisoes-agentes.md``, seção 11).
+   (``docs/governanca/decisoes-agentes.md``, seção 8.2).
 5. **Validação por frase (R-14).** O Gateway devolve a saída já validada por inteiro. Mesmo assim
    cada frase passa de novo pelos guardrails do agente (os comuns e os do perfil, como a guarda do
    Preco_Alvo do Amigão) **antes** de ser entregue. A primeira reprovada encerra a resposta: as
