@@ -117,6 +117,18 @@ ok((await p.locator("#descricao-contador").innerText()) === "2 de 3 frases", "co
 await p.fill("#descricao", "Uma. Duas. Três.");
 ok((await p.locator("#descricao-aviso").innerText()) === "Limite de frases atingido.", "aviso ao atingir o limite de frases");
 await axe(p, "preenchido");
+// Texto recusado (VALIDACAO_TEXTO, 14.6): mesmo mecanismo do erro de campo.
+await p.evaluate(() => window.textoRecusado.mostrar(["vazamento_pii", "limite_frases"]));
+const tr = await p.evaluate(() => {
+  const c = document.getElementById("descricao");
+  const ids = c.getAttribute("aria-describedby").split(" ");
+  return { inv: c.getAttribute("aria-invalid"), ids, textos: ids.map((i) => document.getElementById(i)?.textContent), foco: document.activeElement === c, valor: c.value };
+});
+ok(tr.inv === "true" && tr.ids.includes("descricao-erro") && tr.textos.every((t) => t !== undefined), "texto recusado: aria-invalid e aria-describedby para ids que existem");
+ok(tr.textos.join(" ").includes("não passou na revisão automática") && tr.foco && tr.valor === "Uma. Duas. Três.", "texto recusado: mensagem no id ligado, foco no campo e texto mantido");
+await axe(p, "texto recusado");
+await p.fill("#descricao", "Uma frase.");
+ok((await p.getAttribute("#descricao", "aria-invalid")) === null && (await p.locator("#descricao-erro").count()) === 0, "texto recusado: o erro some ao editar o texto");
 await navegador.close();
 servidor.close();
 console.log(falhas === 0 ? "\nTudo certo." : `\n${falhas} falha(s).`);

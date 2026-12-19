@@ -6,13 +6,15 @@ import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { paraHtml } from "../../Prototipo/lib/elemento.js";
 import { formatarNumero } from "../../Prototipo/lib/formatacao.js";
-import { ERROS_CAMPO } from "../../Prototipo/i18n/pt-BR.js";
+import { CHECKS_VALIDACAO, ERROS_CAMPO } from "../../Prototipo/i18n/pt-BR.js";
 import {
   UNIDADES,
   campo,
   contarCaracteres,
   contarFrases,
+  erroDeTexto,
   erroDoCampo,
+  lerCampoPreco,
   estadoDoContador,
   filtrarOpcoes,
   lerCampoNumerico,
@@ -169,4 +171,63 @@ test("formulario.css: só Tokens_Design, campo de 44 px, raio de 8 px e borda de
   assert.match(controle, /min-height: var\(--alvo-minimo\)/);
   assert.match(controle, /border: 1px solid var\(--cor-borda-campo\)/);
   assert.match(controle, /border-radius: var\(--raio-sm\)/);
+});
+
+// ---- 14.6 (A-03): erro no próprio campo com aria-invalid e aria-describedby (Req 40.3, 37.7) ----
+const atributo = (h, nome) => new RegExp(`${nome}="([^"]*)"`).exec(h.slice(h.indexOf("<input") >= 0 ? h.indexOf("<input") : h.indexOf("<textarea")))?.[1];
+const idsLigados = (h) => (atributo(h, "aria-describedby") ?? "").split(" ").filter(Boolean);
+test("com erro: aria-invalid e aria-describedby ligam o campo à mensagem; sem erro, os dois somem (A-03)", () => {
+  for (const tipo of ["numero", "texto", "area", "selecao"]) {
+    const base = { id: "c", rotulo: "C", tipo, opcoes: ufs, dica: "Apoio." };
+    const sem = html(base);
+    assert.ok(!sem.includes("aria-invalid"), `${tipo}: sem erro, sem aria-invalid`);
+    assert.ok(!idsLigados(sem).includes("c-erro") && !sem.includes('id="c-erro"'), `${tipo}: sem erro, sem mensagem`);
+    const com = html({ ...base, erro: "Mensagem do erro." });
+    assert.equal(atributo(com, "aria-invalid"), "true", tipo);
+    assert.ok(idsLigados(com).includes("c-erro"), `${tipo}: describedby inclui o id do erro`);
+  }
+});
+test("o id ligado existe uma vez só e contém a mensagem; o id é estável por campo (A-03)", () => {
+  const h = html({ id: "amigao-preco", rotulo: "Preço", tipo: "numero", unidade: "R$", dica: "Dica.", erro: ERROS_CAMPO.preco_formato });
+  for (const id of idsLigados(h)) assert.equal((h.match(new RegExp(`id="${id}"`, "g")) ?? []).length, 1, `${id} existe uma vez`);
+  assert.match(h, /id="amigao-preco-erro"[^>]*>.*Digite um valor com vírgula, como 92,50\./);
+  assert.equal(html({ id: "amigao-preco", rotulo: "P", tipo: "numero", erro: "x" }).match(/id="[^"]*-erro"/)[0], 'id="amigao-preco-erro"');
+  // Dois campos com erro têm ids diferentes.
+  assert.notEqual(paraHtml(erroDoCampo({ id: "a", mensagem: "x" })).match(/id="[^"]+"/)[0], paraHtml(erroDoCampo({ id: "b", mensagem: "x" })).match(/id="[^"]+"/)[0]);
+});
+test("a mensagem não é só cor: tem ícone e texto (A-03)", () => {
+  const h = paraHtml(erroDoCampo({ id: "a", mensagem: "Preencha este campo." }));
+  assert.ok(h.includes("<svg") && h.includes("Preencha este campo."));
+  assert.ok(paraHtml(erroDeTexto({ id: "t", motivos: ["limite_frases"] })).includes("<svg"));
+});
+test("preço: só o formato é conferido (vírgula, até duas casas); o valor fica com o servidor", () => {
+  assert.equal(ERROS_CAMPO.preco_formato, "Digite um valor com vírgula, como 92,50.");
+  for (const t of ["92.50", "92,505", "abc", "R$ 92,5x"]) assert.deepEqual(lerCampoPreco(t), { erro: "preco_formato" }, t);
+  for (const [t, v] of [["92,50", 92.5], ["92,5", 92.5], ["92", 92], ["1.234,56", 1234.56], ["R$ 92,50", 92.5]]) assert.deepEqual(lerCampoPreco(t), { valor: v }, t);
+  assert.deepEqual(lerCampoPreco("0"), { valor: 0 }, "zero passa: quem recusa é o servidor (preco_nao_positivo)");
+  assert.deepEqual(lerCampoPreco("-3"), { valor: -3 });
+  assert.deepEqual(lerCampoPreco("", { obrigatorio: true }), { erro: "obrigatorio" });
+  const campoPreco = html({ id: "p", rotulo: "P", tipo: "numero", formato: "preco" });
+  assert.ok(campoPreco.includes('data-formato="preco"'));
+  assert.ok(!html({ id: "p", rotulo: "P", tipo: "numero" }).includes("data-formato"));
+});
+test("texto recusado (VALIDACAO_TEXTO): mesmo mecanismo, um item por check e texto do glossário (A-03)", () => {
+  const h = paraHtml(erroDeTexto({ id: "texto-editado", motivos: ["vazamento_pii", "limite_frases", "limite_frases", "codigo_novo"] }));
+  assert.ok(h.includes('id="texto-editado-erro"') && h.includes("O texto não passou na revisão automática:"));
+  assert.ok(h.includes(CHECKS_VALIDACAO.vazamento_pii) && h.includes(CHECKS_VALIDACAO.limite_frases));
+  assert.equal((h.match(/<li>/g) ?? []).length, 3, "check repetido conta uma vez; código novo usa a mensagem geral");
+  assert.ok(h.includes("Ajuste os pontos indicados"));
+  assert.equal((paraHtml(erroDeTexto({ id: "t" })).match(/<li>/g) ?? []).length, 1, "sem motivos: mensagem geral");
+  const fonte = readFileSync(new URL("../../Prototipo/components/formulario.js", import.meta.url), "utf8");
+  assert.match(fonte, /export function mostrarErroDeTexto/);
+  assert.match(fonte, /export function limparErroDoCampo/);
+});
+test("o erro some depois da correção: a limpeza está ligada a input e à escolha na lista (A-03)", () => {
+  const fonte = readFileSync(new URL("../../Prototipo/components/formulario.js", import.meta.url), "utf8");
+  assert.match(fonte, /ouvir\(form, "input"[\s\S]*?corrigido\(e\.target\)/);
+  assert.match(fonte, /aoEscolher: \(\) => corrigido\(c\)/);
+  // A tela do Amigão liga o formato do preço ao campo de preço.
+  const tela = readFileSync(new URL("../../Prototipo/views/amigao.js", import.meta.url), "utf8");
+  assert.match(tela, /formato: nome === "preco" \? "preco"/);
+  assert.match(tela, /lerCampoPreco/);
 });

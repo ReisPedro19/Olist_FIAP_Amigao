@@ -4,14 +4,15 @@
  * Formulário de cadastro à esquerda e análises à direita (`.grade-amigao`). O Painel só envia o
  * formulário e exibe o Card que a API devolve: Preco_Alvo e base, faixa, posição do preço, frete, risco
  * e confiança. Nenhum número de negócio nasce aqui, só formatação. Os erros de S1 (`erros[{campo,
- * motivo}]`) aparecem junto do campo; o `aria-invalid` completo é a tarefa 14.6. A confirmação do
+ * motivo}]`) e o formato do preço aparecem junto do campo, com `aria-invalid` e `aria-describedby`
+ * (tarefa 14.6, A-03); o servidor decide o valor. A confirmação do
  * "aplicar preço sugerido" é a 14.2.
  *
  * Estados: carregando, vazio, erro, fallback e Texto_Padrao (selos do `card`), dados insuficientes e
  * agente desabilitado.
  */
 import { botao, definirCarregando } from "../components/botao.js";
-import { campo, ligarFormulario, lerCampoNumerico, lerValores, mostrarErros } from "../components/formulario.js";
+import { campo, ligarFormulario, lerCampoNumerico, lerCampoPreco, lerValores, mostrarErros } from "../components/formulario.js";
 import { AMIGAO, mensagemDeErro } from "../i18n/pt-BR.js";
 import { el, montar } from "../lib/elemento.js";
 import { cascaDaTela } from "./_casca.js";
@@ -39,7 +40,7 @@ export const idDoCampo = (nome) => `amigao-${nome}`;
 export function montarFormulario(valores, { sellerId, idFormulario }) {
   const numeros = {};
   for (const [nome] of NUMERICOS) {
-    const r = lerCampoNumerico(valores[nome] ?? "", { obrigatorio: true });
+    const r = (nome === "preco" ? lerCampoPreco : lerCampoNumerico)(valores[nome] ?? "", { obrigatorio: true });
     if (r.erro || typeof r.valor !== "number") return null;
     numeros[nome] = r.valor;
   }
@@ -61,7 +62,7 @@ export function formularioAmigao({ categorias, valores = {}, enviando = false })
     el("h2", { id: "titulo-formulario-amigao" }, AMIGAO.formulario),
     campo({ id: idDoCampo("categoria"), nome: "categoria", rotulo: r.categoria, tipo: "selecao", obrigatorio: true, opcoes: categorias, valor: valores.categoria ?? "", motivoInvalido: "categoria_nao_mapeada" }),
     NUMERICOS.map(([nome, unidade]) =>
-      campo({ id: idDoCampo(nome), nome, rotulo: r[nome], tipo: "numero", unidade, obrigatorio: true, valor: valores[nome] ?? "", dica: nome === "preco" ? AMIGAO.dica_preco : undefined }),
+      campo({ id: idDoCampo(nome), nome, rotulo: r[nome], tipo: "numero", unidade, obrigatorio: true, valor: valores[nome] ?? "", formato: nome === "preco" ? "preco" : undefined, dica: nome === "preco" ? AMIGAO.dica_preco : undefined }),
     ),
     campo({ id: idDoCampo("uf_vendedor"), nome: "uf_vendedor", rotulo: r.uf_vendedor, tipo: "selecao", obrigatorio: true, opcoes: opcoesDeUf, valor: valores.uf_vendedor ?? "", motivoInvalido: "uf_invalida" }),
     el("div", { class: "acao-fixa" }, botao({ rotulo: AMIGAO.enviar, tipo: "submit", id: "analisar-produto", carregando: enviando })),
