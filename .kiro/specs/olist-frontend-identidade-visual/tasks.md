@@ -228,7 +228,7 @@ Legenda:
 ## Sprints 2 a 6: Componentes de transparência e interações entre agentes
 
 - [ ] 4. Sprints 2 a 6: Chat, trilha, sinais e testes de ciclo de vida
-  - [ ] 4.1 Aparência do Chat_Agente e texto substituído (Sprint 3)
+  - [x] 4.1 Aparência do Chat_Agente e texto substituído (Sprint 3)
     - Usar bolhas do seller e do agente, indicador de digitação, anúncio só ao final, chips de sugestão, o mesmo componente de Card e o campo fixo na base. Quando `chat.fim` trouxer `substituido`, trocar pelo texto final e anunciar a troca.
     - Arquivos: `Prototipo/components/chat.css`, `Prototipo/components/chat.js`
     - Dono: dev-frontend
