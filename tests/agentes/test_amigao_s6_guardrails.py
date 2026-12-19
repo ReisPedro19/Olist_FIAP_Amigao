@@ -397,3 +397,23 @@ def test_validar_saida_com_json_aplica_a_guarda_em_cada_campo() -> None:
     assert validar_saida(ok, esquema=esquema, entrada=_visao().contexto(), config=cfg).aprovado
     r = validar_saida(ruim, esquema=esquema, entrada=_visao().contexto(), config=cfg)
     assert PRECO_FORA_DO_ALVO in r.regras
+
+
+def test_valor_igual_ao_frete_e_ao_percentil_passa_com_a_ancora_do_frete() -> None:
+    """Regressão (achado pela Property 60): o frete e o p25 valiam o mesmo R$ 0,01, e a guarda
+    olhava só o primeiro apoio que casava (a faixa), exigindo a âncora "faixa" numa frase sobre o
+    frete. Agora vale a âncora de qualquer apoio com aquele valor."""
+    from decimal import Decimal
+
+    from olist.llm.gateway import ApoioMonetario, GuardaPreco
+
+    guarda = GuardaPreco(
+        preco_alvo=None,
+        apoios=(
+            ApoioMonetario("faixa", (Decimal("0.01"), Decimal("0.01")), ("faixa",)),
+            ApoioMonetario("frete", (Decimal("0.01"),), ("frete",)),
+        ),
+    )
+    assert guarda.violacoes("O frete médio é R$ 0,01.") == []
+    assert guarda.violacoes("A faixa vai de R$ 0,01 a R$ 0,01.") == []
+    assert guarda.violacoes("Coloque o preço sugerido de R$ 0,01.") != []

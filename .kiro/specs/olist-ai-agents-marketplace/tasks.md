@@ -693,7 +693,7 @@ Legenda:
     - Revisão: engenheiro-ia
     - Depende de: 13.4
     - _Requirements: 2.4, 8.1, 8.2, 8.3, 8.5, 8.7, 8.9, 8.10, 8.11, 33.4, 33.5, 20.3, 20.10, 9.2, 9.7, 40.4, 40.5, 40.6, 40.9, 40.10_
-  - [ ] 13.6 Testes de integração e de exemplo do Amigão
+  - [x] 13.6 Testes de integração e de exemplo do Amigão
     - Medir o p95 abaixo de 3 s sobre o dataset real e cobrir Modo_Simulado e Texto_Padrao com cada flag, `card_resumo`, Preco_Alvo nulo e cache sem chamada de LLM.
     - Arquivos: `tests/integracao/test_amigao.py`
     - Dono: qa-testes
