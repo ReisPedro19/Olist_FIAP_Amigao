@@ -157,8 +157,11 @@ def test_property_15_tom_conforme_confianca(par: tuple[EntradaS6, SaidaDoModelo]
     # só quando o modelo foi reprovado.
     padrao = " ".join(s6.texto_padrao(entrada.visao())[0])
     if entrada.alvo is not None:
-        assert ("O preço sugerido é" in padrao) is direto, padrao
-        assert ("só uma referência" in padrao or "de referência" in padrao) is not direto, padrao
+        # Um só nome para o valor. "referência" só aparece no aviso de cautela (tom conservador).
+        assert "O preço sugerido é" in padrao, padrao
+        assert "preço de referência" not in padrao, padrao
+        assert ("referência" in padrao) is not direto, padrao
+        assert ("A sugestão é fraca." in padrao) is (entrada.nivel == "baixa"), padrao
         if resultado.texto_padrao:
             assert " ".join(resultado.frases) == padrao
 

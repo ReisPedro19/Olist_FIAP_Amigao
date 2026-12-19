@@ -32,7 +32,7 @@ from olist.llm.fallback import (
     MOTIVO_SAIDA_INVALIDA,
 )
 from olist.llm.gateway import ConfigLLM, GatewayLLM
-from olist.llm.guardrails import numeros_ausentes, numeros_da_entrada, tem_emoji
+from olist.llm.guardrails import contar_frases, numeros_ausentes, numeros_da_entrada, tem_emoji
 from olist.llm.orcamento import ConfigOrcamento
 from tests.relogio import DATA_REFERENCIA_PADRAO
 
@@ -241,7 +241,7 @@ def test_o_contexto_enviado_ao_gateway_leva_tom_flags_e_prompt_versionado() -> N
     gateway, falso = _gateway_falso(_json(["Preço sugerido: R$ 89,90."], ["Confira."]))
     _explicar(gateway=gateway, **_entradas("media", sinal_pesa=True))
     (req,) = falso.requisicoes
-    assert req.prompt_id == "explicador_amigao" and req.prompt_versao == 1
+    assert req.prompt_id == "explicador_amigao" and req.prompt_versao == 2
     assert req.contexto["tom"] == "neutro_conservador"
     assert req.contexto["sinal_pesa"] is True and req.contexto["preco_alvo"] == "89.90"
     assert s6.prompt_do_s6().texto in req.prompt_sistema
@@ -259,15 +259,16 @@ def test_texto_padrao_direto_com_confianca_alta() -> None:
 def test_texto_padrao_neutro_com_confianca_media() -> None:
     gateway, _ = _gateway_falso(RuntimeError("falha"))
     e = _explicar(gateway=gateway, **_entradas("media"))
-    assert e.frases == ("O preço de referência é R$ 89,90, com confiança média.",)
+    assert e.frases == ("O preço sugerido é R$ 89,90. Use como referência: a confiança é média.",)
 
 
 def test_texto_padrao_com_confianca_baixa_diz_que_a_sugestao_e_fraca() -> None:
     gateway, _ = _gateway_falso(RuntimeError("falha"))
     e = _explicar(gateway=gateway, **_entradas("baixa"))
-    assert e.frases[0].startswith("A sugestão é fraca")
-    assert "só uma referência" in e.frases[0]
-    assert "preço sugerido é" not in _texto(e)  # não afirma o preço com segurança
+    assert e.frases[0] == (
+        "A sugestão é fraca. O preço sugerido é R$ 89,90 e serve só como referência."
+    )
+    assert "confiança é" not in e.frases[0]
 
 
 def test_sinal_pesa_diz_que_o_frete_pesa_sem_prescrever_acao() -> None:
@@ -288,7 +289,8 @@ def test_dados_insuficientes_informa_e_sugere_acumular_vendas() -> None:
     entradas = _entradas("media", dados_insuficientes=True)
     e = _explicar(**entradas)
     texto = _texto(e).lower()
-    assert "dados insuficientes" in texto and "acumule mais vendas comparáveis" in texto  # Req 8.6
+    assert "dados insuficientes: há poucas vendas comparáveis." in texto  # Req 8.6
+    assert "use como referência e decida com cuidado." in texto
 
 
 @pytest.mark.parametrize(
@@ -296,7 +298,7 @@ def test_dados_insuficientes_informa_e_sugere_acumular_vendas() -> None:
     [
         ("dados_insuficientes", "dados insuficientes"),
         ("sem_vendas", "sem vendas na categoria nos últimos 90 dias"),
-        ("categoria_ausente", "categoria fora da base da plataforma"),
+        ("categoria_ausente", "ainda não temos vendas dessa categoria"),
     ],
 )
 def test_preco_alvo_nulo_informa_o_motivo_e_omite_valor_de_preco(motivo: str, trecho: str) -> None:
@@ -329,8 +331,12 @@ def test_afirmacoes_obrigatorias_cabem_em_frases_e_bullets() -> None:
     entradas = _entradas("media", dados_insuficientes=True, fora_faixa=True, sinal_pesa=True)
     e = _explicar(gateway=gateway, **entradas)
     assert not e.texto_padrao
-    assert len(e.frases) == 3 and len(e.bullets) <= 3
-    assert "R$ 89,90" in _texto(e) and "frete pesa" in _texto(e).lower()
+    # Até 3 frases em cada campo, contadas como o guardrail conta (Req 8.1).
+    assert sum(contar_frases(f) for f in e.frases) == 3
+    assert 1 <= sum(contar_frases(b) for b in e.bullets) <= 3
+    texto = _texto(e).lower()
+    assert "R$ 89,90" in _texto(e) and "frete pesa" in texto
+    assert "dados insuficientes" in texto and "fora da faixa" in texto
 
 
 def test_complemento_que_empurra_para_fora_a_frase_do_modelo_vira_texto_padrao() -> None:
@@ -442,6 +448,14 @@ def test_texto_padrao_respeita_limites_linguagem_e_numeros(
     e = _explicar(config=_config(ia_habilitada=False), **entradas)
     texto = _texto(e)
     assert 1 <= len(e.frases) <= 3 and 1 <= len(e.bullets) <= 3
+    # O limite é de frases, contadas como o guardrail conta: um item pode ter duas frases.
+    assert sum(contar_frases(f) for f in e.frases) <= s6.MAX_FRASES
+    assert sum(contar_frases(b) for b in e.bullets) <= s6.MAX_BULLETS
+    # Toda afirmação obrigatória cabe no Texto_Padrao, mesmo no pior caso.
+    visao = s6.montar_visao(
+        **{k: entradas[k] for k in ("benchmark", "frete", "risco", "confianca")}
+    )
+    assert all(a.coberta_por(texto) for a in s6.afirmacoes_obrigatorias(visao))
     assert len(texto) <= s6.MAX_CARACTERES_TOTAL
     assert not tem_emoji(texto) and "!" not in texto
     for frase in (*e.frases, *e.bullets):
@@ -454,6 +468,9 @@ def test_texto_padrao_respeita_limites_linguagem_e_numeros(
         assert not re.search(r"R\$ ?\d", " ".join(e.frases))  # sem valor de preço sugerido
     if nivel == "baixa" and com_preco:
         assert "fraca" in texto
+    if not com_preco and nivel != "alta":
+        # Motivo e confiança em frases separadas, sem "e" juntando os dois.
+        assert f"A confiança é {s6._NIVEL[nivel]}." in texto and " e a confiança" not in texto
 
 
 def test_texto_padrao_sem_nenhum_fato_ainda_tem_um_bullet() -> None:
@@ -473,10 +490,32 @@ def test_texto_padrao_sem_nenhum_fato_ainda_tem_um_bullet() -> None:
 def test_prompt_versionado_tem_id_e_versao_do_cabecalho() -> None:
     prompt = s6.prompt_do_s6()
     assert (
-        (prompt.id, prompt.versao) == (s6.PROMPT_ID, s6.PROMPT_VERSAO) == ("explicador_amigao", 1)
+        (prompt.id, prompt.versao) == (s6.PROMPT_ID, s6.PROMPT_VERSAO) == ("explicador_amigao", 2)
     )
     assert prompt.texto.startswith("Você é o Explicador do Amigão")
     assert not tem_emoji(prompt.texto)
+
+
+def test_prompt_diz_o_limite_de_caracteres_que_o_codigo_aplica() -> None:
+    assert f"no máximo {s6.MAX_CARACTERES_TOTAL} caracteres" in s6.prompt_do_s6().texto
+
+
+def test_prompt_v1_continua_no_repositorio() -> None:
+    v1 = s6.ler_prompt(s6.PASTA_PROMPTS / "v1.md")
+    assert (v1.id, v1.versao) == ("explicador_amigao", 1)
+
+
+@pytest.mark.parametrize(
+    ("codigo", "texto"), [("baixa", "baixo"), ("media", "médio"), ("alta", "alto")]
+)
+def test_risco_chega_em_pt_br_e_vai_ao_bullet(codigo: str, texto: str) -> None:
+    """O S4 entrega a classe como código interno; o S6 traduz por tabela fixa."""
+    visao = s6.montar_visao(_benchmark(), _frete(), _risco(codigo), _confianca("media"))
+    assert visao.risco_entrega == texto == visao.contexto()["risco"]
+    assert (
+        visao.card_resumo()["risco"] == {"baixa": "baixa", "media": "média", "alta": "alta"}[codigo]
+    )
+    assert f"Risco de atraso na entrega: {texto}." in s6.texto_padrao(visao)[1]
 
 
 def test_ler_prompt_sem_cabecalho_falha(tmp_path: Any) -> None:

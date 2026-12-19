@@ -1,7 +1,7 @@
 """Amigão S6 Explicador_Amigao: Subagente_IA que só redige (Req 8.1 a 8.4, 8.6 a 8.8, 8.10, 8.11).
 
 Contrato: ``contratos/subagentes/amigao_s6_explicador_amigao.json``. Prompt versionado em
-``prompts/explicador_amigao/v1.md`` (``prompt_id`` e ``prompt_versao`` seguem na requisição ao
+``prompts/explicador_amigao/v2.md`` (``prompt_id`` e ``prompt_versao`` seguem na requisição ao
 Gateway_LLM). O S6 recebe as saídas de S2 a S5 (``como_dict()``) e nunca calcula nem altera um
 número de negócio: todo número do texto vem do contexto. Sem rede, sem data atual, sem PII.
 
@@ -15,10 +15,12 @@ demais casos o tom é neutro-conservador, e com confiança baixa o texto diz que
 e não afirma o preço com segurança.
 
 **Afirmações obrigatórias (Req 8.4, 8.6, 8.10, 8.11).** O Preco_Alvo (ou o motivo de ele não
-existir), "dados insuficientes" com a sugestão de acumular vendas, "fora da faixa" e "frete pesa"
-precisam estar no texto quando o dado pede. Se a saída do modelo aceita pelo Gateway não traz uma
-delas, o S6 acrescenta a frase da REGRA, a mesma do Texto_Padrao. Se mesmo assim não couber nos
-limites de 3 frases e 3 bullets, o resultado é o Texto_Padrao.
+existir), "dados insuficientes" com o aviso de cautela, "fora da faixa" e "frete pesa" precisam
+estar no texto quando o dado pede. Se a saída do modelo aceita pelo Gateway não traz uma delas,
+o S6 acrescenta a frase da REGRA, a mesma do Texto_Padrao. Se mesmo assim não couber nos
+limites de 3 frases e 3 bullets (contados em frases, como no guardrail), o resultado é o
+Texto_Padrao. Microcopy revisada pelo designer: o valor se chama sempre "preço sugerido", e
+"referência" só aparece no aviso de cautela.
 
 **Texto_Padrao.** Quando o Gateway degrada (IA desligada, orçamento, falha da cadeia, saída
 reprovada), o texto é montado aqui, sem IA, só com os números do contexto, nas mesmas regras de tom
@@ -52,6 +54,7 @@ from olist.llm.gateway import (
     GatewayLLM,
     GuardaPreco,
     RequisicaoLLM,
+    contar_frases,
 )
 
 _RAIZ_REPO: Final = Path(__file__).resolve().parents[4]
@@ -62,7 +65,7 @@ AGENTE_ID: Final = "amigao"
 SUBAGENTE_ID: Final = "explicador_amigao"
 TAREFA: Final = "explicar"
 PROMPT_ID: Final = "explicador_amigao"
-PROMPT_VERSAO: Final = 1
+PROMPT_VERSAO: Final = 2
 
 TOM_DIRETO: Final = "direto"
 TOM_NEUTRO_CONSERVADOR: Final = "neutro_conservador"
@@ -70,7 +73,8 @@ TOM_NEUTRO_CONSERVADOR: Final = "neutro_conservador"
 NAO_DISPONIVEL: Final = "não disponível"
 MAX_FRASES: Final = 3
 MAX_BULLETS: Final = 3
-#: "Cerca de 350 caracteres" (Req 8.1) com 20% de folga para o modelo. Premissa a calibrar.
+#: "Cerca de 350 caracteres" (Req 8.1) com 20% de folga para o modelo. Premissa a calibrar. O
+#: prompt v2 diz este mesmo número ao modelo (um teste confere).
 MAX_CARACTERES_TOTAL: Final = 420
 
 #: Motivo de degradação quando o texto do modelo não cobre uma afirmação obrigatória.
@@ -80,9 +84,12 @@ _NIVEL: Final[Mapping[str, str]] = {"alta": "alta", "media": "média", "baixa": 
 _MOTIVO_PRECO_ALVO: Final[Mapping[str, str]] = {
     "dados_insuficientes": "dados insuficientes",
     "sem_vendas": f"sem vendas na categoria nos últimos {JANELA_DIAS} dias",
-    "categoria_ausente": "categoria fora da base da plataforma",
+    "categoria_ausente": "ainda não temos vendas dessa categoria",
 }
 _MOTIVO_PADRAO: Final = "dados insuficientes"
+#: Classe do risco logístico em pt-BR (masculino, concorda com "risco"). A saída do S4 usa o código
+#: interno ``baixa``, ``media`` ou ``alta``.
+_RISCO_PT_BR: Final[Mapping[str, str]] = {"baixa": "baixo", "media": "médio", "alta": "alto"}
 _BULLET_SEM_FATOS: Final = "Revise os dados do cadastro antes de decidir."
 
 _DUAS_CASAS: Final = Decimal("0.01")
@@ -286,6 +293,9 @@ class VisaoAnalise:
     frete: str | None
     risco: str | None
     frete_sobre_preco_pct: float | None
+    #: Classe do risco concordando com "risco" ("baixo", "médio", "alto"), para o bullet e o modelo.
+    #: ``risco`` segue no feminino do ``card_resumo`` do contrato.
+    risco_entrega: str | None = None
     #: p25, p75 e frete médio como número, só para a guarda do preço (valores de apoio).
     faixa_valores: tuple[Decimal, ...] = ()
     frete_valor: Decimal | None = None
@@ -325,7 +335,7 @@ class VisaoAnalise:
             "faixa": self.faixa,
             "frete": self.frete,
             "frete_sobre_preco_pct": self.frete_sobre_preco_pct,
-            "risco": self.risco,
+            "risco": self.risco_entrega,
             "vendas_comparaveis": self.n_min,
             "janela_dias": JANELA_DIAS,
         }
@@ -358,7 +368,7 @@ def montar_visao(
         frete_texto = formatar_brl(_decimal(frete["frete_medio"]))
         frete_valor = _decimal(frete["frete_medio"])
         percentual = float(frete["frete_sobre_preco_pct"])
-    classe = None if risco is None else _NIVEL[str(risco["agregado"]["classe"])]
+    codigo = None if risco is None else str(risco["agregado"]["classe"])
     motivo = _MOTIVO_PRECO_ALVO.get(str(confianca["motivo_preco_alvo"]), _MOTIVO_PADRAO)
     return VisaoAnalise(
         confianca=nivel,
@@ -370,7 +380,8 @@ def montar_visao(
         motivo_preco_alvo=motivo,
         faixa=faixa,
         frete=frete_texto,
-        risco=classe,
+        risco=None if codigo is None else _NIVEL[codigo],
+        risco_entrega=None if codigo is None else _RISCO_PT_BR[codigo],
         frete_sobre_preco_pct=percentual,
         faixa_valores=faixa_valores,
         frete_valor=frete_valor,
@@ -391,14 +402,14 @@ class Afirmacao:
 def _frase_do_preco(v: VisaoAnalise) -> str:
     """Req 8.10 e 8.11, no tom da confiança (Req 8.2, 8.3)."""
     if v.preco_alvo is None:
-        sufixo = "" if v.confianca == "alta" else f" e a confiança é {_NIVEL[v.confianca]}"
-        return f"Não há preço sugerido: {v.motivo_preco_alvo}{sufixo}."
+        motivo = f"Não há preço sugerido: {v.motivo_preco_alvo}."
+        return motivo if v.confianca == "alta" else f"{motivo} A confiança é {_NIVEL[v.confianca]}."
     preco = v.preco_texto
     if v.confianca == "alta" and not v.dados_insuficientes:
         return f"O preço sugerido é {preco}."
     if v.confianca == "baixa":
-        return f"A sugestão é fraca: {preco} é só uma referência, com confiança baixa."
-    return f"O preço de referência é {preco}, com confiança {_NIVEL[v.confianca]}."
+        return f"A sugestão é fraca. O preço sugerido é {preco} e serve só como referência."
+    return f"O preço sugerido é {preco}. Use como referência: a confiança é {_NIVEL[v.confianca]}."
 
 
 def afirmacoes_obrigatorias(v: VisaoAnalise) -> list[Afirmacao]:
@@ -413,7 +424,8 @@ def afirmacoes_obrigatorias(v: VisaoAnalise) -> list[Afirmacao]:
     if v.dados_insuficientes:
         lista.append(
             Afirmacao(
-                "Dados insuficientes: acumule mais vendas comparáveis para uma análise firme.",
+                "Dados insuficientes: há poucas vendas comparáveis. "
+                "Use como referência e decida com cuidado.",
                 lambda t: "dados insuficientes" in t.lower() and "vendas comparáveis" in t.lower(),
             )
         )
@@ -440,21 +452,57 @@ def _fatos(v: VisaoAnalise) -> list[str]:
         fatos.append(f"Faixa dos últimos {JANELA_DIAS} dias: {v.faixa}.")
     if v.frete:
         fatos.append(f"Frete médio: {v.frete}.")
-    if v.risco:
-        fatos.append(f"Risco de atraso: {v.risco}.")
+    if v.risco_entrega:
+        fatos.append(f"Risco de atraso na entrega: {v.risco_entrega}.")
     return fatos
 
 
-def _repartir(frases: list[str], bullets: list[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    return tuple(frases[:MAX_FRASES]), tuple(bullets[:MAX_BULLETS])
+class _Espaco:
+    """Frases restantes em ``frases`` e em ``bullets``, contadas como o guardrail conta."""
+
+    def __init__(self) -> None:
+        self.frases: list[str] = []
+        self.bullets: list[str] = []
+
+    def _cabe(self, lista: list[str], limite: int, item: str) -> bool:
+        return sum(contar_frases(x) for x in lista) + contar_frases(item) <= limite
+
+    def em_frases(self, item: str) -> bool:
+        if self._cabe(self.frases, MAX_FRASES, item):
+            self.frases.append(item)
+            return True
+        return False
+
+    def em_bullets(self, item: str) -> bool:
+        if self._cabe(self.bullets, MAX_BULLETS, item):
+            self.bullets.append(item)
+            return True
+        return False
+
+    def onde_couber(self, item: str) -> bool:
+        return self.em_frases(item) or self.em_bullets(item)
+
+    def resultado(self) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        return tuple(self.frases), tuple(self.bullets)
+
+
+def _encaixar_obrigatorias(textos: list[str]) -> _Espaco:
+    """Cada afirmação obrigatória, em ordem de prioridade, vai às frases ou, se não couber, aos
+    bullets. Até 3 frases em cada campo (Req 8.1): uma afirmação pode ter duas frases."""
+    espaco = _Espaco()
+    for texto in textos:
+        espaco.onde_couber(texto)
+    return espaco
 
 
 def texto_padrao(v: VisaoAnalise) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Texto_Padrao do S6 (Req 33.7): determinístico, sem IA, só com os números do contexto."""
-    frases = [a.texto for a in afirmacoes_obrigatorias(v)]
-    excedentes = frases[MAX_FRASES:]
-    bullets = [*excedentes, *_fatos(v)] or [_BULLET_SEM_FATOS]
-    return _repartir(frases, bullets)
+    espaco = _encaixar_obrigatorias([a.texto for a in afirmacoes_obrigatorias(v)])
+    for fato in _fatos(v):
+        espaco.em_bullets(fato)
+    if not espaco.bullets:
+        espaco.em_bullets(_BULLET_SEM_FATOS)
+    return espaco.resultado()
 
 
 # ----------------------------------------------------------------------------------------------
@@ -509,7 +557,13 @@ def _complementar(
     obrigatorias = afirmacoes_obrigatorias(v)
     junto = " ".join([*frases, *bullets])
     faltam = [a.texto for a in obrigatorias if not a.coberta_por(junto)]
-    novas, novos = _repartir([*faltam[:MAX_FRASES], *frases], [*faltam[MAX_FRASES:], *bullets])
+    espaco = _encaixar_obrigatorias(faltam)
+    # O texto do modelo fica no campo em que veio, se couber. O que não couber é descartado.
+    for frase in frases:
+        espaco.em_frases(frase)
+    for bullet in bullets:
+        espaco.em_bullets(bullet)
+    novas, novos = espaco.resultado()
     final = " ".join([*novas, *novos])
     if not novos or any(not a.coberta_por(final) for a in obrigatorias):
         return None

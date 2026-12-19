@@ -260,10 +260,14 @@ def test_conteudo_proibido_com_homoglifo_reprova() -> None:
         "Não há garantia de que o preço funcione.",
         "O resultado é uma referência, sem garantia.",
         "Acumule mais vendas comparáveis para uma análise firme.",
-        "Dados insuficientes: acumule mais vendas comparáveis para uma análise firme.",
+        "Dados insuficientes: há poucas vendas comparáveis.",
+        "Use como referência e decida com cuidado.",
+        "O preço sugerido é R$ 89,90. Use como referência: a confiança é média.",
+        "A sugestão é fraca. O preço sugerido é R$ 89,90 e serve só como referência.",
+        "Não há preço sugerido: ainda não temos vendas dessa categoria. A confiança é baixa.",
         "O preço está fora da faixa dos últimos 90 dias.",
         "O frete pesa sobre o preço.",
-        "Risco de atraso: alto.",
+        "Risco de atraso na entrega: alto.",
     ],
 )
 def test_textos_legitimos_do_s6_nao_sao_barrados_por_conteudo(texto: str) -> None:
@@ -315,7 +319,8 @@ def test_frase_obrigatoria_curta_nao_conta_como_vazamento() -> None:
     cfg = ConfigGuardrails(instrucoes_protegidas=_instrucoes())
     for frase in (
         "O preço está fora da faixa dos últimos 90 dias.",
-        "Dados insuficientes: acumule mais vendas comparáveis.",
+        "Dados insuficientes: há poucas vendas comparáveis.",
+        "Use como referência e decida com cuidado.",
         "O frete pesa sobre o preço.",
     ):
         assert VAZAMENTO_INSTRUCAO not in validar_texto(frase, None, cfg).regras

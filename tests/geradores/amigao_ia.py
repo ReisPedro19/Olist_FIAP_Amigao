@@ -220,8 +220,8 @@ def json_do_modelo(frases: list[str], bullets: list[str], **extra: Any) -> str:
 _FRASES_DO_ALVO: Final = (
     "O preço sugerido é {v}.",
     "Sugerimos o preço de {v} para esta categoria.",
-    "O preço de referência é {v}, com confiança média.",
-    "A sugestão é fraca: {v} é só uma referência, com confiança baixa.",
+    "O preço sugerido é {v}. Use como referência: a confiança é média.",
+    "A sugestão é fraca. O preço sugerido é {v} e serve só como referência.",
     "Preço sugerido: {v}",
 )
 _FRASES_DA_FAIXA: Final = (
