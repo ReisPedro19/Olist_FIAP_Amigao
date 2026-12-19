@@ -737,7 +737,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 14.1, 13.4, fe 2.8
     - _Requirements: 40.4, 40.5, 40.6, 40.9, 40.10, 9.9_
-  - [ ] 14.3 Chat_Agente no back-end
+  - [x] 14.3 Chat_Agente no back-end
     - Implementar o SSE com Mascarador_PII, o roteador de intenção, as ferramentas de leitura, a validação por frase (R-14), o tratamento de pedidos fora de escopo e o log.
     - Arquivos: `src/olist/agentes/comum/chat.py`, `src/olist/api/rotas/chat.py`
     - Dono: engenheiro-ia

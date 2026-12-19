@@ -276,6 +276,10 @@ class RepositorioCards(Protocol):
     def obter(self, card_id: str) -> Card | None: ...
     def salvar(self, card: Mapping[str, Any]) -> None: ...
 
+    def ultimo_do_seller(self, seller_id: str, tipo: str) -> Card | None:
+        """Card de ``tipo`` do seller salvo por último, ou ``None`` (leitura do Chat_Agente)."""
+        ...
+
 
 class RepositorioAcoes(Protocol):
     """Porta de ``acao_registrada``, chaveada por ``(usuario_id, id_acao)`` (A23)."""
@@ -311,7 +315,16 @@ class RepositorioCardsEmMemoria:
 
     def salvar(self, card: Mapping[str, Any]) -> None:
         with self._trava:
+            # Sai e volta ao fim do dicionário: a ordem de inserção é a ordem do último salvamento.
+            self._cards.pop(str(card["card_id"]), None)
             self._cards[str(card["card_id"])] = copy.deepcopy(dict(card))
+
+    def ultimo_do_seller(self, seller_id: str, tipo: str) -> Card | None:
+        with self._trava:
+            for card in reversed(self._cards.values()):
+                if card.get("seller_id") == seller_id and card.get("tipo") == tipo:
+                    return copy.deepcopy(card)
+            return None
 
 
 class RepositorioAcoesEmMemoria:

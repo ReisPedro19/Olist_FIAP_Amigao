@@ -133,12 +133,19 @@ class ClienteAsgi:
 
     @asynccontextmanager
     async def transmitir(
-        self, caminho: str, *, cabecalhos: Mapping[str, str] | None = None
+        self,
+        caminho: str,
+        *,
+        cabecalhos: Mapping[str, str] | None = None,
+        metodo: str = "GET",
+        json_corpo: Any = None,
     ) -> AsyncIterator[Fluxo]:
-        """GET em stream. Ao sair, desconecta o cliente e espera a aplicação terminar."""
+        """Requisição em stream (GET, ou ``metodo`` com ``json_corpo``). Ao sair, desconecta o
+        cliente e espera a aplicação terminar."""
         saida: asyncio.Queue[Message] = asyncio.Queue()
         entrada: asyncio.Queue[Message] = asyncio.Queue()
-        entrada.put_nowait({"type": "http.request", "body": b"", "more_body": False})
+        corpo = b"" if json_corpo is None else json.dumps(json_corpo).encode("utf-8")
+        entrada.put_nowait({"type": "http.request", "body": corpo, "more_body": False})
 
         async def receber() -> Message:
             return await entrada.get()
@@ -146,7 +153,10 @@ class ClienteAsgi:
         async def enviar(mensagem: Message) -> None:
             await saida.put(mensagem)
 
-        escopo = escopo_http("GET", caminho, cabecalhos or {})
+        enviados = dict(cabecalhos or {})
+        if json_corpo is not None:
+            enviados.setdefault("Content-Type", "application/json")
+        escopo = escopo_http(metodo, caminho, enviados)
         tarefa = asyncio.create_task(self._app(escopo, receber, enviar))  # type: ignore[arg-type]
         inicio = await asyncio.wait_for(saida.get(), LIMITE_DE_ESPERA_S)
         fluxo = Fluxo(inicio["status"], _cabecalhos_da(inicio), saida, entrada, tarefa)

@@ -5,7 +5,9 @@ Roda em ``tmp_path``, sem rede e sem data atual: a Data_Referencia vem de ``qual
 
 from __future__ import annotations
 
+import asyncio
 import inspect
+import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -296,3 +298,63 @@ def test_desfaz_o_preco_sugerido_na_app_real_e_o_card_volta_a_analisado(
     assert restaurado["versao_card"] == card["versao_card"] + 2
     assert restaurado["acoes_permitidas"] == card["acoes_permitidas"]
     assert "reversao_registrada" in {e.evento for e in app.state.log.consultar()}
+
+
+# ------------------------------------------------------------------ chat na app real (tarefa 14.3)
+CHAT = "/v1/agentes/amigao/chat"
+
+
+def _conversar(app: Any, mensagem: str) -> tuple[int, dict[str, str], bytes]:
+    """Abre o SSE do chat, lê até ``chat.fim`` e fecha. ``post`` não serve: ele desconecta o
+    cliente logo depois do corpo, e a resposta SSE para quando o cliente sai."""
+
+    async def caso() -> tuple[int, dict[str, str], bytes]:
+        async with ClienteAsgi(app).transmitir(
+            CHAT,
+            cabecalhos=CAB_SELLER,
+            metodo="POST",
+            json_corpo={"seller_id": SELLER_DEMO, "mensagem": mensagem},
+        ) as fluxo:
+            return fluxo.status, dict(fluxo.cabecalhos), await fluxo.ler_corpo_ate_o_fim()
+
+    return asyncio.run(caso())
+
+
+def _eventos(corpo: bytes) -> list[tuple[str, dict[str, Any]]]:
+    achados: list[tuple[str, dict[str, Any]]] = []
+    for quadro in corpo.decode().split("\n\n"):
+        linhas = quadro.split("\n")
+        if linhas[0].startswith("event: "):
+            achados.append((linhas[0][7:], json.loads(linhas[1][6:])))
+    return achados
+
+
+def test_o_chat_responde_pelo_sse_na_app_real_em_demo_sem_analise(ambiente: Path) -> None:
+    status, cabecalhos, corpo = _conversar(app_do_ambiente([SELLER_DEMO]), "Explique o frete")
+    assert status == 200
+    assert cabecalhos["content-type"] == "text/event-stream; charset=utf-8"
+    eventos = _eventos(corpo)
+    assert eventos[-1][0] == "chat.fim"
+    assert "Ainda não há uma análise" in eventos[-1][1]["texto_final"]
+    assert eventos[-1][1]["cards"] == []
+
+
+def test_o_chat_explica_a_analise_que_o_seller_acabou_de_gerar_na_app_real(
+    ambiente_amigao: Path,
+) -> None:
+    app = app_do_ambiente([SELLER_DEMO])
+    analise = ClienteAsgi(app).post(ANALISE, json_corpo=formulario(), cabecalhos=CAB_SELLER)
+    assert analise.status == 200, analise.corpo
+    card = analise.json()
+    status, _, corpo = _conversar(app, "Por que o frete pesa no meu preço?")
+    assert status == 200
+    eventos = _eventos(corpo)
+    assert [t for t, _ in eventos][-1] == "chat.fim"
+    assert {t for t, _ in eventos[:-1]} == {"chat.delta"}
+    fim = eventos[-1][1]
+    assert fim["substituido"] is False and fim["perfil"] == "simulado-padrao"
+    assert [c["card_id"] for c in fim["cards"]] == [card["card_id"]]
+    assert erros_de_esquema("esquema_card/card.json", fim["cards"][0]) == []
+    registro = repr(app.state.log.consultar())
+    assert "Por que o frete pesa" not in registro
+    assert {"chat_mensagem", "chat_resposta"} <= {e.evento for e in app.state.log.consultar()}

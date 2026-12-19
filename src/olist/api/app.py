@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import secrets
 import time
-from collections.abc import Callable, Collection, MutableMapping
+from collections.abc import Callable, Collection, Mapping, MutableMapping
 from pathlib import Path
 from typing import Any, Final
 
@@ -57,8 +57,9 @@ from olist.api.limite_taxa import (
     LimiteTaxaMiddleware,
     exigir_limite_definido,
 )
-from olist.api.rotas import acoes, admin, amigao, contexto, stream, titulares
+from olist.api.rotas import acoes, admin, amigao, chat, contexto, stream, titulares
 from olist.api.rotas.amigao import ServicoAmigao
+from olist.api.rotas.chat import ChatDoAgente
 from olist.api.rotas.contexto import FontesDeContexto
 from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
@@ -170,6 +171,7 @@ def criar_app(
     fonte_eventos: FonteEventos | None = None,
     servico_acoes: ServicoAcoes | None = None,
     servico_amigao: ServicoAmigao | None = None,
+    servico_chat: Mapping[str, ChatDoAgente] | None = None,
     configuracao: ConfiguracaoViva | None = None,
     intervalo_keepalive_s: float = INTERVALO_KEEPALIVE_PADRAO_S,
     relogio_monotonico: Callable[[], float] = time.monotonic,
@@ -186,6 +188,9 @@ def criar_app(
 
     ``servico_amigao`` atende ``POST /v1/agentes/amigao/analises`` (tarefa 13.3): encaminha o evento
     ao Orquestrador e monta o Card. Sem ele, a rota responde 500 ``ERRO_INTERNO``.
+    ``servico_chat`` atende ``POST /v1/agentes/{agente}/chat`` (tarefa 14.3): o ``ChatAgente`` de
+    cada agente que tem chat, por id. Agente sem entrada responde 404, e sem o mapa a rota responde
+    500 ``ERRO_INTERNO``.
     ``configuracao`` é a Configuração viva: dela saem o limite de taxa (``rate_limit``, Req 47.6) e
     a rota ``PUT /v1/admin/agentes/{id}/config`` (interruptor ``ia_habilitada``, Req 47.7). Sem ela
     não há limite, o que a subida só aceita em ``demo`` e ``sandbox``: nos demais ambientes o
@@ -228,6 +233,7 @@ def criar_app(
     app.state.fonte_eventos = fonte_eventos
     app.state.servico_acoes = servico_acoes
     app.state.servico_amigao = servico_amigao
+    app.state.servico_chat = servico_chat
     app.state.configuracao = configuracao
     app.state.intervalo_keepalive_s = intervalo_keepalive_s
     app.state.relogio_monotonico = relogio_monotonico
@@ -252,6 +258,7 @@ def criar_app(
     app.include_router(stream.router)
     app.include_router(acoes.router)
     app.include_router(amigao.router)
+    app.include_router(chat.router)
     app.include_router(admin.router)
 
     @app.get("/v1/openapi.json", include_in_schema=False)
