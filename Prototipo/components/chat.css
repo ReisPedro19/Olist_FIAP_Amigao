@@ -137,10 +137,12 @@
   inline-size: 100%;
 }
 
-/* Campo fixo na base (Req 13.6). `sticky` cobre também a tela que rola a página inteira. */
+/*
+ * Campo fixo na base (Req 13.6): o chat tem altura máxima de 80% da janela e só a área de mensagens
+ * rola, então o campo, último item da coluna, fica sempre visível.
+ */
 .chat__formulario {
-  position: sticky;
-  bottom: 0;
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   gap: var(--esp-2);

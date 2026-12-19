@@ -40,7 +40,7 @@ for (const w of [360, 768, 1024, 1920]) {
 // 2. Estados presentes (FE Req 21.4).
 const { p, erros } = await abrir(1024);
 const contagem = (seletor) => p.locator(seletor).count();
-ok((await contagem("section.catalogo__secao")) === 8, "8 seções de componentes");
+ok((await contagem("section.catalogo__secao")) === 9, "9 seções de componentes");
 ok((await contagem("button.botao:disabled")) >= 4, "botões desabilitados nas quatro variantes");
 ok((await contagem("button.botao--carregando[aria-busy=true]")) >= 4, "botões carregando nas quatro variantes");
 ok((await contagem(".card--esqueleto")) >= 2, "esqueletos de carregamento");
@@ -50,6 +50,27 @@ ok((await contagem(".chip[aria-pressed=true]")) >= 1 && (await contagem(".chip[a
 ok((await contagem("#selos-confianca .selo")) === 3 && (await contagem("#selos-severidade .selo")) === 3, "selos de confiança e de severidade");
 ok((await contagem("[data-agente].card:not(.card--esqueleto)")) >= 4, "Cards dos quatro agentes");
 ok((await contagem(".notificacao")) === 3, "prévia das três notificações");
+ok((await contagem("[data-chat]")) === 7 && (await contagem("[data-chat-digitando]")) === 2 && (await contagem('[data-status="substituida"]')) === 1 && (await contagem(".chat__cards .card")) === 1, "Chat_Agente: vazio, digitando, resposta, substituído e com Card");
+// Chat de exemplo (FE Req 13.3, 13.4, 13.6): chip envia, anúncio só no fim, campo visível na base.
+{
+  const chatEx = p.locator('[data-chat-exemplo="chat-vazio"]');
+  await chatEx.scrollIntoViewIfNeeded();
+  await chatEx.locator("[data-sugestao]").first().click();
+  await p.waitForSelector('[data-chat-exemplo="chat-vazio"] [data-status="transmitindo"]');
+  ok((await chatEx.locator("[data-chat-anuncio]").textContent()) === "", "chat: nada anunciado durante os deltas");
+  ok(await p.evaluate(() => document.activeElement?.id === "chat-vazio-mensagem"), "chat: foco volta ao campo depois de enviar");
+  await p.waitForSelector('[data-chat-exemplo="chat-vazio"] [data-status="pronta"]');
+  ok((await chatEx.locator("[data-chat-anuncio]").textContent()).startsWith("Amigão respondeu: "), "chat: resposta completa anunciada no fim");
+  const axeChat = await axe(p);
+  ok(axeChat.violations.length === 0, `axe com o chat respondido: ${axeChat.violations.length} violações`);
+  const caixas = await chatEx.evaluate((r) => ({ chat: r.querySelector(".chat").getBoundingClientRect().bottom, form: r.querySelector(".chat__formulario").getBoundingClientRect().bottom }));
+  ok(Math.abs(caixas.chat - caixas.form) <= 2, "chat: campo de mensagem na base da conversa");
+  const seller = await p.$eval("#chat-resposta .chat__mensagem--seller .chat__bolha", (e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, e.getBoundingClientRect().right]);
+  const agente = await p.$eval("#chat-resposta .chat__mensagem--agente .chat__bolha", (e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, e.getBoundingClientRect().left]);
+  const caixa = await p.$eval("#chat-resposta .chat__rolagem", (e) => e.getBoundingClientRect());
+  ok(seller[0] === "rgb(10, 78, 228)" && seller[1] === "rgb(255, 255, 255)" && caixa.right - seller[2] < 40, "chat: bolha do seller à direita, Cor_Marca e texto branco");
+  ok(agente[0] === "rgb(249, 248, 244)" && agente[1] === "rgb(0, 22, 71)" && agente[2] - caixa.left < 40, "chat: bolha do agente à esquerda, Cor_Fundo_Neutro e Cor_Marinho");
+}
 // 3. Contraste nos estados hover e pressionado (FE Req 2.9, 7.5).
 const habilitados = p.locator("#botoes button.botao:not(:disabled):not(.botao--carregando), #cards .chip, #selos .chip");
 const n = await habilitados.count();
