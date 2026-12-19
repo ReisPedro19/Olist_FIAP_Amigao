@@ -19,6 +19,14 @@
 .tela__resumo dt { color: var(--cor-texto-secundario); }
 .tela__resumo dd { margin: 0; }
 .tela__detalhes > summary { min-height: var(--alvo-minimo); display: flex; align-items: center; cursor: pointer; }
+/* ---- Tela do Amigão (Req 40) ---- */
+.tela__formulario { display: flex; flex-direction: column; gap: var(--esp-4); min-width: 0; }
+.tela__formulario > h2 { margin: 0; }
+.tela__envio:empty { display: none; }
+.tela__numeros { padding: var(--esp-3); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); }
+.tela__destaque-frete { display: flex; align-items: flex-start; gap: var(--esp-2); padding: var(--esp-3); border-left: 4px solid var(--cor-atencao); border-radius: var(--raio-sm); background: var(--cor-atencao-fundo); color: var(--cor-texto); }
+.tela__destaque-frete > p { margin: 0; }
+.tela__resumo [data-destaque="sinal-pesa"] { font-weight: var(--peso-forte); color: var(--cor-atencao); }
 .tela__decisao { margin: 0; font-weight: var(--peso-forte); }
 .tela__cadastro { padding: var(--esp-3); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); }
 .trilha > summary { min-height: var(--alvo-minimo); display: flex; align-items: center; cursor: pointer; }

@@ -77,6 +77,7 @@ for (const [id, a] of Object.entries(t.ACOES)) {
   if (a.rotuloAcessivel) rotulos.push([`ACOES.${id}.rotuloAcessivel`, a.rotuloAcessivel]);
 }
 for (const [id, r] of Object.entries(t.CONTROLES)) if (id !== "abrir_em_outra_aba") rotulos.push([`CONTROLES.${id}`, r]);
+rotulos.push(["AMIGAO.enviar", t.AMIGAO.enviar]);
 rotulos.push(["NAVEGACAO.menu", t.NAVEGACAO.menu.rotulo], ["NAVEGACAO.pular", t.NAVEGACAO.pular.rotulo]);
 
 for (const [onde, r] of rotulos) {

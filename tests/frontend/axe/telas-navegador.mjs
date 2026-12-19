@@ -128,6 +128,42 @@ for (const [cenario, estadoEsperado] of [["vazio", "vazio"], ["erro", "erro"]]) 
   await p.context().close();
 }
 
+// ---- Amigão: formulário de cadastro e análise (tarefa 14.1, Req 40.1 a 40.3, 40.7) ----
+{
+  const p = await abrir("/index.html#/amigao");
+  await pronta(p);
+  const preencher = async (preco) => {
+    await p.fill("#amigao-categoria", "Cama, mesa e banho");
+    await p.fill("#amigao-preco", preco);
+    await p.fill("#amigao-peso_g", "1200");
+    await p.fill("#amigao-altura_cm", "10");
+    await p.fill("#amigao-largura_cm", "30");
+    await p.fill("#amigao-comprimento_cm", "40");
+    await p.fill("#amigao-uf_vendedor", "SP");
+  };
+  await axe(p, "Amigão: formulário");
+  // Campo vazio: erro junto ao campo, sem chamar a API.
+  await p.click("#analisar-produto");
+  ok((await p.locator("#amigao-preco-erro").count()) === 1, "Amigão: campo obrigatório vazio mostra o erro junto ao campo");
+  ok(await p.evaluate(() => document.activeElement?.id === "amigao-categoria"), "Amigão: o foco vai ao primeiro campo com erro");
+  // S1 reprova o preço: o motivo aparece junto ao campo de preço.
+  await preencher("0");
+  await p.click("#analisar-produto");
+  await p.waitForSelector("#amigao-preco-erro");
+  ok((await p.locator("#amigao-preco-erro").innerText()).includes("maior que zero"), "Amigão: preço não positivo aparece junto ao campo de preço");
+  ok(await p.evaluate(() => document.activeElement?.id === "amigao-preco"), "Amigão: o foco vai ao campo de preço");
+  await axe(p, "Amigão: erro junto ao campo");
+  // Preço baixo: o frete pesa e o Card destaca.
+  await p.fill("#amigao-preco", "60,00");
+  await p.click("#analisar-produto");
+  await p.waitForSelector('[data-destaque="sinal-pesa"]');
+  ok(true, "Amigão: sinal_pesa destaca o frete");
+  ok(await p.evaluate(() => document.activeElement?.classList.contains("card__titulo")), "Amigão: o foco vai ao título do Card novo");
+  ok((await p.locator("#amigao-preco").inputValue()) === "60,00", "Amigão: o formulário mantém o que o seller digitou");
+  ok((await p.locator("#amigao-preco-erro").count()) === 0, "Amigão: o erro some depois de uma análise válida");
+  await axe(p, "Amigão: análise com frete pesado");
+  await p.context().close();
+}
 // ---- Reviews + Alertas ----
 {
   const p = await abrir("/index.html#/reviews");

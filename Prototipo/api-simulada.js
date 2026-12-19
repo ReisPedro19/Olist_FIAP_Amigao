@@ -45,6 +45,22 @@ const STATUS_DO_CODIGO = Object.freeze({
 });
 
 const FEEDBACK = ["feedback_util", "feedback_nao_util"];
+/** UFs aceitas pelo S1 simulado (o servidor real valida o domínio em S1, Req 3.9). */
+const UFS = Object.freeze("AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" "));
+/** Categorias do exemplo para `GET /v1/categorias`: `valor` para a API, `rotulo` em pt-BR, em ordem alfabética do rótulo. */
+const CATEGORIAS = Object.freeze([
+  { valor: "beleza_saude", rotulo: "Beleza e saúde" },
+  { valor: "cama_mesa_banho", rotulo: "Cama, mesa e banho" },
+  { valor: "esporte_lazer", rotulo: "Esporte e lazer" },
+  { valor: "informatica_acessorios", rotulo: "Informática e acessórios" },
+  { valor: "moveis_decoracao", rotulo: "Móveis e decoração" },
+  { valor: "relogios_presentes", rotulo: "Relógios e presentes" },
+  { valor: "sinalizacao_e_seguranca", rotulo: "Sinalização e segurança" },
+  { valor: "utilidades_domesticas", rotulo: "Utilidades domésticas" },
+]);
+/** Limiar do frete sobre o preço acima do qual `sinal_pesa` é verdadeiro (Configuracao_Agente simulada, Req 5). */
+const LIMIAR_SINAL_PESA = 20;
+const CAMPOS_NUMERICOS = ["preco", "peso_g", "altura_cm", "largura_cm", "comprimento_cm"];
 export const CENARIOS = Object.freeze(["normal", "vazio", "erro", "fallback"]);
 const clonar = (o) => structuredClone(o);
 
@@ -262,6 +278,7 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
   const meta = dados.meta;
   const agora = relogio ?? (() => `${meta.data_referencia}T12:00:00+00:00`);
   let seq = 0;
+  let seqAnalise = 0;
   const novaCorrelacao = gerarCorrelacao ?? (() => `c-sim-${String(++seq).padStart(4, "0")}`);
   let cenarioAtual = cenario;
   const cards = new Map(clonar(dados.cards).map((c) => [c.card_id, c]));
@@ -376,6 +393,59 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
         return montarInicio({ sellerId, dataReferencia: meta.data_referencia, cards: vazio ? [] : meus, habilitados, assinante: persona.assinante_olist_plus, previas: vazio ? [] : meus });
       }),
 
+    // ---- Amigão: cadastro e análise ----
+    /** `GET /v1/categorias`: valor para a API e rótulo em pt-BR (Req 40.1). */
+    listarCategorias: () => lerSempre(() => ({ itens: CATEGORIAS })),
+    /**
+     * `POST /v1/agentes/amigao/analises`. Faz o papel do servidor: S1 reprova com Card `invalido` (200, Req 40.12);
+     * cadastro válido devolve o Card de exemplo do seller com o cadastro enviado. Posição do preço, frete sobre o
+     * preço e `sinal_pesa` saem daqui (lado "servidor"), nunca do Painel.
+     */
+    async gerarAnaliseAmigao(f) {
+      await esperar();
+      if (cenarioAtual === "erro") throw erro("ERRO_INTERNO", "Erro simulado.");
+      const completo = f && typeof f.id_formulario === "string" && typeof f.seller_id === "string" && typeof f.categoria === "string" && typeof f.uf_vendedor === "string" && CAMPOS_NUMERICOS.every((k) => typeof f[k] === "number" && Number.isFinite(f[k]));
+      if (!completo) throw erro("REQUISICAO_INVALIDA", "Formulário de cadastro incompleto.");
+      sellerValido(f.seller_id);
+      if (!habilitados.amigao) throw erro("AGENTE_DESABILITADO", "Agente desabilitado.");
+      const erros = [];
+      if (!CATEGORIAS.some((c) => c.valor === f.categoria)) erros.push({ campo: "categoria", motivo: "categoria_nao_mapeada" });
+      if (!(f.preco > 0)) erros.push({ campo: "preco", motivo: "preco_nao_positivo" });
+      if (!UFS.includes(f.uf_vendedor)) erros.push({ campo: "uf_vendedor", motivo: "uf_invalida" });
+      const modelos = doSeller(f.seller_id, (c) => c.tipo === "amigao");
+      const modelo = modelos.find((c) => c.corpo.preco_alvo) ?? modelos[0];
+      if (!modelo) throw erro("RECURSO_NAO_ENCONTRADO", "Sem análise de exemplo para este seller.");
+      const card = clonar(modelo);
+      card.card_id = `card-amigao-sim-${String(++seqAnalise).padStart(4, "0")}`;
+      card.versao_card = 1;
+      card.correlacao = novaCorrelacao();
+      card.data_referencia = meta.data_referencia;
+      if (erros.length > 0) {
+        const motivoS1 = erros.find((e) => e.campo !== "categoria")?.motivo ?? null;
+        Object.assign(card, { confianca: "baixa", n: 0, dados_insuficientes: true, usa_llm: false, perfil_usado: null, fallback: false, texto_padrao: false, trilha: card.trilha.slice(0, 1), decisoes: [] });
+        card.corpo = { estado: "invalido", erros, status: motivoS1 ? "invalido" : "categoria_nao_mapeada", motivo_invalido: motivoS1 };
+      } else {
+        const corpo = card.corpo;
+        corpo.estado = "analisado";
+        corpo.cadastro = { categoria_canonica: f.categoria, preco_brl: f.preco.toFixed(2), uf_vendedor: f.uf_vendedor };
+        corpo.erros = [];
+        corpo.decisao = { acao: null, preco_final: null };
+        if (!card.dados_insuficientes) {
+          const { p25, p75 } = corpo.faixa;
+          corpo.faixa.posicao = f.preco < p25 ? "abaixo_da_faixa" : f.preco > p75 ? "acima_da_faixa" : "dentro_da_faixa";
+          const pct = Math.round((corpo.frete.frete_medio / f.preco) * 1000) / 10;
+          corpo.frete.frete_sobre_preco_pct = pct;
+          corpo.frete.sinal_pesa = pct > LIMIAR_SINAL_PESA;
+          corpo.limites_ativos = { fora_faixa: corpo.faixa.posicao !== "dentro_da_faixa", sinal_pesa: corpo.frete.sinal_pesa };
+          card.decisoes = [...card.decisoes.filter((d) => d.regra !== "sinal_pesa"), { regra: "sinal_pesa", valor: pct, limiar: LIMIAR_SINAL_PESA, resultado: corpo.frete.sinal_pesa ? "pesa" : "nao_pesa" }];
+        }
+      }
+      sincronizar(card);
+      cards.set(card.card_id, card);
+      registrarLog({ correlacao: card.correlacao, agente: card.agente, tipo_evento: "card.criado", resultado: card.estado });
+      if (cenarioAtual === "fallback") aplicarFallback();
+      return clonar(cards.get(card.card_id));
+    },
     // ---- Cards ----
     listarCards: ({ sellerId, agente } = {}) => ler(() => lista(doSeller(sellerId, (c) => !agente || c.agente === agente))),
     obterCard: (cardId) =>

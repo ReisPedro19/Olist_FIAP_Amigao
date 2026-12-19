@@ -20,6 +20,8 @@ export const OPERACOES = Object.freeze([
   "obterSessao",
   "obterContexto",
   "obterInicio",
+  "listarCategorias",
+  "gerarAnaliseAmigao",
   "listarCards",
   "obterCard",
   "enviarAcao",

@@ -369,6 +369,53 @@ export const AVISOS_CAMPO = {
   dimensao_ausente: "Sem as medidas, o frete estimado fica menos preciso.",
 };
 
+// ---- Tela do Amigão: formulário e análise (Req 40.1, 40.2, 40.7, 40.10) ----
+export const AMIGAO = {
+  formulario: "Dados do produto",
+  analise: "Análise do produto",
+  enviar: "analisar produto",
+  analisando: "Analisando o produto…",
+  analise_pronta: "Análise pronta.",
+  analise_vazia: "Preencha os dados do produto e escolha analisar produto. A análise aparece aqui.",
+  campos: {
+    categoria: "Categoria",
+    preco: "Preço pretendido",
+    peso_g: "Peso",
+    altura_cm: "Altura",
+    largura_cm: "Largura",
+    comprimento_cm: "Comprimento",
+    uf_vendedor: "UF do vendedor",
+  },
+  dica_preco: "Digite com vírgula, por exemplo 92,50.",
+  card: {
+    titulo: "Análise do preço",
+    preco_sugerido: "Preço sugerido",
+    campo_preco: "Preço que você vai usar",
+    base: (n, data) => `${pluralizar(n, "venda comparável", "vendas comparáveis")} até ${data}`,
+    sem_preco: {
+      dados_insuficientes: "Não há vendas comparáveis suficientes para sugerir um preço.",
+      categoria_ausente: "A categoria não tem vendas comparáveis para sugerir um preço.",
+      sem_vendas: "Não houve vendas comparáveis nos últimos 90 dias.",
+    },
+    numeros: "Números da análise",
+    base_rotulo: "Base do preço sugerido",
+    faixa: "Faixa de preço",
+    metade: "Metade das vendas",
+    posicao_rotulo: "Posição do seu preço",
+    posicao: { abaixo_da_faixa: "abaixo da faixa", dentro_da_faixa: "dentro da faixa", acima_da_faixa: "acima da faixa" },
+    frete: "Frete médio",
+    frete_sobre_preco: "Frete sobre o preço",
+    risco: "Risco de atraso na entrega",
+    confianca: "Confiança",
+    confianca_motivos: "Por que essa confiança",
+    decisao: "Decisão registrada",
+  },
+  frete_pesa: {
+    titulo: "O frete pesa no preço",
+    texto: (pct) => `O frete médio equivale a ${pct} do preço.`,
+    texto_com_limite: (pct, limite) => `O frete médio equivale a ${pct} do preço, acima do limite de ${limite}.`,
+  },
+};
 export const RESUMO_DE_ERROS = (n) => (n === 1 ? "Corrija 1 campo para continuar." : `Corrija ${n} campos para continuar.`);
 
 // ---- Checks da revisão automática do texto (FE Req 25.6; design, S7) ----
