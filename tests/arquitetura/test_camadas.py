@@ -35,6 +35,25 @@ RAIZ_PACOTE = RAIZ_REPO / "src" / "olist"
 OPENAPI = RAIZ_REPO / "contratos" / "openapi.yaml"
 
 CAMADAS = ("api", "nucleo", "agentes", "llm", "dados", "observabilidade")
+# ADR-008: a raiz de composição é a única exceção à matriz. Fica fora das seis camadas.
+RAIZ_COMPOSICAO = "composicao"
+MODULOS_RAIZ_PERMITIDOS = frozenset({"composicao", "perfis_hypothesis"})
+LIMITE_LINHAS_COMPOSICAO = 300
+PREFIXOS_FUNCAO_COMPOSICAO = ("montar_", "criar_")
+FUNCOES_PUBLICAS_AVULSAS = frozenset({"app_do_ambiente"})
+NOS_PROIBIDOS_COMPOSICAO: dict[type[ast.AST], str] = {
+    ast.ClassDef: "class",
+    ast.For: "for",
+    ast.AsyncFor: "for",
+    ast.While: "while",
+    ast.Match: "match",
+    ast.ListComp: "comprehension",
+    ast.SetComp: "comprehension",
+    ast.DictComp: "comprehension",
+    ast.GeneratorExp: "expressão geradora",
+    ast.Try: "try/except",
+    ast.TryStar: "try/except",
+}
 
 # Linha importa coluna (ADR-003, tabela "quem chama quem"). O que não está aqui é proibido.
 PERMITIDO: dict[str, frozenset[str]] = {
@@ -226,6 +245,45 @@ def _verificar_import_olist(
         violar(linha, imp, "regra 2: o orquestrador não importa agentes (Req 1.6)")
 
 
+def _verificar_import_da_raiz_de_composicao(imp: str, linha: int, violar: Registrar) -> None:
+    """ADR-008: a raiz importa qualquer submódulo das seis camadas e nada mais de ``olist``."""
+    interno = imp.split(".")[1:]
+    alvo = interno[0] if interno else ""
+    if alvo not in CAMADAS and alvo != RAIZ_COMPOSICAO:
+        violar(linha, imp, "regra 10: a raiz de composição só importa as seis camadas")
+
+
+def _verificar_estrutura_da_raiz(arquivo: Path, arvore: ast.Module, violar: Registrar) -> None:
+    """ADR-008, regra 10: só montagem. Sem class, laços, try, e no máximo 300 linhas."""
+    linhas = len(arquivo.read_text(encoding="utf-8").splitlines())
+    if linhas > LIMITE_LINHAS_COMPOSICAO:
+        violar(
+            linhas,
+            f"{linhas} linhas",
+            f"regra 10: a raiz de composição passa de {LIMITE_LINHAS_COMPOSICAO} linhas, "
+            "vire pacote",
+        )
+    for no in ast.walk(arvore):
+        construcao = NOS_PROIBIDOS_COMPOSICAO.get(type(no))
+        if construcao is not None:
+            violar(
+                getattr(no, "lineno", 1),
+                construcao,
+                f"regra 10: '{construcao}' é lógica, não montagem, na raiz de composição",
+            )
+    for no in arvore.body:
+        if not isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef) or no.name.startswith("_"):
+            continue
+        if not (
+            no.name.startswith(PREFIXOS_FUNCAO_COMPOSICAO) or no.name in FUNCOES_PUBLICAS_AVULSAS
+        ):
+            violar(
+                no.lineno,
+                no.name,
+                "regra 10: função pública da raiz de composição começa com montar_ ou criar_",
+            )
+
+
 def verificar(raiz: Path, pacote: str = "olist") -> list[Violacao]:
     """Verifica todos os módulos .py sob ``raiz`` e devolve as violações da matriz do ADR-003."""
     violacoes: list[Violacao] = []
@@ -237,13 +295,23 @@ def verificar(raiz: Path, pacote: str = "olist") -> list[Violacao]:
         def violar(linha: int, imp: str, motivo: str, _rel: Path = rel) -> None:
             violacoes.append(Violacao(_rel, linha, imp, motivo))
 
-        if "." in modulo and camada not in CAMADAS:
+        na_raiz_de_composicao = _dentro(modulo, RAIZ_COMPOSICAO)
+        if "." in modulo and camada not in CAMADAS and not na_raiz_de_composicao:
             violar(1, camada, "pacote fora das seis camadas do ADR-003")
             continue
+        solto = arquivo.parent == raiz and arquivo.name != "__init__.py"
+        if solto and modulo not in MODULOS_RAIZ_PERMITIDOS:
+            violar(1, modulo, "regra 10: módulo solto na raiz de olist/ fora da lista do ADR-008")
         arvore = _arvore(arquivo)
+        if na_raiz_de_composicao:
+            _verificar_estrutura_da_raiz(arquivo, arvore, violar)
         for linha, imp in _imports(raiz, arquivo, pacote, arvore):
             if imp.split(".")[0] == pacote:
-                if camada in CAMADAS:
+                if _dentro(imp, f"{pacote}.{RAIZ_COMPOSICAO}") and not na_raiz_de_composicao:
+                    violar(linha, imp, "regra 10: nenhuma camada importa a raiz de composição")
+                elif na_raiz_de_composicao:
+                    _verificar_import_da_raiz_de_composicao(imp, linha, violar)
+                elif camada in CAMADAS:
                     _verificar_import_olist(modulo, camada, imp, linha, violar)
             else:
                 _verificar_terceiros(modulo, imp, linha, violar)
@@ -653,6 +721,178 @@ def test_violacao_informa_arquivo_linha_e_import(tmp_path: Path) -> None:
     texto = str(violacao)
     assert "rotas.py:3" in texto
     assert "olist.agentes.amigao" in texto
+
+
+# --------------------------------- raiz de composição (ADR-008; regra 10, emenda ao ADR-003)
+@pytest.mark.parametrize(
+    "codigo",
+    [
+        "from olist.agentes.amigao.pipeline import PipelineAmigao\n",
+        "from olist.llm.adaptadores.simulado import AdaptadorSimulado\n",
+        "from olist.dados.cache import CacheTTL\nfrom olist.dados.retencao import eliminar\n",
+        "from olist.api.app import criar_app\nfrom olist.nucleo import orquestrador\n",
+        "from olist import dados\nimport os\nimport yaml\n",
+    ],
+)
+def test_raiz_de_composicao_importa_qualquer_submodulo_das_camadas(
+    tmp_path: Path, codigo: str
+) -> None:
+    raiz = _montar(tmp_path, {"composicao.py": codigo})
+    assert verificar(raiz) == []
+
+
+def test_raiz_de_composicao_vira_pacote_sob_as_mesmas_regras(tmp_path: Path) -> None:
+    raiz = _montar(
+        tmp_path,
+        {
+            "composicao/__init__.py": "",
+            "composicao/amigao.py": "from olist.agentes.amigao import pipeline\n",
+        },
+    )
+    assert verificar(raiz) == []
+    raiz2 = _montar(tmp_path / "b", {"composicao/amigao.py": "class A: ...\n"})
+    assert len(verificar(raiz2)) == 1
+
+
+@pytest.mark.parametrize(
+    ("arquivo", "codigo"),
+    [
+        ("api/x.py", "from olist.composicao import app_do_ambiente\n"),
+        ("api/x.py", "from olist import composicao\n"),
+        ("api/x.py", "import olist.composicao\n"),
+        ("api/x.py", "from .. import composicao\n"),
+        ("nucleo/x.py", "from olist.composicao import montar_servico_amigao\n"),
+        ("agentes/amigao/x.py", "from olist.composicao import montar_pipeline_amigao\n"),
+        ("llm/x.py", "from olist.composicao import app_do_ambiente\n"),
+        ("dados/x.py", "from olist.composicao import montar_servico_eliminacao\n"),
+        ("observabilidade/x.py", "from olist.composicao import app_do_ambiente\n"),
+        ("perfis_hypothesis.py", "from olist.composicao import app_do_ambiente\n"),
+    ],
+)
+def test_nenhuma_camada_importa_a_raiz_de_composicao(
+    tmp_path: Path, arquivo: str, codigo: str
+) -> None:
+    raiz = _montar(tmp_path, {arquivo: codigo})
+    violacoes = verificar(raiz)
+    assert len(violacoes) == 1, violacoes
+    assert violacoes[0].motivo == "regra 10: nenhuma camada importa a raiz de composição"
+    assert violacoes[0].linha == 1
+    assert "olist" in violacoes[0].importado
+
+
+@pytest.mark.parametrize(
+    ("codigo", "alvo"),
+    [
+        ("import duckdb\n", "duckdb"),
+        ("from duckdb import connect\n", "duckdb"),
+        ("from fastapi import FastAPI\n", "fastapi"),
+        ("from starlette.requests import Request\n", "starlette"),
+        ("from pydantic_settings import BaseSettings\n", "pydantic_settings"),
+        ("import openai\n", "openai"),
+        ("import anthropic\n", "anthropic"),
+    ],
+)
+def test_raiz_de_composicao_nao_importa_bibliotecas_restritas(
+    tmp_path: Path, codigo: str, alvo: str
+) -> None:
+    raiz = _montar(tmp_path, {"composicao.py": codigo})
+    (violacao,) = verificar(raiz)
+    assert alvo in violacao.importado
+
+
+def test_raiz_de_composicao_nao_le_o_relogio_do_sistema(tmp_path: Path) -> None:
+    raiz = _montar(
+        tmp_path,
+        {"composicao.py": "from datetime import datetime\nAGORA = datetime.now()\n"},
+    )
+    (violacao,) = verificar(raiz)
+    assert violacao.motivo.startswith("regra 8")
+
+
+def test_raiz_de_composicao_nao_importa_modulo_fora_das_camadas(tmp_path: Path) -> None:
+    raiz = _montar(tmp_path, {"composicao.py": "from olist.perfis_hypothesis import x\n"})
+    (violacao,) = verificar(raiz)
+    assert "só importa as seis camadas" in violacao.motivo
+
+
+@pytest.mark.parametrize(
+    ("codigo", "construcao"),
+    [
+        ("class A: ...\n", "class"),
+        ("def montar_a(xs):\n    for x in xs:\n        pass\n", "for"),
+        ("async def montar_a(xs):\n    async for x in xs:\n        pass\n", "for"),
+        ("def montar_a(x):\n    while x:\n        x -= 1\n", "while"),
+        ("def montar_a(x):\n    try:\n        x()\n    except Exception:\n        pass\n", "try"),
+        ("def montar_a(x):\n    match x:\n        case 1:\n            pass\n", "match"),
+        ("X = [a for a in range(3)]\n", "comprehension"),
+        ("X = {a for a in range(3)}\n", "comprehension"),
+        ("X = {a: a for a in range(3)}\n", "comprehension"),
+        ("X = sum(a for a in range(3))\n", "geradora"),
+    ],
+)
+def test_raiz_de_composicao_nao_tem_logica(tmp_path: Path, codigo: str, construcao: str) -> None:
+    raiz = _montar(tmp_path, {"composicao.py": codigo})
+    violacoes = verificar(raiz)
+    assert len(violacoes) == 1, violacoes
+    assert construcao in violacoes[0].motivo
+    assert violacoes[0].linha >= 1
+
+
+def test_raiz_de_composicao_permite_if_e_lambda(tmp_path: Path) -> None:
+    codigo = "def montar_a(x):\n    f = lambda: x\n    return f if x else None\n"
+    raiz = _montar(tmp_path, {"composicao.py": codigo})
+    assert verificar(raiz) == []
+
+
+def test_raiz_de_composicao_limita_o_tamanho_a_300_linhas(tmp_path: Path) -> None:
+    dentro = "X = 1\n" * LIMITE_LINHAS_COMPOSICAO
+    assert verificar(_montar(tmp_path, {"composicao.py": dentro})) == []
+    fora = dentro + "Y = 2\n"
+    (violacao,) = verificar(_montar(tmp_path / "b", {"composicao.py": fora}))
+    assert "300 linhas" in violacao.motivo
+
+
+@pytest.mark.parametrize(
+    ("codigo", "nome"),
+    [
+        ("def servir(): ...\n", "servir"),
+        ("def calcular_preco(): ...\n", "calcular_preco"),
+        ("async def obter(): ...\n", "obter"),
+    ],
+)
+def test_raiz_de_composicao_so_expoe_funcoes_montar_ou_criar(
+    tmp_path: Path, codigo: str, nome: str
+) -> None:
+    (violacao,) = verificar(_montar(tmp_path, {"composicao.py": codigo}))
+    assert violacao.importado == nome
+
+
+def test_raiz_de_composicao_aceita_montar_criar_app_do_ambiente_e_privadas(
+    tmp_path: Path,
+) -> None:
+    codigo = "def montar_a(): ...\ndef criar_b(): ...\ndef app_do_ambiente(): ...\ndef _c(): ...\n"
+    assert verificar(_montar(tmp_path, {"composicao.py": codigo})) == []
+
+
+@pytest.mark.parametrize("arquivo", ["servicos.py", "util.py", "app.py", "perfis.py"])
+def test_modulo_solto_na_raiz_de_olist_fora_da_lista_e_violacao(
+    tmp_path: Path, arquivo: str
+) -> None:
+    (violacao,) = verificar(_montar(tmp_path, {arquivo: "import os\n"}))
+    assert violacao.motivo.startswith("regra 10: módulo solto")
+    assert violacao.importado == arquivo.removesuffix(".py")
+
+
+def test_modulo_solto_da_lista_e_o_init_nao_sao_violacao(tmp_path: Path) -> None:
+    raiz = _montar(tmp_path, {"perfis_hypothesis.py": "import os\n", "composicao.py": ""})
+    assert verificar(raiz) == []
+
+
+def test_violacao_da_raiz_informa_arquivo_linha_e_import(tmp_path: Path) -> None:
+    raiz = _montar(tmp_path, {"composicao.py": "import os\n\nimport duckdb\n"})
+    (violacao,) = verificar(raiz)
+    assert "composicao.py:3" in str(violacao)
+    assert "duckdb" in str(violacao)
 
 
 def test_import_de_terceiros_comuns_nao_gera_violacao(tmp_path: Path) -> None:

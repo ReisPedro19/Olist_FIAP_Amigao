@@ -7,6 +7,7 @@
 - Requisitos: Req 1.6, 2.8, 24.2, 24.3
 - Depende de: ADR-001 (stack do back-end, **Aceito**). Este ADR só vale se o ADR-001 for aceito. Ele assume a stack recomendada provisória: Python 3.11+, FastAPI, pydantic, DuckDB, uv, pytest, Hypothesis, ruff e mypy.
 - Relacionado: ADR-002 (front-end em JS puro, Painel em `Prototipo/`, **Aceito**)
+- Emendas: ADR-006 (`api` importa `dados.estado`) e ADR-008 (raiz de composição `olist.composicao`, regra 10)
 - Aceite: gate 1.5 (aceito em 2026-11-17 no gate 1.5 (issue #6))
 
 ## Contexto
@@ -103,7 +104,8 @@ Adotar a **Opção A**: um pacote `olist` em `src/olist/`, camadas por responsab
 │  │  ├─ tipos.py            # modelos pydantic das linhas
 │  │  ├─ visoes/             # SQL das visões v_*
 │  │  └─ sql/                # consultas por assunto (linhas de base, rota, indicadores...)
-│  └─ observabilidade/       # Log_Estruturado, métricas, PDCA
+│  ├─ observabilidade/       # Log_Estruturado, métricas, PDCA
+│  └─ composicao.py          # raiz de composição (emenda do ADR-008): monta e liga, sem lógica
 ├─ tests/
 │  ├─ arquitetura/           # teste da matriz "quem chama quem"
 │  ├─ propriedades/          # Hypothesis, uma pasta de arquivos por assunto
@@ -129,6 +131,7 @@ Leia a linha como "o pacote da linha pode importar o pacote da coluna". Tudo que
 | **llm** | não | não | não | n/a | não | sim |
 | **dados** | não | não | não | não | n/a | sim |
 | **observabilidade** | não | não | não | não | não | n/a |
+| **composicao** (fora das seis camadas, emenda do ADR-008) | sim, qualquer submódulo | sim, qualquer submódulo | sim, qualquer submódulo | sim, qualquer submódulo | sim, qualquer submódulo | sim |
 
 Regras que a matriz não mostra:
 1. **A direção é única**: `api` → `nucleo` → `agentes` → (`llm`, `dados`). `observabilidade` fica na base e não importa nenhuma outra camada. Não há ciclos.
@@ -141,6 +144,7 @@ Regras que a matriz não mostra:
 8. **Relógio**: nenhuma camada chama `datetime.now()` para cálculo temporal. A Data_Referencia vem de `dados/data_referencia` e entra como argumento. O relógio do sistema só entra nos pontos de cache e de log, injetado.
 9. **Segredos**: só `llm/cofre` lê variáveis de ambiente de chave de provedor. `pydantic-settings` fica restrito à configuração de processo no `nucleo/configuracao`.
 
+10. **Raiz de composição** (emenda do ADR-008): `src/olist/composicao.py` é o único módulo fora das seis camadas e o único autorizado a importar todas, sem a restrição de submódulo da matriz. Ele monta os serviços (`montar_*`, `criar_*` e `app_do_ambiente`) e os injeta em `criar_app`, e é o módulo que o `uvicorn` carrega. Nenhuma camada o importa, e nenhum outro módulo de `src/olist/` o importa. Ele não tem lógica de negócio: sem `class`, `for`, `while`, `match`, comprehension nem `try/except`, no máximo 300 linhas (passou, vira o pacote `composicao/` sob as mesmas regras). As regras 5, 6, 8 e 9 valem para ele sem exceção: nada de `duckdb`, FastAPI, Starlette, SDK de provedor, `pydantic-settings` nem relógio do sistema. Módulo solto na raiz de `src/olist/` só `composicao.py` e `perfis_hypothesis.py`. Todo agente novo acrescenta o seu `montar_servico_<agente>` ali, e `tests/api/test_app_do_ambiente.py` falha se `app_do_ambiente` deixar sem valor um `servico_*`, `fontes_*` ou `configuracao` que `criar_app` aceita.
 ### Estrutura de cinco etapas por agente (Req 2.8)
 Cada pacote de agente tem o mesmo molde. O `pipeline.py` liga as cinco etapas e é a única entrada que o Orquestrador conhece.
 
@@ -172,7 +176,7 @@ flowchart TB
 Linhas pontilhadas: qualquer camada pode registrar log e métrica.
 
 ### Como a regra é verificada
-Um teste em `tests/arquitetura/test_camadas.py` lê os `import` de cada módulo de `src/olist/` com o módulo `ast` da biblioteca padrão e compara com a matriz. O teste também falha se `duckdb`, `fastapi` ou um SDK de provedor aparecer fora da camada permitida, e se algum módulo chamar `datetime.now` fora de `observabilidade`, `dados/cache` e `dados/data_referencia`. A tarefa de criar o teste fica com `qa-testes`, com revisão deste arquiteto. O `import-linter` faz o mesmo com configuração declarativa, mas é uma dependência a mais. Entra só se o teste próprio ficar difícil de manter, e por ADR.
+Um teste em `tests/arquitetura/test_camadas.py` lê os `import` de cada módulo de `src/olist/` com o módulo `ast` da biblioteca padrão e compara com a matriz. O teste também falha se `duckdb`, `fastapi` ou um SDK de provedor aparecer fora da camada permitida, e se algum módulo chamar `datetime.now` fora de `observabilidade`, `dados/cache` e `dados/data_referencia`. O teste também aplica a regra 10 (ADR-008): só a raiz de composição importa as seis camadas, ninguém a importa, ela não tem `class`, laço nem `try`, e nenhum módulo solto fora da lista existe na raiz de `src/olist/`. A tarefa de criar o teste fica com `qa-testes`, com revisão deste arquiteto. O `import-linter` faz o mesmo com configuração declarativa, mas é uma dependência a mais. Entra só se o teste próprio ficar difícil de manter, e por ADR.
 
 ## Consequências
 Positivas:

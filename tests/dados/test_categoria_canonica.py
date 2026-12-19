@@ -19,6 +19,7 @@ from olist.dados.categoria_canonica import (
     ErroTraducao,
     ler_traducao,
     localizar_traducao,
+    mapeador_preguicoso,
     normalizar_categoria,
 )
 from olist.dados.tipos import COLUNAS_TIPADAS, Valor
@@ -253,3 +254,35 @@ def test_cli_informa_traducao_invalida(tmp_path: Path, capsys: pytest.CaptureFix
     ruim.write_text("a,b\n", encoding="utf-8")
     assert main(["--origem", str(origem), "--traducao", str(ruim)]) == 1
     assert "colunas faltantes" in capsys.readouterr().err
+
+
+def test_mapeador_preguicoso_carrega_uma_vez_e_so_na_primeira_chamada() -> None:
+    chamadas: list[int] = []
+
+    def carregar_categorias() -> list[str | None]:
+        chamadas.append(1)
+        return ["cama_mesa_banho", None, ""]
+
+    mapear = mapeador_preguicoso(carregar_categorias)
+    assert chamadas == []
+    assert mapear("Cama, Mesa & Banho") == "cama_mesa_banho"
+    assert mapear("cama_mesa_banho") == "cama_mesa_banho"
+    assert mapear("categoria_inexistente") is None
+    assert mapear(None) is None
+    assert mapear("   ") is None
+    assert chamadas == [1]
+
+
+def test_mapeador_preguicoso_nao_memoriza_a_falha_do_carregamento() -> None:
+    estado = {"falha": True}
+
+    def carregar_categorias() -> list[str]:
+        if estado["falha"]:
+            raise RuntimeError("banco indisponível")
+        return ["moveis_escritorio"]
+
+    mapear = mapeador_preguicoso(carregar_categorias)
+    with pytest.raises(RuntimeError):
+        mapear("moveis_escritorio")
+    estado["falha"] = False
+    assert mapear("moveis_escritorio") == "moveis_escritorio"

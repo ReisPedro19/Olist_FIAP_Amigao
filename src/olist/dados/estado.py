@@ -32,15 +32,11 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Final, NamedTuple
+from typing import Final, NamedTuple
 
 import duckdb
 
 from olist.dados.visoes import SQL_POLITICA_COM_ESTADO, SQL_POLITICA_SEM_ESTADO, ler_sql
-
-if TYPE_CHECKING:
-    from olist.dados.retencao import RegistroLog, ResultadoEliminacao
-    from olist.observabilidade.log_estruturado import RepositorioLogEmMemoria
 
 ALIAS_ESTADO: Final = "estado"
 NOME_ARQUIVO: Final = "olist_estado.duckdb"
@@ -516,41 +512,6 @@ def data_referencia_da_carga(con: duckdb.DuckDBPyConnection) -> date | None:
             if linha is not None and linha[0] is not None:
                 return linha[0] if isinstance(linha[0], date) else date.fromisoformat(str(linha[0]))
     return None
-
-
-def montar_servico_eliminacao(
-    con: duckdb.DuckDBPyConnection,
-    *,
-    registro: RegistroLog,
-    repositorio_log: RepositorioLogEmMemoria,
-    data_referencia: Callable[[], date | None] | None = None,
-) -> Callable[..., ResultadoEliminacao]:
-    """Serviço de ``POST /v1/admin/titulares/{p}/eliminacao`` sobre o Estado (ADR-006; Req 47.4).
-
-    É a composição que a ``api`` pode importar (ADR-003): ela liga ``dados.retencao`` à conexão
-    única do processo, sem que a ``api`` importe ``dados.retencao``. As tabelas são lidas a cada
-    pedido, então só entram as que têm DDL no Estado. O pseudônimo nunca vai ao log nem à resposta.
-    Sem Data_Referencia (nem injetada, nem em ``carga_meta`` ou ``qualidade_carga``) o pedido falha,
-    sem usar a data atual.
-    """
-    from olist.dados.retencao import TabelaLog, eliminar_titular, tabelas_duckdb
-
-    fonte = data_referencia or (lambda: data_referencia_da_carga(con))
-
-    def servico(*, cliente_pseudo: str, ator: str, correlacao: str) -> ResultadoEliminacao:
-        dia = fonte()
-        if dia is None:
-            raise ErroEstado("sem Data_Referencia: rode a Carga_CSV ou informe a data")
-        return eliminar_titular(
-            cliente_pseudo=cliente_pseudo,
-            tabelas=[*tabelas_duckdb(con), TabelaLog.em_memoria(repositorio_log)],
-            data_referencia=dia,
-            registro=registro,
-            correlacao=correlacao,
-            ator=ator,
-        )
-
-    return servico
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -65,6 +65,13 @@ uv run python -m olist.dados.publicacao
 
 O comando lê `data/olist.duckdb` e grava `data/olist_agentes.duckdb`. Opções: `--base`, `--saida` e `--estado`. A publicação é recusada, com código de saída 1, se a `PSEUDONIMO_CHAVE` atual diferir da do Estado: troque a chave só com o re-chaveamento. O `order_id` mantém o valor do dataset (decisão D5 do ADR-007). Ele só aparece junto de `cliente_pseudo` nas visões `v_reviews_pedido` e `v_reativacao_pedido`, e um teste confere isso.
 
+## Servidor local
+A fábrica da aplicação fica na raiz de composição (`src/olist/composicao.py`, ADR-008):
+```powershell
+$env:OLIST_AMBIENTE = "demo"; $env:OLIST_AUTH_MODO = "simulado"
+uv run uvicorn olist.composicao:app_do_ambiente --factory
+```
+Sem `OLIST_AMBIENTE` e `OLIST_AUTH_MODO` explícitos, a subida é recusada (ADR-004). O caminho antigo `olist.api.app:app_do_ambiente` não existe mais. Enquanto não houver provedor real, o Gateway_LLM usa só o adaptador simulado e as respostas do Amigão saem com `modo_simulado: true`.
 ## Verificações de qualidade
 
 ```powershell
@@ -99,7 +106,7 @@ Database_Olist/  CSVs de entrada (somente leitura)
 docs/adr/     decisões de arquitetura
 Prototipo/    protótipo navegável
 Relatorio/    relatório executivo
-src/olist/    código do back-end
+src/olist/    código do back-end (`composicao.py` é a raiz de composição)
 tests/        testes
 ```
 

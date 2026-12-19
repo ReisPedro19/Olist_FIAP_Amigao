@@ -19,6 +19,7 @@ import duckdb
 import pytest
 
 from olist.api.rotas.amigao import ORCAMENTO_MS
+from olist.composicao import montar_pipeline_amigao
 from olist.dados.carga_csv import ARQUIVOS, carregar
 from olist.dados.repositorio import RepositorioDuckDB
 from olist.dados.sinteticos import carregar_sinteticos, ler_config
@@ -88,9 +89,10 @@ def test_p95_do_amigao_fica_abaixo_de_3_s_sobre_o_dataset_real(
 ) -> None:
     categorias = _categorias(banco)
     assert len(categorias) == CATEGORIAS
-    m = montar_amigao(data_referencia=REFERENCIA)
-    m.pipeline._fabrica_fonte = lambda: FonteReal(banco)  # type: ignore[assignment]
-    m.pipeline._normalizador = type(m.pipeline._normalizador)(categorias.get)
+    pipeline = montar_pipeline_amigao(
+        fabrica_fonte=lambda: FonteReal(banco), mapeador=categorias.get
+    )
+    m = montar_amigao(data_referencia=REFERENCIA, pipeline=pipeline)
     duracoes: list[float] = []
     cards: list[dict[str, Any]] = []
     for repeticao in range(REPETICOES):

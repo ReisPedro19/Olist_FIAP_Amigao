@@ -2,8 +2,8 @@
 
 Só o Administrador chama. A rota não toca em dados: ela chama o ``ServicoEliminacao`` injetado
 em ``criar_app``, e quem o implementa é ``dados.retencao.eliminar_titular``. A API não importa
-``dados.retencao``: ``dados.estado.montar_servico_eliminacao`` compõe o serviço real sobre o
-Estado (ADR-006, ADR-007) e ``app_do_ambiente`` o injeta.
+``dados.retencao``: ``olist.composicao.montar_servico_eliminacao`` compõe o serviço real sobre o
+Estado (ADR-006, ADR-007, ADR-008) e ``olist.composicao.app_do_ambiente`` o injeta.
 
 O pseudônimo chega no caminho e não é repetido em lugar nenhum: nem na resposta, nem no
 Log_Estruturado (que registra a rota como modelo ``{cliente_pseudo}``), nem nas mensagens de erro.

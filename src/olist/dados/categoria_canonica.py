@@ -24,8 +24,9 @@ from __future__ import annotations
 
 import csv
 import re
+import threading
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
@@ -243,3 +244,26 @@ def formatar_categorias(tabela: TabelaCategorias) -> list[str]:
     else:
         linhas.append("Tradução para inglês: arquivo não fornecido")
     return linhas
+
+
+def mapeador_preguicoso(
+    carregar: Callable[[], Iterable[str | None]],
+) -> Callable[[str | None], str | None]:
+    """Mapeador (``mapear``) sobre as Categorias_Canonicas que ``carregar`` devolve.
+
+    ``carregar`` roda na primeira chamada, uma só vez, e a falha dele não é memorizada. É o que a
+    raiz de composição usa: ela não consulta o banco na subida, e o conjunto vem da visão
+    ``v_amigao_produto`` pela porta de leitura. A informada passa por ``normalizar_categoria`` e só
+    mapeia se estiver no conjunto (Req 3.3, 3.4).
+    """
+    trava = threading.Lock()
+    conhecidas: list[frozenset[str]] = []
+
+    def mapear(informada: str | None) -> str | None:
+        with trava:
+            if not conhecidas:
+                conhecidas.append(frozenset(c for c in carregar() if c))
+        chave = normalizar_categoria(informada)
+        return chave if chave is not None and chave in conhecidas[0] else None
+
+    return mapear

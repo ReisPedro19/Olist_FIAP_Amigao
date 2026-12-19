@@ -16,7 +16,7 @@ import pytest
 import yaml
 
 from olist.api.app import CONTRATO_OPENAPI, criar_app
-from olist.dados.estado import montar_servico_eliminacao
+from olist.composicao import montar_servico_eliminacao
 from olist.dados.retencao import hash_bloqueio
 from olist.observabilidade.log_estruturado import (
     LogEstruturado,

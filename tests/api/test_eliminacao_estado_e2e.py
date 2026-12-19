@@ -16,8 +16,9 @@ import duckdb
 import pytest
 import yaml
 
-import olist.api.app as modulo_app
-from olist.api.app import CONTRATO_OPENAPI, app_do_ambiente
+import olist.composicao as modulo_composicao
+from olist.api.app import CONTRATO_OPENAPI
+from olist.composicao import app_do_ambiente
 from olist.dados.estado import (
     ErroEstadoAusente,
     ErroRegistroD9,
@@ -76,14 +77,14 @@ def ambiente(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def conexao_capturada(monkeypatch: pytest.MonkeyPatch) -> list[duckdb.DuckDBPyConnection]:
     """Guarda a conexão única que ``app_do_ambiente`` abre, para consultar o banco depois."""
     achadas: list[duckdb.DuckDBPyConnection] = []
-    original: Callable[..., duckdb.DuckDBPyConnection] = modulo_app.conectar
+    original: Callable[..., duckdb.DuckDBPyConnection] = modulo_composicao.conectar
 
     def espiar(*args: Any, **kwargs: Any) -> duckdb.DuckDBPyConnection:
         con = original(*args, **kwargs)
         achadas.append(con)
         return con
 
-    monkeypatch.setattr(modulo_app, "conectar", espiar)
+    monkeypatch.setattr(modulo_composicao, "conectar", espiar)
     return achadas
 
 

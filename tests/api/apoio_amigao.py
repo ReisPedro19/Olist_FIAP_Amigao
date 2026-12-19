@@ -13,21 +13,18 @@ import itertools
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
 from olist.agentes.amigao import s3_estimador_frete as s3
 from olist.agentes.amigao import s4_risco_logistico as s4
-from olist.agentes.amigao.pipeline import AgenteAmigao, PipelineAmigao
-from olist.api.montador_card import MontadorCard
+from olist.agentes.amigao.pipeline import PipelineAmigao
 from olist.api.rotas.amigao import ServicoAmigao
-from olist.dados.cache import CacheTTL
+from olist.composicao import montar_pipeline_amigao, montar_servico_amigao
 from olist.dados.repositorio import Registro
-from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
 from olist.nucleo.acoes import RepositorioCardsEmMemoria
-from olist.nucleo.composicao_amigao import parametros_da_versao
 from olist.nucleo.configuracao.carregador import carregar_conjunto
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.configuracao.versoes import RepositorioVersoesEmMemoria, ServicoVersoes
@@ -225,41 +222,39 @@ def montar_amigao(
     gateway: GatewayLLM | None = None,
     relogio: RelogioMonotonico | None = None,
     data_referencia: date = DATA_REFERENCIA,
+    pipeline: PipelineAmigao | None = None,
 ) -> Montagem:
+    """Pilha do Amigão pela raiz de composição (ADR-008), com os dublês como argumentos nomeados.
+
+    Sem ``pipeline``, monta o pipeline sobre a fonte falsa. Com ele, o teste traz o seu (por
+    exemplo, ``montar_pipeline_amigao`` sobre o dataset real) e a fonte falsa fica sem uso.
+    """
     fonte = fonte or FonteFalsa()
     viva = viva or configuracao_amigao()
     relogio = relogio or RelogioMonotonico()
     repo_log = RepositorioLogEmMemoria()
     log = LogEstruturado(repo_log, relogio=lambda: INSTANTE)
     sinais = SinaisEmitidos()
-    # O relógio do cache é de data e hora, independente do relógio de intervalos do pipeline.
-    cache_frete = CacheTTL(ttl=timedelta(hours=s3.TTL_CACHE_HORAS), relogio=lambda: INSTANTE)
-    cache_risco = CacheTTL(ttl=timedelta(hours=s4.TTL_CACHE_HORAS), relogio=lambda: INSTANTE)
-    pipeline = PipelineAmigao(
-        mapear=mapear_categoria,
+    pipeline = pipeline or montar_pipeline_amigao(
         fabrica_fonte=lambda: fonte,
-        gateway=gateway or GatewayLLM({"simulado": AdaptadorSimulado()}),
-        cache_frete=cache_frete,
-        cache_risco=cache_risco,
+        mapeador=mapear_categoria,
+        gateway=gateway,
+        relogio=lambda: INSTANTE,  # relógio de data e hora do cache, separado do de intervalos
         relogio_monotonico=relogio,
-    )
-    orquestrador = Orquestrador(
-        viva,
-        log,
-        {"amigao": AgenteAmigao(pipeline, parametros_da_versao(viva))},
-        relogio=lambda: INSTANTE,
-        fabrica_emissor=lambda _envelope: sinais,
-        modo_simulado=lambda: True,
     )
     cards = RepositorioCardsEmMemoria()
     contador = itertools.count(1)
-    servico = ServicoAmigao(
-        orquestrador=orquestrador,
-        montador=MontadorCard(log),
+    servico = montar_servico_amigao(
+        configuracao=viva,
         log=log,
+        repositorio_cards=cards,
+        pipeline=pipeline,
         data_referencia=lambda: data_referencia,
+        relogio=lambda: INSTANTE,
         relogio_monotonico=relogio,
         gerar_card_id=lambda: f"card-amigao-{next(contador):04d}",
-        repositorio_cards=cards,
+        fabrica_emissor=lambda _envelope: sinais,
     )
-    return Montagem(servico, pipeline, orquestrador, viva, fonte, relogio, repo_log, cards, sinais)
+    return Montagem(
+        servico, pipeline, servico.orquestrador, viva, fonte, relogio, repo_log, cards, sinais
+    )

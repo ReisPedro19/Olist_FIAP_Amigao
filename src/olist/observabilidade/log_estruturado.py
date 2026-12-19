@@ -271,7 +271,8 @@ def _cita(entrada: EntradaLog, pseudonimo: str) -> bool:
     return pseudonimo in json.dumps(campos, ensure_ascii=False, default=str)
 
 
-def _agora_utc() -> datetime:
+def agora_utc() -> datetime:
+    """Relógio de data e hora do sistema: o padrão do log e o que a raiz de composição injeta."""
     return datetime.now(UTC)
 
 
@@ -281,7 +282,7 @@ class LogEstruturado:
     def __init__(
         self,
         repositorio: RepositorioLog,
-        relogio: Callable[[], datetime] = _agora_utc,
+        relogio: Callable[[], datetime] = agora_utc,
     ) -> None:
         self._repositorio = repositorio
         self._relogio = relogio

@@ -8,13 +8,13 @@ from pathlib import Path
 import duckdb
 import pytest
 
+from olist.composicao import montar_servico_eliminacao
 from olist.dados.carga_csv import carregar, impressao_digital_arquivo
 from olist.dados.estado import (
     conectar,
     criar_estado,
     criar_politica_contato,
     data_referencia_da_carga,
-    montar_servico_eliminacao,
     tem_tabela,
 )
 from olist.dados.pseudonimo import chave_id
