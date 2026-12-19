@@ -29,8 +29,6 @@
 .tela__resumo [data-destaque="sinal-pesa"] { font-weight: var(--peso-forte); color: var(--cor-atencao); }
 .tela__decisao { margin: 0; font-weight: var(--peso-forte); }
 .tela__cadastro { padding: var(--esp-3); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); }
-.trilha > summary { min-height: var(--alvo-minimo); display: flex; align-items: center; cursor: pointer; }
-.trilha__etapas { margin: 0; padding-left: var(--esp-6); color: var(--cor-texto-secundario); }
 
 /* ---- Tela Início (FE Req 6) ---- */
 .inicio { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--cor-borda); border-radius: var(--raio-lg); overflow: hidden; }

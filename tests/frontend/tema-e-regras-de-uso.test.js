@@ -36,7 +36,7 @@ const citaSubagente = (texto) =>
       ? new RegExp(`(^|[^\\p{L}_])(${n}|${tituloComSublinhado(n)})($|[^\\p{L}_])`, "u").test(texto)
       : new RegExp(`>\\s*${n}\\s*<|data-subagente="${n}"`, "i").test(texto),
   );
-const semTrilha = (h) => h.replace(/<details class="trilha"[\s\S]*?<\/details>/g, "");
+const semTrilha = (h) => h.replace(/<div class="trilha"[\s\S]*?<\/ol><\/div>/g, "");
 const arquivos = (dir, saida = []) => {
   for (const nome of readdirSync(dir)) {
     const caminho = join(dir, nome);

@@ -16,7 +16,7 @@ const NOMES = Object.fromEntries(
 );
 const ATOR = { usuario_id: "seller:seller_001", papel: "seller" };
 const novaApi = () => criarApiSimulada({ dados: DADOS });
-const semTrilha = (h) => h.replace(/<details class="trilha"[\s\S]*?<\/details>/g, "");
+const semTrilha = (h) => h.replace(/<div class="trilha"[\s\S]*?<\/ol><\/div>/g, "");
 /** Texto visível aproximado: sem tags e sem atributos (o valor interno do campo vai em atributo). */
 const textoVisivel = (h) => h.replace(/<[^>]*>/g, " ");
 const CODIGOS = Object.keys(NOMES).filter((c) => c.includes("_"));
