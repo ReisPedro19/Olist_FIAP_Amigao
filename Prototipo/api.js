@@ -9,6 +9,11 @@
  *  - cada operação devolve o corpo da resposta 200 do OpenAPI (`contratos/openapi.yaml`);
  *  - erros rejeitam com `{status, codigo, correlacao, detalhes}` (`ErroDaApi`);
  *  - `enviarAcao` recebe o pedido de `POST /v1/acoes` (`id_acao`, `tipo`, `card_id`, `versao_card`, `payload`, `ator`).
+ *    Nas ações reversíveis a resposta traz `reversao.reversivel_ate` (oferta de "desfazer", OpenAPI 1.3.0).
+ *  - `reverterAcao(idAcaoRevertida, {id_acao, versao_card, ator})` é `POST /v1/acoes/{id_acao_revertida}/reversao`
+ *    (`reverter_acao`, principal 13.7; Req 46.15, FE 12.10). Devolve `{aceita, id_acao, id_acao_revertida, card}`.
+ *    Na implementação real: `fetch(`${base}/v1/acoes/${encodeURIComponent(idAcaoRevertida)}/reversao`, {method: "POST"})`
+ *    com o corpo de `contratos/reversao_requisicao.json`.
  */
 import { criarApiSimulada } from "./api-simulada.js";
 
@@ -25,6 +30,7 @@ export const OPERACOES = Object.freeze([
   "listarCards",
   "obterCard",
   "enviarAcao",
+  "reverterAcao",
   "listarCasosReviews",
   "listarOportunidadesMercado",
   "obterRelatorioSemanal",
