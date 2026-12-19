@@ -206,6 +206,19 @@ class RequisicaoLLM:
     #: O contexto ou ``textos_terceiros`` traz texto de cliente (avaliação, mensagem). Com ``True``,
     #: o Gateway só segue se a configuração for ``dado_sensivel`` (Req 11.12, 35.5).
     contem_texto_de_cliente: bool = False
+    #: Prompt versionado do subagente (``prompts/<id>/v<n>.md``). Os três campos andam juntos:
+    #: ``instrucoes`` é o texto que segue a instrução de sistema fixa, e ``prompt_id`` e
+    #: ``prompt_versao`` vão ao adaptador, ao hash do Modo_Simulado e ao log (Req 34.1, 36.2).
+    #: Ausentes, vale a instrução de sistema sozinha.
+    prompt_id: str | None = None
+    prompt_versao: int | None = None
+    instrucoes: str | None = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        if (self.prompt_id is None) != (self.prompt_versao is None):
+            raise ValueError("prompt_id e prompt_versao devem vir juntos")
+        if self.instrucoes is not None and self.prompt_id is None:
+            raise ValueError("instrucoes exige prompt_id e prompt_versao")
 
 
 @dataclass(frozen=True)
@@ -319,14 +332,17 @@ class GatewayLLM:
             contexto=req.contexto,
             textos_terceiros=req.textos_terceiros,
             identificador=self._fonte_id.novo(),
+            instrucoes=req.instrucoes,
         )
+        prompt_id = INSTRUCAO_ID if req.prompt_id is None else req.prompt_id
+        prompt_versao = INSTRUCAO_VERSAO if req.prompt_versao is None else req.prompt_versao
         chamada = RequisicaoAdaptador(
             subagente_id=req.subagente_id,
             tarefa=tarefa,
             prompt_sistema=prompt_sistema,
             prompt_usuario=prompt_usuario,
-            prompt_id=INSTRUCAO_ID,
-            prompt_versao=INSTRUCAO_VERSAO,
+            prompt_id=prompt_id,
+            prompt_versao=prompt_versao,
             entrada=entrada,
             data_referencia=req.data_referencia,
             temperatura=config.temperatura,
@@ -409,7 +425,10 @@ class GatewayLLM:
             req.correlacao,
             detalhes,
             modelo=perfil.modelo,
-            prompt_ref={"id": INSTRUCAO_ID, "versao": INSTRUCAO_VERSAO},
+            prompt_ref={
+                "id": INSTRUCAO_ID if req.prompt_id is None else req.prompt_id,
+                "versao": INSTRUCAO_VERSAO if req.prompt_versao is None else req.prompt_versao,
+            },
         )
         self._registro.anexar(evento)
         return evento

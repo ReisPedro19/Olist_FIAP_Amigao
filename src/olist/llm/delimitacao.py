@@ -90,8 +90,13 @@ def montar_prompt(
     contexto: Mapping[str, Any],
     textos_terceiros: Mapping[str, str],
     identificador: str,
+    instrucoes: str | None = None,
 ) -> tuple[str, str]:
-    """Devolve ``(prompt_sistema, prompt_usuario)``."""
+    """Devolve ``(prompt_sistema, prompt_usuario)``.
+
+    ``instrucoes`` é o prompt versionado do subagente. Vai ao fim da instrução de sistema, que
+    continua primeiro e fixa. Nenhum texto de terceiro entra aqui.
+    """
     partes = [
         f"Tarefa: {tarefa}.",
         "Contexto estruturado (números já calculados):",
@@ -99,4 +104,5 @@ def montar_prompt(
     ]
     for nome in sorted(textos_terceiros):
         partes.append(bloco_de_dado(nome, textos_terceiros[nome], identificador))
-    return INSTRUCAO_SISTEMA, "\n".join(partes)
+    sistema = INSTRUCAO_SISTEMA if not instrucoes else f"{INSTRUCAO_SISTEMA}\n\n{instrucoes}"
+    return sistema, "\n".join(partes)

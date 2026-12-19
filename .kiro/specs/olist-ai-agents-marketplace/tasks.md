@@ -660,7 +660,7 @@ Legenda:
     - _Requirements: 46.16, 20.13, 27.10_
 
 - [ ] 13. Sprint 3: Amigão, IA, pipeline e ações
-  - [ ] 13.1 S6 Explicador_Amigao com prompt versionado, tom por confiança e Texto_Padrao
+  - [x] 13.1 S6 Explicador_Amigao com prompt versionado, tom por confiança e Texto_Padrao
     - Arquivos: `src/olist/agentes/amigao/s6_explicador.py`, `prompts/explicador_amigao/v1.md`
     - Dono: engenheiro-ia
     - Revisão: designer-ux-a11y
