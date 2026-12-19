@@ -176,6 +176,15 @@ def proximo_estado(tipo: str, estado: str, acao: str) -> str | None:
     return TRANSICOES.get((tipo, estado, acao))
 
 
+#: Ações que o "desfazer" reverte, por tipo de Card (gate 6.6, A-02; Req 46.15). Fora da tabela de
+#: transições: a reversão restaura o estado que o Serviço guardou. O Mercado (``ignorar``) entra
+#: aqui na Sprint 5, e ``restaurar_estado`` já serve a ele.
+REVERSIVEIS: Final[Mapping[str, frozenset[str]]] = {
+    TIPO_AMIGAO: frozenset({"aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"}),
+}
+ACOES_REVERSIVEIS: Final = frozenset().union(*REVERSIVEIS.values())
+
+
 # --------------------------------------------------------------------------- payload
 @dataclass(frozen=True)
 class PayloadAcao:
@@ -331,5 +340,33 @@ def aplicar_acao(
     novo["versao_card"] = int(novo["versao_card"]) + 1
     novo["acoes_permitidas"] = acoes_permitidas(
         tipo, destino, corpo, dados_insuficientes=bool(novo.get("dados_insuficientes"))
+    )
+    return novo
+
+
+def restaurar_estado(
+    card: Mapping[str, Any], *, acao_desfeita: str, estado_anterior: str
+) -> dict[str, Any]:
+    """Card como estava antes de ``acao_desfeita``, com ``versao_card`` em +1 (A2).
+    Pura, como ``aplicar_acao``, e fora de ``TRANSICOES``. O estado atual precisa ser o destino
+    de ``acao_desfeita`` a partir de ``estado_anterior``. No Amigão, ``corpo.decisao`` volta a
+    ``{acao: null, preco_final: null}``. Nada é gravado no cadastro nem enviado ao cliente.
+    Levanta ``TransicaoInvalida`` se a ação não é reversível ou o estado não confere.
+    """
+    tipo = str(card.get("tipo"))
+    estado = card.get("estado")
+    if acao_desfeita not in REVERSIVEIS.get(tipo, frozenset()):
+        raise TransicaoInvalida(f"{tipo}: {acao_desfeita} não é reversível")
+    if TRANSICOES.get((tipo, estado_anterior, acao_desfeita)) != estado:
+        raise TransicaoInvalida(f"{tipo}: {estado} não vem de {acao_desfeita} em {estado_anterior}")
+    novo = copy.deepcopy(dict(card))
+    corpo = novo["corpo"]
+    if tipo == TIPO_AMIGAO:
+        corpo["decisao"] = {"acao": None, "preco_final": None}
+    corpo["estado" if tipo == TIPO_AMIGAO else "status"] = estado_anterior
+    novo["estado"] = estado_anterior
+    novo["versao_card"] = int(novo["versao_card"]) + 1
+    novo["acoes_permitidas"] = acoes_permitidas(
+        tipo, estado_anterior, corpo, dados_insuficientes=bool(novo.get("dados_insuficientes"))
     )
     return novo

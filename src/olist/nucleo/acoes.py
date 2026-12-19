@@ -21,6 +21,16 @@ ordem e sob a trava do ``card_id``:
 6. **Efeito, log, gravação e evento.** A ação aceita sobe ``versao_card`` em 1 (A2: o feedback
    não sobe), grava no Log_Estruturado **antes** de gravar o Card (Req 2.9), grava o Card, guarda
    a resposta para a idempotência e publica ``card.atualizado``.
+
+**Reversão** (``reverter``, gate 6.6, A-02; Req 46.15, 2.5, 22.2). ``POST
+/v1/acoes/{id_acao_revertida}/reversao`` desfaz uma ação reversível do Amigão (``REVERSIVEIS``)
+dentro da janela, lida da Configuracao_Global e medida no relógio injetado. Verifica, nesta
+ordem: idempotência (o mesmo espaço ``(usuario_id, id_acao)``), dono, versão e reversibilidade
+(``acao_nao_reversivel``, ``acao_ja_revertida``, ``card_mudou_depois``, ``janela_vencida``).
+Restaura o estado que ``acao_registrada`` guardou, sobe a ``versao_card`` em 1, grava
+``reversao_registrada`` antes do Card (Req 2.9) e publica ``card.atualizado``. A reversão não se
+desfaz e não tem efeito fora do Card.
+
 Nenhuma ação envia nada ao cliente, aplica preço no cadastro ou aprova em lote (Req 2.5, 23.5,
 48.9): o Serviço só registra a decisão do seller. Os efeitos de cada agente (gerar o rascunho do
 caso, gravar ``opt_out``, montar o ``rascunho_cadastro`` do Mercado) entram por ``EfeitoAcao``,
@@ -46,32 +56,42 @@ import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any, Final, Protocol
 
+from olist.nucleo.configuracao.recarga import janela_reversao_padrao_minutos
 from olist.nucleo.estados_card import (
     ACOES_COM_TEXTO,
     ACOES_QUE_MUDAM_O_CARD,
+    ACOES_REVERSIVEIS,
     FEEDBACK,
+    REVERSIVEIS,
     PayloadAcao,
     TransicaoInvalida,
     acoes_permitidas,
     aplicar_acao,
     problemas_do_payload,
     proximo_estado,
+    restaurar_estado,
 )
 from olist.observabilidade.log_estruturado import LogEstruturado
 
 EVENTO_ACAO: Final = "acao_registrada"
 EVENTO_CARD_NAO_PUBLICADO: Final = "card_atualizado_nao_publicado"
 EVENTO_ACAO_CARD_INVALIDO: Final = "acao_card_invalido"
+EVENTO_REVERSAO: Final = "reversao_registrada"
+TIPO_REVERSAO: Final = "reversao"
 PAPEL_SELLER: Final = "seller"
 MENSAGEM_ERRO_INTERNO: Final = "Erro interno. Informe o código de correlação ao suporte."
 MOTIVO_ID_REUTILIZADO: Final = "id_acao_reutilizado"
 MOTIVO_FORA_DAS_ACOES: Final = "fora_de_acoes_permitidas"
 MOTIVO_VERSAO: Final = "versao_desatualizada"
 MOTIVO_TEXTO_PADRAO: Final = "texto_invalido"
+MOTIVO_NAO_REVERSIVEL: Final = "acao_nao_reversivel"
+MOTIVO_JA_REVERTIDA: Final = "acao_ja_revertida"
+MOTIVO_JANELA_VENCIDA: Final = "janela_vencida"
+MOTIVO_CARD_MUDOU: Final = "card_mudou_depois"
 LIMITE_DETALHES: Final = 20
 _PADRAO_CHECK: Final = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
@@ -133,6 +153,29 @@ class PedidoAcao:
             },
             sort_keys=True,
             ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        return hashlib.sha256(canonico.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class PedidoReversao:
+    """Reversão já autenticada. ``id_acao`` é o da reversão, e ``id_acao_revertida`` o da ação
+    desfeita. Não leva ``card_id`` nem ``tipo``: o Serviço lê da ação revertida."""
+
+    id_acao: str
+    id_acao_revertida: str
+    versao_card: int
+    usuario_id: str
+    seller_id: str
+    correlacao: str
+
+    def impressao(self) -> str:
+        """Resumo do que o ``id_acao`` da reversão representa. A ``versao_card`` fica de fora, como
+        em ``PedidoAcao``: o reenvio pode chegar depois de o Card ter avançado."""
+        canonico = json.dumps(
+            {"tipo": TIPO_REVERSAO, "id_acao_revertida": self.id_acao_revertida},
+            sort_keys=True,
             separators=(",", ":"),
         )
         return hashlib.sha256(canonico.encode("utf-8")).hexdigest()
@@ -207,6 +250,13 @@ class AcaoRegistrada:
     versao_card: int
     tipo: str
     resposta: Mapping[str, Any]
+    #: Para a reversão (13.8): o estado de antes da ação, o instante dela e o fim da janela do
+    #: "desfazer" (``None`` quando a ação não é reversível). ``id_acao_revertida`` só nas linhas de
+    #: reversão (``tipo == "reversao"``).
+    estado_anterior: str | None = None
+    instante: datetime | None = None
+    reversivel_ate: datetime | None = None
+    id_acao_revertida: str | None = None
 
 
 @dataclass(frozen=True)
@@ -232,6 +282,10 @@ class RepositorioAcoes(Protocol):
 
     def obter(self, usuario_id: str, id_acao: str) -> AcaoRegistrada | None: ...
     def guardar(self, acao: AcaoRegistrada) -> None: ...
+
+    def reversao_de(self, usuario_id: str, id_acao_revertida: str) -> AcaoRegistrada | None:
+        """Linha da reversão que desfez ``id_acao_revertida``, se houver."""
+        ...
 
 
 class RepositorioFeedback(Protocol):
@@ -263,6 +317,7 @@ class RepositorioCardsEmMemoria:
 class RepositorioAcoesEmMemoria:
     def __init__(self) -> None:
         self._acoes: dict[tuple[str, str], AcaoRegistrada] = {}
+        self._reversoes: dict[tuple[str, str], str] = {}
         self._trava = threading.Lock()
 
     def obter(self, usuario_id: str, id_acao: str) -> AcaoRegistrada | None:
@@ -273,6 +328,14 @@ class RepositorioAcoesEmMemoria:
     def guardar(self, acao: AcaoRegistrada) -> None:
         with self._trava:
             self._acoes[(acao.usuario_id, acao.id_acao)] = _copiar_acao(acao)
+            if acao.id_acao_revertida is not None:
+                self._reversoes[(acao.usuario_id, acao.id_acao_revertida)] = acao.id_acao
+
+    def reversao_de(self, usuario_id: str, id_acao_revertida: str) -> AcaoRegistrada | None:
+        with self._trava:
+            id_reversao = self._reversoes.get((usuario_id, id_acao_revertida))
+            acao = self._acoes.get((usuario_id, id_reversao)) if id_reversao else None
+            return _copiar_acao(acao) if acao is not None else None
 
     def __len__(self) -> int:
         with self._trava:
@@ -288,6 +351,10 @@ def _copiar_acao(acao: AcaoRegistrada) -> AcaoRegistrada:
         versao_card=acao.versao_card,
         tipo=acao.tipo,
         resposta=copy.deepcopy(dict(acao.resposta)),
+        estado_anterior=acao.estado_anterior,
+        instante=acao.instante,
+        reversivel_ate=acao.reversivel_ate,
+        id_acao_revertida=acao.id_acao_revertida,
     )
 
 
@@ -341,6 +408,10 @@ def _indisponivel(o_que: str) -> ErroAcao:
     )
 
 
+def _janela_padrao() -> timedelta:
+    return timedelta(minutes=janela_reversao_padrao_minutos())
+
+
 class ServicoAcoes:
     """Registra ações humanas sobre Cards. Uma instância por processo."""
 
@@ -356,6 +427,7 @@ class ServicoAcoes:
         instante: Callable[[], datetime],
         validador_texto: ValidadorTexto | None = None,
         efeitos: Mapping[str, EfeitoAcao] | None = None,
+        janela_reversao: Callable[[], timedelta] | None = None,
     ) -> None:
         self._cards = cards
         self._acoes = acoes
@@ -366,6 +438,7 @@ class ServicoAcoes:
         self._instante = instante
         self._validador_texto = validador_texto
         self._efeitos = dict(efeitos or {})
+        self._janela_reversao = janela_reversao or _janela_padrao
         self._travas = _TravasPorChave()
 
     # ------------------------------------------------------------------ entrada
@@ -379,8 +452,21 @@ class ServicoAcoes:
                 return guardada
             return self._aceitar(pedido)
 
+    def reverter(self, pedido: PedidoReversao) -> dict[str, Any]:
+        """Desfaz uma ação reversível e devolve ``{aceita, id_acao, id_acao_revertida, card}``.
+        Levanta ``ErroAcao``."""
+        with self._travas.travar("id_acao", pedido.usuario_id, pedido.id_acao):
+            guardada = self._reenvio(pedido)
+            if guardada is not None:
+                return guardada
+            desfeita = self._acoes.obter(pedido.usuario_id, pedido.id_acao_revertida)
+            if desfeita is None:  # inexistente ou de outro usuário: a resposta não distingue
+                raise ErroAcao(CodigoErroAcao.ACESSO_NEGADO, "Acesso negado.")
+            with self._travas.travar("card", desfeita.card_id):
+                return self._reverter(pedido, desfeita)
+
     # ------------------------------------------------------------------ passos
-    def _reenvio(self, pedido: PedidoAcao) -> dict[str, Any] | None:
+    def _reenvio(self, pedido: PedidoAcao | PedidoReversao) -> dict[str, Any] | None:
         previa = self._acoes.obter(pedido.usuario_id, pedido.id_acao)
         if previa is None:
             return None
@@ -455,8 +541,106 @@ class ServicoAcoes:
             resposta["rascunho_cadastro"] = (
                 copy.deepcopy(dict(rascunho_cadastro)) if rascunho_cadastro is not None else None
             )
-        self._gravar(pedido, card, novo, resposta, muda=muda, detalhes_log=detalhes_log)
+        reversivel_ate = self._reversivel_ate(tipo_card, pedido.tipo)
+        if reversivel_ate is not None:
+            resposta["reversao"] = {"reversivel_ate": reversivel_ate.isoformat()}
+        self._gravar(
+            pedido,
+            card,
+            novo,
+            resposta,
+            muda=muda,
+            detalhes_log=detalhes_log,
+            reversivel_ate=reversivel_ate,
+        )
         return copy.deepcopy(resposta)
+
+    def _reversivel_ate(self, tipo_card: str, tipo_acao: str) -> datetime | None:
+        """Fim da janela do "desfazer" da ação, ou ``None`` se a ação não é reversível."""
+        if tipo_acao not in REVERSIVEIS.get(tipo_card, frozenset()):
+            return None
+        return self._instante() + self._janela_reversao()
+
+    def _reverter(self, pedido: PedidoReversao, desfeita: AcaoRegistrada) -> dict[str, Any]:
+        card = self._cards.obter(desfeita.card_id)
+        if card is None or card.get("seller_id") != pedido.seller_id:
+            raise ErroAcao(CodigoErroAcao.ACESSO_NEGADO, "Acesso negado.")
+        if pedido.versao_card != card.get("versao_card"):
+            raise ErroAcao(
+                CodigoErroAcao.CONFLITO_VERSAO,
+                "O Card foi atualizado. Recarregamos a versão atual.",
+                [{"campo": "versao_card", "motivo": MOTIVO_VERSAO, "card_atual": card}],
+            )
+        self._conferir_reversibilidade(pedido, desfeita, card)
+        try:
+            novo = restaurar_estado(
+                card, acao_desfeita=desfeita.tipo, estado_anterior=str(desfeita.estado_anterior)
+            )
+        except TransicaoInvalida:
+            raise ErroAcao(CodigoErroAcao.ERRO_INTERNO, MENSAGEM_ERRO_INTERNO) from None
+        self._conferir_esquema(pedido, novo)
+        resposta: dict[str, Any] = {
+            "aceita": True,
+            "id_acao": pedido.id_acao,
+            "id_acao_revertida": pedido.id_acao_revertida,
+            "card": novo,
+        }
+        self._log.registrar(
+            correlacao=pedido.correlacao,
+            evento=EVENTO_REVERSAO,
+            agente=card.get("agente"),
+            versao_config=card.get("versao_config"),
+            decisao_humana={"usuario_id": pedido.usuario_id, "papel": PAPEL_SELLER},
+            acao={
+                "tipo": TIPO_REVERSAO,
+                "id_acao": pedido.id_acao,
+                "id_acao_revertida": pedido.id_acao_revertida,
+                "tipo_desfeito": desfeita.tipo,
+                "card_id": desfeita.card_id,
+                "versao_card_anterior": card.get("versao_card"),
+                "versao_card_nova": novo.get("versao_card"),
+                "estado_anterior": card.get("estado"),
+                "estado_novo": novo.get("estado"),
+            },
+            resultado={"aceita": True},
+            detalhes={"seller_id": pedido.seller_id, "tipo_card": card.get("tipo")},
+        )
+        self._cards.salvar(novo)
+        self._acoes.guardar(
+            AcaoRegistrada(
+                usuario_id=pedido.usuario_id,
+                id_acao=pedido.id_acao,
+                impressao=pedido.impressao(),
+                card_id=desfeita.card_id,
+                versao_card=int(novo["versao_card"]),
+                tipo=TIPO_REVERSAO,
+                resposta=resposta,
+                instante=self._instante(),
+                id_acao_revertida=pedido.id_acao_revertida,
+            )
+        )
+        self._publicar(pedido, novo)
+        return copy.deepcopy(resposta)
+
+    def _conferir_reversibilidade(
+        self, pedido: PedidoReversao, desfeita: AcaoRegistrada, card: Card
+    ) -> None:
+        """Ordem: não reversível, já revertida, Card mudou depois, janela vencida."""
+        motivo: str | None = None
+        if desfeita.tipo not in ACOES_REVERSIVEIS or desfeita.estado_anterior is None:
+            motivo = MOTIVO_NAO_REVERSIVEL
+        elif self._acoes.reversao_de(pedido.usuario_id, pedido.id_acao_revertida) is not None:
+            motivo = MOTIVO_JA_REVERTIDA
+        elif card.get("versao_card") != desfeita.versao_card:
+            motivo = MOTIVO_CARD_MUDOU
+        elif desfeita.reversivel_ate is None or self._instante() > desfeita.reversivel_ate:
+            motivo = MOTIVO_JANELA_VENCIDA
+        if motivo is not None:
+            raise ErroAcao(
+                CodigoErroAcao.ACAO_NAO_PERMITIDA,
+                "Esta ação não pode ser desfeita.",
+                [{"campo": "id_acao_revertida", "motivo": motivo}],
+            )
 
     def _validar_texto(self, tipo_card: str, pedido: PedidoAcao) -> None:
         texto = pedido.payload.texto_editado
@@ -498,7 +682,7 @@ class ServicoAcoes:
             raise _indisponivel("Geração de rascunho")
         return resultado.rascunho_cadastro, resultado.rascunho, resultado.detalhes_log or {}
 
-    def _conferir_esquema(self, pedido: PedidoAcao, novo: Card) -> None:
+    def _conferir_esquema(self, pedido: PedidoAcao | PedidoReversao, novo: Card) -> None:
         """Rede de segurança: o Card novo tem de continuar válido, ou a ação não vale."""
         violacoes = list(self._validar_card(novo))
         if not violacoes:
@@ -512,7 +696,11 @@ class ServicoAcoes:
             evento=EVENTO_ACAO_CARD_INVALIDO,
             agente=novo.get("agente"),
             versao_config=novo.get("versao_config"),
-            acao={"tipo": pedido.tipo, "id_acao": pedido.id_acao, "card_id": pedido.card_id},
+            acao={
+                "tipo": pedido.tipo if isinstance(pedido, PedidoAcao) else TIPO_REVERSAO,
+                "id_acao": pedido.id_acao,
+                "card_id": novo.get("card_id"),
+            },
             resultado={"codigo": "CARD_INVALIDO", "campos": detalhes},
         )
         raise ErroAcao(
@@ -531,6 +719,7 @@ class ServicoAcoes:
         *,
         muda: bool,
         detalhes_log: Mapping[str, Any],
+        reversivel_ate: datetime | None,
     ) -> None:
         """Log primeiro (Req 2.9), depois o Card, a resposta guardada e o evento."""
         eh_feedback = pedido.tipo in FEEDBACK
@@ -581,12 +770,15 @@ class ServicoAcoes:
                 versao_card=int(depois["versao_card"]),
                 tipo=pedido.tipo,
                 resposta=resposta,
+                estado_anterior=antes.get("estado"),
+                instante=self._instante(),
+                reversivel_ate=reversivel_ate,
             )
         )
         if muda:
             self._publicar(pedido, depois)
 
-    def _publicar(self, pedido: PedidoAcao, card: Card) -> None:
+    def _publicar(self, pedido: PedidoAcao | PedidoReversao, card: Card) -> None:
         """Falha do evento não desfaz a ação: o Painel reconcilia por ``versao_card`` (A22)."""
         try:
             self._publicador.card_atualizado(copy.deepcopy(card))
@@ -595,7 +787,7 @@ class ServicoAcoes:
                 correlacao=pedido.correlacao,
                 evento=EVENTO_CARD_NAO_PUBLICADO,
                 agente=card.get("agente"),
-                detalhes={"card_id": pedido.card_id, "excecao": type(excecao).__name__},
+                detalhes={"card_id": card.get("card_id"), "excecao": type(excecao).__name__},
             )
 
 
@@ -607,6 +799,7 @@ __all__ = [
     "ErroAcao",
     "FeedbackRegistrado",
     "PedidoAcao",
+    "PedidoReversao",
     "PublicadorCard",
     "RepositorioAcoes",
     "RepositorioAcoesEmMemoria",

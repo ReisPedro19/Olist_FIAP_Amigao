@@ -8,7 +8,7 @@ resultado do agente pelo ``ResultadoEfeito`` do Serviço mora aqui.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from olist.agentes.amigao.acoes import EFEITOS as EFEITOS_DO_AMIGAO
 from olist.agentes.amigao.acoes import EfeitoAmigao
@@ -49,11 +49,14 @@ def montar_servico_acoes(
     repositorio_cards: RepositorioCards,
     correlacao: Callable[[], str],
     instante: Callable[[], datetime] = agora_utc,
+    janela_reversao: Callable[[], timedelta] | None = None,
 ) -> ServicoAcoes:
     """Serviço de ``POST /v1/acoes`` com os efeitos do Amigão (tarefa 13.4).
 
     Sem porta SSE de produção: o publicador registra o evento no Log_Estruturado, sem o Card, e o
     descarta. Sem validador de texto, porque o Amigão não tem ação com texto editado.
+    ``janela_reversao`` é a janela do "desfazer", lida da Configuracao_Global vigente. Sem ela vale
+    o padrão do contrato.
     """
     return ServicoAcoes(
         cards=repositorio_cards,
@@ -64,4 +67,5 @@ def montar_servico_acoes(
         log=log,
         instante=instante,
         efeitos=montar_efeitos_amigao(),
+        janela_reversao=janela_reversao,
     )

@@ -261,3 +261,38 @@ def test_analisa_e_aplica_o_preco_sugerido_na_app_real_em_demo(ambiente_amigao: 
     eventos = {e.evento for e in app.state.log.consultar()}
     assert {"acao_registrada", "sse_descartado"} <= eventos
     assert decidido["card_id"] not in str([e.detalhes for e in app.state.log.consultar()])
+
+
+def test_desfaz_o_preco_sugerido_na_app_real_e_o_card_volta_a_analisado(
+    ambiente_amigao: Path,
+) -> None:
+    """Tarefa 13.8 (Req 46.15, 2.5): a raiz liga a reversão ao Serviço de Ações."""
+    app = app_do_ambiente([SELLER_DEMO])
+    cliente = ClienteAsgi(app)
+    card = cliente.post(ANALISE, json_corpo=formulario(), cabecalhos=CAB_SELLER).json()
+    ator = {"usuario_id": f"seller:{SELLER_DEMO}", "papel": "seller"}
+    aplicar = {
+        "id_acao": ID_ACAO,
+        "tipo": "aplicar_preco_sugerido",
+        "card_id": card["card_id"],
+        "versao_card": card["versao_card"],
+        "payload": {},
+        "ator": ator,
+    }
+    decidida = cliente.post(ACOES, json_corpo=aplicar, cabecalhos=CAB_SELLER)
+    assert decidida.status == 200, decidida.corpo
+    assert "reversivel_ate" in decidida.json()["reversao"]
+    desfazer = {
+        "id_acao": "3f1c2d54-8a7e-4b0e-9d6a-1c2b3a4d5e02",
+        "versao_card": card["versao_card"] + 1,
+        "ator": ator,
+    }
+    r = cliente.post(f"{ACOES}/{ID_ACAO}/reversao", json_corpo=desfazer, cabecalhos=CAB_SELLER)
+    assert r.status == 200, r.corpo
+    restaurado = r.json()["card"]
+    assert erros_de_esquema("esquema_card/card.json", restaurado) == []
+    assert restaurado["estado"] == "analisado"
+    assert restaurado["corpo"]["decisao"] == {"acao": None, "preco_final": None}
+    assert restaurado["versao_card"] == card["versao_card"] + 2
+    assert restaurado["acoes_permitidas"] == card["acoes_permitidas"]
+    assert "reversao_registrada" in {e.evento for e in app.state.log.consultar()}

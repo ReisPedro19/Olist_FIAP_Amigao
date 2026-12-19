@@ -198,6 +198,19 @@
         }
       }
     },
+    "reversao": {
+      "description": "Janela do \"desfazer\" de ações do seller (tarefa 13.8, gate 6.6, A-02). Só em `global`. Valor provisório, `<definir>` com o Product Owner. A janela é medida no relógio injetado (Data_Referencia), nunca na data atual.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "janela_minutos": {
+          "description": "Minutos, a partir da ação, em que `POST /v1/acoes/{id_acao_revertida}/reversao` vale. Depois disso a API responde 422 `ACAO_NAO_PERMITIDA` com o motivo `janela_vencida`. Padrão 15.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 15
+        }
+      }
+    },
     "rate_limit": {
       "description": "Limite de taxa da API_Painel por `usuario_id`, em janela deslizante (Req 47.6). Ao exceder, a API responde 429 `LIMITE_EXCEDIDO` no formato de erro padronizado (Req 46.8). Parametro_Calibravel.",
       "type": "object",

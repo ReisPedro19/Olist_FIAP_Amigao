@@ -132,7 +132,10 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
             repositorio_cards=repositorio_cards,
         ),
         servico_acoes=montar_servico_acoes(
-            log=log, repositorio_cards=repositorio_cards, correlacao=correlacao_aleatoria
+            log=log,
+            repositorio_cards=repositorio_cards,
+            correlacao=correlacao_aleatoria,
+            janela_reversao=lambda: configuracao.vigente().janela_reversao(),
         ),
         configuracao=configuracao,
     )
