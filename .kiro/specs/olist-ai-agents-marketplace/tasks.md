@@ -730,7 +730,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 13.3, fe 2.4, fe 2.5, fe 2.6
     - _Requirements: 40.1, 40.2, 40.3, 40.7, 40.8, 1.1, 1.9, 1.10, 33.6, 33.8, 36.5, 38.1, 38.2, 38.3_
-  - [ ] 14.2 Fluxo "aplicar preço sugerido"
+  - [x] 14.2 Fluxo "aplicar preço sugerido"
     - Pedir confirmação, tratar o cancelamento, manter o campo editável e desabilitar a ação quando o Preco_Alvo for nulo.
     - Arquivos: `Prototipo/views/amigao.js`
     - Dono: dev-frontend

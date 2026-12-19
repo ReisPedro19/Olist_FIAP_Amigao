@@ -392,6 +392,11 @@ export const AMIGAO = {
     titulo: "Análise do preço",
     preco_sugerido: "Preço sugerido",
     campo_preco: "Preço que você vai usar",
+    campo_preco_aplicado: "Preço aplicado (você pode editar)",
+    confirmar_preco: (preco) => `O preço do cadastro passa a ser ${preco}, o valor sugerido. O campo de preço continua editável.`,
+    indisponivel: (motivo) => `Indisponível: ${motivo}`,
+    cancelada: "Nada foi alterado. O preço continua como você informou.",
+    preco_invalido: "Digite o preço com vírgula, como 92,50, antes de ajustar.",
     base: (n, data) => `${pluralizar(n, "venda comparável", "vendas comparáveis")} até ${data}`,
     sem_preco: {
       dados_insuficientes: "Não há vendas comparáveis suficientes para sugerir um preço.",

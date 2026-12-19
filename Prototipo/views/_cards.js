@@ -5,7 +5,8 @@
  * API: textos, rótulos e formatação. Nenhum número de negócio é calculado aqui. As ações vêm de
  * `acoes_permitidas` pelo componente `acoes` (Property F8).
  */
-import { acoesDoCard, blocoDeChecks } from "../components/acoes.js";
+import { acoesDoCard, blocoDeChecks, rotuloDaAcao } from "../components/acoes.js";
+import { botao } from "../components/botao.js";
 import { card as cardBase } from "../components/card.js";
 import { campo, lerCampoNumerico } from "../components/formulario.js";
 import { ACAO_CONCLUIDA, AMIGAO, ESTADOS_CARD, NIVEIS } from "../i18n/pt-BR.js";
@@ -63,6 +64,8 @@ function campoDeTexto(c, { valor, rotulo, limiteFrases, motivos }) {
 }
 
 // ---- Amigão (Req 40.2, 40.7, 40.8) ----
+/** Liga o botão ao texto que explica por que está desabilitado. */
+const comAria = (no, idDescricao) => ({ ...no, attrs: { ...no.attrs, "aria-describedby": idDescricao } });
 const moeda = (v) => formatarMoeda(Number(v));
 /** Destaque do peso do frete sobre o preço (Req 40.7): ícone, texto e cor, nunca só cor. */
 export function destaqueFretePesa(c) {
@@ -110,9 +113,24 @@ export function cardAmigao(c, { checks } = {}) {
     const decisao = k.decisao?.acao
       ? el("p", { class: "tela__decisao" }, `${ca.decisao}: ${ACAO_CONCLUIDA[k.decisao.acao].replace(/\.$/, "")}`, k.decisao.preco_final ? ` (${moeda(k.decisao.preco_final)})` : "")
       : null;
-    // Preço pretendido do seller para ajustar (a confirmação do preço sugerido é a 14.2).
-    const preco = c.acoes_permitidas.includes("ajustar_preco")
-      ? campo({ id: `preco-${c.card_id}`, rotulo: ca.campo_preco, tipo: "numero", unidade: "R$", dica: AMIGAO.dica_preco })
+    // Campo de preço do seller: serve para ajustar o preço e, depois de aplicar o sugerido, mostra o valor
+    // aplicado. Fica sempre editável (Req 40.9); o Painel não grava nada no cadastro.
+    const precoAplicado = typeof k.decisao?.preco_final === "string" ? formatarNumero(Number(k.decisao.preco_final), 2) : null;
+    const preco =
+      c.acoes_permitidas.includes("ajustar_preco") || precoAplicado
+        ? campo({ id: `preco-${c.card_id}`, rotulo: precoAplicado ? ca.campo_preco_aplicado : ca.campo_preco, tipo: "numero", unidade: "R$", dica: AMIGAO.dica_preco, valor: precoAplicado ?? "" })
+        : null;
+    // Preco_Alvo nulo: a ação aparece desabilitada e o motivo fica escrito (Req 40.10). Não faz parte de
+    // `acoes_permitidas`, então não é um botão de ação (Property F8).
+    const semAlvo = c.estado === "analisado" && !temPreco && !c.acoes_permitidas.includes("aplicar_preco_sugerido");
+    const idMotivo = `motivo-aplicar-${c.card_id}`;
+    const aplicarIndisponivel = semAlvo
+      ? el(
+          "div",
+          { class: "tela__acao-indisponivel", "data-acao-indisponivel": "aplicar_preco_sugerido" },
+          comAria(botao({ rotulo: rotuloDaAcao("aplicar_preco_sugerido", c.tipo), variante: "secundario", desabilitado: true }), idMotivo),
+          el("p", { class: "texto-apoio", id: idMotivo }, ca.indisponivel((ca.sem_preco[k.motivo_preco_alvo] ?? ca.sem_preco.dados_insuficientes).replace(/\.$/, ""))),
+        )
       : null;
     return envolverCard(
       c.card_id,
@@ -122,7 +140,7 @@ export function cardAmigao(c, { checks } = {}) {
         dadoChave: temPreco ? moeda(k.preco_alvo) : undefined,
         rotuloDadoChave: ca.preco_sugerido,
         texto: temPreco ? [...k.texto.frases, ...k.texto.bullets].join(" ") : [AMIGAO.card.sem_preco[k.motivo_preco_alvo] ?? "", ...k.texto.frases].filter(Boolean).join(" "),
-        acoes: [preco, ...acoesDoCard(c)],
+        acoes: [preco, aplicarIndisponivel, ...acoesDoCard(c)],
       }),
       decisao,
       k.frete.sinal_pesa ? destaqueFretePesa(c) : null,
