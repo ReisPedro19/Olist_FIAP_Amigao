@@ -179,10 +179,13 @@ class ContextoEfeito:
 @dataclass(frozen=True)
 class ResultadoEfeito:
     """``rascunho`` é o rascunho novo de ``gerar_rascunho``. ``rascunho_cadastro`` é o cadastro
-    guiado de ``seguir`` (``RascunhoCadastro`` do OpenAPI)."""
+    guiado de ``seguir`` (``RascunhoCadastro`` do OpenAPI). ``detalhes_log`` são campos que o agente
+    quer na entrada ``acao_registrada`` (por exemplo, o preço final do Amigão). Só valores sem texto
+    livre do seller: o Serviço não filtra o conteúdo, e nenhum campo sobrescreve os do Serviço."""
 
     rascunho: Mapping[str, Any] | None = None
     rascunho_cadastro: Mapping[str, Any] | None = None
+    detalhes_log: Mapping[str, Any] | None = None
 
 
 class EfeitoAcao(Protocol):
@@ -426,7 +429,7 @@ class ServicoAcoes:
                 CodigoErroAcao.REQUISICAO_INVALIDA, "A requisição é inválida.", problemas
             )
         self._validar_texto(tipo_card, pedido)
-        rascunho_cadastro, rascunho_novo = self._efeito(card, pedido)
+        rascunho_cadastro, rascunho_novo, detalhes_log = self._efeito(card, pedido)
         try:
             novo = aplicar_acao(
                 card,
@@ -452,7 +455,7 @@ class ServicoAcoes:
             resposta["rascunho_cadastro"] = (
                 copy.deepcopy(dict(rascunho_cadastro)) if rascunho_cadastro is not None else None
             )
-        self._gravar(pedido, card, novo, resposta, muda=muda)
+        self._gravar(pedido, card, novo, resposta, muda=muda, detalhes_log=detalhes_log)
         return copy.deepcopy(resposta)
 
     def _validar_texto(self, tipo_card: str, pedido: PedidoAcao) -> None:
@@ -475,12 +478,12 @@ class ServicoAcoes:
 
     def _efeito(
         self, card: Card, pedido: PedidoAcao
-    ) -> tuple[Mapping[str, Any] | None, Mapping[str, Any] | None]:
+    ) -> tuple[Mapping[str, Any] | None, Mapping[str, Any] | None, Mapping[str, Any]]:
         efeito = self._efeitos.get(pedido.tipo)
         if efeito is None:
             if pedido.tipo == "gerar_rascunho":
                 raise _indisponivel("Geração de rascunho")
-            return None, None
+            return None, None, {}
         resultado = efeito(
             ContextoEfeito(
                 card=copy.deepcopy(card),
@@ -493,7 +496,7 @@ class ServicoAcoes:
         )
         if pedido.tipo == "gerar_rascunho" and resultado.rascunho is None:
             raise _indisponivel("Geração de rascunho")
-        return resultado.rascunho_cadastro, resultado.rascunho
+        return resultado.rascunho_cadastro, resultado.rascunho, resultado.detalhes_log or {}
 
     def _conferir_esquema(self, pedido: PedidoAcao, novo: Card) -> None:
         """Rede de segurança: o Card novo tem de continuar válido, ou a ação não vale."""
@@ -520,11 +523,19 @@ class ServicoAcoes:
         )
 
     def _gravar(
-        self, pedido: PedidoAcao, antes: Card, depois: Card, resposta: dict[str, Any], *, muda: bool
+        self,
+        pedido: PedidoAcao,
+        antes: Card,
+        depois: Card,
+        resposta: dict[str, Any],
+        *,
+        muda: bool,
+        detalhes_log: Mapping[str, Any],
     ) -> None:
         """Log primeiro (Req 2.9), depois o Card, a resposta guardada e o evento."""
         eh_feedback = pedido.tipo in FEEDBACK
         acao: dict[str, Any] = {
+            **copy.deepcopy(dict(detalhes_log)),
             "tipo": pedido.tipo,
             "id_acao": pedido.id_acao,
             "card_id": pedido.card_id,

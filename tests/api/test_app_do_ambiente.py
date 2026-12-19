@@ -77,7 +77,6 @@ def test_piloto_e_expansao_nao_sobem_sem_o_estado(
 #: peça de produção que não existe: o SSE (``fonte_eventos`` e o publicador do Serviço de Ações) e
 #: a lista curada de Personas_Seller. Quando a raiz ligar um deles, o teste obriga a tirá-lo daqui.
 AINDA_NAO_LIGADOS = {
-    "servico_acoes": "falta a porta de SSE de produção (FonteEventos) e os armazéns de ação",
     "fontes_contexto": "falta a fonte de Personas_Seller de produção",
 }
 
@@ -107,7 +106,9 @@ def test_app_do_ambiente_liga_tudo_que_criar_app_aceita(
     """Um agente novo com ``servico_<agente>`` em ``criar_app`` e sem ligação na raiz derruba este
     teste: é a trava contra repetir o 500 do Amigão nas Sprints 4 a 6."""
     exigidos = _exigidos_por_criar_app()
-    assert {"servico_eliminacao", "servico_amigao", "configuracao"} <= set(exigidos)
+    assert {"servico_eliminacao", "servico_amigao", "servico_acoes", "configuracao"} <= set(
+        exigidos
+    )
     sem_valor = sorted(
         n for n in exigidos if n not in AINDA_NAO_LIGADOS and argumentos_de_criar_app.get(n) is None
     )
@@ -226,3 +227,37 @@ def test_os_sinais_sem_barramento_vao_ao_log_sem_o_payload() -> None:
     assert entrada.correlacao == "c-1"
     assert entrada.detalhes == {"tipo": "risco_logistico_alto", "motivo": "barramento_nao_montado"}
     assert "cp1_" not in str(entrada)
+
+
+# ------------------------------------------------------------------ análise e ação na app real
+ACOES = "/v1/acoes"
+ID_ACAO = "3f1c2d54-8a7e-4b0e-9d6a-1c2b3a4d5e01"
+
+
+def test_analisa_e_aplica_o_preco_sugerido_na_app_real_em_demo(ambiente_amigao: Path) -> None:
+    """Tarefa 13.4 (Req 9.2, 9.4, 9.7, 40.13): do ``POST`` da análise ao Card ``decidido``."""
+    app = app_do_ambiente([SELLER_DEMO])
+    cliente = ClienteAsgi(app)
+    analise = cliente.post(ANALISE, json_corpo=formulario(), cabecalhos=CAB_SELLER)
+    assert analise.status == 200, analise.corpo
+    card = analise.json()
+    assert "aplicar_preco_sugerido" in card["acoes_permitidas"]
+    pedido = {
+        "id_acao": ID_ACAO,
+        "tipo": "aplicar_preco_sugerido",
+        "card_id": card["card_id"],
+        "versao_card": card["versao_card"],
+        "payload": {},
+        "ator": {"usuario_id": f"seller:{SELLER_DEMO}", "papel": "seller"},
+    }
+    resposta = cliente.post(ACOES, json_corpo=pedido, cabecalhos=CAB_SELLER)
+    assert resposta.status == 200, resposta.corpo
+    decidido = resposta.json()["card"]
+    assert erros_de_esquema("esquema_card/card.json", decidido) == []
+    assert decidido["estado"] == "decidido"
+    assert decidido["versao_card"] == card["versao_card"] + 1
+    assert decidido["corpo"]["decisao"]["acao"] == "aplicar_preco_sugerido"
+    assert decidido["corpo"]["decisao"]["preco_final"] == card["corpo"]["preco_alvo"]
+    eventos = {e.evento for e in app.state.log.consultar()}
+    assert {"acao_registrada", "sse_descartado"} <= eventos
+    assert decidido["card_id"] not in str([e.detalhes for e in app.state.log.consultar()])

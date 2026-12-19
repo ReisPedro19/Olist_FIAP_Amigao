@@ -679,7 +679,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 13.2, 10.2
     - _Requirements: 9.1, 9.3, 9.5, 26.1, 2.8, 1.11, 40.11, 40.12_
-  - [ ] 13.4 Ações do Amigão e independência do Preco_Alvo em relação aos sinais
+  - [x] 13.4 Ações do Amigão e independência do Preco_Alvo em relação aos sinais
     - Implementar `aplicar_preco_sugerido` com confirmação e `cancelar_preco_sugerido` (só no modal de confirmação, sem mudar estado nem `versao_card`), `ajustar_preco` e `ignorar_recomendacao` com log. Garantir que `log_de_jornada` e `padrao_recorrente` não alterem o Preco_Alvo.
     - Arquivos: `src/olist/agentes/amigao/acoes.py`
     - Dono: dev-backend

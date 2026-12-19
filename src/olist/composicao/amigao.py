@@ -1,27 +1,16 @@
-"""Raiz de composição da aplicação (ADR-008, emenda ao ADR-003; Req 1.6, 24.2, 24.3, 2.8, 36.6).
+"""Montagem do Amigão: fonte, pipeline, Orquestrador e ``ServicoAmigao`` (ADR-008).
 
-É o único módulo que importa as seis camadas ao mesmo tempo. Só monta: constrói objetos e os liga
-por construtor, e entrega o resultado a ``criar_app``. Não tem regra de negócio, e as regras de
-``tests/arquitetura/test_camadas.py`` (regra 10) o mantêm assim: sem ``class``, ``for``, ``while``,
-``try`` nem comprehension, no máximo 300 linhas, sem ``duckdb``, ``fastapi``, SDK de provedor nem
-relógio do sistema, e nenhuma camada o importa. Passou de 300 linhas, vira o pacote ``composicao/``.
-Erro de montagem sobe como está: falhar na subida é melhor do que responder 500 depois.
-
-Cada agente tem o seu ``montar_servico_<agente>``, com os padrões de produção e argumentos nomeados
-para o teste trocar qualquer peça. Teste e produção passam pelo mesmo caminho de montagem.
-
-Servidor: ``uvicorn olist.composicao:app_do_ambiente --factory``.
+Sem regra de negócio: só constrói e liga por construtor, com os padrões de produção e argumentos
+nomeados para o teste trocar qualquer peça.
 """
 
 from __future__ import annotations
 
-import os
 import time
 import uuid
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
 from operator import itemgetter
-from pathlib import Path
 from typing import Any
 
 from olist.agentes.amigao import s3_estimador_frete as s3
@@ -29,43 +18,20 @@ from olist.agentes.amigao import s4_risco_logistico as s4
 from olist.agentes.amigao.pipeline import AGENTE_ID as AGENTE_AMIGAO
 from olist.agentes.amigao.pipeline import AgenteAmigao, FabricaFonte, PipelineAmigao
 from olist.agentes.amigao.s1_normalizador import Mapeador
-from olist.api.app import Aplicacao, correlacao_aleatoria, criar_app
 from olist.api.montador_card import MontadorCard
 from olist.api.rotas.amigao import ServicoAmigao
 from olist.dados.cache import CacheTTL
 from olist.dados.categoria_canonica import mapeador_preguicoso
-from olist.dados.estado import (
-    ArmazemConfigVersao,
-    ErroEstado,
-    arquivo_do_estado,
-    conectar,
-    criar_politica_contato,
-    data_referencia_da_carga,
-    pasta_do_ambiente,
-)
-from olist.dados.repositorio import RepositorioDuckDB, conferir_banco_do_ambiente
-from olist.dados.retencao import (
-    RegistroLog,
-    ResultadoEliminacao,
-    TabelaLog,
-    eliminar_titular,
-    tabelas_duckdb,
-)
+from olist.dados.estado import ErroEstado, data_referencia_da_carga
+from olist.dados.repositorio import RepositorioDuckDB
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
-from olist.nucleo.acoes import RepositorioCards, RepositorioCardsEmMemoria
+from olist.nucleo.acoes import RepositorioCards
 from olist.nucleo.composicao_amigao import parametros_da_versao
-from olist.nucleo.configuracao.carregador import carregar_conjunto
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
-from olist.nucleo.configuracao.versoes import RepositorioVersoesSql, ServicoVersoes
 from olist.nucleo.orquestrador import EmitirSinal, Envelope, Orquestrador
-from olist.observabilidade.log_estruturado import (
-    LogEstruturado,
-    RepositorioLogEmMemoria,
-    agora_utc,
-)
+from olist.observabilidade.log_estruturado import LogEstruturado, agora_utc
 
-EVENTO_AVISO_ESTADO = "estado_aviso"
 EVENTO_SINAL_DESCARTADO = "sinal_descartado"
 VISAO_CATEGORIAS = "v_amigao_produto"
 
@@ -202,99 +168,4 @@ def montar_servico_amigao(
         if gerar_card_id is not None
         else lambda: f"card-amigao-{uuid.uuid4().hex[:16]}",
         repositorio_cards=repositorio_cards,
-    )
-
-
-def montar_servico_eliminacao(
-    con: Conexao,
-    *,
-    registro: RegistroLog,
-    repositorio_log: RepositorioLogEmMemoria,
-    data_referencia: Callable[[], date | None] | None = None,
-) -> Callable[..., ResultadoEliminacao]:
-    """Serviço de ``POST /v1/admin/titulares/{p}/eliminacao`` sobre o Estado (ADR-006; Req 47.4).
-
-    Liga ``dados.retencao`` à conexão única do processo. As tabelas são lidas a cada pedido, então
-    só entram as que têm DDL no Estado. O pseudônimo nunca vai ao log nem à resposta. Sem
-    Data_Referencia (nem injetada, nem em ``carga_meta`` ou ``qualidade_carga``) o pedido falha,
-    sem usar a data atual.
-    """
-    fonte = data_referencia or (lambda: data_referencia_da_carga(con))
-
-    def servico(*, cliente_pseudo: str, ator: str, correlacao: str) -> ResultadoEliminacao:
-        dia = fonte()
-        if dia is None:
-            raise ErroEstado("sem Data_Referencia: rode a Carga_CSV ou informe a data")
-        return eliminar_titular(
-            cliente_pseudo=cliente_pseudo,
-            tabelas=[*tabelas_duckdb(con), TabelaLog.em_memoria(repositorio_log)],
-            data_referencia=dia,
-            registro=registro,
-            correlacao=correlacao,
-            ator=ator,
-        )
-
-    return servico
-
-
-def montar_configuracao_viva(con: Conexao, relogio: Callable[[], datetime]) -> ConfiguracaoViva:
-    """Configuração viva sobre ``config_versao`` do Estado (ADR-006). Com versões já gravadas, vale
-    o que está no Estado e os arquivos de ``config/`` só valem na primeira subida."""
-    viva = ConfiguracaoViva(
-        ServicoVersoes(RepositorioVersoesSql(ArmazemConfigVersao(con)), relogio)
-    )
-    viva.iniciar(carregar_conjunto(), "carga-inicial")
-    return viva
-
-
-def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
-    """Fábrica para o servidor (``uvicorn olist.composicao:app_do_ambiente --factory``).
-
-    Os padrões são os restritivos do ADR-004: sem ``OLIST_AMBIENTE`` e ``OLIST_AUTH_MODO``
-    explícitos (``demo`` e ``simulado``, como no ``.env.example``), a subida é recusada.
-    O processo abre uma única conexão (ADR-007): a Carga em ``OLIST_BANCO`` (opcional; sem ela a
-    conexão é em memória) mais o Estado em ``OLIST_ESTADO_DIR``. ``demo`` e ``sandbox`` criam o
-    Estado na primeira subida e registram o aviso no log. ``piloto`` e ``expansao`` falham sem o
-    Estado e sem o registro da D9. O log é em memória até o armazém de log existir: o registro se
-    perde quando o processo termina.
-    """
-    ambiente = os.environ.get("OLIST_AMBIENTE", "piloto")
-    repositorio_log = RepositorioLogEmMemoria()
-    log = LogEstruturado(repositorio_log)
-
-    def avisar(mensagem: str) -> None:
-        log.registrar(
-            correlacao=correlacao_aleatoria(),
-            evento=EVENTO_AVISO_ESTADO,
-            detalhes={"mensagem": mensagem},
-        )
-
-    raiz = Path.cwd()
-    banco = os.environ.get("OLIST_BANCO")
-    lgpd_md = raiz / "docs" / "governanca" / "lgpd.md"
-    con = conectar(
-        Path(banco) if banco else None,
-        arquivo_do_estado(pasta_do_ambiente(raiz)),
-        ambiente,
-        lgpd_md=lgpd_md,
-        avisar=avisar,
-    )
-    conferir_banco_do_ambiente(con, ambiente, com_banco=bool(banco))
-    criar_politica_contato(con, ambiente, lgpd_md=lgpd_md, avisar=avisar)
-    configuracao = montar_configuracao_viva(con, agora_utc)
-    return criar_app(
-        ambiente=ambiente,
-        auth_modo=os.environ.get("OLIST_AUTH_MODO", "oidc"),
-        log=log,
-        sellers_demo=sellers_demo,
-        servico_eliminacao=montar_servico_eliminacao(
-            con, registro=log, repositorio_log=repositorio_log
-        ),
-        servico_amigao=montar_servico_amigao(
-            con=con,
-            configuracao=configuracao,
-            log=log,
-            repositorio_cards=RepositorioCardsEmMemoria(),
-        ),
-        configuracao=configuracao,
     )
