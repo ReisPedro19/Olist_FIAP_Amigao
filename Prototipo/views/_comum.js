@@ -15,7 +15,8 @@ import { botao } from "../components/botao.js";
 import { esqueletoDeCard } from "../components/card.js";
 import { confirmar } from "../components/modal.js";
 import { criarNotificacoes } from "../components/notificacao.js";
-import { CARD, CONTROLES, ERROS, ESTADOS_TELA, STATUS_ETAPA, TIPOS_ETAPA, mensagemDeErro } from "../i18n/pt-BR.js";
+import { ligarTrilhas, trilha } from "../components/trilha.js";
+import { CARD, CONTROLES, ERROS, ESTADOS_TELA, mensagemDeErro } from "../i18n/pt-BR.js";
 import { el, montar, soLeitor } from "../lib/elemento.js";
 import { TEXTOS } from "./_textos.js";
 
@@ -48,28 +49,8 @@ export const estadoVazio = (texto, tipo = "vazio") => el("div", { class: "tela__
 export const estadoAgenteDesabilitado = () => estadoVazio(ERROS.AGENTE_DESABILITADO, "desabilitado");
 
 // ---- Trilha (nomes dos subagentes só aqui, no log e no console) ----
-/** Trilha do pipeline do Card, recolhida. Mostra etapa, subagente, tipo, status e motivo. */
-export function trilhaDoCard(card) {
-  if (!Array.isArray(card.trilha) || card.trilha.length === 0) return null;
-  return el(
-    "details",
-    { class: "trilha", "data-trilha": card.card_id },
-    el("summary", {}, CONTROLES.ver_como_foi_calculado),
-    el(
-      "ol",
-      { class: "trilha__etapas" },
-      card.trilha.map((e) =>
-        el(
-          "li",
-          { "data-status": e.status },
-          `${e.etapa} · ${e.subagente} · ${TIPOS_ETAPA[e.tipo] ?? e.tipo} · ${STATUS_ETAPA[e.status] ?? e.status}`,
-          e.motivo ? ` (${e.motivo})` : "",
-        ),
-      ),
-    ),
-  );
-}
-
+/** Trilha do pipeline do Card, recolhida (FE Req 23.1 a 23.4). Veja `components/trilha.js`. */
+export const trilhaDoCard = (card) => trilha({ cardId: card.card_id, etapas: card.trilha });
 /** Aviso de "dados insuficientes" do Card (Req 38.5). */
 export const avisoDadosInsuficientes = () => el("p", { class: ["tela__aviso", "texto-apoio"], role: "note" }, ESTADOS_TELA.dados_insuficientes);
 
@@ -178,6 +159,7 @@ export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, aoDe
   area.addEventListener("click", aoClicar);
   desligadores.push(() => area.removeEventListener("click", aoClicar));
 
+  desligadores.push(ligarTrilhas(area));
   desligadores.push(
     ligarAcoes(area, controlador, {
       estado,

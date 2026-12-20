@@ -235,7 +235,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 2.4, 2.5
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 23.5_
-  - [ ] 4.2 Trilha_Pipeline recolhível (Sprint 3)
+  - [x] 4.2 Trilha_Pipeline recolhível (Sprint 3)
     - Mostrar "ver como foi calculado", a lista ordenada com subagente, tipo, status e motivo, e "texto padrão, sem IA" na etapa degradada.
     - Arquivos: `Prototipo/components/trilha.js`
     - Dono: dev-frontend

@@ -1,0 +1,7 @@
+/* Trilha_Pipeline (FE Req 23). Só Tokens_Design. Os botões vêm de components/botao.css. */
+.trilha > .botao .icone { transition: transform var(--duracao-curta, 0ms); }
+.trilha > .botao[aria-expanded="true"] .icone { transform: rotate(180deg); }
+.trilha__etapas { margin: 0; padding-left: var(--esp-6); color: var(--cor-texto-secundario); }
+.trilha__etapas[hidden] { display: none; }
+.trilha__etapa { padding-block: var(--esp-1); }
+.trilha__degradada { font-weight: var(--peso-forte); color: var(--cor-texto); }

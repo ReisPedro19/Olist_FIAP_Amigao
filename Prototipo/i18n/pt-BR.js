@@ -185,6 +185,11 @@ export const SELOS = {
 // ---- Trilha do pipeline (FE Req 23) ----
 export const TIPOS_ETAPA = { sql: "cálculo", regra: "regra", ia: "IA" };
 export const STATUS_ETAPA = { ok: "ok", pulado: "pulado", falhou: "falhou", degradado: "degradado" };
+export const TRILHA = {
+  rotulo: "etapas do pipeline",
+  etapa_degradada: SELOS.texto_padrao,
+  motivo: (m) => `motivo: ${m}`,
+};
 
 // ---- Termos sem jargão, com dica (FE Req 14.3, 14.6) ----
 // `texto` é o que aparece. `tecnico` é o termo original, mostrado só na dica.
