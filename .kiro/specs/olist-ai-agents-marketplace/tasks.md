@@ -723,7 +723,7 @@ Legenda:
     - _Requirements: 46.15, 2.5_
 
 - [ ] 14. Sprint 3: Amigão, tela e Chat_Agente
-  - [ ] 14.1 Tela do Amigão
+  - [x] 14.1 Tela do Amigão
     - Montar o formulário, o Card com Preco_Alvo e base, os erros junto ao campo, o destaque de `sinal_pesa` e as indicações de fallback e Texto_Padrao.
     - Arquivos: `Prototipo/views/amigao.js`
     - Dono: dev-frontend

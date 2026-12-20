@@ -8,9 +8,9 @@
 import { acoesDoCard, blocoDeChecks } from "../components/acoes.js";
 import { card as cardBase } from "../components/card.js";
 import { campo, lerCampoNumerico } from "../components/formulario.js";
-import { ACAO_CONCLUIDA, ESTADOS_CARD } from "../i18n/pt-BR.js";
+import { ACAO_CONCLUIDA, AMIGAO, ESTADOS_CARD, NIVEIS } from "../i18n/pt-BR.js";
 import { formatarData, formatarMoeda, formatarNumero, formatarPercentual } from "../lib/formatacao.js";
-import { el } from "../lib/elemento.js";
+import { el, icone } from "../lib/elemento.js";
 import { TEXTOS } from "./_textos.js";
 import { avisoDadosInsuficientes, cardInvalido, clienteCurto, envolverCard, trilhaDoCard } from "./_comum.js";
 
@@ -50,7 +50,7 @@ const dl = (itens) =>
   el(
     "dl",
     { class: "tela__resumo" },
-    itens.flatMap(([rotulo, valor]) => [el("dt", {}, rotulo), el("dd", {}, valor)]),
+    itens.filter(Boolean).flatMap(([rotulo, valor, extras]) => [el("dt", { ...extras }, rotulo), el("dd", { ...extras }, valor)]),
   );
 
 /** Texto editável: guarda o que o seller digitou e mostra os checks do 422 junto ao campo (Req 25.6). */
@@ -62,41 +62,75 @@ function campoDeTexto(c, { valor, rotulo, limiteFrases, motivos }) {
   return [comId(no), motivos?.length ? blocoDeChecks({ id: `checks-${c.card_id}`, motivos }) : null];
 }
 
-// ---- Amigão ----
-export function cardAmigao(c, { checks }) {
+// ---- Amigão (Req 40.2, 40.7, 40.8) ----
+const moeda = (v) => formatarMoeda(Number(v));
+/** Destaque do peso do frete sobre o preço (Req 40.7): ícone, texto e cor, nunca só cor. */
+export function destaqueFretePesa(c) {
+  const frete = c.corpo.frete;
+  const regra = c.decisoes?.find((d) => d.regra === "sinal_pesa");
+  const pct = formatarPercentual(frete.frete_sobre_preco_pct);
+  const texto = typeof regra?.limiar === "number" ? AMIGAO.frete_pesa.texto_com_limite(pct, formatarPercentual(regra.limiar, 0)) : AMIGAO.frete_pesa.texto(pct);
+  return el(
+    "div",
+    { class: "tela__destaque-frete", role: "note", "data-destaque": "sinal-pesa" },
+    icone("triangle-alert", { tamanho: 20 }),
+    el("p", {}, el("strong", {}, AMIGAO.frete_pesa.titulo), " ", texto),
+  );
+}
+/** Números da análise, já formatados (Req 40.2): base, faixa, posição, frete, risco e confiança. */
+function numerosDaAnalise(c) {
+  const k = c.corpo;
+  const ca = AMIGAO.card;
+  const base = k.base_preco_alvo;
+  const comFaixa = !c.dados_insuficientes;
+  return el(
+    "section",
+    { class: "tela__numeros", "aria-label": ca.numeros },
+    dl([
+      base ? [ca.base_rotulo, ca.base(base.n, formatarData(base.data_referencia))] : null,
+      comFaixa ? [ca.faixa, `${moeda(k.faixa.p25)} a ${moeda(k.faixa.p75)}`] : null,
+      comFaixa ? [ca.metade, moeda(k.faixa.p50)] : null,
+      comFaixa && k.faixa.posicao ? [ca.posicao_rotulo, ca.posicao[k.faixa.posicao]] : null,
+      comFaixa ? [ca.frete, moeda(k.frete.frete_medio)] : null,
+      comFaixa ? [ca.frete_sobre_preco, formatarPercentual(k.frete.frete_sobre_preco_pct), k.frete.sinal_pesa ? { "data-destaque": "sinal-pesa" } : null] : null,
+      [ca.risco, NIVEIS[k.risco.classe]],
+      [ca.confianca, NIVEIS[k.confianca.confianca_agente]],
+      k.confianca.motivos?.length ? [ca.confianca_motivos, k.confianca.motivos.join(" ")] : null,
+    ]),
+  );
+}
+/** Card de análise do Amigão (Req 40.2, 40.7, 40.8). Card `invalido` não vira Card: os erros vão ao campo. */
+export function cardAmigao(c, { checks } = {}) {
   void checks;
   return seguro(c, () => {
-    const corpo = c.corpo;
-    const permiteAjuste = c.acoes_permitidas.includes("ajustar_preco");
-    const preco = permiteAjuste
-      ? campo({ id: `preco-${c.card_id}`, rotulo: TEXTOS.amigao.campo_preco, tipo: "numero", unidade: "R$", dica: TEXTOS.amigao.dica_preco })
+    const k = c.corpo;
+    const ca = AMIGAO.card;
+    const temPreco = typeof k.preco_alvo === "string";
+    const decisao = k.decisao?.acao
+      ? el("p", { class: "tela__decisao" }, `${ca.decisao}: ${ACAO_CONCLUIDA[k.decisao.acao].replace(/\.$/, "")}`, k.decisao.preco_final ? ` (${moeda(k.decisao.preco_final)})` : "")
       : null;
-    const decisao = corpo.decisao?.acao
-      ? el(
-          "p",
-          { class: "tela__decisao" },
-          `${TEXTOS.amigao.decisao}: ${ACAO_CONCLUIDA[corpo.decisao.acao].replace(/\.$/, "")}`,
-          corpo.decisao.preco_final ? ` (${formatarMoeda(Number(corpo.decisao.preco_final))})` : "",
-        )
+    // Preço pretendido do seller para ajustar (a confirmação do preço sugerido é a 14.2).
+    const preco = c.acoes_permitidas.includes("ajustar_preco")
+      ? campo({ id: `preco-${c.card_id}`, rotulo: ca.campo_preco, tipo: "numero", unidade: "R$", dica: AMIGAO.dica_preco })
       : null;
     return envolverCard(
       c.card_id,
       cardBase({
         ...comuns(c),
-        titulo: TEXTOS.amigao.titulo_card,
-        dadoChave: corpo.card_resumo.preco_alvo,
-        rotuloDadoChave: TEXTOS.amigao.rotulo_preco,
-        texto: [...corpo.texto.frases, ...corpo.texto.bullets].join(" "),
+        titulo: ca.titulo,
+        dadoChave: temPreco ? moeda(k.preco_alvo) : undefined,
+        rotuloDadoChave: ca.preco_sugerido,
+        texto: temPreco ? [...k.texto.frases, ...k.texto.bullets].join(" ") : [AMIGAO.card.sem_preco[k.motivo_preco_alvo] ?? "", ...k.texto.frases].filter(Boolean).join(" "),
         acoes: [preco, ...acoesDoCard(c)],
       }),
       decisao,
+      k.frete.sinal_pesa ? destaqueFretePesa(c) : null,
       c.dados_insuficientes ? avisoDadosInsuficientes() : null,
-      el("details", { class: "tela__detalhes" }, el("summary", {}, TEXTOS.amigao.resumo), dl(Object.entries(corpo.card_resumo).map(([k, v]) => [TEXTOS.amigao.resumo_rotulos[k] ?? k, v]))),
+      numerosDaAnalise(c),
       trilhaDoCard(c),
     );
   });
 }
-
 /** Payload do Amigão: preço digitado com vírgula vira o decimal da API (formatação, não regra). */
 export function precoDoCampo(doc, cardId) {
   const entrada = doc.getElementById(`preco-${cardId}`);

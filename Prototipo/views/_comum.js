@@ -110,11 +110,12 @@ export function controladorDaTela(doc, { api, estado }) {
  * @param {()=>Promise<object>} o.carregar devolve os dados; `dados.ids` lista os `card_id` exibidos
  * @param {(dados:object, ajudas:object)=>Array} o.desenhar devolve os nós do conteúdo
  * @param {(raiz:Element, ajudas:object)=>Function|void} [o.ligar] liga eventos extras; devolve o `desligar`
+ * @param {(raiz:Element, ajudas:object)=>Function|void} [o.aoDesenhar] roda depois de cada desenho, para ligar o que foi recriado (ex.: um formulário); devolve o `desligar` desse desenho
  * @param {(ev:object)=>object} [o.montarPayload] payload por ação (`{card, acao}`)
  * @param {(resultado:object, ev:object)=>void} [o.aoResultado] depois de cada ação (ev traz `card`, `redesenhar`)
  * @returns {Function} desliga a tela
  */
-export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, montarPayload, aoResultado }) {
+export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, aoDesenhar, montarPayload, aoResultado }) {
   const doc = raiz.ownerDocument;
   const area = raiz.querySelector("[data-conteudo]");
   const { api, estado } = ctx;
@@ -122,6 +123,7 @@ export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, mont
   const checks = new Map(); // card_id -> motivos do 422 VALIDACAO_TEXTO
   let dados = null;
   let vivo = true;
+  let desligarDesenho = null;
   const desligadores = [];
 
   const mostrar = (nos) => area.replaceChildren(...[nos].flat().filter(Boolean).map((n) => montar(doc, n)));
@@ -140,6 +142,8 @@ export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, mont
     const botaoAtivo = ativo?.matches?.("button[data-acao]") && area.contains(ativo) ? ativo.dataset.acao : null;
     guardarTextos();
     mostrar(desenhar(dados, { checks, estado, api, doc }));
+    desligarDesenho?.();
+    desligarDesenho = aoDesenhar?.(area, { redesenhar: () => redesenhar(), checks, estado, api, doc }) ?? null;
     const mesmoBotao = botaoAtivo && cardAtivo ? area.querySelector(`[data-card="${cardAtivo}"] button[data-acao="${botaoAtivo}"]`) : null;
     if (campoAtivo) doc.getElementById(campoAtivo)?.focus();
     else if (mesmoBotao) mesmoBotao.focus();
@@ -202,6 +206,7 @@ export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, mont
   carregarTudo();
   return () => {
     vivo = false;
+    desligarDesenho?.();
     for (const d of desligadores) d();
   };
 }
