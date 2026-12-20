@@ -22,10 +22,17 @@
  *      - 422 `VALIDACAO_TEXTO` (Req 25.6): devolve os checks para `blocoDeChecks` mostrar junto ao
  *        campo de texto, que mantém o texto.
  *      - 422 `ACAO_NAO_PERMITIDA`: busca o Card atual, cujas ações já refletem o servidor.
- *    O módulo não faz rede: recebe `api.enviarAcao(pedido)` e `api.obterCard(id)` (o `api.js` real ou o
- *    simulado). Erros da API chegam como exceções com `{status, codigo, detalhes}`.
+ *    O módulo não faz rede: recebe `api.enviarAcao(pedido)`, `api.reverterAcao(id, pedido)` e `api.obterCard(id)`
+ *    (o `api.js` real ou o simulado). Erros da API chegam como exceções com `{status, codigo, detalhes}`.
+ *
+ * 3. "Desfazer" (FE Req 12.6, 12.10; gate 6.6, A-02; tarefa fe 4.12): quando a resposta da ação traz
+ *    `reversao.reversivel_ate`, a notificação de sucesso recebe `aoDesfazer`. O Painel não decide o que é
+ *    reversível: segue a oferta do servidor. `reverter` envia `POST /v1/acoes/{id_acao_revertida}/reversao`
+ *    com um `id_acao` novo, reutilizado nas novas tentativas da mesma reversão (Req 25.4), e com a
+ *    `versao_card` exibida. O Card devolvido entra pelo estado, que só aceita versão maior (Req 25.7).
+ *    Recusas (`janela_vencida`, `acao_ja_revertida`, `card_mudou_depois`) viram mensagem pt-BR.
  */
-import { ACAO_CONCLUIDA, ACOES, CARD, CHECKS_VALIDACAO, ERROS, ESTADOS_CARD, ESTADO_DO_CARD, mensagemDeErro } from "../i18n/pt-BR.js";
+import { ACAO_CONCLUIDA, ACOES, CARD, CHECKS_VALIDACAO, CONTROLES, ERROS, ESTADOS_CARD, ESTADO_DO_CARD, NOTIFICACAO, mensagemDeErro } from "../i18n/pt-BR.js";
 import { el } from "../lib/elemento.js";
 import { botao, definirCarregando } from "./botao.js";
 import { opcoesDaConfirmacao, requerConfirmacao } from "./modal.js";
@@ -174,8 +181,9 @@ export const PAYLOAD_VAZIO = Object.freeze({ texto_editado: null, preco: null })
  * @param {()=>{usuario_id:string,papel:string}} o.ator
  * @param {()=>string} [o.gerarId]
  * @param {(e:{card:object,acao:string})=>string|undefined} [o.textoDaConfirmacao] troca o texto do modal (ex.: com o preço do Card)
+ * @param {(resultado:object)=>void} [o.aoReverter] depois de cada tentativa de desfazer (a tela cuida do foco)
  */
-export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ator, gerarId = () => globalThis.crypto.randomUUID(), textoDaConfirmacao }) {
+export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ator, gerarId = () => globalThis.crypto.randomUUID(), textoDaConfirmacao, aoReverter }) {
   const registro = criarRegistroDeIdAcao(gerarId);
   const emVoo = new Set();
   async function recarregar(cardId, erro) {
@@ -184,8 +192,55 @@ export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ato
     estado.aplicarCard(atual);
     return estado.card(cardId) ?? atual;
   }
+  /**
+   * Desfaz a ação `idAcaoRevertida` do Card `cardId` (tipo `acao`). Resolve com `{resultado, ...}`:
+   * "desfeita", "em_andamento", "conflito", "recusada" (com `motivo`), "erro" e "tentar_de_novo".
+   */
+  async function reverter({ idAcaoRevertida, cardId, acao }) {
+    const exibido = estado.card(cardId);
+    if (!exibido) return { resultado: "erro", codigo: "RECURSO_NAO_ENCONTRADO", cardId, acao };
+    const chave = JSON.stringify(["reversao", idAcaoRevertida, exibido.versao_card]);
+    if (emVoo.has(chave)) return { resultado: "em_andamento", cardId, acao };
+    emVoo.add(chave);
+    const idAcao = registro.obter(chave);
+    const fim = (r) => {
+      const completo = { cardId, acao, idAcao, ...r };
+      aoReverter?.(completo);
+      return completo;
+    };
+    try {
+      const resposta = await api.reverterAcao(idAcaoRevertida, { id_acao: idAcao, versao_card: exibido.versao_card, ator: ator() });
+      registro.liberar(chave);
+      estado.aplicarCard(resposta.card);
+      notificar({ texto: NOTIFICACAO.desfeito, tipo: "sucesso" });
+      return fim({ resultado: "desfeita", card: estado.card(cardId) ?? resposta.card });
+    } catch (erro) {
+      if (erroTransitorio(erro)) {
+        // Resultado desconhecido: a nova tentativa reenvia o mesmo `id_acao` (Req 25.4).
+        notificar({ texto: NOTIFICACAO.falha_ao_desfazer, tipo: "erro", rotuloAcao: CONTROLES.tentar_de_novo, aoDesfazer: () => reverter({ idAcaoRevertida, cardId, acao }) });
+        return fim({ resultado: "tentar_de_novo" });
+      }
+      registro.liberar(chave);
+      if (erro.codigo === "CONFLITO_VERSAO") {
+        const atual = await recarregar(cardId, erro).catch(() => estado.card(cardId));
+        notificar({ texto: ERROS.CONFLITO_VERSAO, tipo: "info" });
+        return fim({ resultado: "conflito", card: atual });
+      }
+      if (erro.codigo === "ACAO_NAO_PERMITIDA") {
+        const motivo = erro.detalhes?.find?.((d) => d.motivo)?.motivo ?? null;
+        const atual = await recarregar(cardId, erro).catch(() => estado.card(cardId));
+        notificar({ texto: NOTIFICACAO.desfazer_recusado[motivo] ?? ERROS.ACAO_NAO_PERMITIDA, tipo: motivo === "acao_ja_revertida" ? "info" : "erro" });
+        return fim({ resultado: "recusada", motivo, card: atual });
+      }
+      notificar({ texto: mensagemDeErro(erro.codigo, { correlacao: erro.correlacao }), tipo: "erro" });
+      return fim({ resultado: "erro", codigo: erro.codigo });
+    } finally {
+      emVoo.delete(chave);
+    }
+  }
   return {
     registro,
+    reverter,
     /**
      * Executa uma ação do Card. Resolve com `{resultado, ...}`:
      * "cancelada" (seller fechou a confirmação), "em_andamento", "concluida", "conflito", "validacao",
@@ -207,7 +262,9 @@ export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ato
         registro.liberar(chave);
         estado.aplicarCard(resposta.card);
         estado.limparTextoEditado(card.card_id);
-        notificar({ texto: ACAO_CONCLUIDA[acao], tipo: "sucesso" });
+        // Oferta de "desfazer" vinda do servidor (Req 12.6): só nas ações reversíveis.
+        const desfazer = resposta.reversao?.reversivel_ate ? { aoDesfazer: () => reverter({ idAcaoRevertida: resposta.id_acao ?? idAcao, cardId: card.card_id, acao }) } : {};
+        notificar({ texto: ACAO_CONCLUIDA[acao], tipo: "sucesso", ...desfazer });
         return { resultado: "concluida", idAcao, card: estado.card(card.card_id) ?? resposta.card, resposta };
       } catch (erro) {
         if (erroTransitorio(erro)) {

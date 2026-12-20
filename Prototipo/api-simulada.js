@@ -104,6 +104,17 @@ function sincronizar(card) {
   card.acoes_permitidas = acoesPermitidasDe(card);
 }
 
+// ---- Reversão ("desfazer", gate 6.6, A-02; principal 13.7, Req 46.15) ----
+/**
+ * Ações que a simulação aceita desfazer: as do Amigão (principal 13.8). `ignorar` do Mercado também é
+ * reversível no contrato, mas entra com a principal 18.15 e a fe 4.12 do Mercado (Sprint 5).
+ */
+export const ACOES_REVERSIVEIS = Object.freeze(["aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"]);
+/** Janela de reversão, provisória (`<definir>`, contrato `reversao_resposta.json#/$defs/oferta`). */
+export const JANELA_REVERSAO_MS = 15 * 60 * 1000;
+/** `reversivel_ate` a partir do relógio injetado (Data_Referencia), nunca da data atual. */
+const somarJanela = (instante) => new Date(Date.parse(instante) + JANELA_REVERSAO_MS).toISOString().replace(".000Z", "+00:00");
+
 const PRECO = /^\d+\.\d{2}$/;
 const exigir = (condicao, ctx, mensagem) => {
   if (!condicao) throw ctx.erro("REQUISICAO_INVALIDA", mensagem);
@@ -274,7 +285,8 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
   let cenarioAtual = cenario;
   const cards = new Map(clonar(dados.cards).map((c) => [c.card_id, c]));
   const log = [];
-  const respostas = new Map(); // id_acao -> resposta já dada (idempotência, R-15)
+  const respostas = new Map(); // id_acao -> resposta já dada (idempotência, R-15); ações e reversões dividem o espaço
+  const reversiveis = new Map(); // id_acao -> { card_id, tipo, versao_resultante, anterior, reversivel_ate, revertida }
   const ouvintes = new Set();
   const habilitados = { amigao: true, reviews_alertas: true, mercado: true, reativacao: true };
 
@@ -455,7 +467,11 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
         throw erro("REQUISICAO_INVALIDA", "Pedido de ação incompleto.");
       }
       if (!pedido.ator?.usuario_id || pedido.ator.papel !== "seller") throw erro("ACESSO_NEGADO", "Ação sem ator humano seller.");
-      if (respostas.has(pedido.id_acao)) return clonar(respostas.get(pedido.id_acao));
+      if (respostas.has(pedido.id_acao)) {
+        const ja = respostas.get(pedido.id_acao);
+        if (ja.id_acao_revertida) throw erro("ACAO_NAO_PERMITIDA", "id_acao já usado por uma reversão.", [{ campo: "id_acao", motivo: "id_acao_reutilizado" }]);
+        return clonar(ja);
+      }
       const card = cards.get(pedido.card_id);
       if (!card) throw erro("RECURSO_NAO_ENCONTRADO", "Card não encontrado.");
       if (pedido.versao_card !== card.versao_card) throw erro("CONFLITO_VERSAO", "O Card mudou.", [{ card_atual: clonar(card) }]);
@@ -474,8 +490,54 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       registrarLog({ correlacao: card.correlacao, agente: card.agente, tipo_evento: "acao.humana", acao: pedido.tipo, decisao_humana: pedido.ator.usuario_id, resultado: final.estado });
       const resposta = { aceita: true, id_acao: pedido.id_acao, card: clonar(final), validacao: { valida: true, checks: [] } };
       if (efeito.rascunho_cadastro) resposta.rascunho_cadastro = efeito.rascunho_cadastro;
+      if (!efeito.semMudanca && ACOES_REVERSIVEIS.includes(pedido.tipo)) {
+        const reversivel_ate = somarJanela(agora());
+        reversiveis.set(pedido.id_acao, { card_id: card.card_id, tipo: pedido.tipo, usuario_id: pedido.ator.usuario_id, versao_resultante: final.versao_card, anterior: clonar(card), reversivel_ate, revertida: false });
+        resposta.reversao = { reversivel_ate };
+      }
       respostas.set(pedido.id_acao, resposta);
       if (!efeito.semMudanca) emitir("card.atualizado", { card: final });
+      return clonar(resposta);
+    },
+
+    /**
+     * `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer", principal 13.7; Req 46.15, FE 12.10).
+     * Ordem das verificações do contrato: idempotência, dono, versão, reversibilidade. O Card volta ao
+     * estado anterior à ação com `versao_card` + 1 e as `acoes_permitidas` desse estado.
+     */
+    async reverterAcao(idAcaoRevertida, pedido) {
+      await esperar();
+      if (cenarioAtual === "erro") throw erro("ERRO_INTERNO", "Erro simulado.");
+      if (typeof idAcaoRevertida !== "string" || !pedido || typeof pedido.id_acao !== "string" || !Number.isInteger(pedido.versao_card) || pedido.versao_card < 1) {
+        throw erro("REQUISICAO_INVALIDA", "Pedido de reversão incompleto.");
+      }
+      if (!pedido.ator?.usuario_id || pedido.ator.papel !== "seller") throw erro("ACESSO_NEGADO", "Reversão sem ator humano seller.");
+      const nao = (motivo) => erro("ACAO_NAO_PERMITIDA", "A ação não pode ser desfeita.", [{ campo: "id_acao_revertida", motivo }]);
+      if (respostas.has(pedido.id_acao)) {
+        const ja = respostas.get(pedido.id_acao);
+        if (ja.id_acao_revertida === idAcaoRevertida) return clonar(ja);
+        throw erro("ACAO_NAO_PERMITIDA", "id_acao já usado.", [{ campo: "id_acao", motivo: "id_acao_reutilizado" }]);
+      }
+      const original = reversiveis.get(idAcaoRevertida);
+      const resposta_original = respostas.get(idAcaoRevertida);
+      if (!original && !resposta_original) throw erro("ACESSO_NEGADO", "Acesso negado.");
+      if (original && original.usuario_id !== pedido.ator.usuario_id) throw erro("ACESSO_NEGADO", "Acesso negado.");
+      const card = cards.get(original?.card_id ?? resposta_original.card?.card_id);
+      if (!card) throw erro("ACESSO_NEGADO", "Acesso negado.");
+      if (pedido.versao_card !== card.versao_card) throw erro("CONFLITO_VERSAO", "O Card mudou.", [{ card_atual: clonar(card) }]);
+      if (!original) throw nao("acao_nao_reversivel");
+      if (original.revertida) throw nao("acao_ja_revertida");
+      if (Date.parse(agora()) > Date.parse(original.reversivel_ate)) throw nao("janela_vencida");
+      if (card.versao_card !== original.versao_resultante) throw nao("card_mudou_depois");
+      const restaurado = clonar(original.anterior);
+      restaurado.versao_card = card.versao_card + 1;
+      sincronizar(restaurado);
+      original.revertida = true;
+      registrarLog({ correlacao: card.correlacao, agente: card.agente, tipo_evento: "reversao_registrada", acao: original.tipo, decisao_humana: pedido.ator.usuario_id, resultado: restaurado.estado });
+      cards.set(restaurado.card_id, restaurado);
+      const resposta = { aceita: true, id_acao: pedido.id_acao, id_acao_revertida: idAcaoRevertida, card: clonar(restaurado) };
+      respostas.set(pedido.id_acao, resposta);
+      emitir("card.atualizado", { card: restaurado });
       return clonar(resposta);
     },
 

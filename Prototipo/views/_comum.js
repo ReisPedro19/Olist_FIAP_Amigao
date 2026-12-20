@@ -71,7 +71,7 @@ export function notificacoesDe(doc) {
 }
 
 /** Controlador de ações da tela, ligado à API, ao estado e aos serviços do documento. */
-export function controladorDaTela(doc, { api, estado, textoDaConfirmacao }) {
+export function controladorDaTela(doc, { api, estado, textoDaConfirmacao, aoReverter }) {
   return criarControladorDeAcoes({
     api,
     estado,
@@ -79,6 +79,7 @@ export function controladorDaTela(doc, { api, estado, textoDaConfirmacao }) {
     notificar: (n) => notificacoesDe(doc).notificar(n),
     ator: () => ({ usuario_id: `seller:${estado.sellerId}`, papel: "seller" }),
     textoDaConfirmacao,
+    aoReverter,
   });
 }
 
@@ -102,7 +103,7 @@ export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, aoDe
   const doc = raiz.ownerDocument;
   const area = raiz.querySelector("[data-conteudo]");
   const { api, estado } = ctx;
-  const controlador = controladorDaTela(doc, { api, estado, textoDaConfirmacao });
+  const controlador = controladorDaTela(doc, { api, estado, textoDaConfirmacao, aoReverter: focarDepoisDeDesfazer });
   const checks = new Map(); // card_id -> motivos do 422 VALIDACAO_TEXTO
   let dados = null;
   let vivo = true;
@@ -139,6 +140,23 @@ export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, aoDe
     }
   }
 
+  /**
+   * Foco depois de "desfazer" (FE Req 12.10, 20): com a reversão aceita, vai ao botão da ação desfeita,
+   * que voltou ao Card, para o seller decidir de novo. Nos demais resultados só recoloca o foco no título
+   * do Card se ele se perdeu (a notificação clicada saiu da página). O resultado é anunciado pela notificação.
+   */
+  function focarDepoisDeDesfazer({ resultado, cardId, acao }) {
+    if (!vivo) return;
+    const ativo = doc.activeElement;
+    const perdido = !ativo || ativo === doc.body || !ativo.isConnected;
+    if (resultado !== "desfeita" && !perdido) return;
+    const noCard = area.querySelector(`[data-card="${cardId}"]`);
+    const botaoDaAcao = resultado === "desfeita" ? noCard?.querySelector(`button[data-acao="${acao}"]:not([disabled])`) : null;
+    const alvo = botaoDaAcao ?? noCard?.querySelector(".card__titulo");
+    if (!alvo) return;
+    if (!botaoDaAcao) alvo.setAttribute("tabindex", "-1");
+    alvo.focus();
+  }
   async function carregarTudo() {
     mostrar(estadoCarregando(agente));
     try {

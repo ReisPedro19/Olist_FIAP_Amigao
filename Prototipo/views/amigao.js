@@ -14,6 +14,11 @@
  * Preco_Alvo nulo a ação aparece desabilitada com o motivo escrito (em `cardAmigao`). Conflito de versão,
  * erro de rede e 5xx seguem o componente `acoes`.
  *
+ * "Desfazer" (tarefa fe 4.12; FE Req 12.6, 12.10; gate 6.6, A-02): aplicar preço sugerido, ajustar preço e
+ * ignorar recomendação voltam com `reversao.reversivel_ate`, e o componente `acoes` passa `aoDesfazer` à
+ * notificação. A reversão devolve o Card `analisado` com as ações de volta; o foco vai ao botão da ação
+ * desfeita (`focarDepoisDeDesfazer` em `_comum.js`).
+ *
  * Estados: carregando, vazio, erro, fallback e Texto_Padrao (selos do `card`), dados insuficientes e
  * agente desabilitado.
  */
