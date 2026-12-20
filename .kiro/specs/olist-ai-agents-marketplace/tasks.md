@@ -751,7 +751,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 14.3, fe 4.1
     - _Requirements: 39.1, 39.7_
-  - [ ] 14.5 Testes de exemplo da tela do Amigão e do chat
+  - [x] 14.5 Testes de exemplo da tela do Amigão e do chat
     - Arquivos: `tests/frontend/amigao.test.js`, `tests/integracao/test_chat.py`
     - Dono: qa-testes
     - Revisão: dev-frontend
