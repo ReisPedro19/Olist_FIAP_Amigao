@@ -16,7 +16,8 @@ from typing import Any, TypeVar
 from olist.agentes.comum.chat import FallbackOcorrido, RespostaChat
 from olist.api.app import CONTRATO_OPENAPI, carregar_contrato, criar_app
 from olist.composicao import montar_servico_chat
-from olist.llm.gateway import ConfigLLM, RequisicaoLLM, RespostaLLM
+from olist.llm.adaptadores.simulado import AdaptadorSimulado
+from olist.llm.gateway import ConfigLLM, GatewayLLM, RequisicaoLLM, RespostaLLM
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 from tests.agentes.test_chat import GatewayEspiao
 from tests.api.apoio_amigao import (
@@ -120,7 +121,9 @@ class Ambiente:
                 configuracao=self.viva,
                 log=self.log,
                 repositorio_cards=self.montagem.cards,
-                gateway=gateway,
+                gateway=gateway
+                if gateway is not None
+                else GatewayLLM({"simulado": AdaptadorSimulado()}),
                 data_referencia=lambda: DATA_REFERENCIA,
             )
         )
@@ -195,6 +198,7 @@ def test_sem_analise_o_chat_responde_com_texto_fixo_e_sem_card() -> None:
 
 
 def test_pedido_fora_de_escopo_nao_chama_o_modelo_e_indica_o_agente() -> None:
+    """Req 39.4 e 39.5: pedido fora do escopo não chama o modelo e indica o agente certo."""
     gateway = GatewayEspiao()
     corpo = Ambiente(gateway=gateway).perguntar("Como estão minhas avaliações?").corpo
     assert gateway.requisicoes == []

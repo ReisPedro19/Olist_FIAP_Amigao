@@ -20,8 +20,7 @@ from olist.agentes.amigao.chat_amigao import TIPO_CARD as TIPO_CARD_AMIGAO
 from olist.agentes.amigao.chat_amigao import perfil_do_amigao
 from olist.agentes.amigao.pipeline import AGENTE_ID as AGENTE_AMIGAO
 from olist.agentes.comum.chat import ChatAgente
-from olist.composicao.amigao import Conexao, _data_da_carga
-from olist.llm.adaptadores.simulado import AdaptadorSimulado
+from olist.composicao.amigao import Conexao, montar_data_da_carga
 from olist.llm.gateway import ConfigLLM, GatewayLLM
 from olist.nucleo.acoes import RepositorioCards
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
@@ -48,21 +47,19 @@ def montar_servico_chat(
     configuracao: ConfiguracaoViva,
     log: LogEstruturado,
     repositorio_cards: RepositorioCards,
+    gateway: GatewayLLM,
     con: Conexao | None = None,
-    gateway: GatewayLLM | None = None,
     data_referencia: Callable[[], date] | None = None,
 ) -> Mapping[str, ChatAgente]:
     """Chat de cada agente, por id, para ``criar_app(servico_chat=...)``.
 
-    Gateway: só o ``AdaptadorSimulado`` até haver provedor real. Sem ``data_referencia``, vale a
+    O ``gateway`` é obrigatório: quem compõe decide o provedor. Sem ``data_referencia``, vale a
     da carga em ``con``. O Card que o chat lê é o último do seller no ``repositorio_cards``.
     """
     return {
         AGENTE_AMIGAO: ChatAgente(
             perfil_do_amigao(),
-            gateway=gateway
-            if gateway is not None
-            else GatewayLLM({"simulado": AdaptadorSimulado()}),
+            gateway=gateway,
             configuracao=montar_config_do_agente(configuracao, AGENTE_AMIGAO),
             fonte_card=lambda seller_id: repositorio_cards.ultimo_do_seller(
                 seller_id, TIPO_CARD_AMIGAO
@@ -70,6 +67,6 @@ def montar_servico_chat(
             log=log,
             data_referencia=data_referencia
             if data_referencia is not None
-            else lambda: _data_da_carga(con),
+            else lambda: montar_data_da_carga(con),
         )
     }
