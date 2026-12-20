@@ -530,7 +530,7 @@ export const RODAPE = {
   rotulo: "Informações institucionais",
   links: { privacidade: "política de privacidade", encarregado: "encarregado de dados pessoais", termos: "termos de uso" },
   versao_painel: (v) => `Painel ${v}`,
-  versao_contrato: (v) => `Contrato da API ${v}`,
+  versao_contrato: (v) => `Contrato de dados ${v}`,
   data_referencia: "Data de referência",
 };
 // ---- Formatos (FE Req 3.8) ----

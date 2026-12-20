@@ -19,6 +19,8 @@ const abrir = async (largura = 1024) => {
   return p;
 };
 const axe = async (p, rotulo) => {
+  // Entradas por esmaecimento (theme/movimento.css, 150 ms) deixam o texto com opacidade parcial; o axe mede o estado final.
+  await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
   const r = await new AxeBuilder({ page: p }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   ok(r.violations.length === 0, `${rotulo}: axe sem violações${r.violations.map((v) => ` ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(",")}`).join(";")}`);
 };

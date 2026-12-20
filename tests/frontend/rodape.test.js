@@ -16,7 +16,7 @@ test("três links de privacidade, na ordem do Req 16.1", () => {
 });
 test("versões do Painel e do contrato e Data_Referencia em dd/mm/aaaa (Req 16.2)", () => {
   const h = paraHtml(rodape({ versaoPainel: "1.2.3", versaoContrato: "1.4.0", dataReferencia: "2018-08-29" }));
-  assert.ok(h.includes("Painel 1.2.3") && h.includes("Contrato da API 1.4.0"));
+  assert.ok(h.includes("Painel 1.2.3") && h.includes("Contrato de dados 1.4.0"));
   assert.ok(h.includes('<time datetime="2018-08-29">29/08/2018</time>'));
   assert.ok(!paraHtml(rodape({})).includes("<time"), "sem Data_Referencia, sem campo vazio");
 });
