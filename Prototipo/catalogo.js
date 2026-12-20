@@ -20,6 +20,7 @@ import { tabela } from "./components/tabela.js";
 import { acoesDoCard } from "./components/acoes.js";
 import { confirmar, opcoesDaConfirmacao } from "./components/modal.js";
 import { criarNotificacoes, notificacao } from "./components/notificacao.js";
+import { chat, criarChat, estadoInicial, reduzirChat } from "./components/chat.js";
 import { AGENTES, CONTROLES, ESTADOS_TELA, carregarFalhou, mensagemDeErro, ERROS_CAMPO } from "./i18n/pt-BR.js";
 
 const secoes = [];
@@ -265,6 +266,33 @@ function secaoAcoes() {
   );
 }
 
+// ---- Chat_Agente ----
+const SUGESTOES_DO_CHAT = ["qual preço devo usar?", "como calculou o frete?", "o frete pesa no preço?", "a confiança é alta?"];
+const desenharCardDoChat = (c) => card({ ...base, agente: "amigao", id: `chat-${c.card_id}`, nivelTitulo: 4, confianca: c.confianca, dataReferencia: c.data_referencia, n: c.n, feedback: false });
+const conversa = (...eventos) => eventos.reduce(reduzirChat, estadoInicial({ agente: "amigao" }));
+const PERGUNTA = { tipo: "seller", texto: "Por que o frete pesa no meu preço?" };
+const RESPOSTA = "O frete médio equivale a 18,5% do preço. A metade das vendas comparáveis teve frete menor.";
+function secaoChat() {
+  const estados = [
+    ["vazio, com sugestões (experimente enviar)", "chat-vazio", conversa()],
+    ["digitando", "chat-digitando", conversa(PERGUNTA, { tipo: "inicio" })],
+    ["recebendo a resposta", "chat-parcial", conversa(PERGUNTA, { tipo: "inicio" }, { tipo: "delta", texto: "O frete médio equivale a 18,5% do preço." })],
+    ["resposta completa", "chat-resposta", conversa(PERGUNTA, { tipo: "fim", texto_final: RESPOSTA, substituido: false, cards: [] })],
+    ["texto substituído pelo texto padrão", "chat-substituido", conversa(PERGUNTA, { tipo: "fim", texto_final: "Não foi possível explicar com IA agora. Os números da análise continuam valendo.", substituido: true, cards: [] })],
+    ["resposta com Card", "chat-com-card", conversa(PERGUNTA, { tipo: "fim", texto_final: "Veja a análise do preço.", substituido: false, cards: [{ card_id: "cat-chat-1", confianca: "alta", data_referencia: REF, n: 42 }] })],
+    ["resposta interrompida", "chat-erro", conversa(PERGUNTA, { tipo: "inicio" }, { tipo: "erro" })],
+  ];
+  return secao(
+    "chat",
+    "Chat_Agente",
+    "Suas mensagens ficam à direita, na cor da marca. As respostas do agente ficam à esquerda, com nome e ícone. O leitor de tela ouve a resposta só quando ela termina.",
+    grade(
+      "chat-estados",
+      estados.map(([nome, id, conv]) => estado(nome, el("div", { "data-chat-exemplo": id }, chat({ id, estado: conv, sugestoes: SUGESTOES_DO_CHAT, desenharCard: desenharCardDoChat })))),
+      true,
+    ),
+  );
+}
 // ---- Esqueleto e estados de tela ----
 function secaoEstadosDeTela() {
   return secao(
@@ -290,7 +318,7 @@ function secaoEstadosDeTela() {
 
 // ---- Montagem e comportamento ----
 const raiz = document.getElementById("principal");
-const corpo = [secaoBotoes(), secaoCards(), secaoSelosEChips(), secaoFormularios(), secaoListas(), secaoModaisENotificacoes(), secaoAcoes(), secaoEstadosDeTela()];
+const corpo = [secaoBotoes(), secaoCards(), secaoSelosEChips(), secaoFormularios(), secaoListas(), secaoModaisENotificacoes(), secaoAcoes(), secaoChat(), secaoEstadosDeTela()];
 const indice = el("nav", { class: "catalogo__indice", "aria-label": "Seções do catálogo" }, el("ul", {}, secoes.map((s) => el("li", {}, el("a", { href: `#${s.id}` }, s.titulo)))));
 const cabecalho = el(
   "header",
@@ -324,3 +352,16 @@ raiz.querySelector("#abrir-modal-destrutivo").addEventListener("click", async ()
 raiz.querySelector("#avisar-sucesso").addEventListener("click", () => avisos.notificar({ texto: "Rascunho salvo.", tipo: "sucesso" }));
 raiz.querySelector("#avisar-erro").addEventListener("click", () => avisos.notificar({ texto: mensagemDeErro("SEM_CONEXAO"), tipo: "erro" }));
 raiz.querySelector("#avisar-desfazer").addEventListener("click", () => avisos.notificar({ texto: "Oportunidade ignorada.", tipo: "info", aoDesfazer: () => (resultado.textContent = "Você desfez a ação.") }));
+// Chat de exemplo: resposta simulada, frase a frase, sem rede.
+const chatDeExemplo = criarChat(raiz.querySelector('[data-chat-exemplo="chat-vazio"]'), {
+  agente: "amigao",
+  id: "chat-vazio",
+  sugestoes: SUGESTOES_DO_CHAT,
+  desenharCard: desenharCardDoChat,
+  aoEnviar: () => {
+    chatDeExemplo.iniciarResposta();
+    const frases = RESPOSTA.split(/(?<=\.)\s+/);
+    frases.forEach((f, i) => setTimeout(() => chatDeExemplo.aplicarDelta(f), 600 * (i + 1)));
+    setTimeout(() => chatDeExemplo.finalizar({ texto_final: RESPOSTA, substituido: false, cards: [] }), 600 * (frases.length + 1));
+  },
+});
