@@ -18,11 +18,13 @@
  *  - UF e categoria como lista de seleção com busca por texto (10.5);
  *  - erro abaixo do campo, com ícone, cor de erro e `aria-describedby`; o foco vai ao primeiro
  *    campo inválido (10.6); com mais de um erro, resumo no topo com links (10.7);
+ *  - o erro some quando o campo é corrigido; `aria-invalid` só existe enquanto há erro (A-03, 14.6);
+ *    o texto recusado pelos guardrails usa o mesmo mecanismo (`mostrarErroDeTexto`);
  *  - vírgula como separador decimal, por `interpretarNumero` (10.8);
  *  - contador de caracteres ou frases ao lado do campo e aviso em região dinâmica quando o
  *    limite é atingido (10.9).
  */
-import { ERROS, ERROS_CAMPO, FORMULARIO, RESUMO_DE_ERROS } from "../i18n/pt-BR.js";
+import { CHECKS_VALIDACAO, ERROS, ERROS_CAMPO, ESTADO_DO_CARD, FORMULARIO, RESUMO_DE_ERROS } from "../i18n/pt-BR.js";
 import { interpretarNumero } from "../lib/formatacao.js";
 import { el, icone, montar } from "../lib/elemento.js";
 /** Unidades junto aos campos numéricos (Req 10.4). */
@@ -84,6 +86,18 @@ export function lerCampoNumerico(texto, { obrigatorio = false } = {}) {
   const valor = interpretarNumero(t);
   return valor === null ? { erro: "numero_invalido" } : { valor };
 }
+/**
+ * Preço digitado: confere só o FORMATO, para orientar o seller (vírgula decimal e até duas casas).
+ * Texto fora do formato devolve `{erro: "preco_formato"}`. Se o preço é maior que zero, quem decide
+ * é o servidor (`preco_nao_positivo`).
+ */
+export function lerCampoPreco(texto, { obrigatorio = false } = {}) {
+  const r = lerCampoNumerico(texto, { obrigatorio });
+  if (r.erro === "numero_invalido") return { erro: "preco_formato" };
+  if (r.erro) return r;
+  if (r.valor !== null && /,\d{3,}$/.test(String(texto).trim())) return { erro: "preco_formato" };
+  return r;
+}
 /** Texto de um motivo de erro de campo. Motivo desconhecido cai na mensagem genérica de dados incorretos. */
 export const mensagemDoMotivo = (motivo) => ERROS_CAMPO[motivo] ?? ERROS.REQUISICAO_INVALIDA;
 // ---- Nós ----
@@ -113,7 +127,7 @@ export function resumoDeErros({ erros, idResumo = "resumo-de-erros" }) {
     ),
   );
 }
-function controleDeTexto({ tipo, id, nome, valor, obrigatorio, descritoPor, invalido, placeholder, linhas, autocompletar }) {
+function controleDeTexto({ tipo, id, nome, valor, obrigatorio, descritoPor, invalido, placeholder, linhas, autocompletar, formato }) {
   const comuns = {
     class: "campo__controle",
     id,
@@ -121,6 +135,7 @@ function controleDeTexto({ tipo, id, nome, valor, obrigatorio, descritoPor, inva
     "aria-required": obrigatorio ? "true" : undefined,
     "aria-invalid": invalido ? "true" : undefined,
     "aria-describedby": descritoPor.length ? descritoPor.join(" ") : undefined,
+    "data-formato": formato,
     placeholder,
     autocomplete: autocompletar,
   };
@@ -171,9 +186,10 @@ function controleDeSelecao({ id, nome, valor, opcoes, obrigatorio, descritoPor, 
  * @param {string} [o.erro] mensagem de erro já em português
  * @param {{limite:number, tipo?:"caracteres"|"frases"}} [o.contador]
  * @param {Array<{valor:string, rotulo:string}>} [o.opcoes] só para `tipo: "selecao"`
+ * @param {"preco"} [o.formato] confere o formato do preço no envio (`lerCampoPreco`); só para `tipo: "numero"`
  * @param {string} [o.motivoInvalido] motivo de ERROS_CAMPO quando o texto não é uma opção ("uf_invalida", "categoria_nao_mapeada")
  */
-export function campo({ id, nome = id, rotulo, tipo = "texto", valor = "", obrigatorio = false, unidade, dica, erro, contador, opcoes, motivoInvalido = "obrigatorio", placeholder, linhas, autocompletar = "off" } = {}) {
+export function campo({ id, nome = id, rotulo, tipo = "texto", valor = "", obrigatorio = false, unidade, dica, erro, contador, opcoes, motivoInvalido = "obrigatorio", placeholder, linhas, autocompletar = "off", formato } = {}) {
   if (!id || !rotulo) throw new TypeError("campo: informe `id` e `rotulo`.");
   if (!TIPOS_DE_CAMPO.includes(tipo)) throw new RangeError(`campo: tipo "${tipo}" inválido.`);
   if (tipo === "selecao" && !Array.isArray(opcoes)) throw new TypeError("campo: `selecao` exige `opcoes`.");
@@ -185,7 +201,7 @@ export function campo({ id, nome = id, rotulo, tipo = "texto", valor = "", obrig
   const controle =
     tipo === "selecao"
       ? controleDeSelecao({ id, nome, valor, opcoes, obrigatorio, descritoPor, invalido: !!erro, rotulo, motivoInvalido })
-      : controleDeTexto({ tipo, id, nome, valor, obrigatorio, descritoPor, invalido: !!erro, placeholder, linhas, autocompletar });
+      : controleDeTexto({ tipo, id, nome, valor, obrigatorio, descritoPor, invalido: !!erro, placeholder, linhas, autocompletar, formato });
   const unidadeNo = unidade && el("span", { class: ["campo__unidade", unidade === UNIDADES.preco && "campo__unidade--antes"], id: ids.unidade }, unidade);
   const antes = unidade === UNIDADES.preco;
   return el(
@@ -344,17 +360,50 @@ export function lerValores(form) {
   return valores;
 }
 const aoRotulo = (form, id) => form.querySelector(`label[for="${id}"]`)?.firstChild?.textContent?.trim() ?? id;
+/** Tira o erro de um campo: remove a mensagem, o `aria-invalid` e o id dela de `aria-describedby`. */
+export function limparErroDoCampo(controle) {
+  const wrapper = controle.closest(".campo");
+  wrapper.classList.remove("campo--invalido");
+  wrapper.querySelector(".campo__erro")?.remove();
+  controle.removeAttribute("aria-invalid");
+  const restante = (controle.getAttribute("aria-describedby") ?? "").split(" ").filter((x) => x && !x.endsWith("-erro"));
+  if (restante.length) controle.setAttribute("aria-describedby", restante.join(" "));
+  else controle.removeAttribute("aria-describedby");
+}
+/** Marca o campo como inválido e liga `mensagem` (nó com o `id` de erro do campo) por `aria-describedby`. */
+function marcarErroDoCampo(doc, controle, no) {
+  limparErroDoCampo(controle);
+  const wrapper = controle.closest(".campo");
+  wrapper.classList.add("campo--invalido");
+  controle.setAttribute("aria-invalid", "true");
+  const ids = (controle.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
+  controle.setAttribute("aria-describedby", [...ids, idsDoCampo(controle.id).erro].join(" "));
+  wrapper.appendChild(montar(doc, no));
+}
 function limparErros(form) {
   form.querySelector(".resumo-erros")?.remove();
-  for (const c of form.querySelectorAll(".campo--invalido")) {
-    c.classList.remove("campo--invalido");
-    c.querySelector(".campo__erro")?.remove();
-    const controle = c.querySelector(".campo__controle");
-    controle.removeAttribute("aria-invalid");
-    const restante = (controle.getAttribute("aria-describedby") ?? "").split(" ").filter((x) => x && !x.endsWith("-erro"));
-    if (restante.length) controle.setAttribute("aria-describedby", restante.join(" "));
-    else controle.removeAttribute("aria-describedby");
-  }
+  for (const c of form.querySelectorAll(".campo--invalido .campo__controle")) limparErroDoCampo(c);
+}
+/** Mensagem do texto recusado: título e uma frase por check, com ícone. O `id` é o do campo de texto. */
+export function erroDeTexto({ id, motivos = [] }) {
+  const frases = [...new Set(motivos)].map((m) => CHECKS_VALIDACAO[m] ?? ERROS.VALIDACAO_TEXTO);
+  return el(
+    "div",
+    { class: "campo__erro campo__erro--checks", id: idsDoCampo(id).erro },
+    icone("circle-x", { tamanho: 16 }),
+    el("div", {}, el("p", {}, ESTADO_DO_CARD.checks_titulo), el("ul", {}, (frases.length ? frases : [ERROS.VALIDACAO_TEXTO]).map((f) => el("li", {}, f)))),
+  );
+}
+/**
+ * Texto recusado pelos guardrails (422 `VALIDACAO_TEXTO`), junto ao campo de texto. Mesmo mecanismo
+ * dos demais erros: `aria-invalid`, mensagem com ícone e `aria-describedby`. `motivos` são os códigos
+ * de `detalhes[].motivo`; cada um vira a frase de CHECKS_VALIDACAO (código novo usa a mensagem
+ * geral). O texto digitado fica como está e o foco vai ao campo. Reaproveitado por Reviews e Reativação.
+ */
+export function mostrarErroDeTexto(doc, controle, { motivos = [] } = {}) {
+  marcarErroDoCampo(doc, controle, erroDeTexto({ id: controle.id, motivos }));
+  controle.focus();
+  return controle;
 }
 /**
  * Mostra erros no formulário (Req 10.6, 10.7). `erros`: `[{campo, motivo}]` (S1 devolve `campo` e
@@ -372,12 +421,7 @@ export function mostrarErros(doc, form, erros) {
   const todos = [...form.querySelectorAll(".campo__controle")];
   casados.sort((a, b) => todos.indexOf(a.controle) - todos.indexOf(b.controle));
   for (const { controle, id, mensagem } of casados) {
-    const wrapper = controle.closest(".campo");
-    wrapper.classList.add("campo--invalido");
-    controle.setAttribute("aria-invalid", "true");
-    const ids = (controle.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
-    controle.setAttribute("aria-describedby", [...ids, idsDoCampo(id).erro].join(" "));
-    wrapper.appendChild(montar(doc, erroDoCampo({ id, mensagem })));
+    marcarErroDoCampo(doc, controle, erroDoCampo({ id, mensagem }));
   }
   if (casados.length > 1) {
     const resumo = resumoDeErros({ erros: casados.map(({ id, mensagem }) => ({ id, rotulo: aoRotulo(form, id), mensagem })) });
@@ -402,6 +446,15 @@ export function ligarFormulario(doc, form, { validar, aoEnviar } = {}) {
     e.preventDefault();
     doc.getElementById(a.dataset.campo)?.focus();
   }, desligadores);
+  // O erro some quando o seller corrige o campo; o resumo some quando sobra menos de dois erros.
+  const corrigido = (controle) => {
+    if (controle.getAttribute("aria-invalid") !== "true") return;
+    limparErroDoCampo(controle);
+    if (form.querySelectorAll('.campo__controle[aria-invalid="true"]').length < 2) form.querySelector(".resumo-erros")?.remove();
+  };
+  ouvir(form, "input", (e) => {
+    if (e.target.matches?.(".campo__controle")) corrigido(e.target);
+  }, desligadores);
   ouvir(form, "submit", (e) => {
     e.preventDefault();
     const valores = lerValores(form);
@@ -415,7 +468,7 @@ export function ligarFormulario(doc, form, { validar, aoEnviar } = {}) {
         if (obrigatorio) erros.push({ campo: nome, motivo: "obrigatorio" });
       } else if (tipo === "selecao" && !c.dataset.valor) erros.push({ campo: nome, motivo: c.dataset.motivoInvalido ?? "obrigatorio" });
       else if (tipo === "numero") {
-        const r = lerCampoNumerico(texto, { obrigatorio });
+        const r = c.dataset.formato === "preco" ? lerCampoPreco(texto, { obrigatorio }) : lerCampoNumerico(texto, { obrigatorio });
         if (r.erro) erros.push({ campo: nome, motivo: r.erro });
       }
     }
@@ -426,7 +479,7 @@ export function ligarFormulario(doc, form, { validar, aoEnviar } = {}) {
       aoEnviar?.(valores);
     }
   }, desligadores);
-  for (const c of form.querySelectorAll(".campo[data-tipo=selecao] .campo__controle")) ligarSelecaoComBusca(doc, c.id);
+  for (const c of form.querySelectorAll(".campo[data-tipo=selecao] .campo__controle")) ligarSelecaoComBusca(doc, c.id, { aoEscolher: () => corrigido(c) });
   for (const p of form.querySelectorAll(".campo__contador")) ligarContador(doc, p.id.replace(/-contador$/, ""));
   return () => desligadores.forEach((d) => d());
 }

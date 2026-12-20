@@ -357,6 +357,7 @@ export const FORMULARIO = {
 export const ERROS_CAMPO = {
   obrigatorio: "Preencha este campo.",
   numero_invalido: "Informe um número, como 12,5.",
+  preco_formato: "Digite um valor com vírgula, como 92,50.",
   preco_nao_positivo: "Informe um preço maior que zero.",
   uf_invalida: "Escolha uma UF da lista.",
   categoria_nao_mapeada: "Escolha uma categoria da lista.",

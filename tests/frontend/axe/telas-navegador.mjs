@@ -140,6 +140,7 @@ for (const [cenario, estadoEsperado] of [["vazio", "vazio"], ["erro", "erro"]]) 
     await p.fill("#amigao-largura_cm", "30");
     await p.fill("#amigao-comprimento_cm", "40");
     await p.fill("#amigao-uf_vendedor", "SP");
+    await p.press("#amigao-uf_vendedor", "Enter"); // escolhe a opção e fecha a lista, que cobriria o botão
   };
   await axe(p, "Amigão: formulário");
   // Campo vazio: erro junto ao campo, sem chamar a API.
@@ -153,6 +154,25 @@ for (const [cenario, estadoEsperado] of [["vazio", "vazio"], ["erro", "erro"]]) 
   ok((await p.locator("#amigao-preco-erro").innerText()).includes("maior que zero"), "Amigão: preço não positivo aparece junto ao campo de preço");
   ok(await p.evaluate(() => document.activeElement?.id === "amigao-preco"), "Amigão: o foco vai ao campo de preço");
   await axe(p, "Amigão: erro junto ao campo");
+  // Formato do preço (14.6, A-03): ponto decimal. A mensagem fica ligada ao campo e some ao corrigir.
+  await p.fill("#amigao-preco", "92.50");
+  await p.click("#analisar-produto");
+  await p.waitForSelector("#amigao-preco-erro");
+  const ligacao = () => p.evaluate(() => {
+    const c = document.getElementById("amigao-preco");
+    const ids = (c.getAttribute("aria-describedby") ?? "").split(" ");
+    return { invalido: c.getAttribute("aria-invalid"), ids, texto: ids.map((i) => document.getElementById(i)?.textContent ?? null), foco: document.activeElement === c };
+  });
+  const lig = await ligacao();
+  ok(lig.invalido === "true" && lig.ids.includes("amigao-preco-erro") && lig.texto.every((t) => t !== null), "Amigão: preço fora do formato tem aria-invalid e aria-describedby para ids que existem");
+  ok(lig.texto.some((t) => t.includes("Digite um valor com vírgula, como 92,50.")), "Amigão: a mensagem do formato do preço está no id ligado");
+  ok(lig.foco, "Amigão: o foco vai ao campo de preço com formato errado");
+  ok((await p.locator("#amigao-preco-erro svg").count()) === 1, "Amigão: a mensagem tem ícone, não só cor");
+  await axe(p, "Amigão: preço fora do formato");
+  await p.fill("#amigao-preco", "92,5");
+  const depois = await ligacao();
+  ok(depois.invalido === null && !depois.ids.includes("amigao-preco-erro") && (await p.locator("#amigao-preco-erro").count()) === 0, "Amigão: ao corrigir, o erro, o aria-invalid e o aria-describedby do erro somem");
+  await p.fill("#amigao-preco", "0");
   // Preço baixo: o frete pesa e o Card destaca.
   await p.fill("#amigao-preco", "60,00");
   await p.click("#analisar-produto");

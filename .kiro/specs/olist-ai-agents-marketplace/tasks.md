@@ -757,7 +757,7 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 14.2, 14.4
     - _Requirements: 39.1, 39.2, 39.3, 39.5, 39.7, 39.8, 40.1, 40.2, 40.3, 40.7_
-  - [ ] 14.6 Erro no próprio campo com `aria-invalid` e `aria-describedby` (gate 6.6, A-03), junto da 14.1
+  - [x] 14.6 Erro no próprio campo com `aria-invalid` e `aria-describedby` (gate 6.6, A-03), junto da 14.1
     - No componente de formulário e na tela do Amigão, mostrar a mensagem de valor inválido junto ao campo de preço (ex.: "Digite um valor com vírgula, como 92,50."), marcar `aria-invalid="true"` e ligar a mensagem por `aria-describedby`. Aplicar o mesmo ao texto recusado (`VALIDACAO_TEXTO`) para que o Reviews (17.2) e a Reativação (20.5) reaproveitem. Rodar o axe na tela alterada.
     - Arquivos: `Prototipo/components/formulario.js`, `Prototipo/views/amigao.js`, `tests/frontend/formulario.test.js`
     - Dono: dev-frontend

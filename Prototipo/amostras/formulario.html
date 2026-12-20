@@ -21,7 +21,7 @@
     <script type="module">
       import { montar, el } from "../lib/elemento.js";
       import { botao } from "../components/botao.js";
-      import { campo, ligarFormulario, UNIDADES } from "../components/formulario.js";
+      import { campo, ligarFormulario, limparErroDoCampo, mostrarErroDeTexto, UNIDADES } from "../components/formulario.js";
       const ufs = [["SP", "São Paulo"], ["MG", "Minas Gerais"], ["RJ", "Rio de Janeiro"], ["RS", "Rio Grande do Sul"], ["RN", "Rio Grande do Norte"], ["PR", "Paraná"]].map(([valor, rotulo]) => ({ valor, rotulo }));
       const categorias = [["cama_mesa_banho", "Cama, mesa e banho"], ["beleza_saude", "Beleza e saúde"], ["esporte_lazer", "Esporte e lazer"]].map(([valor, rotulo]) => ({ valor, rotulo }));
       const no = el(
@@ -38,6 +38,7 @@
         botao({ rotulo: "analisar produto", tipo: "submit" }),
       );
       document.getElementById("principal").appendChild(montar(document, no));
+      window.textoRecusado = { mostrar: (motivos) => mostrarErroDeTexto(document, document.getElementById("descricao"), { motivos }), limpar: () => limparErroDoCampo(document.getElementById("descricao")) };
       window.enviados = [];
       ligarFormulario(document, document.getElementById("formulario"), { aoEnviar: (v) => window.enviados.push(v) });
     </script>
