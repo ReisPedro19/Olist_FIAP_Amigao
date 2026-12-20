@@ -5,8 +5,14 @@
  * formulário e exibe o Card que a API devolve: Preco_Alvo e base, faixa, posição do preço, frete, risco
  * e confiança. Nenhum número de negócio nasce aqui, só formatação. Os erros de S1 (`erros[{campo,
  * motivo}]`) e o formato do preço aparecem junto do campo, com `aria-invalid` e `aria-describedby`
- * (tarefa 14.6, A-03); o servidor decide o valor. A confirmação do
- * "aplicar preço sugerido" é a 14.2.
+ * (tarefa 14.6, A-03); o servidor decide o valor.
+ *
+ * "Aplicar preço sugerido" (tarefa 14.2; Req 40.4 a 40.6, 40.9, 40.10, 9.9): o modal de confirmação
+ * mostra o preço do Card; "cancelar" fecha, devolve o foco ao botão e não chama a API (ADR-005, o
+ * cancelamento não é ação pública). Confirmar envia `aplicar_preco_sugerido` com `id_acao` e `versao_card`;
+ * o Card que volta substitui o anterior e o campo de preço passa a mostrar o Preco_Alvo, editável. Com
+ * Preco_Alvo nulo a ação aparece desabilitada com o motivo escrito (em `cardAmigao`). Conflito de versão,
+ * erro de rede e 5xx seguem o componente `acoes`.
  *
  * Estados: carregando, vazio, erro, fallback e Texto_Padrao (selos do `card`), dados insuficientes e
  * agente desabilitado.
@@ -16,8 +22,9 @@ import { campo, ligarFormulario, lerCampoNumerico, lerCampoPreco, lerValores, mo
 import { AMIGAO, mensagemDeErro } from "../i18n/pt-BR.js";
 import { el, montar } from "../lib/elemento.js";
 import { cascaDaTela } from "./_casca.js";
-import { cardAmigao, payloadDoCard } from "./_cards.js";
-import { estadoAgenteDesabilitado, estadoCarregando, guardarCards, iniciarTela } from "./_comum.js";
+import { cardAmigao, payloadDoCard, precoDoCampo } from "./_cards.js";
+import { estadoAgenteDesabilitado, estadoCarregando, guardarCards, iniciarTela, notificacoesDe } from "./_comum.js";
+import { formatarMoeda } from "../lib/formatacao.js";
 export { cardAmigao, destaqueFretePesa } from "./_cards.js";
 export const id = "amigao";
 const ID_FORMULARIO = "formulario-amigao";
@@ -68,6 +75,10 @@ export function formularioAmigao({ categorias, valores = {}, enviando = false })
     el("div", { class: "acao-fixa" }, botao({ rotulo: AMIGAO.enviar, tipo: "submit", id: "analisar-produto", carregando: enviando })),
     el("div", { class: "tela__envio", "data-envio": true, role: "status" }),
   );
+}
+/** Texto do modal de "aplicar preço sugerido": traz o Preco_Alvo do Card, formatado (Req 40.4). */
+export function textoDaConfirmacaoDoPreco({ card, acao }) {
+  return acao === "aplicar_preco_sugerido" && typeof card.corpo.preco_alvo === "string" ? AMIGAO.card.confirmar_preco(formatarMoeda(Number(card.corpo.preco_alvo))) : undefined;
 }
 export function renderizar() {
   return cascaDaTela(id, estadoCarregando("amigao"));
@@ -148,5 +159,21 @@ export function aoMontar(raiz, ctx) {
       return desligar;
     },
     montarPayload: ({ card, acao }) => payloadDoCard(doc, card, acao),
+    textoDaConfirmacao: textoDaConfirmacaoDoPreco,
+    aoResultado(resultado) {
+      if (resultado.resultado === "cancelada") notificacoesDe(doc).notificar({ texto: AMIGAO.card.cancelada, tipo: "info" });
+    },
+    ligar(area) {
+      // Preço digitado fora do formato: o erro aparece no campo e nada é enviado (Req 40.9, 10.7).
+      const aoClicarAjustar = (e) => {
+        const b = e.target.closest?.('button[data-acao="ajustar_preco"]');
+        const cardId = b?.closest?.("[data-card-id]")?.dataset.cardId;
+        if (!cardId || precoDoCampo(doc, cardId) !== null) return;
+        e.stopImmediatePropagation();
+        mostrarErros(doc, area, [{ campo: `preco-${cardId}`, mensagem: AMIGAO.card.preco_invalido }]);
+      };
+      area.addEventListener("click", aoClicarAjustar, true);
+      return () => area.removeEventListener("click", aoClicarAjustar, true);
+    },
   });
 }

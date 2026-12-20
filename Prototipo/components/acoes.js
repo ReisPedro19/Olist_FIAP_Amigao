@@ -173,8 +173,9 @@ export const PAYLOAD_VAZIO = Object.freeze({ texto_editado: null, preco: null })
  * @param {(n:{texto:string,tipo:string})=>void} o.notificar
  * @param {()=>{usuario_id:string,papel:string}} o.ator
  * @param {()=>string} [o.gerarId]
+ * @param {(e:{card:object,acao:string})=>string|undefined} [o.textoDaConfirmacao] troca o texto do modal (ex.: com o preço do Card)
  */
-export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ator, gerarId = () => globalThis.crypto.randomUUID() }) {
+export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ator, gerarId = () => globalThis.crypto.randomUUID(), textoDaConfirmacao }) {
   const registro = criarRegistroDeIdAcao(gerarId);
   const emVoo = new Set();
   async function recarregar(cardId, erro) {
@@ -193,7 +194,8 @@ export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ato
     async executar({ card, acao, payload = PAYLOAD_VAZIO }) {
       if (!card.acoes_permitidas.includes(acao)) return { resultado: "nao_permitida", card };
       if (requerConfirmacao(acao)) {
-        const confirmou = await confirmar(opcoesDaConfirmacao(acao, { tipoDeCard: card.tipo }));
+        const opcoes = opcoesDaConfirmacao(acao, { tipoDeCard: card.tipo });
+        const confirmou = await confirmar({ ...opcoes, texto: textoDaConfirmacao?.({ card, acao }) ?? opcoes.texto });
         if (!confirmou) return { resultado: "cancelada" };
       }
       const chave = chaveDaAcao(card, acao, payload);
