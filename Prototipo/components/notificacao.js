@@ -17,6 +17,8 @@ import { botao } from "./botao.js";
 export const DURACAO_MINIMA_MS = 5000;
 /** Padrão provisório: 6 s, um pouco acima do mínimo. */
 export const DURACAO_PADRAO_MS = 6000;
+/** Notificação com ação ("desfazer" ou "tentar de novo") fica 15 s, para dar tempo de alcançar o botão (WCAG 2.2.1). */
+export const DURACAO_COM_ACAO_MS = 15000;
 /** Máximo de notificações visíveis ao mesmo tempo (A-08). As demais esperam a sua vez, sem perder os 5 s mínimos. */
 export const MAX_VISIVEIS = 3;
 export const TIPOS = Object.freeze(["sucesso", "erro", "info"]);
@@ -74,7 +76,7 @@ export function temporizadorPausavel({ duracao, aoExpirar, relogio = relogioReal
 /** Copia um nó acrescentando atributos (os nós de `lib/elemento.js` são dados simples). */
 const comAtributos = (no, attrs) => ({ ...no, attrs: { ...no.attrs, ...attrs } });
 /** Nó de uma notificação. `id` identifica a notificação para fechar e para testes. */
-export function notificacao({ id, texto, tipo = "sucesso", desfazer = false } = {}) {
+export function notificacao({ id, texto, tipo = "sucesso", desfazer = false, rotuloAcao = CONTROLES.desfazer } = {}) {
   if (!texto) throw new TypeError("notificacao: informe `texto`.");
   if (!TIPOS.includes(tipo)) throw new RangeError(`notificacao: tipo "${tipo}" inválido. Use ${TIPOS.join(", ")}.`);
   return el(
@@ -82,7 +84,7 @@ export function notificacao({ id, texto, tipo = "sucesso", desfazer = false } = 
     { class: ["notificacao", "superficie-escura", "mov-esmaecer", `notificacao--${tipo}`], "data-notificacao": id, "data-tipo": tipo },
     icone(ICONE_DO_TIPO[tipo], { tamanho: 20, classe: "notificacao__icone" }),
     el("p", { class: "notificacao__texto" }, texto),
-    desfazer && comAtributos(botao({ rotulo: CONTROLES.desfazer, variante: "terciario" }), { "data-acao": "desfazer" }),
+    desfazer && comAtributos(botao({ rotulo: rotuloAcao, variante: "terciario" }), { "data-acao": "desfazer" }),
     comAtributos(botao({ rotuloAcessivel: CONTROLES.fechar, variante: "terciario", icone: "x" }), { "data-acao": "fechar" }),
   );
 }
@@ -125,18 +127,18 @@ export function criarNotificacoes(doc, { relogio = relogioReal(), duracao = DURA
     if (tinhaFoco && devolverFoco) a.origem?.focus?.();
     exibirDaFila();
   }
-  function notificar({ texto, tipo = "sucesso", aoDesfazer } = {}) {
+  function notificar({ texto, tipo = "sucesso", aoDesfazer, rotuloAcao } = {}) {
     const id = `n${++contador}`;
-    const item = { id, texto, tipo, aoDesfazer, origem: doc.activeElement };
+    const item = { id, texto, tipo, aoDesfazer, rotuloAcao, origem: doc.activeElement };
     if (ativas.size < MAX_VISIVEIS) exibir(item);
     else fila.push(item);
     return id;
   }
-  function exibir({ id, texto, tipo, aoDesfazer, origem }) {
-    const no = montar(doc, notificacao({ id, texto, tipo, desfazer: typeof aoDesfazer === "function" }));
+  function exibir({ id, texto, tipo, aoDesfazer, rotuloAcao, origem }) {
+    const no = montar(doc, notificacao({ id, texto, tipo, desfazer: typeof aoDesfazer === "function", rotuloAcao }));
     let sobre = false;
     let comFoco = false;
-    const temporizador = temporizadorPausavel({ duracao: duracaoDaNotificacao(duracao), aoExpirar: () => fechar(id, { devolverFoco: false }), relogio });
+    const temporizador = temporizadorPausavel({ duracao: typeof aoDesfazer === "function" ? DURACAO_COM_ACAO_MS : duracaoDaNotificacao(duracao), aoExpirar: () => fechar(id, { devolverFoco: false }), relogio });
     const atualizar = () => (sobre || comFoco ? temporizador.pausar() : temporizador.retomar());
     no.addEventListener("pointerenter", () => ((sobre = true), atualizar()));
     no.addEventListener("pointerleave", () => ((sobre = false), atualizar()));
