@@ -83,6 +83,9 @@ from olist.llm.guardrails import (
 from olist.llm.guardrails import (
     contar_frases as contar_frases,
 )
+from olist.llm.guardrails import (
+    validar_texto as validar_texto,
+)
 from olist.llm.orcamento import ConfigOrcamento, OrcamentoLLM
 from olist.llm.rascunhos import Rascunho, VersionadorRascunhos, validar_rascunho_id
 

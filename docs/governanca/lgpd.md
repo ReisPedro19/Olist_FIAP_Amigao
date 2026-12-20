@@ -90,7 +90,7 @@ Só o texto e os campos abaixo podem sair para um provedor de LLM. Tudo passa pe
 | F-02 | Mercado (explicação do ranking) | normal | Qualquer perfil | Agregados por categoria e UF |
 | F-03 | Reviews S3 (Classificador) e S6 (Redator_Review) | `dado_sensivel` (D9) | **Só Perfil_Local ou Modo_Simulado** (Property 41, Req 35.6) | Texto de avaliação com identificadores removidos |
 | F-04 | Reativação S5 (Redator_Mensagem) | normal | Qualquer perfil | Contexto mascarado. **Proposta:** sem `cliente_pseudo` em perfil não local (seção 7.3) |
-| F-07 | Chat_Agente | normal | Qualquer perfil | Pergunta do seller, mascarada |
+| F-07 | Chat_Agente | `dado_sensivel` (provisório, D9 em aberto: `decisoes-agentes.md`, 8.2) | **Só Perfil_Local ou Modo_Simulado** | Pergunta do seller, mascarada, com limite de 1.000 caracteres |
 
 ## 4. Política de retenção (Req 47.3, 47.11)
 
