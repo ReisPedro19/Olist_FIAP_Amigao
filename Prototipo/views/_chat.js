@@ -10,6 +10,7 @@
  * continuam na tela do agente.
  */
 import { criarChat } from "../components/chat.js";
+import { ligarDecisoes } from "../components/decisoes.js";
 import { ligarTrilhas } from "../components/trilha.js";
 import { AGENTES, CHAT, mensagemDeErro } from "../i18n/pt-BR.js";
 import { el, montar } from "../lib/elemento.js";
@@ -71,11 +72,13 @@ export function montarChatDaTela(raiz, ctx, agente) {
   }
   const chat = criarChat(alvo, { agente, id: `chat-${agente}`, sugestoes: CHAT.sugestoes_por_agente[agente], desenharCard, validar: validarMensagem, aoEnviar: responder });
   const desligarTrilhas = ligarTrilhas(alvo);
+  const desligarDecisoes = ligarDecisoes(alvo);
   return () => {
     vivo = false;
     aborto?.abort();
     chat.desligar();
     desligarTrilhas();
+    desligarDecisoes();
   };
 }
 /** Liga o chat à tela junto com `desligarTela` (resultado de `iniciarTela`) e devolve um único `desligar`. */

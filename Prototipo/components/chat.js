@@ -131,6 +131,7 @@ function bolhaDoAgente(m, { agente, desenharCard }) {
       m.status === "substituida" && el("p", { class: "chat__selo" }, seloTextoPadrao()),
     ),
     cards.length > 0 && el("div", { class: "chat__cards", role: "group", "aria-label": CHAT.resultados }, cards),
+    cards.length > 0 && el("p", { class: "chat__apoio" }, CHAT.apoio_acoes),
   );
 }
 

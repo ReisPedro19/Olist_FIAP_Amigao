@@ -11,7 +11,7 @@ const DADOS = JSON.parse(readFileSync(new URL("../../Prototipo/dados/exemplo.jso
 // ---- DOM mínimo para exercitar criarChat sem navegador ----
 class No {
   constructor(tag, doc) {
-    Object.assign(this, { tagName: tag?.toUpperCase(), ownerDocument: doc, attrs: {}, children: [], parent: null, ouvintes: {}, value: "", scrollTop: 0, _texto: null });
+    Object.assign(this, { tagName: tag?.toUpperCase(), ownerDocument: doc, attrs: {}, children: [], parent: null, ouvintes: {}, todosOuvintes: {}, value: "", scrollTop: 0, _texto: null });
   }
   setAttribute(n, v) {
     this.attrs[n] = String(v);
@@ -82,8 +82,10 @@ class No {
   }
   addEventListener(t, f) {
     this.ouvintes[t] = f;
+    (this.todosOuvintes[t] ??= []).push(f);
   }
-  removeEventListener(t) {
+  removeEventListener(t, f) {
+    this.todosOuvintes[t] = (this.todosOuvintes[t] ?? []).filter((x) => x !== f);
     delete this.ouvintes[t];
   }
   focus() {
@@ -197,7 +199,7 @@ test("mais de 1.000 caracteres: erro no próprio campo, nada enviado, texto mant
   assert.equal(campo.attrs["aria-describedby"], erro.attrs.id);
   assert.equal(erro.attrs.id, `${campo.attrs.id}-erro`);
   assert.equal("hidden" in erro.attrs, false);
-  assert.equal(t.q("[data-chat-erro-texto]").textContent, "Escreva até 1.000 caracteres.");
+  assert.equal(t.q("[data-chat-erro-texto]").textContent, "A mensagem passou de 1.000 caracteres. Reduza o texto e envie de novo.");
   assert.equal(t.raiz.ownerDocument.activeElement, campo);
   campo.ouvintes.input();
   assert.equal("aria-invalid" in campo.attrs, false);
@@ -207,7 +209,7 @@ test("mais de 1.000 caracteres: erro no próprio campo, nada enviado, texto mant
 test("1.000 caracteres passam; o limite conta caracteres, não unidades UTF-16", () => {
   assert.equal(validarMensagem("a".repeat(MAX_MENSAGEM)), null);
   assert.equal(validarMensagem("😀".repeat(MAX_MENSAGEM)), null);
-  assert.equal(validarMensagem("😀".repeat(MAX_MENSAGEM + 1)), "Escreva até 1.000 caracteres.");
+  assert.equal(validarMensagem("😀".repeat(MAX_MENSAGEM + 1)), "A mensagem passou de 1.000 caracteres. Reduza o texto e envie de novo.");
   const t = montarTela();
   t.submeter("a".repeat(MAX_MENSAGEM));
   assert.equal(t.chamadas.length, 1);
@@ -232,4 +234,16 @@ test("desligar a tela cancela a resposta: eventos tardios não mudam a conversa"
   liberar();
   await new Promise((r) => setImmediate(r));
   assert.equal(t.ultimaResposta().textContent.includes("Tarde."), false);
+});
+test("Card com `decisoes` dentro do chat abre a lista pelo botão 'por que esta decisão' (Req 39.7)", async () => {
+  const t = montarTela();
+  t.submeter("mostre o resultado");
+  await t.ate(() => t.ultimaResposta()?.attrs["data-status"] === "pronta");
+  const gatilho = t.todos().find((n) => "data-decisoes-botao" in n.attrs);
+  assert.ok(gatilho, "o Card do chat não trouxe o botão de decisões");
+  assert.equal(gatilho.attrs["aria-expanded"], "false");
+  for (const f of t.q("[data-chat-raiz]").todosOuvintes.click ?? []) f({ target: gatilho });
+  assert.equal(gatilho.attrs["aria-expanded"], "true");
+  t.desligar();
+  assert.deepEqual(t.q("[data-chat-raiz]").todosOuvintes.click, []);
 });
