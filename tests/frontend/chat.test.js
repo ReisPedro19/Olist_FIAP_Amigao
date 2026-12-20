@@ -180,6 +180,11 @@ test("juntarFrases só insere espaço entre frases", () => {
 });
 
 // ---- Aparência (nós) ----
+test("histórico rolável é group focável e o indicador diz 'Escrevendo a resposta…' (Req FE 13.2, 13.6)", () => {
+  const h = html(aplicar(inicial(), { tipo: "inicio" }));
+  assert.match(h, /class="chat__rolagem" role="group" tabindex="0"/);
+  assert.ok(h.includes("Escrevendo a resposta…"));
+});
 test("conversa vazia mostra no máximo 4 chips de sugestão (Req 13.4)", () => {
   const h = html(inicial(), ["a?", "b?", "c?", "d?", "e?", "f?"]);
   assert.equal((h.match(/data-sugestao=/g) ?? []).length, MAX_SUGESTOES);

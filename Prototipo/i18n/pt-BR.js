@@ -69,7 +69,7 @@ export const tituloDaAba = (tela) => `${tela} | ${NOME_PLATAFORMA}`;
 export const ACOES = {
   aplicar_preco_sugerido: {
     rotulo: "aplicar preço sugerido",
-    confirmacao: { titulo: "Aplicar o preço sugerido?", texto: "O preço do cadastro passa a ser o valor sugerido. Você pode ajustar depois." },
+    confirmacao: { titulo: "Aplicar o preço sugerido?", texto: "O campo de preço será preenchido com o valor sugerido. Você pode editar depois." },
   },
   ajustar_preco: { rotulo: "ajustar preço" },
   ignorar_recomendacao: { rotulo: "ignorar recomendação" },
@@ -232,8 +232,8 @@ export const CHAT = {
   sugestoes: "Sugestões de pergunta",
   voce: "Você",
   campo: "Sua mensagem",
-  placeholder: "Escreva sua pergunta",
-  digitando: "escrevendo a resposta…",
+  placeholder: "Escreva sua mensagem",
+  digitando: "Escrevendo a resposta…",
   anuncio_resposta: (agente, texto) => `${agente} respondeu: ${texto}`,
   anuncio_substituido: (texto) => `A resposta foi trocada por um texto padrão, sem IA: ${texto}`,
   com_resultados: (n) => (n === 1 ? "A resposta traz 1 resultado." : `A resposta traz ${n.toLocaleString("pt-BR")} resultados.`),
@@ -241,12 +241,13 @@ export const CHAT = {
   interrompida: "A resposta foi interrompida. Envie a mensagem de novo.",
   titulo: (agente) => `Conversar com ${agente}`,
   sugestoes_por_agente: {
-    amigao: ["qual preço devo usar?", "como calculou o frete?", "a confiança é alta?"],
-    reviews: ["quais casos são urgentes?", "como escolheu a resposta?"],
-    mercado: ["qual oportunidade vem primeiro?", "o que traz o relatório semanal?"],
-    reativacao: ["quem está na fila?", "por que este cliente?"],
+    amigao: ["Qual preço devo usar?", "Como calculou o frete?", "Por que a confiança é essa?"],
+    reviews: ["Quais casos são urgentes?", "Como escolheu a resposta?"],
+    mercado: ["Qual oportunidade vem primeiro?", "O que traz o relatório semanal?"],
+    reativacao: ["Quem está na fila?", "Como os clientes são escolhidos?"],
   },
-  limite_mensagem: (n) => `Escreva até ${n.toLocaleString("pt-BR")} caracteres.`,
+  limite_mensagem: (n) => `A mensagem passou de ${n.toLocaleString("pt-BR")} caracteres. Reduza o texto e envie de novo.`,
+  apoio_acoes: "As ações ficam no item da tela, acima do chat.",
 };
 // ---- Termos sem jargão, com dica (FE Req 14.3, 14.6) ----
 // `texto` é o que aparece. `tecnico` é o termo original, mostrado só na dica.
@@ -439,7 +440,7 @@ export const AMIGAO = {
   enviar: "analisar produto",
   analisando: "Analisando o produto…",
   analise_pronta: "Análise pronta.",
-  analise_vazia: "Preencha os dados do produto e escolha analisar produto. A análise aparece aqui.",
+  analise_vazia: "Preencha os dados do produto e selecione o botão analisar produto. A análise aparece aqui.",
   campos: {
     categoria: "Categoria",
     preco: "Preço pretendido",
@@ -454,8 +455,9 @@ export const AMIGAO = {
     titulo: "Análise do preço",
     preco_sugerido: "Preço sugerido",
     campo_preco: "Preço que você vai usar",
-    campo_preco_aplicado: "Preço aplicado (você pode editar)",
-    confirmar_preco: (preco) => `O preço do cadastro passa a ser ${preco}, o valor sugerido. O campo de preço continua editável.`,
+    campo_preco_aplicado: "Preço aplicado",
+    dica_preco_aplicado: "Você pode editar este valor.",
+    confirmar_preco: (preco) => `O campo de preço será preenchido com ${preco}. Você pode editar depois.`,
     indisponivel: (motivo) => `Indisponível: ${motivo}`,
     cancelada: "Nada foi alterado. O preço continua como você informou.",
     preco_invalido: "Digite o preço com vírgula, como 92,50, antes de ajustar.",

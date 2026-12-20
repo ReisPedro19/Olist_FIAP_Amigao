@@ -47,14 +47,16 @@ test("degradação antes do stream: erro 500, agente desabilitado 409, outro age
   const b = novaApi();
   b.definirAgenteHabilitado("amigao", false);
   await assert.rejects(conversar(b, {}), (e) => e.status === 409 && e.codigo === "AGENTE_DESABILITADO");
+  // Como no servidor, agente desabilitado (409) vem antes da validação da mensagem (400).
+  await assert.rejects(conversar(b, { mensagem: "" }), (e) => e.status === 409 && e.codigo === "AGENTE_DESABILITADO");
   await assert.rejects(conversar(novaApi(), { agente: "subagente_x" }), (e) => e.status === 404);
   await assert.rejects(conversar(novaApi(), { sellerId: "nao_existe" }), (e) => e.status === 404);
 });
 test("mensagem vazia ou acima de 1.000 caracteres é 400 no campo mensagem", async () => {
   const api = novaApi();
-  await assert.rejects(conversar(api, { mensagem: "  " }), (e) => e.status === 400 && e.detalhes[0].campo === "mensagem");
+  await assert.rejects(conversar(api, { mensagem: "  " }), (e) => e.status === 400 && e.detalhes[0].campo === "mensagem" && e.detalhes[0].motivo === "mensagem_vazia");
   await conversar(api, { mensagem: "a".repeat(MAX_MENSAGEM_CHAT) });
-  await assert.rejects(conversar(api, { mensagem: "a".repeat(MAX_MENSAGEM_CHAT + 1) }), (e) => e.status === 400 && e.detalhes[0].motivo === "mensagem_longa");
+  await assert.rejects(conversar(api, { mensagem: "a".repeat(MAX_MENSAGEM_CHAT + 1) }), (e) => e.status === 400 && e.detalhes[0].motivo === "mensagem_longa_demais");
 });
 test("sinal abortado interrompe a entrega sem erro", async () => {
   const ac = new AbortController();

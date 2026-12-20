@@ -68,7 +68,7 @@ export function criarChatReal({ base = "", fetchImpl = globalThis.fetch?.bind(gl
     try {
       resposta = await fetchImpl(`${base}/v1/agentes/${encodeURIComponent(id)}/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...cabecalhos() },
+        headers: { ...cabecalhos(), "Content-Type": "application/json", Accept: "text/event-stream" },
         body: JSON.stringify({ seller_id: sellerId, mensagem }),
         signal: sinal,
       });
