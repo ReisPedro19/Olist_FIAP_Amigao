@@ -399,6 +399,7 @@ export const AMIGAO = {
       sem_vendas: "Não houve vendas comparáveis nos últimos 90 dias.",
     },
     numeros: "Números da análise",
+    categoria: "Categoria",
     base_rotulo: "Base do preço sugerido",
     faixa: "Faixa de preço",
     metade: "Metade das vendas",

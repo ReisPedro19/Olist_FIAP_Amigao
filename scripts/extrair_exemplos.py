@@ -54,6 +54,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
 from olist.dados.carga_csv import carregar
+from olist.dados.categoria_canonica import ler_nomes, nome_exibicao
 from olist.dados.estado import conectar, criar_politica_contato
 from olist.dados.sinteticos import carregar_sinteticos, ler_config
 
@@ -150,6 +151,24 @@ def texto_brl(valor: Decimal) -> str:
 
 def nome_categoria(categoria: str) -> str:
     return categoria.replace("_", " ")
+
+
+# Categorias do seletor do protótipo (`GET /v1/categorias`): `rotulo` vem do mesmo YAML.
+CATEGORIAS_DO_SELETOR: Final = (
+    "beleza_saude",
+    "cama_mesa_banho",
+    "esporte_lazer",
+    "informatica_acessorios",
+    "moveis_decoracao",
+    "relogios_presentes",
+    "sinalizacao_e_seguranca",
+    "utilidades_domesticas",
+)
+
+
+def nome_da_categoria(categoria: str) -> str:
+    """Nome de exibição pt-BR de ``config/categorias_nome.yaml`` (gate 6.6, A-07; Req 46.16)."""
+    return nome_exibicao(categoria, ler_nomes())
 
 
 def nivel_risco(prob: float) -> str:
@@ -459,6 +478,7 @@ def montar_amigao(
         )
         corpo["cadastro"] = {
             "categoria_canonica": cat,
+            "nome_exibicao": nome_da_categoria(cat),
             "preco_brl": f"{preco:.2f}",
             "uf_vendedor": persona.uf,
         }
@@ -500,6 +520,7 @@ def montar_amigao(
             motivos.append("O frete pesa sobre o preço.")
         corpo["cadastro"] = {
             "categoria_canonica": cat,
+            "nome_exibicao": nome_da_categoria(cat),
             "preco_brl": f"{preco:.2f}",
             "uf_vendedor": persona.uf,
         }
@@ -864,6 +885,7 @@ def montar_mercado(
             "posicao_ranking": posicao,
             "status": "nova",
             "categoria": c["categoria"],
+            "nome_exibicao": nome_da_categoria(c["categoria"]),
             "uf": c["uf"],
             "score": c["score"],
             "metricas": {
@@ -875,7 +897,7 @@ def montar_mercado(
                 "prazo_medio": c["prazo"],
             },
             "texto": {
-                "titulo": f"{nome_categoria(c['categoria']).capitalize()} em {c['uf']}",
+                "titulo": f"{nome_da_categoria(c['categoria'])} em {c['uf']}",
                 "dado_chave": (
                     f"{c['concorrentes']} concorrentes e {pct}% da receita nos maiores sellers."
                 ),
@@ -1146,6 +1168,10 @@ def montar_exemplos(con: duckdb.DuckDBPyConnection, ref: date) -> dict[str, Any]
             }
             for p in (p1, p2)
         ],
+        "categorias": sorted(
+            ({"valor": c, "rotulo": nome_da_categoria(c)} for c in CATEGORIAS_DO_SELETOR),
+            key=lambda i: i["rotulo"].casefold(),
+        ),
         "cards": cards,
         "reativacao_fila": fila,
     }

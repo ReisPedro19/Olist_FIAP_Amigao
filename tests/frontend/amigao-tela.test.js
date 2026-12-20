@@ -108,7 +108,7 @@ test("API simulada: categorias e cadastro válido devolvem Card analisado com o 
   assert.ok(itens.length > 0 && itens.every((i) => i.valor && i.rotulo));
   const c = await api.gerarAnaliseAmigao(formulario());
   assert.equal(c.corpo.estado, "analisado");
-  assert.deepEqual(c.corpo.cadastro, { categoria_canonica: "cama_mesa_banho", preco_brl: "120.00", uf_vendedor: "SP" });
+  assert.deepEqual(c.corpo.cadastro, { categoria_canonica: "cama_mesa_banho", nome_exibicao: "Cama, mesa e banho", preco_brl: "120.00", uf_vendedor: "SP" });
   assert.equal(c.versao_card, 1);
   assert.ok(c.acoes_permitidas.includes("ajustar_preco"));
   assert.equal((await api.listarCards({ sellerId: "seller_001", agente: "amigao" })).itens.some((x) => x.card_id === c.card_id), true);
