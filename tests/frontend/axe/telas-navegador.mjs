@@ -310,6 +310,39 @@ for (const cenario of ["vazio", "erro"]) {
   await p.context().close();
 }
 
+// ---- Chat_Agente nas quatro áreas (tarefa 14.4; Req 39.1, 39.3, 39.7) ----
+for (const t of ["amigao", "reviews", "mercado", "reativacao"]) {
+  const p = await abrir(`/index.html#/${t}`);
+  await pronta(p);
+  const chat = p.locator(`#chat-${t}`);
+  ok((await chat.count()) === 1 && (await p.locator(`section[aria-labelledby="chat-titulo-${t}"] h2`).count()) === 1, `${t}: chat com título`);
+  const campo = p.locator(`#chat-${t}-mensagem`);
+  await campo.fill("a".repeat(1001));
+  await campo.press("Enter");
+  ok((await campo.getAttribute("aria-invalid")) === "true" && (await p.locator(`#chat-${t}-mensagem-erro`).isVisible()) && (await campo.getAttribute("aria-describedby")) === `chat-${t}-mensagem-erro`, `${t}: mais de 1.000 caracteres: erro no campo`);
+  await axe(p, `${t}: chat com erro no campo`);
+  await campo.fill("Mostre o resultado");
+  ok((await campo.getAttribute("aria-invalid")) === null, `${t}: erro some ao editar`);
+  await campo.press("Enter");
+  await p.waitForSelector(`#chat-${t} [data-status="pronta"]`);
+  ok((await chat.locator(".chat__cards .card").count()) === 1, `${t}: resposta com Card na conversa`);
+  ok((await chat.locator(".chat__cards button[data-acao]").count()) === 0, `${t}: Card do chat sem ações`);
+  ok(await p.evaluate(() => new Set([...document.querySelectorAll("[id]")].map((e) => e.id)).size === document.querySelectorAll("[id]").length), `${t}: sem ids repetidos`);
+  await axe(p, `${t}: chat respondido`);
+  await semRolagemHorizontal(p, `${t} com chat`);
+  sem(p);
+  await p.context().close();
+}
+{
+  const p = await abrir("/index.html#/amigao", 360, 800);
+  await pronta(p);
+  await p.locator("#chat-amigao-mensagem").fill("oi");
+  await p.locator("#chat-amigao-mensagem").press("Enter");
+  await p.waitForSelector('#chat-amigao [data-status="pronta"]');
+  await semRolagemHorizontal(p, "amigao com chat a 360 px");
+  await axe(p, "amigao com chat a 360 px");
+  await p.context().close();
+}
 await navegador.close();
 servidor.close();
 console.log(falhas === 0 ? "\nTodas as verificações passaram." : `\n${falhas} verificação(ões) falharam.`);

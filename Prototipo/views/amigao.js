@@ -30,6 +30,7 @@ import { cascaDaTela } from "./_casca.js";
 import { cardAmigao, payloadDoCard, precoDoCampo } from "./_cards.js";
 import { estadoAgenteDesabilitado, estadoCarregando, guardarCards, iniciarTela, notificacoesDe } from "./_comum.js";
 import { formatarMoeda } from "../lib/formatacao.js";
+import { comChat } from "./_chat.js";
 export { cardAmigao, destaqueFretePesa } from "./_cards.js";
 export const id = "amigao";
 const ID_FORMULARIO = "formulario-amigao";
@@ -133,7 +134,7 @@ export function aoMontar(raiz, ctx) {
       if (atual) definirCarregando(atual, false);
     }
   }
-  return iniciarTela(raiz, ctx, {
+  return comChat(raiz, ctx, "amigao", iniciarTela(raiz, ctx, {
     agente: "amigao",
     async carregar() {
       const [{ itens: categorias }, { itens }] = await Promise.all([ctx.api.listarCategorias(), ctx.api.listarCards({ sellerId: ctx.estado.sellerId, agente: "amigao" })]);
@@ -180,5 +181,5 @@ export function aoMontar(raiz, ctx) {
       area.addEventListener("click", aoClicarAjustar, true);
       return () => area.removeEventListener("click", aoClicarAjustar, true);
     },
-  });
+  }));
 }

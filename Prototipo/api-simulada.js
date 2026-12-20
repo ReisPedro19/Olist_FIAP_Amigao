@@ -49,6 +49,18 @@ const FEEDBACK = ["feedback_util", "feedback_nao_util"];
 const UFS = Object.freeze("AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" "));
 /** Limiar do frete sobre o preço acima do qual `sinal_pesa` é verdadeiro (Configuracao_Agente simulada, Req 5). */
 const LIMIAR_SINAL_PESA = 20;
+/** Limite da mensagem do Chat_Agente (Req 39.1; `ChatRequisicao`). */
+export const MAX_MENSAGEM_CHAT = 1000;
+const INTERVALO_FRASE_MS = 250;
+/** Frases de exemplo por agente (id técnico). Sem número calculado: o chat simulado só mostra o que já está nos Cards. */
+const FRASES_CHAT = Object.freeze({
+  amigao: ["O preço sugerido sai das vendas comparáveis da sua categoria.", "A faixa de preço mostra onde metade dessas vendas aconteceu."],
+  reviews_alertas: ["Os casos abertos aparecem na tela, do mais urgente ao menos urgente.", "O rascunho de resposta só vai ao cliente depois da sua aprovação."],
+  mercado: ["As oportunidades vêm da procura por categoria e UF.", "O relatório semanal reúne as cinco primeiras."],
+  reativacao: ["A fila reúne os clientes com maior chance de voltar a comprar.", "Nenhuma mensagem sai sem a sua aprovação."],
+});
+const TEXTO_PADRAO_CHAT = "Não foi possível explicar com IA agora. Os números da análise continuam valendo.";
+const PEDE_CARD = /\b(card|resultado|an[aá]lise|mostre|mostrar|ver)\b/i;
 const CAMPOS_NUMERICOS = ["preco", "peso_g", "altura_cm", "largura_cm", "comprimento_cm"];
 export const CENARIOS = Object.freeze(["normal", "vazio", "erro", "fallback"]);
 const clonar = (o) => structuredClone(o);
@@ -272,8 +284,9 @@ function montarInicio({ sellerId, dataReferencia, cards, habilitados, assinante,
  * @param {()=>string} [o.gerarCorrelacao]
  * @param {number} [o.atrasoMs] atraso de cada resposta (a tela de carregamento aparece)
  * @param {string} [o.cenario] "normal" | "vazio" | "erro"
+ * @param {(ms:number)=>Promise<void>} [o.agendaChat] espera entre os eventos do chat (injetável: os testes passam uma agenda sem espera)
  */
-export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0, cenario = "normal" } = {}) {
+export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0, cenario = "normal", agendaChat = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   if (!dados?.cards) throw new TypeError("api-simulada: informe `dados` (Prototipo/dados/exemplo.json).");
   const meta = dados.meta;
   /** Categorias do exemplo para `GET /v1/categorias`: `valor` para a API e `rotulo` (nome de exibição) em pt-BR, de `dados.categorias`. */
@@ -608,6 +621,40 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
         return { itens: cenarioAtual === "vazio" ? [] : itens };
       }),
 
+    // ---- Chat_Agente (SSE simulado) ----
+    /**
+     * `POST /v1/agentes/{agente}/chat` (Req 39.1, 39.3, 39.7). Entrega `chat.delta` frase a frase e `chat.fim` por
+     * `aoEvento({tipo, dado})`, e resolve quando o stream termina. Erro antes do stream rejeita com `ErroDaApi`
+     * (400 acima de 1.000 caracteres, 404, 409 agente desabilitado, 500 no cenário "erro"). Falha depois de iniciado
+     * o stream chega como `{tipo: "erro"}`. A mensagem que pede resultado traz o último Card do agente em `cards`.
+     * Cenário "fallback": o stream para e `chat.fim` traz `substituido = true` com o Texto_Padrao (R-14).
+     * `sinal` (AbortSignal) interrompe a entrega sem erro. A espera entre eventos vem de `agendaChat`.
+     */
+    async conversarComAgente({ agente, sellerId, mensagem } = {}, { aoEvento, sinal } = {}) {
+      await esperar();
+      if (cenarioAtual === "erro") throw erro("ERRO_INTERNO", "Erro simulado.");
+      const idTecnico = agente === "reviews" ? "reviews_alertas" : agente;
+      if (!Object.hasOwn(FRASES_CHAT, idTecnico)) throw erro("RECURSO_NAO_ENCONTRADO", "Este agente ainda não tem chat.");
+      sellerValido(sellerId);
+      if (!habilitados[idTecnico]) throw erro("AGENTE_DESABILITADO", "Agente desabilitado.");
+      if (typeof mensagem !== "string" || mensagem.trim() === "") throw erro("REQUISICAO_INVALIDA", "Mensagem vazia.", [{ campo: "mensagem", motivo: "mensagem_vazia" }]);
+      if ([...mensagem].length > MAX_MENSAGEM_CHAT) throw erro("REQUISICAO_INVALIDA", "Mensagem acima do limite.", [{ campo: "mensagem", motivo: "mensagem_longa_demais" }]);
+      const correlacao = novaCorrelacao();
+      const parou = () => sinal?.aborted === true;
+      const entregar = (tipo, dado) => aoEvento?.({ tipo, dado: clonar(dado) });
+      const substituido = cenarioAtual === "fallback";
+      const frases = FRASES_CHAT[idTecnico];
+      const lista = substituido ? [] : frases;
+      for (const texto of lista) {
+        await agendaChat(INTERVALO_FRASE_MS);
+        if (parou()) return;
+        entregar("chat.delta", { correlacao, texto });
+      }
+      await agendaChat(INTERVALO_FRASE_MS);
+      if (parou()) return;
+      const modelo = PEDE_CARD.test(mensagem) && !substituido ? doSeller(sellerId, (c) => c.agente === idTecnico && c.estado !== "invalido").at(-1) : null;
+      entregar("chat.fim", { correlacao, texto_final: substituido ? TEXTO_PADRAO_CHAT : lista.join(" "), substituido, cards: modelo ? [modelo] : [], perfil: substituido ? PERFIL_RESERVA : PERFIL_ATIVO, fallback: substituido });
+    },
     // ---- Eventos (SSE simulado) ----
     /** Equivale a `GET /v1/stream/eventos`. Devolve a função que cancela a assinatura. */
     assinarEventos({ sellerId, aoEvento }) {

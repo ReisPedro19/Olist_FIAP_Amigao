@@ -744,7 +744,7 @@ Legenda:
     - Revisão: dev-backend, seguranca-lgpd
     - Depende de: 11.1, 13.3, 10.4
     - _Requirements: 39.2, 39.3, 39.4, 39.5, 39.6, 39.8, 39.9, 46.2, 47.12_
-  - [ ] 14.4 Componente de chat no Painel
+  - [x] 14.4 Componente de chat no Painel
     - Exibir o streaming, o Card junto à conversa e a mensagem de degradação, e ativar o chat nas 4 áreas de agente.
     - Arquivos: `Prototipo/components/chat.js`
     - Dono: dev-frontend
