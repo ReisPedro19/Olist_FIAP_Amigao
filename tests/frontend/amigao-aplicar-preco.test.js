@@ -46,6 +46,7 @@ test("aplicar pede confirmação com o preço sugerido formatado do Card (Req 40
   assert.equal(m.modais.length, 1);
   assert.equal(m.modais[0].titulo, "Aplicar o preço sugerido?");
   assert.ok(m.modais[0].texto.includes("R$ 110,65"), m.modais[0].texto);
+  assert.equal(m.modais[0].texto, "O campo de preço será preenchido com R$ 110,65. Você pode editar depois.", "não promete mudança no cadastro");
   assert.equal(m.modais[0].rotuloConfirmar, "aplicar preço sugerido");
   assert.equal(r.resultado, "concluida");
 });
@@ -61,6 +62,7 @@ test("confirmar aplica o Preco_Alvo, sobe a versão e o Card vira decidido (Req 
   // O campo de preço mostra o valor aplicado, ainda editável (Req 40.9).
   const h = html(novo);
   assert.ok(h.includes('value="110,65"'), "campo preenchido");
+  assert.ok(h.includes(">Preço aplicado</label>") && h.includes("Você pode editar este valor."), "rótulo curto e a frase na dica do campo");
   const entrada = h.match(/<input[^>]*id="preco-card-amigao-0001"[^>]*>/)[0];
   assert.ok(!/disabled|readonly/.test(entrada), entrada);
 });
@@ -94,7 +96,7 @@ test("Property 62 (contraparte do front-end): abrir e cancelar a confirmação, 
     { numRuns: 100 },
   );
 });
-test("com Preco_Alvo nulo a ação aparece desabilitada, com o motivo escrito, e não é botão de ação (Req 40.10, Property F8)", async () => {
+test("com Preco_Alvo nulo a ação aparece desabilitada, com o motivo escrito, e não é botão de ação (Req 40.10)", async () => {
   const m = montar();
   const card = await carregar(m, ID_SEM_ALVO);
   assert.ok(!card.acoes_permitidas.includes("aplicar_preco_sugerido"));
