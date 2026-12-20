@@ -69,7 +69,7 @@ export const tituloDaAba = (tela) => `${tela} | ${NOME_PLATAFORMA}`;
 export const ACOES = {
   aplicar_preco_sugerido: {
     rotulo: "aplicar preço sugerido",
-    confirmacao: { titulo: "Aplicar o preço sugerido?", texto: "O preço do cadastro passa a ser o valor sugerido. Você pode ajustar depois." },
+    confirmacao: { titulo: "Aplicar o preço sugerido?", texto: "O campo de preço será preenchido com o valor sugerido. Você pode editar depois." },
   },
   ajustar_preco: { rotulo: "ajustar preço" },
   ignorar_recomendacao: { rotulo: "ignorar recomendação" },
@@ -382,7 +382,7 @@ export const AMIGAO = {
   enviar: "analisar produto",
   analisando: "Analisando o produto…",
   analise_pronta: "Análise pronta.",
-  analise_vazia: "Preencha os dados do produto e escolha analisar produto. A análise aparece aqui.",
+  analise_vazia: "Preencha os dados do produto e selecione o botão analisar produto. A análise aparece aqui.",
   campos: {
     categoria: "Categoria",
     preco: "Preço pretendido",
@@ -397,8 +397,9 @@ export const AMIGAO = {
     titulo: "Análise do preço",
     preco_sugerido: "Preço sugerido",
     campo_preco: "Preço que você vai usar",
-    campo_preco_aplicado: "Preço aplicado (você pode editar)",
-    confirmar_preco: (preco) => `O preço do cadastro passa a ser ${preco}, o valor sugerido. O campo de preço continua editável.`,
+    campo_preco_aplicado: "Preço aplicado",
+    dica_preco_aplicado: "Você pode editar este valor.",
+    confirmar_preco: (preco) => `O campo de preço será preenchido com ${preco}. Você pode editar depois.`,
     indisponivel: (motivo) => `Indisponível: ${motivo}`,
     cancelada: "Nada foi alterado. O preço continua como você informou.",
     preco_invalido: "Digite o preço com vírgula, como 92,50, antes de ajustar.",
