@@ -180,7 +180,7 @@ export function chat({ id = "chat", estado, sugestoes = [], desenharCard } = {})
     { class: "chat", id, "data-agente": estado.agente, "data-chat": true },
     el(
       "div",
-      { class: "chat__rolagem", role: "region", tabindex: "0", "aria-label": CHAT.conversa(AGENTES[estado.agente].nome), "data-chat-rolagem": true },
+      { class: "chat__rolagem", role: "group", tabindex: "0", "aria-label": CHAT.conversa(AGENTES[estado.agente].nome), "data-chat-rolagem": true },
       conteudoDaConversa(estado, { sugestoes, desenharCard }),
     ),
     el("div", { class: "so-leitor-de-tela", role: "status", "aria-live": "polite", "aria-atomic": "true", "data-chat-anuncio": true }, estado.anuncio.texto),
