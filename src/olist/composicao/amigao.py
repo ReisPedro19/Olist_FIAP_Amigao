@@ -40,7 +40,7 @@ Conexao = Any
 FabricaEmissor = Callable[[Envelope], EmitirSinal]
 
 
-def _data_da_carga(con: Conexao) -> date:
+def montar_data_da_carga(con: Conexao) -> date:
     """Data_Referencia da carga aberta na conexão. Sem ela, o pedido falha, sem a data atual."""
     dia = data_referencia_da_carga(con.cursor())
     if dia is None:
@@ -162,7 +162,7 @@ def montar_servico_amigao(
         log=log,
         data_referencia=data_referencia
         if data_referencia is not None
-        else lambda: _data_da_carga(con),
+        else lambda: montar_data_da_carga(con),
         relogio_monotonico=relogio_monotonico,
         gerar_card_id=gerar_card_id
         if gerar_card_id is not None

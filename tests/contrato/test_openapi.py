@@ -47,6 +47,8 @@ from olist.api.rotas.acoes import PublicadorCardSse
 from olist.api.rotas.contexto import FontesDeContexto, PersonaSeller
 from olist.api.rotas.stream import EventoSse
 from olist.composicao import montar_servico_chat
+from olist.llm.adaptadores.simulado import AdaptadorSimulado
+from olist.llm.gateway import GatewayLLM
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 from tests.api.ambiente_acoes import conferir_erro_padronizado
 from tests.api.apoio_amigao import FonteFalsa, configuracao_amigao, formulario, montar_amigao
@@ -290,6 +292,7 @@ class Cenario:
                 configuracao=self.montagem_amigao.viva,
                 log=log,
                 repositorio_cards=self.montagem_amigao.cards,
+                gateway=GatewayLLM({"simulado": AdaptadorSimulado()}),
                 data_referencia=lambda: DATA_REFERENCIA,
             ),
             "fontes_contexto": FontesDeContexto(
