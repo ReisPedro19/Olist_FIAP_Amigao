@@ -17,17 +17,22 @@ import { botao } from "./botao.js";
 const idDaLista = (cardId) => `trilha-${String(cardId).replace(/[^A-Za-z0-9_-]/g, "-")}`;
 
 /** Uma etapa da lista. Texto da API entra como nó de texto (nunca como HTML). */
+const SEPARADOR = () => el("span", { "aria-hidden": "true" }, " · ");
+// O motivo só interessa quando a etapa não rodou como esperado; em "ok" ele é ruído.
+const STATUS_COM_MOTIVO = new Set(["pulado", "falhou", "degradado"]);
 function etapaDaTrilha(e) {
   const tipo = TIPOS_ETAPA[e.tipo] ?? e.tipo;
   const status = STATUS_ETAPA[e.status] ?? e.status;
   return el(
     "li",
     { class: "trilha__etapa", "data-status": e.status, "data-tipo": e.tipo },
-    el("span", { class: "trilha__subagente" }, `${e.etapa} · ${e.subagente}`),
-    el("span", { class: "trilha__tipo" }, ` · ${tipo}`),
-    el("span", { class: "trilha__status" }, ` · ${status}`),
-    e.motivo ? el("span", { class: "trilha__motivo" }, ` · ${TRILHA.motivo(e.motivo)}`) : null,
-    e.tipo === "ia" && e.status === "degradado" ? el("span", { class: "trilha__degradada" }, ` · ${TRILHA.etapa_degradada}`) : null,
+    el("span", { class: "trilha__subagente" }, e.etapa, SEPARADOR(), e.subagente),
+    SEPARADOR(),
+    el("span", { class: "trilha__tipo" }, tipo),
+    SEPARADOR(),
+    el("span", { class: "trilha__status" }, status),
+    e.motivo && STATUS_COM_MOTIVO.has(e.status) ? [SEPARADOR(), el("span", { class: "trilha__motivo" }, TRILHA.motivo(e.motivo))] : null,
+    e.tipo === "ia" && e.status === "degradado" ? [SEPARADOR(), el("span", { class: "trilha__degradada" }, TRILHA.etapa_degradada)] : null,
   );
 }
 

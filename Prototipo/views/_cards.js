@@ -118,7 +118,7 @@ export function cardAmigao(c, { checks } = {}) {
     const precoAplicado = typeof k.decisao?.preco_final === "string" ? formatarNumero(Number(k.decisao.preco_final), 2) : null;
     const preco =
       c.acoes_permitidas.includes("ajustar_preco") || precoAplicado
-        ? campo({ id: `preco-${c.card_id}`, rotulo: precoAplicado ? ca.campo_preco_aplicado : ca.campo_preco, tipo: "numero", unidade: "R$", dica: AMIGAO.dica_preco, valor: precoAplicado ?? "" })
+        ? campo({ id: `preco-${c.card_id}`, rotulo: precoAplicado ? ca.campo_preco_aplicado : ca.campo_preco, tipo: "numero", unidade: "R$", dica: precoAplicado ? ca.dica_preco_aplicado : AMIGAO.dica_preco, valor: precoAplicado ?? "" })
         : null;
     // Preco_Alvo nulo: a ação aparece desabilitada e o motivo fica escrito (Req 40.10). Não faz parte de
     // `acoes_permitidas`, então não é um botão de ação (Property F8).

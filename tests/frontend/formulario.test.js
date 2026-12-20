@@ -14,6 +14,9 @@ import {
   contarFrases,
   erroDeTexto,
   erroDoCampo,
+  ligarFormulario,
+  limparErroDoCampo,
+  mostrarErroDeTexto,
   lerCampoPreco,
   estadoDoContador,
   filtrarOpcoes,
@@ -218,16 +221,71 @@ test("texto recusado (VALIDACAO_TEXTO): mesmo mecanismo, um item por check e tex
   assert.equal((h.match(/<li>/g) ?? []).length, 3, "check repetido conta uma vez; código novo usa a mensagem geral");
   assert.ok(h.includes("Ajuste os pontos indicados"));
   assert.equal((paraHtml(erroDeTexto({ id: "t" })).match(/<li>/g) ?? []).length, 1, "sem motivos: mensagem geral");
-  const fonte = readFileSync(new URL("../../Prototipo/components/formulario.js", import.meta.url), "utf8");
-  assert.match(fonte, /export function mostrarErroDeTexto/);
-  assert.match(fonte, /export function limparErroDoCampo/);
+  assert.equal(typeof mostrarErroDeTexto, "function");
+  assert.equal(typeof limparErroDoCampo, "function");
 });
-test("o erro some depois da correção: a limpeza está ligada a input e à escolha na lista (A-03)", () => {
-  const fonte = readFileSync(new URL("../../Prototipo/components/formulario.js", import.meta.url), "utf8");
-  assert.match(fonte, /ouvir\(form, "input"[\s\S]*?corrigido\(e\.target\)/);
-  assert.match(fonte, /aoEscolher: \(\) => corrigido\(c\)/);
-  // A tela do Amigão liga o formato do preço ao campo de preço.
-  const tela = readFileSync(new URL("../../Prototipo/views/amigao.js", import.meta.url), "utf8");
-  assert.match(tela, /formato: nome === "preco" \? "preco"/);
-  assert.match(tela, /lerCampoPreco/);
+/** Elementos falsos mínimos (não há jsdom): só o que `ligarFormulario` e `limparErroDoCampo` tocam. */
+function formularioFalso({ valor = "", erro = true, formato, obrigatorio = true } = {}) {
+  const atrs = new Map();
+  if (erro) {
+    atrs.set("aria-invalid", "true");
+    atrs.set("aria-describedby", "preco-dica preco-erro");
+  }
+  if (obrigatorio) atrs.set("aria-required", "true");
+  const classes = new Set(erro ? ["campo", "campo--invalido"] : ["campo"]);
+  const mensagem = { removida: false, remove() { this.removida = true; } };
+  const wrapper = { dataset: { tipo: "numero" }, classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) }, querySelector: (q) => (q === ".campo__erro" ? mensagem : null) };
+  const controle = {
+    id: "preco", name: "preco", value: valor, dataset: formato ? { formato } : {},
+    getAttribute: (n) => atrs.get(n) ?? null,
+    setAttribute: (n, v) => atrs.set(n, String(v)),
+    removeAttribute: (n) => atrs.delete(n),
+    closest: () => wrapper,
+    matches: (q) => q === ".campo__controle",
+  };
+  const ouvintes = {};
+  const form = {
+    setAttribute() {},
+    addEventListener: (t, fn) => (ouvintes[t] = fn),
+    removeEventListener: (t) => delete ouvintes[t],
+    querySelector: () => null,
+    querySelectorAll(q) {
+      if (q === ".campo__controle") return [controle];
+      if (q === '.campo__controle[aria-invalid="true"]') return atrs.get("aria-invalid") === "true" ? [controle] : [];
+      if (q === ".campo--invalido .campo__controle") return classes.has("campo--invalido") ? [controle] : [];
+      return [];
+    },
+  };
+  return { form, controle, wrapper, mensagem, classes, atrs, ouvintes };
+}
+test("o erro some depois da correção: input no campo tira aria-invalid, aria-describedby do erro e a mensagem (A-03, Req 14.6)", () => {
+  const f = formularioFalso();
+  ligarFormulario({}, f.form);
+  f.ouvintes.input({ target: f.controle });
+  assert.equal(f.atrs.has("aria-invalid"), false);
+  assert.equal(f.atrs.get("aria-describedby"), "preco-dica", "a dica fica; só o id do erro sai");
+  assert.equal(f.mensagem.removida, true);
+  assert.equal(f.classes.has("campo--invalido"), false);
+  // Sem outro id em aria-describedby, o atributo some por inteiro.
+  const g = formularioFalso();
+  g.atrs.set("aria-describedby", "preco-erro");
+  ligarFormulario({}, g.form);
+  g.ouvintes.input({ target: g.controle });
+  assert.equal(g.atrs.has("aria-describedby"), false);
+  // Campo sem erro: input não mexe em nada.
+  const h = formularioFalso({ erro: false });
+  ligarFormulario({}, h.form);
+  h.ouvintes.input({ target: h.controle });
+  assert.equal(h.mensagem.removida, false);
 });
+test("preço digitado como 1.234,5 passa na conferência do envio e é lido como 1234,5 (Req 14.6)", () => {
+  assert.deepEqual(lerCampoPreco("1.234,5"), { valor: 1234.5 });
+  const f = formularioFalso({ valor: "1.234,5", erro: false, formato: "preco" });
+  let enviados = null;
+  ligarFormulario({}, f.form, { aoEnviar: (v) => (enviados = v) });
+  f.ouvintes.submit({ preventDefault() {} });
+  assert.deepEqual(enviados, { preco: "1.234,5" }, "sem erro de formato, o envio segue");
+  assert.deepEqual(lerCampoPreco(enviados.preco), { valor: 1234.5 });
+});
+// Fora deste arquivo: a ligação do formato do preço ao campo da tela do Amigão e o foco/região dinâmica
+// estão em axe/formulario-navegador.mjs e axe/telas-navegador.mjs (navegador real).
