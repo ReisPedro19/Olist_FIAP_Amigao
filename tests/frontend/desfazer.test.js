@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ACOES_REVERSIVEIS, JANELA_REVERSAO_MS, criarApiSimulada } from "../../Prototipo/api-simulada.js";
 import { criarControladorDeAcoes } from "../../Prototipo/components/acoes.js";
-import { ACAO_CONCLUIDA, ERROS, NOTIFICACAO } from "../../Prototipo/i18n/pt-BR.js";
+import { DURACAO_COM_ACAO_MS } from "../../Prototipo/components/notificacao.js";
+import { ACAO_CONCLUIDA, CONTROLES, ERROS, NOTIFICACAO } from "../../Prototipo/i18n/pt-BR.js";
 import { criarEstado } from "../../Prototipo/state.js";
 
 const DADOS = JSON.parse(readFileSync(new URL("../../Prototipo/dados/exemplo.json", import.meta.url), "utf8"));
@@ -246,8 +247,18 @@ test("textos de recusa existem para cada motivo do contrato e motivo novo usa a 
   assert.equal(m.avisos.at(-1).texto, ERROS.ACAO_NAO_PERMITIDA);
 });
 
-test("a tela liga o foco do desfazer ao botão da ação desfeita (Req 12.10)", () => {
-  const fonte = readFileSync(new URL("../../Prototipo/views/_comum.js", import.meta.url), "utf8");
-  assert.match(fonte, /aoReverter: focarDepoisDeDesfazer/);
-  assert.match(fonte, /button\[data-acao="\$\{acao\}"\]/);
+// O foco no botão da ação desfeita (Req 12.10) depende do DOM e é coberto por tests/frontend/axe/desfazer-navegador.mjs.
+test("falha transitória ao desfazer oferece 'tentar de novo' em 15 s; recusa por já revertida é 'info' (WCAG 2.2.1)", async () => {
+  assert.equal(DURACAO_COM_ACAO_MS, 15000);
+  const m = montar({ envolverApi: (a) => ({ ...a, reverterAcao: async () => Promise.reject(Object.assign(new Error("x"), { status: 503, codigo: "ERRO_INTERNO" })) }) });
+  const card = await carregarCard(m);
+  await m.controlador.executar({ card, acao: "aplicar_preco_sugerido" });
+  await m.avisos.at(-1).aoDesfazer();
+  assert.equal(m.avisos.at(-1).rotuloAcao, CONTROLES.tentar_de_novo);
+  const r = montar({
+    envolverApi: (a) => ({ ...a, reverterAcao: async () => Promise.reject(Object.assign(new Error("x"), { status: 422, codigo: "ACAO_NAO_PERMITIDA", detalhes: [{ motivo: "acao_ja_revertida" }] })) }),
+  });
+  await r.controlador.executar({ card: await carregarCard(r), acao: "aplicar_preco_sugerido" });
+  await r.avisos.at(-1).aoDesfazer();
+  assert.equal(r.avisos.at(-1).tipo, "info");
 });

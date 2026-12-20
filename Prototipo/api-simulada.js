@@ -636,9 +636,9 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       const idTecnico = agente === "reviews" ? "reviews_alertas" : agente;
       if (!Object.hasOwn(FRASES_CHAT, idTecnico)) throw erro("RECURSO_NAO_ENCONTRADO", "Este agente ainda não tem chat.");
       sellerValido(sellerId);
-      if (typeof mensagem !== "string" || mensagem.trim() === "") throw erro("REQUISICAO_INVALIDA", "Mensagem vazia.", [{ campo: "mensagem", motivo: "obrigatorio" }]);
-      if ([...mensagem].length > MAX_MENSAGEM_CHAT) throw erro("REQUISICAO_INVALIDA", "Mensagem acima do limite.", [{ campo: "mensagem", motivo: "mensagem_longa" }]);
       if (!habilitados[idTecnico]) throw erro("AGENTE_DESABILITADO", "Agente desabilitado.");
+      if (typeof mensagem !== "string" || mensagem.trim() === "") throw erro("REQUISICAO_INVALIDA", "Mensagem vazia.", [{ campo: "mensagem", motivo: "mensagem_vazia" }]);
+      if ([...mensagem].length > MAX_MENSAGEM_CHAT) throw erro("REQUISICAO_INVALIDA", "Mensagem acima do limite.", [{ campo: "mensagem", motivo: "mensagem_longa_demais" }]);
       const correlacao = novaCorrelacao();
       const parou = () => sinal?.aborted === true;
       const entregar = (tipo, dado) => aoEvento?.({ tipo, dado: clonar(dado) });

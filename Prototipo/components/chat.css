@@ -131,6 +131,11 @@
   background: currentcolor;
 }
 
+.chat__apoio {
+  margin: 0;
+  font-size: var(--texto-apoio);
+  color: var(--cor-texto-secundario);
+}
 .chat__cards {
   display: grid;
   gap: var(--esp-4);

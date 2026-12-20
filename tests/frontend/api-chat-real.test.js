@@ -59,6 +59,12 @@ test("faz POST em /v1/agentes/{id}/chat com seller_id e mensagem, e entrega delt
   assert.equal(eventos[0].dado.texto, "Olá.");
   assert.equal(eventos.at(-1).dado.texto_final, "Olá. Tudo bem.");
 });
+test("cabeçalhos extras entram antes e não sobrescrevem Content-Type nem Accept", async () => {
+  let init;
+  const conversar = criarChatReal({ base: "http://api", cabecalhos: () => ({ Authorization: "Bearer t", "Content-Type": "text/plain", Accept: "*/*" }), fetchImpl: async (_u, i) => ((init = i), resposta(corpoDe([STREAM]))) });
+  await conversar({ agente: "amigao", sellerId: "s1", mensagem: "oi" }, { aoEvento() {} });
+  assert.deepEqual(init.headers, { Authorization: "Bearer t", "Content-Type": "application/json", Accept: "text/event-stream" });
+});
 test("chat.fim com substituido e Card chega inteiro (Req 39.7)", async () => {
   const fim = { ...FIM, substituido: true, cards: [{ card_id: "c9" }] };
   const eventos = await rodar(async () => resposta(corpoDe([quadro("chat.fim", fim)])));

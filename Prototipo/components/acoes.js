@@ -32,7 +32,7 @@
  *    `versao_card` exibida. O Card devolvido entra pelo estado, que só aceita versão maior (Req 25.7).
  *    Recusas (`janela_vencida`, `acao_ja_revertida`, `card_mudou_depois`) viram mensagem pt-BR.
  */
-import { ACAO_CONCLUIDA, ACOES, CARD, CHECKS_VALIDACAO, ERROS, ESTADOS_CARD, ESTADO_DO_CARD, NOTIFICACAO, mensagemDeErro } from "../i18n/pt-BR.js";
+import { ACAO_CONCLUIDA, ACOES, CARD, CHECKS_VALIDACAO, CONTROLES, ERROS, ESTADOS_CARD, ESTADO_DO_CARD, NOTIFICACAO, mensagemDeErro } from "../i18n/pt-BR.js";
 import { el } from "../lib/elemento.js";
 import { botao, definirCarregando } from "./botao.js";
 import { opcoesDaConfirmacao, requerConfirmacao } from "./modal.js";
@@ -217,7 +217,7 @@ export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ato
     } catch (erro) {
       if (erroTransitorio(erro)) {
         // Resultado desconhecido: a nova tentativa reenvia o mesmo `id_acao` (Req 25.4).
-        notificar({ texto: NOTIFICACAO.falha_ao_desfazer, tipo: "erro", aoDesfazer: () => reverter({ idAcaoRevertida, cardId, acao }) });
+        notificar({ texto: NOTIFICACAO.falha_ao_desfazer, tipo: "erro", rotuloAcao: CONTROLES.tentar_de_novo, aoDesfazer: () => reverter({ idAcaoRevertida, cardId, acao }) });
         return fim({ resultado: "tentar_de_novo" });
       }
       registro.liberar(chave);
@@ -229,7 +229,7 @@ export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ato
       if (erro.codigo === "ACAO_NAO_PERMITIDA") {
         const motivo = erro.detalhes?.find?.((d) => d.motivo)?.motivo ?? null;
         const atual = await recarregar(cardId, erro).catch(() => estado.card(cardId));
-        notificar({ texto: NOTIFICACAO.desfazer_recusado[motivo] ?? ERROS.ACAO_NAO_PERMITIDA, tipo: "erro" });
+        notificar({ texto: NOTIFICACAO.desfazer_recusado[motivo] ?? ERROS.ACAO_NAO_PERMITIDA, tipo: motivo === "acao_ja_revertida" ? "info" : "erro" });
         return fim({ resultado: "recusada", motivo, card: atual });
       }
       notificar({ texto: mensagemDeErro(erro.codigo, { correlacao: erro.correlacao }), tipo: "erro" });

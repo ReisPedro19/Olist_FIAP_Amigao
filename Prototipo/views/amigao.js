@@ -127,7 +127,7 @@ export function aoMontar(raiz, ctx) {
       ctx.estado.aplicarCard(card); // redesenha e leva o foco ao título do Card novo
       aviso(AMIGAO.analise_pronta);
     } catch (e) {
-      aviso(el("p", { class: "tela__aviso", role: "alert" }, mensagemDeErro(e?.codigo, { correlacao: e?.correlacao })));
+      aviso(el("p", { class: "tela__aviso" }, mensagemDeErro(e?.codigo, { correlacao: e?.correlacao })));
     } finally {
       enviando = false;
       const atual = formAtual()?.querySelector("#analisar-produto");

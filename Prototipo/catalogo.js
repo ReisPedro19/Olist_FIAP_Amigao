@@ -267,7 +267,7 @@ function secaoAcoes() {
 }
 
 // ---- Chat_Agente ----
-const SUGESTOES_DO_CHAT = ["qual preço devo usar?", "como calculou o frete?", "o frete pesa no preço?", "a confiança é alta?"];
+const SUGESTOES_DO_CHAT = ["Qual preço devo usar?", "Como calculou o frete?", "O frete pesa no preço?", "Por que a confiança é essa?"];
 const desenharCardDoChat = (c) => card({ ...base, agente: "amigao", id: `chat-${c.card_id}`, nivelTitulo: 4, confianca: c.confianca, dataReferencia: c.data_referencia, n: c.n, feedback: false });
 const conversa = (...eventos) => eventos.reduce(reduzirChat, estadoInicial({ agente: "amigao" }));
 const PERGUNTA = { tipo: "seller", texto: "Por que o frete pesa no meu preço?" };

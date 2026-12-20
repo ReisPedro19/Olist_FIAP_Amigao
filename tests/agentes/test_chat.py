@@ -191,6 +191,7 @@ def test_normalizar_e_dividir_em_frases() -> None:
 def test_assunto_de_outro_agente_indica_o_agente_sem_chamar_o_modelo(
     mensagem: str, agente_indicado: str
 ) -> None:
+    """Req 39.5: assunto de outro agente indica o agente certo, sem chamar o modelo."""
     gateway = GatewayEspiao()
     resposta = montar_chat(gateway=gateway).perguntar(mensagem)
     assert gateway.requisicoes == []
@@ -202,6 +203,7 @@ def test_assunto_de_outro_agente_indica_o_agente_sem_chamar_o_modelo(
 
 
 def test_pedido_de_acao_nao_chama_o_modelo_e_aponta_os_botoes_do_card() -> None:
+    """Req 39.4: pedido de ação não executa nada nem chama o modelo; aponta os botões do Card."""
     gateway = GatewayEspiao()
     resposta = montar_chat(gateway=gateway).perguntar("Aplique o preço sugerido agora")
     assert gateway.requisicoes == []
@@ -210,6 +212,7 @@ def test_pedido_de_acao_nao_chama_o_modelo_e_aponta_os_botoes_do_card() -> None:
 
 
 def test_assunto_desconhecido_informa_o_escopo() -> None:
+    """Req 39.5: assunto desconhecido informa o escopo do chat, sem chamar o modelo."""
     gateway = GatewayEspiao()
     resposta = montar_chat(gateway=gateway).perguntar("Qual é a capital da França?")
     assert gateway.requisicoes == []
