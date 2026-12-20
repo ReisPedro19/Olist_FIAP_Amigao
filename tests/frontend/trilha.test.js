@@ -59,7 +59,8 @@ test("desligar remove o ouvinte", () => {
 test("lista ordenada com a ordem recebida, sem reordenar (Req 23.2, 23.4)", () => {
   const h = html();
   assert.match(h, /<ol /);
-  const pos = ["S1 · normalizador", "S3 · classificador", "S2 · benchmark_preco", "S6 · explicador_amigao"].map((t) => h.indexOf(t));
+  const texto = h.replace(/<[^>]+>/g, "");
+  const pos = ["S1 · normalizador", "S3 · classificador", "S2 · benchmark_preco", "S6 · explicador_amigao"].map((t) => texto.indexOf(t));
   assert.ok(pos.every((p) => p >= 0));
   assert.deepEqual([...pos].sort((a, b) => a - b), pos);
   assert.equal((h.match(/<li /g) ?? []).length, etapas.length);
@@ -67,6 +68,18 @@ test("lista ordenada com a ordem recebida, sem reordenar (Req 23.2, 23.4)", () =
 test("cada etapa mostra subagente, tipo, status e motivo (Req 23.2)", () => {
   const h = html();
   for (const t of ["cálculo", "regra", "IA", "ok", "pulado", "degradado", "motivo: modo proativo sem texto do cliente"]) assert.ok(h.includes(t), t);
+});
+test("o motivo só aparece em pulado, falhou e degradado (Req FE 23.2)", () => {
+  const base = { etapa: "S1", subagente: "x", tipo: "regra", duracao_ms: 1, motivo: "porque sim" };
+  for (const status of ["ok", "pulado", "falhou", "degradado"]) {
+    const h = html([{ ...base, status }]);
+    assert.equal(h.includes("porque sim"), status !== "ok", status);
+  }
+});
+test("separadores ' · ' ficam em span aria-hidden e o texto lido não os traz (Req FE 23.2)", () => {
+  const h = html([etapas[3]]);
+  assert.ok(h.includes('<span aria-hidden="true"> · </span>'));
+  assert.ok(!h.replace(/<span aria-hidden="true">[^<]*<\/span>/g, "").includes("·"), "nenhum · fora dos spans ocultos");
 });
 test("etapa de IA degradada mostra 'texto padrão, sem IA'; as demais não (Req 23.3)", () => {
   assert.ok(html().includes("texto padrão, sem IA"));
