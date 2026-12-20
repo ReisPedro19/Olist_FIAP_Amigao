@@ -281,7 +281,7 @@ Legenda:
     - Revisão: dev-backend, dev-frontend
     - Depende de: principal 20.4, 4.3
     - _Requirements: 24.1, 24.2, 24.3_
-  - [ ] 4.9 "Por que esta decisão" (`decisoes`) e aviso de dado sensível no Card (Sprint 3)
+  - [x] 4.9 "Por que esta decisão" (`decisoes`) e aviso de dado sensível no Card (Sprint 3)
     - Mostrar, junto à trilha, a ação "por que esta decisão" com a lista recebida em `decisoes` (regra, valor, limiar e resultado, só em texto formatado, sem cálculo no Painel) e o aviso "dado sensível: processado só em modelo local ou simulado" quando o Card indicar `dado_sensivel`. Usar dados simulados no `api.js` até a principal 10.2.
     - Arquivos: `Prototipo/components/decisoes.js`, `Prototipo/components/card.js`
     - Dono: dev-frontend

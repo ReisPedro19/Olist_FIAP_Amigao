@@ -1,0 +1,7 @@
+/* "Por que esta decisão" (FE Req 23.6). Só Tokens_Design. Os botões vêm de components/botao.css. */
+.decisoes > .botao .icone { transition: transform var(--duracao-curta, 0ms); }
+.decisoes > .botao[aria-expanded="true"] .icone { transform: rotate(180deg); }
+.decisoes__lista { margin: 0; padding-left: var(--esp-6); color: var(--cor-texto-secundario); }
+.decisoes__lista[hidden] { display: none; }
+.decisoes__item { padding-block: var(--esp-1); }
+.decisoes__regra { display: block; font-weight: var(--peso-forte); color: var(--cor-texto); }

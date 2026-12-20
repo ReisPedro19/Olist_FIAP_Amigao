@@ -31,6 +31,7 @@ function comuns(c) {
     modoSimulado: c.modo_simulado,
     fallbackPerfil: c.fallback ? c.perfil_usado : null,
     feedback: false,
+    dadoSensivel: c.dado_sensivel === true,
   };
 }
 
