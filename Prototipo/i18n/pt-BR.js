@@ -377,7 +377,7 @@ export const AMIGAO = {
   enviar: "analisar produto",
   analisando: "Analisando o produto…",
   analise_pronta: "Análise pronta.",
-  analise_vazia: "Preencha os dados do produto e escolha analisar produto. A análise aparece aqui.",
+  analise_vazia: "Preencha os dados do produto e selecione o botão analisar produto. A análise aparece aqui.",
   campos: {
     categoria: "Categoria",
     preco: "Preço pretendido",
