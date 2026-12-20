@@ -120,7 +120,7 @@ for (const [cenario, estadoEsperado] of [["vazio", "vazio"], ["erro", "erro"]]) 
   await p.waitForSelector(`[data-estado-tela="${estadoEsperado}"]`);
   ok(true, `Amigão: estado ${estadoEsperado}`);
   if (cenario === "erro") {
-    ok((await p.locator('[role="alert"]').innerText()).includes("Não foi possível"), "Amigão: erro com o que fazer");
+    ok((await p.locator('[data-envio] .tela__aviso').innerText()).includes("Não foi possível"), "Amigão: erro com o que fazer");
     await axe(p, "Amigão: erro");
     await p.evaluate(() => window.painel.estado && 0);
     ok((await p.locator("#tentar-de-novo").count()) === 1, "Amigão: botão 'tentar de novo'");
