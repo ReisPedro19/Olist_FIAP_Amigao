@@ -82,9 +82,25 @@ test("esqueleto: mesma estrutura do Card, anunciado uma vez e sem laço (Req 8.7
   const h = paraHtml(esqueletoDeCard({ agente: "amigao" }));
   assert.ok(h.includes('class="card card--esqueleto"') && h.includes('role="status"') && h.includes('aria-busy="true"'));
   assert.equal((h.match(/Carregando o item/g) ?? []).length, 1);
-  assert.ok(h.includes("esqueleto__titulo") && h.includes("esqueleto__dado") && h.includes("esqueleto__meta"));
+  assert.ok(h.includes("esqueleto__titulo") && h.includes("esqueleto__dado") && h.includes("esqueleto__metadados"));
   assert.ok(!paraHtml(esqueletoDeCard({ comDadoChave: false })).includes("esqueleto__dado"));
   assert.equal((paraHtml(esqueletoDeCard({ linhasDeTexto: 5 })).match(/esqueleto__linha/g) ?? []).length, 5);
+});
+test("esqueleto: metadados em três blocos que quebram de linha como os do Card (#276, Req 8.7)", () => {
+  const h = paraHtml(esqueletoDeCard({ agente: "amigao" }));
+  // Um bloco por metadado real (confiança, data de referência, amostra), dentro de um contêiner próprio.
+  assert.equal((h.match(/esqueleto__meta-(confianca|data|amostra)/g) ?? []).length, 3);
+  assert.ok(h.includes("esqueleto__metadados"));
+  // O CSS faz o contêiner quebrar de linha com o mesmo espaçamento de `.card__metadados`; sem isso o
+  // rodapé do esqueleto ficaria com 1 linha (18 px) contra 2 linhas (40 px) do Card nas colunas estreitas.
+  const css = readFileSync(new URL("../../Prototipo/components/card.css", import.meta.url), "utf8");
+  const bloco = (seletor) => css.match(new RegExp(`\\n${seletor.replace(".", "\\.")} \\{([^}]*)\\}`))?.[1] ?? "";
+  const esq = bloco(".esqueleto__metadados");
+  const real = bloco(".card__metadados");
+  assert.match(esq, /display:\s*flex/);
+  assert.match(esq, /flex-wrap:\s*wrap/);
+  assert.equal(esq.match(/gap:[^;]+;/)?.[0], real.match(/gap:[^;]+;/)?.[0]);
+  assert.match(esq, /font-size:\s*var\(--texto-meta\)/);
 });
 test("Destaque_Agente: ícone, frase de até 160 caracteres e link; Selo_IA só com LLM (Req 8.4, 8.5)", () => {
   const acao = { rotulo: "ver casos", href: "#/reviews" };

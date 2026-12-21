@@ -158,9 +158,30 @@
 .esqueleto__linha:nth-last-of-type(1) {
   width: 60%;
 }
-.esqueleto__meta {
-  width: 80%;
+/* Metadados: três blocos que quebram de linha como os três metadados reais (confiança, data de
+ * referência e amostra), com o mesmo gap e a mesma altura de linha. Assim o rodapé do esqueleto
+ * ocupa 1 ou 2 linhas conforme a largura da coluna, como o Card final (#276). Larguras em `ch`
+ * aproximam, já com o separador "·", "confiança alta", "Data de referência: 29/08/2018" e
+ * "42 vendas comparáveis". */
+.esqueleto__metadados {
+  font-size: var(--texto-meta); /* a unidade `ch` segue o tamanho da fonte dos metadados reais */
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1) var(--esp-3);
+}
+.esqueleto__meta-confianca,
+.esqueleto__meta-data,
+.esqueleto__meta-amostra {
   height: calc(var(--texto-meta) * var(--altura-linha-corpo));
+}
+.esqueleto__meta-confianca {
+  width: 9ch;
+}
+.esqueleto__meta-data {
+  width: 22ch;
+}
+.esqueleto__meta-amostra {
+  width: 17ch;
 }
 .esqueleto__acao {
   width: 50%;

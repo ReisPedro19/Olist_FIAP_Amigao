@@ -216,6 +216,6 @@ export function esqueletoDeCard({ agente, comDadoChave = true, linhasDeTexto = 3
     bloco("esqueleto__titulo"),
     comDadoChave && bloco("esqueleto__dado"),
     Array.from({ length: linhasDeTexto }, () => bloco("esqueleto__linha")),
-    el("div", { class: "card__rodape", "aria-hidden": "true" }, bloco("esqueleto__meta"), bloco("esqueleto__acao")),
+    el("div", { class: "card__rodape", "aria-hidden": "true" }, el("div", { class: "esqueleto__metadados" }, bloco("esqueleto__meta-confianca"), bloco("esqueleto__meta-data"), bloco("esqueleto__meta-amostra")), bloco("esqueleto__acao")),
   );
 }
