@@ -785,7 +785,7 @@ Legenda:
 ## Sprint 4: Reviews + Alertas
 
 - [ ] 15. Sprint 4: Reviews + Alertas, subagentes determinísticos
-  - [ ] 15.1 S1 Detector_Atraso com estado iminente pelo p95 da rota
+  - [x] 15.1 S1 Detector_Atraso com estado iminente pelo p95 da rota
     - Aplicar a severidade com 3 valores ("baixa", "media", "alta") e ler os limites de 3 e 7 dias e a lista `categorias_criticas` (vazia por padrão, D-R3) da Configuracao_Agente.
     - Arquivos: `src/olist/agentes/reviews/s1_detector_atraso.py`
     - Dono: engenheiro-dados
