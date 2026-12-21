@@ -1,0 +1,43 @@
+/*
+ * Notas de sinal, exclusões, grupo de comparação, jornada e aba "Análise humana" (FE Req 24, tarefa fe 4.3).
+ * Só Tokens_Design. Os botões vêm de components/botao.css.
+ */
+.sinais { display: flex; flex-direction: column; gap: var(--esp-2); margin: 0; padding: 0; list-style: none; }
+.nota-sinal {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-2);
+  padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--raio-sm);
+  background: var(--cor-info-fundo);
+  color: var(--cor-info);
+}
+.nota-sinal__icone { flex: none; margin-top: var(--esp-1); }
+.nota-sinal__corpo { display: flex; flex-direction: column; gap: var(--esp-1); min-width: 0; overflow-wrap: anywhere; }
+.nota-sinal__resumo { color: var(--cor-texto); }
+.exclusao { display: flex; flex-wrap: wrap; column-gap: var(--esp-3); row-gap: var(--esp-1); overflow-wrap: anywhere; }
+.exclusao__origem { color: var(--cor-texto-secundario); }
+.grupo-controle { margin: 0; color: var(--cor-texto-secundario); }
+.grupo-controle__quantidade { color: var(--cor-texto); }
+.jornada { display: flex; flex-wrap: wrap; column-gap: var(--esp-3); row-gap: var(--esp-1); padding-block: var(--esp-1); overflow-wrap: anywhere; }
+/* Abas do Log/Auditoria */
+.abas__lista { display: flex; flex-wrap: wrap; gap: var(--esp-2); border-bottom: 1px solid var(--cor-borda); margin-bottom: var(--esp-4); }
+.abas__aba {
+  min-height: var(--alvo-minimo);
+  min-width: var(--alvo-minimo);
+  padding: var(--esp-2) var(--esp-4);
+  border: 0;
+  border-bottom: var(--esp-1) solid transparent;
+  background: none;
+  color: var(--cor-texto-secundario);
+  font: inherit;
+  cursor: pointer;
+}
+.abas__aba[aria-selected="true"] { border-bottom-color: var(--cor-marca); color: var(--cor-texto); font-weight: var(--peso-forte); }
+.abas__painel[hidden] { display: none; }
+/* Fila de análise humana */
+.analise__lista { display: flex; flex-direction: column; gap: var(--esp-3); margin: 0; padding: 0; list-style: none; }
+.analise__item { display: flex; flex-direction: column; gap: var(--esp-2); padding: var(--esp-4); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); background: var(--cor-branco); }
+.analise__item p { margin: 0; }
+.analise__metricas { color: var(--cor-texto-secundario); }
+.analise__decisoes { display: flex; flex-wrap: wrap; gap: var(--esp-2); }

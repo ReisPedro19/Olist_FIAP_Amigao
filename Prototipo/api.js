@@ -43,6 +43,8 @@ export const OPERACOES = Object.freeze([
   "listarFilaReativacao",
   "obterResumoReativacao",
   "obterMensagemReativacao",
+  "listarAnaliseHumana",
+  "decidirAnaliseHumana",
   "consultarLog",
   "conversarComAgente",
   "assinarEventos",
