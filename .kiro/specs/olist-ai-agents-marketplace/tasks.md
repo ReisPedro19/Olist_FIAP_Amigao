@@ -792,7 +792,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 5.1, 9.3
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.9, 48.2_
-  - [ ] 15.2 S2: contexto do pedido, histórico agregado, canal sintético e `tem_reclamacao_anterior`
+  - [x] 15.2 S2: contexto do pedido, histórico agregado, canal sintético e `tem_reclamacao_anterior`
     - Arquivos: `src/olist/agentes/reviews/s2_enriquecimento.py`
     - Dono: dev-backend
     - Revisão: seguranca-lgpd
