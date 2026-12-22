@@ -31,6 +31,88 @@ def test_email_disfarcado_e_mascarado_por_inteiro(texto: str) -> None:
     assert mascarar_texto(f"Escreva para {texto} hoje") == f"Escreva para {MASCARA} hoje"
 
 
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "ana.silva (arroba) exemplo (ponto) com",
+        "ana.silva(arroba)exemplo(ponto)com",
+        "ana.silva {at} exemplo {dot} com",
+        "ana.silva [at] exemplo [.] com",
+        "ana.silva (at) exemplo (.) com",
+        "ana.silva {at} exemplo [ dot ] com . br",
+        "ana.silva @ exemplo dot com",
+        "ana.silva arroba exemplo dot com",
+        "ana dot silva @ exemplo dot com dot br",
+        "ana.silva-at-exemplo-dot-com",
+        "ana.silva\n@\nexemplo\n.\ncom",
+        "ana.silva\narroba\nexemplo\nponto\ncom",
+        "ana.silva\u00a0@\u00a0exemplo\u00a0ponto\u00a0com",
+        "ANA.SILVA (ARROBA) EXEMPLO (PONTO) COM",
+    ],
+)
+def test_variantes_restantes_de_email_disfarcado(texto: str) -> None:
+    assert mascarar_texto(texto) == MASCARA
+    assert "email" in categorias_de_pii(texto)
+    saida = mascarar_texto(f"Escreva para {texto} hoje")
+    assert "exemplo" not in saida.casefold()
+    assert saida.startswith("Escreva para ")
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "Chegou at the door, tudo dot ok com a loja.",
+        "O ponto dot com da loja at home ficou bom.",
+        "Eu disse at exemplo dot com no aviso.",
+        "loja at exemplo dot com",
+        "Fui no ponto (ponto) final do jogo.",
+        "linha um\nponto final\ndot com\nat home",
+        "Nota (at) 5 e [dot] 3 no total.",
+    ],
+)
+def test_at_e_dot_em_texto_comum_nao_sao_email(texto: str) -> None:
+    assert mascarar_texto(texto) == texto
+    assert "email" not in categorias_de_pii(texto)
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "9  1234  5678",
+        "9\u00a01234\u00a05678",
+        "11 9  1234 5678",
+        "11  91234  5678",
+        "91234  5678",
+        "91234\u00a05678",
+        "11.91234..5678",
+    ],
+)
+def test_telefone_com_dois_separadores_ou_nbsp(texto: str) -> None:
+    assert "telefone" in categorias_de_pii(texto) or "cpf" in categorias_de_pii(texto)
+    saida = mascarar_texto(f"ligue {texto} hoje")
+    assert "5678" not in saida
+    assert "1234" not in saida
+
+
+def test_email_disfarcado_adversarial_nao_tem_backtracking_exponencial() -> None:
+    import time
+
+    entradas = [
+        "a" * 5000 + " (at) " * 50,
+        "a " * 3000,
+        "a.b" * 2000 + " dot " * 100,
+        "\n" * 5000 + "@" + "\n" * 5000,
+        "ana@" + "x. " * 3000,
+        " dot " * 3000 + "@",
+        "9 " * 3000,
+    ]
+    inicio = time.perf_counter()
+    for e in entradas:
+        mascarar_texto(e, max_caracteres=20000)
+        categorias_de_pii(e)
+    assert time.perf_counter() - inicio < 5
+
+
 def test_email_disfarcado_nao_reescreve_o_resto_do_texto() -> None:
     saida = mascarar_texto("Chegou atrasado. Contato: ana.silva (at) exemplo (dot) com. Obrigado")
     assert "(at)" not in saida
@@ -45,6 +127,7 @@ def test_email_disfarcado_nao_reescreve_o_resto_do_texto() -> None:
         "Troquei a arroba do teclado e o ponto final.",
         "Fui no ponto de ônibus e comprei por R$ 89,90.",
         "Use arroba e ponto para escrever o endereço.",
+        "Use (arroba) e (ponto) para escrever.",
         "Chegou em 3 dias, nota 5, 12/03/2018 às 14:30.",
     ],
 )
