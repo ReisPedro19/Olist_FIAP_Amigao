@@ -98,7 +98,7 @@ test("o código das telas e dos componentes não escreve nomes de subagentes, ex
   const permitidos = new Set(["views/log.js", "views/config.js"]);
   const fontes = arquivos(RAIZ).filter((f) => /\.(js|html|css)$/.test(f) && !/\/(dados|amostras|docs|fonts)\//.test(f));
   for (const f of fontes) {
-    const rel = relative(RAIZ, f);
+    const rel = relative(RAIZ, f).replaceAll("\\", "/");
     if (permitidos.has(rel)) continue;
     const achados = COMPOSTOS.filter((n) => new RegExp(`\\b(${n}|${tituloComSublinhado(n)})\\b`, "i").test(readFileSync(f, "utf8")));
     assert.deepEqual(achados, [], `${rel} cita subagente`);
@@ -113,7 +113,7 @@ test("o protótipo usa o arquivo único de tokens e nenhuma cor literal fora del
   const ligados = [...index.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
   for (const css of ["theme/base.css", "theme/agentes.css", "views/telas.css", "components/card.css", "components/botao.css", "components/lista.css", "components/modal.css", "components/acoes.css"]) assert.ok(ligados.includes(css), `${css} ligado em index.html`);
   const literal = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/;
-  const fontes = arquivos(RAIZ).filter((f) => /\.(css|js|html)$/.test(f) && !/\/(dados|amostras|docs|fonts|icons)\//.test(f) && !f.endsWith("theme/tokens.css"));
+  const fontes = arquivos(RAIZ).filter((f) => /\.(css|js|html)$/.test(f) && !/\/(dados|amostras|docs|fonts|icons)\//.test(f.replaceAll("\\", "/")) && !f.replaceAll("\\", "/").endsWith("theme/tokens.css"));
   for (const f of fontes) {
     const linhas = readFileSync(f, "utf8").split("\n").filter((l) => literal.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l) && !/href="#/.test(l) && !/#\/|#principal|#[a-z-]+"|\[href/.test(l));
     assert.deepEqual(linhas, [], `${relative(RAIZ, f)} tem cor literal`);
