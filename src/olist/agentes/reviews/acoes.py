@@ -56,6 +56,8 @@ BLOQUEIO_OPT_OUT: Final = "opt_out"
 ORIGEM_PEDIDO_CLIENTE: Final = "cliente"
 ACAO_OPT_OUT: Final = "registrar_pedido_opt_out"
 ACOES_DE_TRATAMENTO: Final = ("aprovar", "editar", "rejeitar", "escalar")
+ACOES_COM_CONTATO: Final = ("aprovar", "editar")
+MOTIVO_CONTATO_BLOQUEADO: Final = "contato_bloqueado"
 
 Bloqueio = Literal["sem_opt_in", "opt_out"]
 
@@ -147,6 +149,8 @@ class EfeitoDoReview:
     """``detalhes_log``: campos que entram em ``acao_registrada``, só valores fixos, sem texto."""
 
     detalhes_log: Mapping[str, Any]
+    #: Motivo de recusa (código). O Serviço de Ações responde 422 ``ACAO_NAO_PERMITIDA``.
+    recusa: str | None = None
 
 
 EfeitoReview = Callable[[ContextoDoEfeito], EfeitoDoReview]
@@ -204,17 +208,36 @@ def criar_efeito_pedido_opt_out(
     return registrar_pedido_opt_out
 
 
-def criar_efeito_tratamento(*, casos: RegistroDeTratamento) -> EfeitoReview:
+def criar_efeito_tratamento(
+    *,
+    casos: RegistroDeTratamento,
+    fonte: FonteLeitura,
+    data_referencia: Callable[[], date],
+) -> EfeitoReview:
     """Efeito de ``aprovar``, ``editar``, ``rejeitar`` e ``escalar`` no Reviews (Req 15.2, 15.7).
 
     Registra a ação no caso: a primeira que conta grava ``primeira_resposta_em``. Em Card que não
     é ``review_caso`` não faz nada. Caso inexistente é defeito e falha fechada.
+
+    ``aprovar`` e ``editar`` conferem o contato na Data_Referencia **antes** de registrar a ação:
+    o Card pode estar velho (opt-out gravado depois dele), então o bloqueio vem de
+    ``v_politica_contato`` e não do Card. Bloqueado, o efeito recusa e nada é registrado.
     """
 
     def registrar_tratamento(contexto: ContextoDoEfeito) -> EfeitoDoReview:
         corpo = _corpo_do_review(contexto.card)
         if corpo is None:
             return EfeitoDoReview(detalhes_log={})
+        if contexto.acao in ACOES_COM_CONTATO:
+            pseudo = corpo.get("cliente_pseudo")
+            contato = verificar_contato(
+                fonte, pseudo if isinstance(pseudo, str) else "", data_referencia()
+            )
+            if not contato.liberado:
+                return EfeitoDoReview(
+                    detalhes_log={"contato_bloqueio": contato.bloqueio},
+                    recusa=MOTIVO_CONTATO_BLOQUEADO,
+                )
         caso_id = corpo.get("caso_id")
         if not isinstance(caso_id, str):
             raise ErroAcaoReview("o Card review_caso não traz caso_id")
@@ -236,9 +259,11 @@ def criar_efeitos(
     gravador: GravadorOptOut,
     casos: RegistroDeTratamento,
     instante: Callable[[], datetime],
+    fonte: FonteLeitura,
+    data_referencia: Callable[[], date],
 ) -> dict[str, EfeitoReview]:
     """Efeitos do Reviews por tipo de ação, para a raiz de composição ligar ao Serviço de Ações."""
-    tratamento = criar_efeito_tratamento(casos=casos)
+    tratamento = criar_efeito_tratamento(casos=casos, fonte=fonte, data_referencia=data_referencia)
     return {
         ACAO_OPT_OUT: criar_efeito_pedido_opt_out(gravador=gravador, instante=instante),
         **dict.fromkeys(ACOES_DE_TRATAMENTO, tratamento),
@@ -247,11 +272,13 @@ def criar_efeitos(
 
 __all__ = [
     "ACAO_OPT_OUT",
+    "ACOES_COM_CONTATO",
     "ACOES_DE_TRATAMENTO",
     "BLOQUEIO_OPT_OUT",
     "BLOQUEIO_SEM_OPT_IN",
     "COM_OPT_OUT",
     "LIBERADO",
+    "MOTIVO_CONTATO_BLOQUEADO",
     "ORIGEM_PEDIDO_CLIENTE",
     "SEM_OPT_IN",
     "ContatoReview",

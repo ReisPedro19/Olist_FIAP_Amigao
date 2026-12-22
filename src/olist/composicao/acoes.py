@@ -33,7 +33,10 @@ def montar_efeito_acao(efeito: EfeitoAmigao) -> EfeitoAcao:
 
 
 def _resultado(efeito: EfeitoAmigao, contexto: ContextoEfeito) -> ResultadoEfeito:
-    return ResultadoEfeito(detalhes_log=efeito(contexto).detalhes_log)
+    resultado = efeito(contexto)
+    return ResultadoEfeito(
+        detalhes_log=resultado.detalhes_log, recusa=getattr(resultado, "recusa", None)
+    )
 
 
 def montar_efeitos_amigao() -> Mapping[str, EfeitoAcao]:
