@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
 
-from hypothesis import HealthCheck, event, example, given, settings
+from hypothesis import HealthCheck, assume, event, example, given, settings
 from hypothesis import strategies as st
 
 from olist.agentes.amigao import s4_risco_logistico as s4
@@ -55,7 +55,7 @@ from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLog
 from tests.geradores.nucleo import (
     TIPOS_DE_SINAL,
     correlacoes,
-    sellers,
+    sellers_olist,
     sinais_validos,
     uuids,
 )
@@ -313,7 +313,7 @@ def _cadastro_normalizado(
 @CONFIG
 @given(
     plantada=pii_plantada(),
-    seller_id=sellers,
+    seller_id=sellers_olist,
     id_formulario=uuids,
     uf=ufs,
     validade=st.integers(min_value=0, max_value=400),
@@ -324,7 +324,7 @@ def _cadastro_normalizado(
     plantada=PIIPlantada(
         {c: f"valor-sintetico-{c}" for c in CHAVES_PROIBIDAS} | {"email": "ana.x@example.com"}
     ),
-    seller_id="seller_001",
+    seller_id="3442f8959a84dea7ee197c632cb2df15",
     id_formulario="3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f607",
     uf="SP",
     validade=90,
@@ -340,6 +340,10 @@ def test_f6_sinal_do_amigao_emitido_pelo_s4_real_nao_leva_pii(
     correlacao: str,
     data: date,
 ) -> None:
+    # O seller_id tem o formato do dataset (32 hexadecimais) e pode coincidir com um customer_id
+    # hexadecimal plantado. Seller não é PII de cliente: descarta o caso, que faria o oráculo acusar
+    # o próprio seller_id.
+    assume(not any(v in seller_id for v in _valores_buscaveis(plantada)))
     ambiente = _montar()
     emitir = ambiente.barramento.emissor_para(_envelope("amigao", seller_id, correlacao, data))
     resultado = s4.executar(

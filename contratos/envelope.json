@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "correlacao": {
-      "$ref": "comum.json#/$defs/identificador",
+      "$ref": "comum.json#/$defs/correlacao",
       "description": "Identificador de correlação que liga log, Card, trilha e sinais da execução."
     },
     "evento": {

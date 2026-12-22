@@ -31,7 +31,7 @@
       "description": "Versao_Configuracao vigente na emissão."
     },
     "correlacao": {
-      "$ref": "../comum.json#/$defs/identificador",
+      "$ref": "../comum.json#/$defs/correlacao",
       "description": "Correlação da execução que emitiu o sinal."
     }
   },

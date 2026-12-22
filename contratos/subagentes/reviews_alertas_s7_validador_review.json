@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/subagentes/reviews_alertas_s7_validador_review.json",
   "title": "Reviews + Alertas S7 Validador_Review: saída",
-  "description": "Saída do Validador_Review (Subagente_Regra, Req 14.7 a 14.11). Também revalida toda edição do seller (R-13). Descarte exige ao menos um check.",
+  "description": "Saída do Validador_Review (Subagente_Regra, Req 14.7 a 14.11). São cinco checks: vazamento_pii, card_ilegivel, limite_frases, termo_proibido e tom_agressivo. Também revalida toda edição do seller (R-13). Descarte exige ao menos um check.",
   "type": "object",
   "properties": {
     "aprovado": {
@@ -16,9 +16,10 @@
           "vazamento_pii",
           "card_ilegivel",
           "limite_frases",
-          "termo_proibido"
+          "termo_proibido",
+          "tom_agressivo"
         ],
-        "description": "Check que disparou."
+        "description": "Check que disparou. Check `tom_agressivo` (Req 14.9): dispara só quando o texto contém termo da lista `termos.agressivo` da configuração de Dados_Sinteticos. Caixa alta e exclamação não disparam este check: continuam `termo_proibido`."
       },
       "description": "Checks que dispararam.",
       "uniqueItems": true
@@ -59,6 +60,13 @@
       "aprovado": false,
       "checks": [
         "card_ilegivel"
+      ]
+    },
+    {
+      "aprovado": false,
+      "checks": [
+        "termo_proibido",
+        "tom_agressivo"
       ]
     }
   ]

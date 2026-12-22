@@ -189,11 +189,12 @@
               "vazamento_pii",
               "card_ilegivel",
               "limite_frases",
-              "termo_proibido"
+              "termo_proibido",
+              "tom_agressivo"
             ]
           },
           "uniqueItems": true,
-          "description": "Checks do Validador_Review (S7) que dispararam. Vazio quando aprovado."
+          "description": "Checks do Validador_Review (S7) que dispararam. Vazio quando aprovado. Check `tom_agressivo` (Req 14.9): dispara só quando o texto contém termo da lista `termos.agressivo` da configuração de Dados_Sinteticos. Caixa alta e exclamação não disparam este check: continuam `termo_proibido`."
         },
         "status": {
           "enum": [
@@ -500,6 +501,44 @@
       "tempos": {
         "aberto_em": "2018-08-17T11:00:00+00:00",
         "aberto_ha_dias": 3,
+        "primeira_resposta_em": null
+      }
+    },
+    {
+      "caso_id": "caso-0004",
+      "modo": "reativo",
+      "tipo": "mensagem",
+      "status": "em_tratamento",
+      "cliente_pseudo": "cp1_5e6f708192a3b4c5d6e7f8091a2b3c4d",
+      "order_id": "9a8b7c6d5e4f30211a2b3c4d5e6f7081",
+      "mensagem_cliente": "Entrega atrasada de novo. Que vergonha, vocês são incompetentes.",
+      "classificacao": {
+        "motivo": "atraso",
+        "sentimento": "negativo",
+        "severidade": "media",
+        "confianca_clf": 0.88,
+        "origem": "ia"
+      },
+      "escalonamento": {
+        "escalado": false,
+        "motivo": null,
+        "juridico": false
+      },
+      "rascunho": {
+        "rascunho_id": "rasc-0004",
+        "versao": 1,
+        "checks": [
+          "tom_agressivo"
+        ],
+        "status": "descartado"
+      },
+      "contato": {
+        "opt_in": true,
+        "bloqueio": null
+      },
+      "tempos": {
+        "aberto_em": "2018-08-20T14:00:00+00:00",
+        "aberto_ha_dias": 0,
         "primeira_resposta_em": null
       }
     }

@@ -270,8 +270,8 @@ _NIVEIS = ("baixa", "media", "alta")
 def _payload_do_sinal(draw: st.DrawFn, tipo: str, origem: str) -> dict[str, Any]:
     if tipo == "risco_logistico_alto":
         return {
-            "seller_id": draw(sellers),
-            "categoria_canonica": draw(st.sampled_from(["cama_mesa_banho", "esporte_lazer"])),
+            "seller_id": draw(sellers_olist),
+            "categoria_canonica": draw(categorias_canonicas),
             "uf_origem": draw(ufs),
             "classe": "alta",
             "confianca_rota": draw(st.sampled_from(_NIVEIS)),
