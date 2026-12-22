@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.5.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.6.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -47,6 +47,18 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `ia_habilitada` (booleano, padrão verdadeiro), `retencao_dias` (por tabela) e `rate_limit.requisicoes_por_minuto` na Configuracao_Global | `configuracao/configuracao_global.json`, `config/global.yaml` | 47.3, 47.6, 47.7 |
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
+
+### API_Painel 1.6.0 (correção de contrato da revisão do #300 e do #301: arquiteto-python)
+Um acréscimo (`tom_agressivo`) e um estreitamento (formatos dos sinais). O Esquema_Card continua `1.1`.
+| Mudança | Onde |
+|---|---|
+| Check `tom_agressivo` no S7 e em `rascunho.checks` do Card `review_caso` (Req 14.9). Dispara só com termo da lista `termos.agressivo`. Caixa alta e exclamação continuam `termo_proibido`. `VALIDACAO_TEXTO` passa a ter cinco motivos de check | `subagentes/reviews_alertas_s7_validador_review.json`, `esquema_card/corpo_review_caso.json` (quarto exemplo válido), `erro.json` |
+| `risco_logistico_alto.seller_id` e `categoria_canonica` usam `$defs/seller_id` e `$defs/categoria_canonica` (M4). O exemplo `seller_001` virou um seller_id de 32 hexadecimais | `sinais/risco_logistico_alto.json`, `sinais/sinal.json` |
+| Novo `$defs/correlacao`, `^[A-Za-z0-9._:-]{1,64}$`, nos quatro sinais e no envelope (M5). Fica mais largo que `c-<12 hex>` porque o Orquestrador gera 12 hexadecimais, a API_Painel gera 16 e o chamador pode injetar a correlação | `comum.json`, `sinais/*.json`, `envelope.json` |
+| Todos os padrões de identificador terminam em `(?!\n)$` (B4): o `$` do `jsonschema` do Python aceita `\n` final, o do ECMA-262 não. O lookahead rejeita nos dois. Atinge `cliente_pseudo` (também a cópia do Esquema_Card), `caso_id`, `seller_id`, `categoria_canonica`, `id_formulario` e `correlacao`, com os espelhos inline de `SinalPadraoRecorrente` | `comum.json`, `esquema_card/comum.json`, `openapi.yaml` |
+| Quatorze exemplos inválidos novos (`\n` final, `seller_001`, correlação com espaço ou acima de 64) | `_exemplos_invalidos/` |
+
+**Premissa para o usuário (compatibilidade).** O estreitamento tem a mesma premissa da 1.5.0: em rigor exigiria `/v2` (Req 46.9), mas os produtores são internos e nenhum emite valor fora dos formatos. O `tom_agressivo` do S7 é aditivo. **Pendente (engenheiro-ia):** o S7 em `src/` ainda não emite o check. **Pendente (dev-frontend):** `Prototipo/api-simulada.js` (linha 87) dispara `tom_agressivo` com caixa alta (duas palavras de 4+ letras) ou `!!`, o oposto da semântica fixada aqui. **Fora do contrato:** o padrão de `src/olist/dados/pseudonimo.py` e de `src/olist/agentes/comum/pseudonimo.py` segue com `$` simples; vale `fullmatch` ou o mesmo lookahead.
 
 ### API_Painel 1.5.0 (correção de contrato da revisão do #296: arquiteto-python)
 Fecha a lacuna de PII em `padrao_recorrente` (R-09). O Esquema_Card continua `1.1`.
@@ -130,5 +142,4 @@ O pedido da tarefa lista os itens da 2.5. Estes itens do mesmo documento continu
 - A1 (`cancelar_preco_sugerido` fora de `acoes_permitidas`), A2 (regra de `versao_card`), A14 (`trilha[].motivo` em enum), A16 (`null` em `faixa` e `frete`), A20 (enum de checks de `VALIDACAO_TEXTO`), A21 (`card_atual` obrigatório em `CONFLITO_VERSAO`), A25 (`EntradaLog` por papel).
 - #193-P7 do lado do Card (`motivos` com `maxItems: 3` em `corpo_amigao.json`), `classificacao.origem` do Card (`regra`) diferente do S4 (`regra_proativa`).
 - #196-P1 (`$ref` em `ConfiguracaoAgente`), P3 (`GET /v1/sellers` só em `simulado`), P6 (`{id}` e `?subagente=`), P7 (`ativo` do Perfil_LLM), P8 (`periodo` padrão).
-- Check `tom_agressivo` do S7 Validador_Review e do rascunho (Req 14.9), registro interno de opt-out preventivo no S5.
 - Texto do design: `oportunidade_id` no `payload` de `seguir` (linhas 387 e 676) e a tabela de ações do design ainda citam o campo que saiu. ADR-002 (`fetch` em vez de `EventSource`) e emenda do ADR-004.

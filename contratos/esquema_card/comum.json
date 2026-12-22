@@ -76,7 +76,7 @@
     },
     "cliente_pseudo": {
       "type": "string",
-      "pattern": "^cp1_[0-9a-f]{32}$",
+      "pattern": "^cp1_[0-9a-f]{32}(?!\\n)$",
       "description": "Pseudônimo do cliente: prefixo `cp1_` seguido de 32 caracteres hexadecimais minúsculos (128 bits), obtidos por HMAC-SHA256 do customer_unique_id com a chave PSEUDONIMO_CHAVE. O prefixo versiona o esquema de pseudonimização. Única chave de cliente permitida no Card (R-09). Dado pessoal pseudonimizado, sujeito à retenção e aos direitos do Titular (Req 47.3, 47.4, 47.11). Nunca PII. Um customer_unique_id bruto de 32 hexadecimais não casa (Req 11.2, 11.10; Property 3). Repete `contratos/comum.json`."
     },
     "decimal_brl": {

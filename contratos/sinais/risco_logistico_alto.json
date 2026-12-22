@@ -31,7 +31,7 @@
       "description": "Versao_Configuracao vigente na emissão."
     },
     "correlacao": {
-      "$ref": "../comum.json#/$defs/identificador",
+      "$ref": "../comum.json#/$defs/correlacao",
       "description": "Correlação da execução que emitiu o sinal."
     }
   },
@@ -50,10 +50,10 @@
       "type": "object",
       "properties": {
         "seller_id": {
-          "$ref": "../comum.json#/$defs/identificador"
+          "$ref": "../comum.json#/$defs/seller_id"
         },
         "categoria_canonica": {
-          "type": "string",
+          "$ref": "../comum.json#/$defs/categoria_canonica",
           "description": "Categoria_Canonica do cadastro."
         },
         "uf_origem": {
@@ -105,7 +105,7 @@
       "origem": "amigao",
       "destino": "detector_atraso",
       "payload": {
-        "seller_id": "seller_001",
+        "seller_id": "3442f8959a84dea7ee197c632cb2df15",
         "categoria_canonica": "cama_mesa_banho",
         "uf_origem": "SP",
         "classe": "alta",
