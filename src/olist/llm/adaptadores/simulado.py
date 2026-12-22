@@ -61,6 +61,23 @@ FRASES: Final[Mapping[str, tuple[str, ...]]] = {
         "Compare a faixa indicada com o seu custo antes de agir.",
     ),
 }
+#: Redator_Review (Reviews S6): o ``resumo`` e o ``complemento`` variam com sentimento e tom do
+#: contexto. Texto fixo, sem número, sem promessa e sem agradecimento (o template já agradece).
+_REDATOR_SUBAGENTE: Final = "redator_review"
+_RESUMO_REDATOR: Final[Mapping[str, str]] = {
+    "positivo": "Cliente elogia a compra e a experiência com o pedido.",
+    "atraso": "Cliente relata atraso na entrega do pedido.",
+    "outro": "Cliente relata um problema com o pedido.",
+}
+_COMPLEMENTO_REDATOR_POSITIVO: Final = (
+    "Ficamos à disposição se você precisar de algo.",
+    "Conte conosco sempre que precisar.",
+)
+_COMPLEMENTO_REDATOR_NEGATIVO: Final[Mapping[str, str]] = {
+    "empatico": "Entendemos o seu incômodo e seguimos acompanhando o caso.",
+    "formal": "Seguimos acompanhando o caso e permanecemos à disposição para esclarecimentos.",
+    "neutro": "Seguimos acompanhando o caso.",
+}
 _CANDIDATOS_PADRAO: Final = ("simulado", "item_simulado", "<falta_simulado>")
 _MAX_FRASES_SEM_ESQUEMA: Final = 2
 
@@ -246,6 +263,9 @@ class _Gerador:
         padrao = _primeiro(partes, "pattern")
         minimo = int(_primeiro(partes, "minLength") or 0)
         maximo = _primeiro(partes, "maxLength")
+        redator = self._texto_do_redator(nome, caminho)
+        if redator is not None:
+            return _cortar(redator, None if maximo is None else int(maximo))
         candidatos: list[str] = []
         ecoado = self._do_contexto(nome)
         if ecoado is not None:
@@ -261,6 +281,25 @@ class _Gerador:
             if (padrao is None or re.search(padrao, texto)) and len(texto) >= minimo:
                 return texto
         raise ErroGeracaoSimulada
+
+    def _texto_do_redator(self, nome: str | None, caminho: str) -> str | None:
+        """Resumo e complemento do Redator_Review por sentimento e tom. Outros: ``None``."""
+        if self._req.subagente_id != _REDATOR_SUBAGENTE or nome not in ("resumo", "complemento"):
+            return None
+        contexto = self._req.contexto
+        positivo = contexto.get("sentimento") == "positivo"
+        if nome == "resumo":
+            if positivo:
+                return _RESUMO_REDATOR["positivo"]
+            return _RESUMO_REDATOR["atraso" if contexto.get("motivo") == "atraso" else "outro"]
+        if contexto.get("max_frases_complemento") == 0:
+            return ""
+        if positivo:
+            pool = _COMPLEMENTO_REDATOR_POSITIVO
+            return pool[self._sorteio.inteiro(caminho, len(pool))]
+        return _COMPLEMENTO_REDATOR_NEGATIVO.get(
+            str(contexto.get("tom")), _COMPLEMENTO_REDATOR_NEGATIVO["neutro"]
+        )
 
     def _do_contexto(self, nome: str | None) -> str | None:
         """Texto vindo do contexto: número com o mesmo nome (já presente na entrada) ou ``*_id``."""

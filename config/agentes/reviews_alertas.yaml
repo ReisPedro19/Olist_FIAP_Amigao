@@ -36,6 +36,14 @@ padrao_recorrente:
   limiar_casos: 5
   limiar_taxa_atraso: 0.2
 
+# Tom do rascunho do Redator_Review por canal (Req 14.2, decisão D18). Comentário positivo usa neutro
+# em qualquer canal (Req 14.3): essa regra fica no código.
+redator_review:
+  tom_por_canal:
+    chat: empatico
+    marketplace: empatico
+    email: formal
+    comentario_publico: neutro
 # Subagentes (S1 a S7) e o tipo de cada um (contratos/subagentes). S3 e S6 usam LLM; os demais não (Req 13.11, 29.4).
 subagentes:
   detector_atraso: {tipo: subagente_sql}

@@ -832,7 +832,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 15.2, 8.5
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 11.12_
-  - [ ] 16.2 S6 Redator_Review com tom por canal (D18), template aprovado e sem envio
+  - [x] 16.2 S6 Redator_Review com tom por canal (D18), template aprovado e sem envio
     - Rodar no fluxo `dado_sensivel` (só Perfil_Local ou Modo_Simulado, 11.12) e tratar o texto do cliente como dado delimitado (47.2).
     - Arquivos: `src/olist/agentes/reviews/s6_redator.py`, `prompts/redator_review/v1.md`
     - Dono: engenheiro-ia
