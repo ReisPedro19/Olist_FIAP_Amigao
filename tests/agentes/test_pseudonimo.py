@@ -7,6 +7,7 @@ da chamada e a paridade com ``dados.pseudonimo`` (a mesma fórmula nos dois luga
 
 from __future__ import annotations
 
+import re
 import traceback
 
 import pytest
@@ -54,8 +55,26 @@ def test_vetor_fixo() -> None:
 
 
 def test_padrao_e_o_do_contrato_e_o_de_dados() -> None:
-    assert PADRAO.pattern == r"^cp1_[0-9a-f]{32}$"
+    assert PADRAO.pattern == r"^cp1_[0-9a-f]{32}\Z"
     assert PADRAO.pattern == dados_pseudonimo.PADRAO.pattern
+
+
+@pytest.mark.parametrize("padrao", [PADRAO, dados_pseudonimo.PADRAO])
+@pytest.mark.parametrize("sufixo", ["\n", "\r\n", " ", "\n\n"])
+def test_padrao_recusa_quebra_de_linha_final_em_qualquer_uso(
+    padrao: re.Pattern[str], sufixo: str
+) -> None:
+    """Issue #312: ``$`` simples aceitava ``\\n`` final em ``match`` e ``search``."""
+    valido = "cp1_" + "a" * 32
+    assert padrao.match(valido) and padrao.search(valido) and padrao.fullmatch(valido)
+    ruim = valido + sufixo
+    assert padrao.match(ruim) is None
+    assert padrao.search(ruim) is None
+    assert padrao.fullmatch(ruim) is None
+
+
+def test_eh_pseudonimo_recusa_quebra_de_linha_final() -> None:
+    assert not eh_pseudonimo("cp1_" + "a" * 32 + "\n")
 
 
 @pytest.mark.parametrize(
