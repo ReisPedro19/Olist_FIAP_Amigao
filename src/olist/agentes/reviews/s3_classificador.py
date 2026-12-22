@@ -120,7 +120,7 @@ class PromptVersionado:
 
 def ler_prompt(caminho: Path) -> PromptVersionado:
     """Lê um prompt em markdown com cabeçalho ``id`` e ``versao`` entre linhas ``---``."""
-    bruto = caminho.read_text(encoding="utf-8")
+    bruto = caminho.read_text(encoding="utf-8").replace("\r\n", "\n")
     partes = bruto.split("---\n", 2)
     if len(partes) != 3 or partes[0] != "":
         raise ValueError(f"prompt sem cabeçalho: {caminho.name}")
