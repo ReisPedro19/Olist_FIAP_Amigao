@@ -47,7 +47,7 @@ TAMANHO_MINIMO_CHAVE: Final = 32
 TAMANHO_HEX: Final = 32
 
 #: Formato do contrato (``comum.json``). Use ``fullmatch``.
-PADRAO: Final = re.compile(r"^cp1_[0-9a-f]{32}$")
+PADRAO: Final = re.compile(r"^cp1_[0-9a-f]{32}\Z")
 
 
 class ErroChavePseudonimo(ValueError):
