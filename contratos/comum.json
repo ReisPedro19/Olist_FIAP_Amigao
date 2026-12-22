@@ -52,8 +52,29 @@
     },
     "cliente_pseudo": {
       "type": "string",
-      "pattern": "^cp1_[0-9a-f]{32}$",
+      "pattern": "^cp1_[0-9a-f]{32}(?!\\n)$",
       "description": "Pseudônimo do cliente: prefixo `cp1_` seguido de 32 caracteres hexadecimais minúsculos (128 bits), obtidos por HMAC-SHA256 do customer_unique_id com a chave PSEUDONIMO_CHAVE, truncado em 128 bits. O prefixo versiona o esquema de pseudonimização. Única chave de cliente permitida em sinais e saídas (R-09). Nunca PII. Um customer_unique_id bruto de 32 hexadecimais não casa (Req 11.2, 11.10; Property 3)."
+    },
+    "caso_id": {
+      "type": "string",
+      "pattern": "^caso-(atraso|iminente|avaliacao|mensagem)-([0-9a-f]{32}|eliminado-[1-9][0-9]*)(?!\\n)$",
+      "description": "Identificador de caso do Reviews_Alertas: `caso-<tipo>-<order_id>`, com `tipo` em atraso, iminente, avaliacao ou mensagem e `order_id` de 32 hexadecimais minúsculos (ADR-007, D5). Depois da eliminação do titular o `order_id` vira `eliminado-<n>`, com `n` inteiro positivo. Mesmo formato que `olist.agentes.reviews.padroes` valida na emissão. Nunca texto livre, e-mail, nome ou pseudônimo (R-09)."
+    },
+    "seller_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}(?!\\n)$",
+      "description": "seller_id do dataset Olist: 32 hexadecimais minúsculos. Identificador de negócio do seller, não é PII de cliente."
+    },
+    "categoria_canonica": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(_[a-z0-9]+)*(?!\\n)$",
+      "description": "Categoria_Canonica em snake_case minúsculo ASCII, até 64 caracteres (ex.: `cama_mesa_banho`). Não casa com e-mail, CPF com pontuação, nome com espaço ou maiúscula."
+    },
+    "id_formulario": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?!\\n)$",
+      "description": "Identificador do formulário de cadastro: UUID em minúsculas, o mesmo gerado pelo Painel (`id_formulario` do evento `cadastro_aberto`)."
     },
     "decimal_brl": {
       "type": "string",
@@ -68,6 +89,11 @@
         "reativacao"
       ],
       "description": "Identificador do agente."
+    },
+    "correlacao": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,64}(?!\\n)$",
+      "description": "Identificador de correlação do Envelope e dos quatro sinais: de 1 a 64 caracteres ASCII entre letras, dígitos, ponto, sublinhado, dois-pontos e hífen. O formato emitido hoje é `c-<hex>` (o Orquestrador gera `c-` e 12 hexadecimais, a API_Painel `c-` e 16), mas o chamador pode injetar a correlação e os testes usam valores curtos como `c-7f3a`, por isso o contrato fixa o alfabeto e o tamanho, não a largura do hexadecimal. Não casa com espaço, quebra de linha, e-mail nem texto livre (R-09). Quebra de linha final é rejeitada (`(?!\\n)$`)."
     },
     "identificador": {
       "type": "string",

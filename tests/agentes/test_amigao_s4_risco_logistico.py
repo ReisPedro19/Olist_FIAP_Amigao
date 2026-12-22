@@ -645,7 +645,8 @@ def test_risco_alto_com_amostra_suficiente_emite_o_sinal_uma_vez(repo: Repositor
 def test_sinal_completado_pelo_emissor_cumpre_o_contrato(repo: RepositorioDuckDB) -> None:
     """O Orquestrador completa data_referencia, versao_config e correlacao (Barramento)."""
     emissor = Emissor()
-    _executar(repo, emissor)
+    # seller_id do dataset (32 hexadecimais): o contrato do sinal exige esse formato (M4).
+    _executar(repo, emissor, seller_id="3442f8959a84dea7ee197c632cb2df15")
     completo = {
         **emissor.sinais[0],
         "data_referencia": REF.isoformat(),

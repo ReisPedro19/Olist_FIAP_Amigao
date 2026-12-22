@@ -13,6 +13,7 @@ exclusão feita pelo subagente S1 real fica para o teste da 19.1.
 from __future__ import annotations
 
 import copy
+import hashlib
 import random
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
@@ -372,7 +373,11 @@ def test_property_28_sinais_autorizados(
         "tipo": "atendimento_recentemente_aberto",
         "origem": outro_agente,
         "destino": "reativacao",
-        "payload": {"cliente_pseudo": "cp1_" + "0" * 32, "motivo": "tom_severo", "caso_id": "k"},
+        "payload": {
+            "cliente_pseudo": "cp1_" + "0" * 32,
+            "motivo": "tom_severo",
+            "caso_id": "caso-atraso-a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        },
     }
     antes = len(reativacao.recebidos)
     resultado = emitir(parcial)
@@ -386,6 +391,11 @@ def test_property_28_sinais_autorizados(
 # ==============================================================================================
 # Property 68: ordem fixa e determinística dos eventos do Orquestrador
 # ==============================================================================================
+
+
+def _caso_id(ident: str) -> str:
+    """caso_id no formato do contrato, derivado do identificador do evento."""
+    return "caso-avaliacao-" + hashlib.sha256(ident.encode()).hexdigest()[:32]
 
 
 class _AgenteReviews:
@@ -405,7 +415,11 @@ class _AgenteReviews:
                 "tipo": "atendimento_recentemente_aberto",
                 "origem": "reviews_alertas",
                 "destino": "reativacao",
-                "payload": {"cliente_pseudo": pseudo, "motivo": "termo_critico", "caso_id": ident},
+                "payload": {
+                    "cliente_pseudo": pseudo,
+                    "motivo": "termo_critico",
+                    "caso_id": _caso_id(ident),
+                },
             }
         )
         return ("escalou", envelope.evento, ident, pseudo, resultado.status)

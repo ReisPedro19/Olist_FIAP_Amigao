@@ -111,7 +111,7 @@
         "motivo": {
           "type": "string",
           "minLength": 1,
-          "description": "Motivo em código (ex.: fora_do_intervalo, versao_desatualizada, vazamento_pii, id_acao_reutilizado, ripd_ausente). Na reversão de ação (`POST /v1/acoes/{id_acao_revertida}/reversao`, gate 6.6 A-02): acao_nao_reversivel, acao_ja_revertida, janela_vencida, card_mudou_depois). Em VALIDACAO_TEXTO, um detalhe por check reprovado."
+          "description": "Motivo em código (ex.: fora_do_intervalo, versao_desatualizada, vazamento_pii, id_acao_reutilizado, ripd_ausente). Na reversão de ação (`POST /v1/acoes/{id_acao_revertida}/reversao`, gate 6.6 A-02): acao_nao_reversivel, acao_ja_revertida, janela_vencida, card_mudou_depois). Em VALIDACAO_TEXTO, um detalhe por check reprovado, e o `motivo` é um dos cinco checks do Validador_Review (S7): vazamento_pii, card_ilegivel, limite_frases, termo_proibido ou tom_agressivo. O `tom_agressivo` dispara só com termo da lista `termos.agressivo`. Caixa alta e exclamação continuam `termo_proibido`."
         },
         "card_atual": {
           "$ref": "esquema_card/card.json",

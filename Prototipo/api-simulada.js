@@ -47,8 +47,8 @@ const STATUS_DO_CODIGO = Object.freeze({
 const FEEDBACK = ["feedback_util", "feedback_nao_util"];
 /** Itens sintéticos da Fila_Analise_Humana do protótipo (`padrao_recorrente`, sem PII). */
 const ANALISE_HUMANA_PADRAO = Object.freeze([
-  { id: "ah-001", sinal: { origem: "reviews_alertas", dimensao: "uf", valor: "AM", contagem: 6, janela_dias: 30, limiar: 5, evidencias: ["caso-001", "caso-002"] }, status: "pendente", decisao: null, responsavel: null, ts: "2018-10-17T12:00:00+00:00" },
-  { id: "ah-002", sinal: { origem: "amigao", dimensao: "categoria", valor: "moveis_decoracao", contagem: 4, janela_dias: 30, limiar: 3, evidencias: ["form-001"] }, status: "pendente", decisao: null, responsavel: null, ts: "2018-10-17T12:00:00+00:00" },
+  { id: "ah-001", sinal: { origem: "reviews_alertas", dimensao: "uf", valor: "AM", contagem: 6, janela_dias: 30, limiar: 5, evidencias: ["caso-atraso-a1b2c3d4e5f60718293a4b5c6d7e8f90", "caso-atraso-0f1e2d3c4b5a69788796a5b4c3d2e1f0"] }, status: "pendente", decisao: null, responsavel: null, ts: "2018-10-17T12:00:00+00:00" },
+  { id: "ah-002", sinal: { origem: "amigao", dimensao: "categoria", valor: "moveis_decoracao", contagem: 4, janela_dias: 30, limiar: 3, evidencias: ["3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f607"] }, status: "pendente", decisao: null, responsavel: null, ts: "2018-10-17T12:00:00+00:00" },
 ]);
 /** UFs aceitas pelo S1 simulado (o servidor real valida o domínio em S1, Req 3.9). */
 const UFS = Object.freeze("AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" "));
