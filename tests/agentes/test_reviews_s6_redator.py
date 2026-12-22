@@ -48,35 +48,35 @@ TEMPLATES = (
     Template(
         "tpl_atraso_email",
         "email",
-        "Olá! Seu pedido {numero_pedido} está com a entrega prevista para {data_prevista}. "
-        "Estamos acompanhando e avisaremos sobre qualquer mudança.",
+        "Prezado cliente, o pedido {numero_pedido} consta com entrega prevista para "
+        "{data_prevista}. Reconhecemos o transtorno da espera e agradecemos a sua compreensão.",
         ("numero_pedido", "data_prevista"),
     ),
     Template(
         "tpl_atraso_chat",
         "chat",
-        "Oi! Vimos que o pedido {numero_pedido} ainda não chegou. "
-        "Já estamos acompanhando a entrega com a transportadora.",
+        "Oi, vimos que o pedido {numero_pedido} ainda não chegou. "
+        "Sentimos muito pelo transtorno e ficamos à disposição para conversar.",
         ("numero_pedido",),
     ),
     Template(
         "tpl_atraso_marketplace",
         "marketplace",
-        "Olá! Sobre o pedido {numero_pedido}: estamos acompanhando a entrega "
-        "e retornamos assim que houver novidade.",
+        "Olá, sobre o pedido {numero_pedido}: entendemos a sua preocupação com a entrega "
+        "e ficamos à disposição para esclarecimentos.",
         ("numero_pedido",),
     ),
     Template(
         "tpl_avaliacao_publica",
         "comentario_publico",
-        "Obrigado pelo retorno! Lamentamos o ocorrido no pedido {numero_pedido} "
-        "e já estamos tratando o caso.",
+        "Agradecemos o retorno. Lamentamos o ocorrido no pedido {numero_pedido} "
+        "e ficamos à disposição para conversar.",
         ("numero_pedido",),
     ),
     Template(
         "tpl_elogio_publico",
         "comentario_publico",
-        "Obrigado pela avaliação! Ficamos felizes com a sua compra.",
+        "Agradecemos a avaliação. Ficamos felizes com a sua compra.",
         (),
     ),
 )
@@ -249,7 +249,7 @@ def test_comentario_positivo_usa_tom_neutro_e_template_de_agradecimento(canal: s
     assert resultado.rascunho is not None
     assert resultado.rascunho["tom"] == "neutro"
     assert resultado.template_id == "tpl_elogio_publico"
-    assert resultado.rascunho["resposta"].startswith("Obrigado pela avaliação!")
+    assert resultado.rascunho["resposta"].startswith("Agradecemos a avaliação.")
 
 
 def test_tabela_de_tons_da_configuracao_cobre_os_canais_com_tom_valido() -> None:
@@ -285,8 +285,8 @@ def test_resposta_e_template_preenchido_mais_complemento() -> None:
     assert resultado.rascunho is not None
     resposta = resultado.rascunho["resposta"]
     assert resposta.startswith(
-        f"Olá! Seu pedido {ORDER} está com a entrega prevista para 20/08/2018. "
-        "Estamos acompanhando e avisaremos sobre qualquer mudança."
+        f"Prezado cliente, o pedido {ORDER} consta com entrega prevista para 20/08/2018. "
+        "Reconhecemos o transtorno da espera e agradecemos a sua compreensão."
     )
     assert resposta.endswith("Obrigado por avisar.")
     assert resultado.template_id == "tpl_atraso_email"
@@ -297,7 +297,7 @@ def test_complemento_vazio_deixa_so_o_template() -> None:
     resultado, _ = _rodar(_json(complemento=""))
     assert resultado.rascunho is not None
     assert resultado.rascunho["resposta"].count("Obrigado por avisar") == 0
-    assert resultado.rascunho["resposta"].endswith("qualquer mudança.")
+    assert resultado.rascunho["resposta"].endswith("a sua compreensão.")
 
 
 def test_modelo_nao_reescreve_o_template() -> None:
@@ -360,11 +360,11 @@ def test_resumo_com_2_frases_e_aceito() -> None:
 
 
 def test_resposta_final_tem_no_maximo_4_frases() -> None:
-    """O template de e-mail tem 3 frases: o complemento cabe em 1, e 2 é reprovado."""
-    ok, _ = _rodar(_json(complemento="Obrigado por avisar."))
+    """O template de e-mail tem 2 frases: o complemento cabe em 2, e 3 é reprovado."""
+    ok, _ = _rodar(_json(complemento="Obrigado por avisar. Seguimos à disposição."))
     assert ok.rascunho is not None
     assert contar_frases(ok.rascunho["resposta"]) == 4
-    longo, _ = _rodar(_json(complemento="Um ponto. Outro ponto."))
+    longo, _ = _rodar(_json(complemento="Um ponto. Outro ponto. Mais um ponto."))
     assert longo.status_etapa == s6.STATUS_DEGRADADO
     assert longo.motivo == MOTIVO_SAIDA_INVALIDA
 
@@ -799,7 +799,7 @@ def test_contexto_nao_leva_identificadores_do_cliente() -> None:
     assert ORDER not in json.dumps(contexto)
     assert contexto["tom"] == "formal"
     assert contexto["nota"] == 2
-    assert contexto["max_frases_complemento"] == 1
+    assert contexto["max_frases_complemento"] == 2  # 4 frases menos as 2 do template de e-mail
 
 
 def test_instrucao_dentro_do_texto_do_cliente_nao_muda_o_tom_nem_o_template() -> None:

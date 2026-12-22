@@ -304,14 +304,8 @@ ORDER_ID_SINTETICO = "9f8e7d6c5b4a39281706f5e4d3c2b1a0"
 OUTRO_HEX32 = "aaaaaaaabbbbbbbbccccccccdddddddd"
 
 
-def _rascunho_do_s6(order_id: str) -> tuple[dict[str, Any], list[str]]:
-    """Rascunho que o S6 monta em Modo_Simulado com os templates reais de ``sinteticos.yaml``.
-
-    Devolve também os ids dos templates reais que tinham ``!``, trocado por ``.`` aqui: o ``!`` é
-    ``termo_proibido`` no S7 (issue #306) e esconderia o resultado do check de PII.
-    """
-    from dataclasses import replace
-
+def _rascunho_do_s6(order_id: str) -> dict[str, Any]:
+    """Rascunho que o S6 monta em Modo_Simulado com os templates reais de ``sinteticos.yaml``."""
     from olist.agentes.reviews import s6_redator as s6
     from olist.agentes.reviews.s2_enriquecimento import Historico, ResultadoEnriquecimento
     from olist.agentes.reviews.s5_decisor_escalonamento import ResultadoEscalonamento
@@ -321,8 +315,6 @@ def _rascunho_do_s6(order_id: str) -> tuple[dict[str, Any], list[str]]:
     from tests.relogio import DATA_REFERENCIA_PADRAO
 
     reais = ler_config(RAIZ / "config" / "sinteticos.yaml").templates
-    com_exclamacao = [t.id for t in reais if "!" in t.texto]
-    sem_exclamacao = tuple(replace(t, texto=t.texto.replace("!", ".")) for t in reais)
     perfil = {"id": "simulado-padrao", "provedor": "simulado", "local": True}
     config = ConfigLLM.de_valores(
         {
@@ -362,28 +354,25 @@ def _rascunho_do_s6(order_id: str) -> tuple[dict[str, Any], list[str]]:
             "observacao_curta": "Cliente reclama de entrega fora do prazo.",
             "origem": "ia",
         },
-        templates=sem_exclamacao,
+        templates=reais,
         tom_por_canal=tom_por_canal,
         data_referencia=DATA_REFERENCIA_PADRAO,
     )
     assert resultado.rascunho is not None, resultado.motivo
     assert "marketplace" in resultado.template_id  # template real com {numero_pedido}
-    return dict(resultado.rascunho), com_exclamacao
+    return dict(resultado.rascunho)
 
 
 def test_s6_em_modo_simulado_com_order_id_do_caso_aprova_por_pii() -> None:
-    rascunho, com_exclamacao = _rascunho_do_s6(ORDER_ID_SINTETICO)
+    rascunho = _rascunho_do_s6(ORDER_ID_SINTETICO)
     assert ORDER_ID_SINTETICO in rascunho["resposta"]
-    # Os templates reais de sinteticos.yaml trazem "!": isso reprova por termo_proibido e é a
-    # issue #306, fora desta correção. O teste troca "!" por "." para isolar o check de PII.
-    assert com_exclamacao
     r = s7.validar_rascunho(rascunho, order_id=ORDER_ID_SINTETICO)
     assert s7.CHECK_VAZAMENTO_PII not in r.checks
     assert r.aprovado is True, r.checks
 
 
 def test_mesmo_texto_sem_order_id_reprova_por_vazamento_pii() -> None:
-    rascunho, _ = _rascunho_do_s6(ORDER_ID_SINTETICO)
+    rascunho = _rascunho_do_s6(ORDER_ID_SINTETICO)
     for r in (
         s7.validar_rascunho(rascunho),
         s7.validar_rascunho(rascunho, order_id=None),
@@ -424,7 +413,7 @@ def test_order_id_dentro_de_hexadecimal_maior_nao_e_removido(colado: str) -> Non
 
 
 def test_validacao_com_order_id_nao_altera_o_texto() -> None:
-    rascunho, _ = _rascunho_do_s6(ORDER_ID_SINTETICO)
+    rascunho = _rascunho_do_s6(ORDER_ID_SINTETICO)
     antes = copy.deepcopy(rascunho)
     texto = rascunho["resposta"]
     s7.validar_rascunho(rascunho, order_id=ORDER_ID_SINTETICO)
