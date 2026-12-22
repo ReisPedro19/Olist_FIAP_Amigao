@@ -30,10 +30,11 @@ grave: há termo crítico, ou a severidade é ``alta`` com ``risco_alto``. Premi
 product-owner: o opt-out preventivo também encaminha ao Jurídico, porque o Req 23.1 diz que ele
 permite o reenquadramento pelo Jurídico. Tom severo com uma só condição não encaminha.
 
-**Sinal (20.4, 20.5).** ``atendimento_recentemente_aberto`` sai a cada escalonamento, com qualquer
-motivo, porque o esquema do sinal aceita os cinco motivos e a Reativação só ganha com o bloqueio.
-Premissa a confirmar com o product-owner (o 20.4 cita fraude, jurídico, agressividade e reclamação
-em aberto). O cliente aparece só por ``cliente_pseudo`` (R-09, F6). O Barramento valida o sinal.
+**Sinal (20.4, 20.5).** ``atendimento_recentemente_aberto`` cobre só os motivos do Req 20.4:
+``termo_critico``, ``tom_severo`` e ``atendimento_aberto`` (``MOTIVOS_SINAL``). Com ``risco_alto``
+ou ``duvida`` como únicas causas, o caso escala ao humano e o sinal não sai. Com várias causas, o
+motivo do sinal é a primeira causa coberta, na ordem de ``ORDEM_MOTIVOS``. O cliente aparece só por
+``cliente_pseudo`` (R-09, F6). O Barramento valida o sinal.
 
 **Limiares e listas (Req 48.2).** ``LimiaresRoteamento`` (do S4) e ``TermosReviews`` entram por
 argumento. A lista ``termos.agressivo`` e ``termos.critico`` vem dos Dados_Sinteticos
@@ -74,6 +75,10 @@ ORDEM_MOTIVOS: Final[tuple[MotivoEscalonamento, ...]] = (
     "duvida",
 )
 
+#: Motivos que o Req 20.4 cobre no sinal ``atendimento_recentemente_aberto``.
+MOTIVOS_SINAL: Final[frozenset[str]] = frozenset(
+    {"termo_critico", "tom_severo", "atendimento_aberto"}
+)
 TIPO_SINAL: Final = "atendimento_recentemente_aberto"
 ORIGEM_SINAL: Final = "reviews_alertas"
 DESTINO_SINAL: Final = "reativacao"
@@ -208,12 +213,7 @@ def decidir_escalonamento(
             REGRA_TERMO_CRITICO, n_criticos, None, _sim_nao(termo_critico, "termo_critico")
         ),
         ItemDecisao(REGRA_TOM_SEVERO, n_agressivos, None, _sim_nao(tom_severo, "tom_severo")),
-        ItemDecisao(
-            REGRA_ESCALONAMENTO,
-            risco.score,
-            limiares.score_limiar,
-            motivo if motivo is not None else "nao_escalar",
-        ),
+        ItemDecisao(REGRA_ESCALONAMENTO, motivo, None, "escalar" if escalar else "nao_escalar"),
         ItemDecisao(REGRA_OPT_OUT, n_agressivos, None, _sim_nao(opt_out, "registrar")),
         ItemDecisao(REGRA_JURIDICO, None, None, "encaminhar" if juridico else "nao_encaminhar"),
     )
@@ -290,19 +290,26 @@ def aplicar_escalonamento(
 ) -> EfeitosEscalonamento:
     """Aplica os efeitos internos da decisão. Caso não escalado não tem efeito nenhum.
 
-    Ordem: sinal, Jurídico, opt-out. Uma exceção de um destino interrompe a sequência e sobe ao
-    chamador (o pipeline a trata como falha de etapa, sem estimativa, R-21). Nada é enviado ao
-    cliente (N3).
+    Ordem: opt-out, sinal, Jurídico. O opt-out vai primeiro porque protege o cliente (Property 50):
+    se o sinal ou a fila do Jurídico falharem, ele já está gravado. Uma exceção de um destino
+    interrompe a sequência e sobe ao chamador (o pipeline a trata como falha de etapa, sem
+    estimativa, R-21). O sinal só sai quando uma causa coberta pelo Req 20.4 ocorreu
+    (``MOTIVOS_SINAL``). Nada é enviado ao cliente (N3).
     """
     if not resultado.escalar or resultado.motivo is None:
         return EfeitosEscalonamento(False, None, False, False)
-    retorno = emitir_sinal(montar_sinal(cliente_pseudo, resultado.motivo, caso_id))
-    if resultado.encaminhar_juridico:
-        fila_juridico.encaminhar(caso_id, resultado.motivo)
     if resultado.opt_out_preventivo:
         opt_out.registrar(cliente_pseudo)
+    motivo_sinal = next((m for m in resultado.causas if m in MOTIVOS_SINAL), None)
+    retorno = (
+        None
+        if motivo_sinal is None
+        else emitir_sinal(montar_sinal(cliente_pseudo, motivo_sinal, caso_id))
+    )
+    if resultado.encaminhar_juridico:
+        fila_juridico.encaminhar(caso_id, resultado.motivo)
     return EfeitosEscalonamento(
-        sinal_emitido=True,
+        sinal_emitido=motivo_sinal is not None,
         resultado_sinal=retorno,
         encaminhado_juridico=resultado.encaminhar_juridico,
         opt_out_registrado=resultado.opt_out_preventivo,

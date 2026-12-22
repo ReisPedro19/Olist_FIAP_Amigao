@@ -54,13 +54,11 @@
         },
         "motivo": {
           "enum": [
-            "risco_alto",
             "termo_critico",
             "tom_severo",
-            "atendimento_aberto",
-            "duvida"
+            "atendimento_aberto"
           ],
-          "description": "Motivo do escalonamento."
+          "description": "Motivo do escalonamento coberto pelo Req 20.4: termo crítico, tom severo ou atendimento aberto. Escalonamento só por risco_alto ou dúvida não emite o sinal."
         },
         "caso_id": {
           "$ref": "../comum.json#/$defs/identificador"

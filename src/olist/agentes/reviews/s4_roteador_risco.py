@@ -16,7 +16,9 @@ reincidência não é contado, porque a severidade final é ``baixa`` (Req 13.1,
 
 **Confiança baixa (Req 13.3).** ``confianca_clf < confianca_zera_score`` (padrão 0,4) mantém o
 score em 0. Os pontos que a regra daria ficam em ``pontos_anulados``, para o log mostrar o que a
-confiança baixa zerou.
+confiança baixa zerou. Nesse caso ``decisoes`` ganha o item ``confianca_zera_score`` com
+``valor`` = ``confianca_clf``, ``limiar`` = ``confianca_zera_score`` e ``resultado`` =
+``score_zerado`` (Req 48.10).
 
 **Classificação ausente (Req 13.4).** Severidade ``baixa`` e score 0. O contrato exige o objeto
 ``classificacao``, então ``como_dict`` devolve um marcador neutro (``confianca_clf`` 0, observação
@@ -28,7 +30,7 @@ propriedade ``classificacao_ausente``, nunca pelo marcador.
 comparações usam ``Fraction`` do texto decimal, para 0,4 e 0,6 serem exatos.
 
 **Decisões (Req 48.3, 48.10).** ``decisoes`` leva ``regra``, ``valor``, ``limiar`` e ``resultado``
-do score, sem LLM.
+do score, sem LLM, mais o item ``confianca_zera_score`` quando a confiança zera o score.
 
 Sem relógio, sem data atual, sem texto de cliente e sem PII. Nenhuma exceção carrega valor de campo
 livre (``observacao_curta``).
@@ -52,6 +54,8 @@ PONTOS_ATENDIMENTO_NEGATIVO: Final = 1
 PONTOS_RECLAMACAO_ANTERIOR: Final = 1
 
 REGRA_SCORE: Final = "score_risco"
+REGRA_CONFIANCA_ZERA_SCORE: Final = "confianca_zera_score"
+RESULTADO_SCORE_ZERADO: Final = "score_zerado"
 RESULTADO_RISCO_ALTO: Final = "risco_alto"
 RESULTADO_SEM_RISCO_ALTO: Final = "sem_risco_alto"
 
@@ -274,7 +278,7 @@ def rotear_risco(
         pontos.append(("reclamacao_anterior", PONTOS_RECLAMACAO_ANTERIOR))
     nomes = tuple(nome for nome, _ in pontos)
     if _fracao(clf.confianca_clf, "confianca_clf") < limiares.confianca_zera_score:
-        return _montar(0, clf, (), nomes, limiares)
+        return _montar(0, clf, (), nomes, limiares, confianca=clf.confianca_clf)
     return _montar(sum(valor for _, valor in pontos), clf, nomes, (), limiares)
 
 
@@ -284,7 +288,9 @@ def _montar(
     pontos: tuple[str, ...],
     anulados: tuple[str, ...],
     limiares: LimiaresRoteamento,
+    confianca: float | None = None,
 ) -> ResultadoRisco:
+    """``confianca`` só vem preenchida quando a confiança baixa zerou o score (Req 13.3)."""
     risco_alto = score >= limiares.score_limiar
     decisao = ItemDecisao(
         regra=REGRA_SCORE,
@@ -292,11 +298,17 @@ def _montar(
         limiar=limiares.score_limiar,
         resultado=RESULTADO_RISCO_ALTO if risco_alto else RESULTADO_SEM_RISCO_ALTO,
     )
+    zerou = ItemDecisao(
+        regra=REGRA_CONFIANCA_ZERA_SCORE,
+        valor=confianca,
+        limiar=float(limiares.confianca_zera_score),
+        resultado=RESULTADO_SCORE_ZERADO,
+    )
     return ResultadoRisco(
         score=score,
         risco_alto=risco_alto,
         classificacao=clf,
         pontos=pontos,
         pontos_anulados=anulados,
-        decisoes=(decisao,),
+        decisoes=(decisao,) if confianca is None else (zerou, decisao),
     )

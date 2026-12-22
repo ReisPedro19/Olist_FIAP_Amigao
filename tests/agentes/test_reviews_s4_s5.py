@@ -440,10 +440,37 @@ def test_decisoes_registram_regra_valor_limiar_e_resultado_sem_repetir_o_texto()
     escalonamento = next(i for i in itens if i["regra"] == "escalonamento")
     assert escalonamento == {
         "regra": "escalonamento",
-        "valor": 2,
-        "limiar": 2,
-        "resultado": "risco_alto",
+        "valor": "risco_alto",
+        "limiar": None,
+        "resultado": "escalar",
     }
+    assert next(i for i in itens if i["regra"] == "score_risco")["valor"] == 2
+    sem_causa = _decidir(_clf())
+    assert next(i for i in sem_causa.decisoes if i.regra == "escalonamento").como_dict() == {
+        "regra": "escalonamento",
+        "valor": None,
+        "limiar": None,
+        "resultado": "nao_escalar",
+    }
+
+
+def test_confianca_baixa_registra_a_regra_que_zerou_o_score() -> None:
+    r = _risco(_clf(severidade="alta", confianca_clf=0.3), True)
+    assert [i.como_dict() for i in r.decisoes] == [
+        {"regra": "confianca_zera_score", "valor": 0.3, "limiar": 0.4, "resultado": "score_zerado"},
+        {"regra": "score_risco", "valor": 0, "limiar": 2, "resultado": "sem_risco_alto"},
+    ]
+    assert [i.regra for i in _risco(_clf(severidade="alta")).decisoes] == ["score_risco"]
+
+
+def test_configuracao_real_do_roteamento_tem_as_tres_chaves_e_os_valores_padrao() -> None:
+    c = _config_roteamento()
+    assert set(c) == {"score_limiar", "confianca_zera_score", "limiar_duvida_confianca"}
+    assert (c["score_limiar"], c["confianca_zera_score"], c["limiar_duvida_confianca"]) == (
+        2,
+        0.4,
+        0.6,
+    )
 
 
 # --- Efeitos: sinal, Jurídico e opt-out (Req 13.10, 20.4, 23.1) ------------------------------
@@ -541,6 +568,48 @@ def test_opt_out_preventivo_so_com_as_duas_condicoes() -> None:
         assert not efeitos.opt_out_registrado
 
 
+@pytest.mark.parametrize(
+    ("clf", "motivo_escalonamento"),
+    [(_clf(severidade="alta"), "risco_alto"), (_clf(contraditorio=True), "duvida")],
+)
+def test_risco_alto_ou_duvida_escalam_mas_nao_emitem_o_sinal(
+    clf: dict[str, Any], motivo_escalonamento: str
+) -> None:
+    """Req 20.4 cobre termo crítico, tom severo e atendimento aberto, só."""
+    resultado = _decidir(clf)
+    assert resultado.motivo == motivo_escalonamento
+    efeitos, recebidos, _, _, _ = _aplicar(resultado)
+    assert not efeitos.sinal_emitido
+    assert efeitos.resultado_sinal is None
+    assert recebidos == []
+
+
+def test_com_risco_alto_e_causa_coberta_o_sinal_leva_o_motivo_coberto() -> None:
+    resultado = _decidir(_clf(severidade="alta"), atendimento_aberto=True)
+    assert resultado.motivo == "risco_alto"
+    efeitos, recebidos, _, _, _ = _aplicar(resultado)
+    assert efeitos.sinal_emitido
+    assert recebidos[0]["payload"]["motivo"] == "atendimento_aberto"
+
+
+def test_opt_out_continua_gravado_quando_o_sinal_levanta_excecao() -> None:
+    def quebrado(_sinal: Mapping[str, Any]) -> Any:
+        raise RuntimeError("falha simulada")
+
+    opt = OptOutFalso()
+    resultado = _decidir(_clf(tom_agressivo=True), "que vergonha")
+    with pytest.raises(RuntimeError):
+        aplicar_escalonamento(
+            resultado,
+            cliente_pseudo=PSEUDO,
+            caso_id=CASO,
+            emitir_sinal=quebrado,
+            fila_juridico=FilaJuridicoFalsa(),
+            opt_out=opt,
+        )
+    assert opt.pseudonimos == [PSEUDO]
+
+
 def test_escalonamento_sem_juridico_nao_toca_a_fila_do_juridico() -> None:
     efeitos, _, fila, _, _ = _aplicar(_decidir(_clf(), atendimento_aberto=True))
     assert efeitos.sinal_emitido
@@ -550,7 +619,7 @@ def test_escalonamento_sem_juridico_nao_toca_a_fila_do_juridico() -> None:
 
 def test_sinal_de_agente_desabilitado_ou_rejeitado_volta_no_resultado_sem_levantar() -> None:
     barramento, _ = _barramento()  # sem consumidor registrado
-    resultado = _decidir(_clf(severidade="alta"))
+    resultado = _decidir(_clf(), atendimento_aberto=True)
     efeitos = aplicar_escalonamento(
         resultado,
         cliente_pseudo=PSEUDO,
@@ -564,17 +633,17 @@ def test_sinal_de_agente_desabilitado_ou_rejeitado_volta_no_resultado_sem_levant
 
 def test_pseudonimo_invalido_e_rejeitado_pelo_barramento_sem_vazar_no_log() -> None:
     barramento, log = _barramento()
-    resultado = _decidir(_clf(severidade="alta"))
+    resultado = _decidir(_clf(), atendimento_aberto=True)
     efeitos = aplicar_escalonamento(
         resultado,
-        cliente_pseudo="maria@example.com",
+        cliente_pseudo="valor-sem-forma-de-pseudonimo",
         caso_id=CASO,
         emitir_sinal=barramento.emissor_para(_envelope()),
         fila_juridico=FilaJuridicoFalsa(),
         opt_out=OptOutFalso(),
     )
     assert efeitos.resultado_sinal.status == "rejeitado"
-    assert "maria@example.com" not in repr(log.reconstituir("c-s5-teste"))
+    assert "valor-sem-forma-de-pseudonimo" not in repr(log.reconstituir("c-s5-teste"))
 
 
 def test_falha_do_opt_out_sobe_ao_chamador() -> None:

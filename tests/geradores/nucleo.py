@@ -252,7 +252,7 @@ def dias_de_eventos(draw: st.DrawFn) -> DiaDeEventos:
 # Sinais (Property 28)
 # ----------------------------------------------------------------------------------------------
 
-_MOTIVOS = ("risco_alto", "termo_critico", "tom_severo", "atendimento_aberto", "duvida")
+_MOTIVOS = ("termo_critico", "tom_severo", "atendimento_aberto")
 _NIVEIS = ("baixa", "media", "alta")
 
 
