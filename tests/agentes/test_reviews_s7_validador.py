@@ -84,7 +84,12 @@ def test_card_ilegivel(texto: str) -> None:
 def test_exatamente_30_por_cento_nao_alfabetico_nao_e_ilegivel() -> None:
     assert s7.percentual_nao_alfabetico(TEXTO_30_POR_CENTO) == 30.0
     assert s7.percentual_nao_alfabetico(TEXTO_31_POR_CENTO) == 31.0
-    assert s7.CHECK_CARD_ILEGIVEL not in s7.revalidar_texto_editado(TEXTO_30_POR_CENTO).checks
+    assert s7.revalidar_texto_editado(TEXTO_30_POR_CENTO).checks == ()
+
+
+def test_borda_de_2_palavras_aprova_e_1_palavra_reprova() -> None:
+    assert s7.revalidar_texto_editado("Obrigado pelo").checks == ()
+    assert s7.CHECK_CARD_ILEGIVEL in s7.revalidar_texto_editado("Obrigado").checks
 
 
 def test_quebra_de_linha_e_tabulacao_nao_sao_controle() -> None:
@@ -181,6 +186,12 @@ def test_conteudo_proibido_reprova_com_termo_proibido(texto: str) -> None:
     assert r.checks == (s7.CHECK_TERMO_PROIBIDO,)
 
 
+def test_caixa_alta_e_exclamacao_nao_sao_tom_agressivo() -> None:
+    config = ConfigValidadorReview.de_listas(termos_agressivos=["idiota"])
+    texto = "Olá, lamentamos muito o ocorrido!"
+    assert s7.revalidar_texto_editado(texto, config).checks == (s7.CHECK_TERMO_PROIBIDO,)
+
+
 def test_termo_da_lista_de_configuracao_reprova() -> None:
     config = ConfigValidadorReview.de_listas(termos_proibidos=["procon"])
     texto = "Olá, lamentamos o ocorrido. Isso é assunto para o Procon."
@@ -188,11 +199,11 @@ def test_termo_da_lista_de_configuracao_reprova() -> None:
     assert s7.revalidar_texto_editado(texto, config).checks == (s7.CHECK_TERMO_PROIBIDO,)
 
 
-def test_tom_agressivo_sai_como_termo_proibido_e_fica_em_decisoes() -> None:
+def test_tom_agressivo_sai_como_tom_agressivo_e_fica_em_decisoes() -> None:
     config = ConfigValidadorReview.de_listas(termos_agressivos=["idiota"])
     texto = "Olá, recebemos o aviso. Seu pedido foi analisado, mas você é idiota."
     r = s7.revalidar_texto_editado(texto, config)
-    assert r.checks == (s7.CHECK_TERMO_PROIBIDO,)
+    assert r.checks == (s7.CHECK_TOM_AGRESSIVO,)
     item = next(d for d in r.decisoes if d.regra == "tom_agressivo_resposta")
     assert (item.valor, item.limiar, item.resultado) == (1, 0, s7.STATUS_REPROVADO)
 

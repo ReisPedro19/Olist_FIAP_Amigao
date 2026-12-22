@@ -24,14 +24,10 @@ Ações, que recebe um validador pela porta ``ValidadorTexto``.
   espaços. Controle é a categoria Unicode ``Cc``, exceto quebra de linha, retorno e tabulação.
 - ``limite_frases`` (Req 14.10): no máximo 2 frases no resumo e 4 na resposta.
 - ``termo_proibido``: ``CONTEUDOS_PROIBIDOS_S6`` (reembolso, troca, prazo, decisão final, culpa,
-  compensação, promessa genérica, exclamação e caixa alta), a lista ``termos_proibidos`` da
-  configuração e, para o tom agressivo, a lista ``termos.agressivo`` dos Dados_Sinteticos.
-
-**Premissa: ``tom_agressivo`` sem código próprio.** O Req 14.9 e a tarefa citam o check
-``tom_agressivo``, mas o enum único do contrato do S7, do corpo do Card e de ``erro.json`` só tem
-quatro códigos. O S7 não inventa código fora do enum: o tom agressivo (termo da lista agressiva) sai
-como ``termo_proibido``, e ``decisoes`` registra a regra ``tom_agressivo`` à parte. Pendência para o
-arquiteto-python: incluir ``tom_agressivo`` no enum (aditivo) ou confirmar este mapeamento.
+  compensação, promessa genérica, exclamação e caixa alta) e a lista ``termos_proibidos`` da
+  configuração.
+- ``tom_agressivo`` (Req 14.9, OpenAPI 1.6.0): só dispara com termo da lista ``termos.agressivo``
+  dos Dados_Sinteticos. Caixa alta e exclamação continuam ``termo_proibido``.
 
 **Decisões (Req 48.3).** ``decisoes`` leva ``regra``, ``valor``, ``limiar`` e ``resultado`` de cada
 verificação. O ``valor`` é sempre um número (contagem ou percentual), nunca o texto.
@@ -57,12 +53,14 @@ CHECK_VAZAMENTO_PII: Final = "vazamento_pii"
 CHECK_CARD_ILEGIVEL: Final = "card_ilegivel"
 CHECK_LIMITE_FRASES: Final = "limite_frases"
 CHECK_TERMO_PROIBIDO: Final = "termo_proibido"
+CHECK_TOM_AGRESSIVO: Final = "tom_agressivo"
 #: Ordem do enum do contrato. ``checks`` sai sempre nesta ordem, sem repetição.
 CHECKS: Final[tuple[str, ...]] = (
     CHECK_VAZAMENTO_PII,
     CHECK_CARD_ILEGIVEL,
     CHECK_LIMITE_FRASES,
     CHECK_TERMO_PROIBIDO,
+    CHECK_TOM_AGRESSIVO,
 )
 
 CAMPO_RESUMO: Final = "resumo"
@@ -206,8 +204,10 @@ def _checks_do_campo(
         checks.add(CHECK_CARD_ILEGIVEL)
     if frases > limite:
         checks.add(CHECK_LIMITE_FRASES)
-    if em_termos or em_agressivo:
+    if em_termos:
         checks.add(CHECK_TERMO_PROIBIDO)
+    if em_agressivo:
+        checks.add(CHECK_TOM_AGRESSIVO)
 
     def _resultado(reprovou: bool) -> str:
         return STATUS_REPROVADO if reprovou else STATUS_APROVADO
@@ -222,7 +222,9 @@ def _checks_do_campo(
         ),
         ItemDecisao(f"{CHECK_LIMITE_FRASES}_{campo}", frases, limite, _resultado(frases > limite)),
         ItemDecisao(f"{CHECK_TERMO_PROIBIDO}_{campo}", em_termos, 0, _resultado(em_termos > 0)),
-        ItemDecisao(f"tom_agressivo_{campo}", em_agressivo, 0, _resultado(em_agressivo > 0)),
+        ItemDecisao(
+            f"{CHECK_TOM_AGRESSIVO}_{campo}", em_agressivo, 0, _resultado(em_agressivo > 0)
+        ),
     ]
     return checks, decisoes
 

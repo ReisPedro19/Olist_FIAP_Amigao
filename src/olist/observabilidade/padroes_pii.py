@@ -27,7 +27,17 @@ PADROES_PII: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
     ("telefone", re.compile(r"\+55[\s-]?\(?\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}(?!\d)")),
     ("telefone", re.compile(r"\(\d{2}\)\s?9?\d{4}[\s-]?\d{4}(?!\d)")),
     ("telefone", re.compile(r"(?<!\d)\d{2}[\s-]?9\d{4}[\s-]?\d{4}(?!\d)")),
+    # telefone com pontos e/ou sem DDD: "11.91234.5678", "91234-5678" (revisão de segurança)
+    ("telefone", re.compile(r"(?<![\w.,])\d{2}[.\s-]9?\d{4}[.\s-]?\d{4}(?![\w]|[.,]\d)")),
+    ("telefone", re.compile(r"(?<![\w.,])9\d{4}[\s.-]?\d{4}(?![\w]|[.,]\d)")),
+    # 11 dígitos com qualquer separador entre eles: "123 456 789 09", "123-456-789.09"
+    ("cpf", re.compile(r"(?<![\w.,])\d(?:[\s.\-]?\d){10}(?![\w]|[.,]\d)")),
     ("cep", re.compile(r"(?<!\d)\d{5}-\d{3}(?!\d)")),
+    # CEP sem hífen: com separador ("01310 100") ou com o rótulo ("CEP 01310100")
+    ("cep", re.compile(r"(?<![\w.,])\d{5}[\s.]\d{3}(?![\w]|[.,]\d)")),
+    ("cep", re.compile(r"\bcep\b[^\d\n]{0,4}\d{2}\.?\d{3}[-.\s]?\d{3}(?!\d)", re.IGNORECASE)),
+    # pseudônimo do cliente, mesmo curto ou truncado: "cp1_abcd1234"
+    ("identificador", re.compile(r"\bcp1_[0-9a-f]", re.IGNORECASE)),
     # 32 hexadecimais, com ou sem hífens entre eles (UUID 8-4-4-4-12, achado 43)
     (
         "identificador",
@@ -45,12 +55,40 @@ PADROES_PII: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
 )
 
 
+_PADRAO_EMAIL: Final = PADROES_PII[0][1]
+_ARROBA_POR_EXTENSO: Final = re.compile(
+    r"[ \t]{0,3}(?:\[\s{0,2}at\s{0,2}\]|\(\s{0,2}at\s{0,2}\)|[ \t]{1,3}arroba[ \t]{1,3})[ \t]{0,3}",
+    re.IGNORECASE,
+)
+_ESPACOS_NO_ARROBA: Final = re.compile(r"[ \t]{1,3}@[ \t]{0,3}|@[ \t]{1,3}")
+_PONTO_POR_EXTENSO: Final = re.compile(
+    r"[ \t]{0,3}(?:\[\s{0,2}dot\s{0,2}\]|\(\s{0,2}dot\s{0,2}\)"
+    r"|[ \t]{1,3}ponto[ \t]{1,3})[ \t]{0,3}",
+    re.IGNORECASE,
+)
+_PONTO_ESPACADO: Final = re.compile(r"(?<=\w)[ \t]{1,3}\.[ \t]{1,3}(?=\w)")
+
+
+def normalizar_email_disfarcado(texto: str) -> str:
+    """Troca ``[at]``, ``(at)``, `` arroba ``, ``[dot]``, ``(dot)``, `` ponto `` e espaços ao redor
+    de ``@`` e ``.`` pelo caractere real. As trocas de ponto só valem se houver ``@`` (assim
+    "o ponto de venda" fica como está). Serve só para detectar, nunca para mostrar."""
+    t = _ARROBA_POR_EXTENSO.sub("@", texto)
+    if "@" not in t:
+        return t
+    t = _ESPACOS_NO_ARROBA.sub("@", t)
+    t = _PONTO_POR_EXTENSO.sub(".", t)
+    return _PONTO_ESPACADO.sub(".", t)
+
+
 def categorias_de_pii(texto: str) -> list[str]:
     """Categorias de PII encontradas no texto (sem repetir o valor encontrado)."""
     achadas: list[str] = []
     for categoria, padrao in PADROES_PII:
         if padrao.search(texto) and categoria not in achadas:
             achadas.append(categoria)
+    if "email" not in achadas and _PADRAO_EMAIL.search(normalizar_email_disfarcado(texto)):
+        achadas.insert(0, "email")
     return achadas
 
 
