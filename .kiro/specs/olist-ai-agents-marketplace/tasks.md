@@ -861,7 +861,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 16.3
     - _Requirements: 2.7, 41.5_
-  - [ ] 16.5 Opt_In verificado antes de preparar a sugestão e de liberar `aprovar`, ação `registrar_pedido_opt_out` e registro do tratamento do caso
+  - [x] 16.5 Opt_In verificado antes de preparar a sugestão e de liberar `aprovar`, ação `registrar_pedido_opt_out` e registro do tratamento do caso
     - Arquivos: `src/olist/agentes/reviews/acoes.py`
     - Dono: dev-backend
     - Revisão: seguranca-lgpd
