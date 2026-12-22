@@ -999,6 +999,7 @@ CASOS: Final[tuple[Caso, ...]] = (
         Pedido("POST", CHAT, corpo={**PERGUNTA, "mensagem": "a" * 1001}),
         CodigoErro.REQUISICAO_INVALIDA,
         motivo="mensagem_longa_demais",
+        corpo_valido=False,
     ),
     Caso(
         "conversar_com_agente",

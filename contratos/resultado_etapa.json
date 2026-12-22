@@ -66,6 +66,7 @@
         "cadeia_fallback_esgotada",
         "tempo_total_excedido",
         "orcamento_llm_esgotado",
+        "ia_desabilitada",
         "agente_desabilitado",
         "dados_insuficientes",
         "sem_data_referencia",
@@ -79,7 +80,7 @@
         "falha_na_etapa",
         null
       ],
-      "description": "Código do motivo do status, de lista fechada. Nulo quando `ok`. Obrigatório quando `pulado`, `degradado` ou `falhou`. `degradado` só aceita `cadeia_fallback_esgotada`, `tempo_total_excedido` ou `orcamento_llm_esgotado`. O Painel traduz o código com microcopy pt-BR (FE Req 23.2)."
+      "description": "Código do motivo do status, de lista fechada. Nulo quando `ok`. Obrigatório quando `pulado`, `degradado` ou `falhou`. `degradado` só aceita `cadeia_fallback_esgotada`, `tempo_total_excedido`, `orcamento_llm_esgotado` ou `ia_desabilitada`. O Painel traduz o código com microcopy pt-BR (FE Req 23.2)."
     },
     "saida": {
       "type": "object",
@@ -116,6 +117,7 @@
               "cadeia_fallback_esgotada",
               "tempo_total_excedido",
               "orcamento_llm_esgotado",
+              "ia_desabilitada",
               "agente_desabilitado",
               "dados_insuficientes",
               "sem_data_referencia",
@@ -160,6 +162,7 @@
               "cadeia_fallback_esgotada",
               "tempo_total_excedido",
               "orcamento_llm_esgotado",
+              "ia_desabilitada",
               "agente_desabilitado",
               "dados_insuficientes",
               "sem_data_referencia",
@@ -199,7 +202,8 @@
             "enum": [
               "cadeia_fallback_esgotada",
               "tempo_total_excedido",
-              "orcamento_llm_esgotado"
+              "orcamento_llm_esgotado",
+              "ia_desabilitada"
             ]
           }
         },
