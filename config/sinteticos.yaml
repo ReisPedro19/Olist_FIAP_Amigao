@@ -32,23 +32,23 @@ termos:
 templates:
   - id: tpl_atraso_email
     canal: email
-    texto: "Olá! Seu pedido {numero_pedido} está com a entrega prevista para {data_prevista}. Estamos acompanhando e avisaremos sobre qualquer mudança."
+    texto: "Prezado cliente, o pedido {numero_pedido} consta com entrega prevista para {data_prevista}. Reconhecemos o transtorno da espera e agradecemos a sua compreensão."
     variaveis: [numero_pedido, data_prevista]
   - id: tpl_atraso_chat
     canal: chat
-    texto: "Oi! Vimos que o pedido {numero_pedido} ainda não chegou. Já estamos acompanhando a entrega com a transportadora."
+    texto: "Oi, vimos que o pedido {numero_pedido} ainda não chegou. Sentimos muito pelo transtorno e ficamos à disposição para conversar."
     variaveis: [numero_pedido]
   - id: tpl_atraso_marketplace
     canal: marketplace
-    texto: "Olá! Sobre o pedido {numero_pedido}: estamos acompanhando a entrega e retornamos assim que houver novidade."
+    texto: "Olá, sobre o pedido {numero_pedido}: entendemos a sua preocupação com a entrega e ficamos à disposição para esclarecimentos."
     variaveis: [numero_pedido]
   - id: tpl_avaliacao_publica
     canal: comentario_publico
-    texto: "Obrigado pelo retorno! Lamentamos o ocorrido no pedido {numero_pedido} e já estamos tratando o caso."
+    texto: "Agradecemos o retorno. Lamentamos o ocorrido no pedido {numero_pedido} e ficamos à disposição para conversar."
     variaveis: [numero_pedido]
   - id: tpl_elogio_publico
     canal: comentario_publico
-    texto: "Obrigado pela avaliação! Ficamos felizes com a sua compra."
+    texto: "Agradecemos a avaliação. Ficamos felizes com a sua compra."
     variaveis: []
 
 # Mensagens recebidas do cliente (R-07, Req 1.3). Escolhe `quantidade` pedidos entregues de forma
