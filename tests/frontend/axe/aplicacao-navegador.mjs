@@ -1,7 +1,7 @@
 // Verificações da aplicação do Tema_Olist e dos componentes em todas as telas (tarefa FE 3.3; FE Req 21.1, 7.3, 22.2)
 // em navegador real, em 360, 768, 1024 e 1920 px: no máximo uma ação primária por contexto (Card, modal, formulário),
 // nomes de subagentes só na trilha e no log, Tema_Olist (fonte e cores dos tokens), axe e rolagem horizontal.
-// Requer: npm i --no-save playwright @axe-core/playwright. Uso: node tests/frontend/axe/aplicacao-navegador.mjs
+// Requer: npm ci e npx playwright install chromium. Uso: node tests/frontend/axe/aplicacao-navegador.mjs
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
 import { iniciarServidor } from "./servidor.mjs";

@@ -1,7 +1,7 @@
 // Verificações da estrutura da página que dependem de navegador real (FE Req 4, 5, 17.5, 20):
 // axe nos três modos da barra, modo por largura, menu sobreposto (foco preso, Esc, foco de volta),
 // link "pular", título da aba, foco no h1 ao trocar de tela, aviso fechável e rolagem horizontal.
-// Requer: npm i --no-save playwright @axe-core/playwright. Uso: node tests/frontend/axe/layout-navegador.mjs
+// Requer: npm ci e npx playwright install chromium. Uso: node tests/frontend/axe/layout-navegador.mjs
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
 import { iniciarServidor } from "./servidor.mjs";

@@ -1,7 +1,7 @@
 // Verificações das telas do protótipo (tarefa 6.4; Req 45.5 a 45.7, 37.5 a 37.8, 38.4 a 38.8) em navegador real:
 // fluxos por agente, estados (carregando, vazio, erro, fallback, dados insuficientes, só para assinantes),
 // troca de Persona_Seller, ausência de nomes de subagentes fora da trilha e do log, axe e rolagem horizontal.
-// Requer: npm i --no-save playwright @axe-core/playwright. Uso: node tests/frontend/axe/telas-navegador.mjs
+// Requer: npm ci e npx playwright install chromium. Uso: node tests/frontend/axe/telas-navegador.mjs
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
 import { iniciarServidor } from "./servidor.mjs";

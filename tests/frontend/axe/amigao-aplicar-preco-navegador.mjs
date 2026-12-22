@@ -1,6 +1,6 @@
 // Fluxo "aplicar preço sugerido" em navegador real (tarefa 14.2; Req 40.4 a 40.6, 40.9, 40.10): modal com o
 // preço, axe com o modal aberto, Esc e "cancelar" sem alterar nada, foco de volta ao botão, campo editável
-// depois de aplicar e ação desabilitada com motivo. Requer: npm i --no-save playwright @axe-core/playwright.
+// depois de aplicar e ação desabilitada com motivo. Requer: npm ci e npx playwright install chromium.
 // Uso: node tests/frontend/axe/amigao-aplicar-preco-navegador.mjs
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";

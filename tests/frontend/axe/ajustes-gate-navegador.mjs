@@ -1,5 +1,5 @@
 // Ajustes do gate 6.6 (RESULTADO_ROTEIRO_ACEITE.md, seção 9) em navegador real: A-04, A-08, A-09, A-10, A-11, A-12, A-15.
-// Requer: npm i --no-save playwright @axe-core/playwright. Uso: node tests/frontend/axe/ajustes-gate-navegador.mjs [pasta-de-capturas]
+// Requer: npm ci e npx playwright install chromium. Uso: node tests/frontend/axe/ajustes-gate-navegador.mjs [pasta-de-capturas]
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
