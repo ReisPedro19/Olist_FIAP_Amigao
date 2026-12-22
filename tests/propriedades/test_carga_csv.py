@@ -21,11 +21,13 @@ from hypothesis import strategies as st
 
 from olist.dados.carga_csv import (
     ARQUIVOS,
+    COLUNAS_TEXTO_LIVRE_CARGA,
     TABELAS_GRAVADAS,
     RelatorioQualidade,
     carregar,
     impressao_digital_arquivo,
     ler_blocos,
+    normalizar_quebras_de_linha,
 )
 from olist.dados.categoria_canonica import normalizar_categoria
 from olist.dados.tipos import COLUNAS_TIPADAS, Tipo, Valor
@@ -165,7 +167,18 @@ def test_property_31_round_trip_csv_e_banco(arquivos: dict[str, list[tuple[Celul
         carregar(origem, banco=origem / "o.duckdb", tamanho_bloco=3)
         relidas = _ler_tabelas(origem / "o.duckdb", _TABELAS)
     for tabela, linhas in arquivos.items():
-        esperadas = [tuple(c[1] for c in ln) for ln in linhas]
+        livres = COLUNAS_TEXTO_LIVRE_CARGA.get(tabela, frozenset())
+        nomes = [n for n, _ in COLUNAS_TIPADAS[tabela]]
+        # Equivalente, não idêntico: no texto livre ``\r\n`` e ``\r`` voltam como ``\n`` (#308).
+        esperadas = [
+            tuple(
+                normalizar_quebras_de_linha(c[1])
+                if nome in livres and isinstance(c[1], str)
+                else c[1]
+                for nome, c in zip(nomes, ln, strict=True)
+            )
+            for ln in linhas
+        ]
         assert relidas[tabela] == esperadas, tabela
         for linha in relidas[tabela]:  # o tipo lido é o tipo gravado, não só valor igual
             for valor, (_, tipo) in zip(linha, COLUNAS_TIPADAS[tabela], strict=True):
