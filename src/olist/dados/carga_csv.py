@@ -168,6 +168,10 @@ class ResumoTabela:
     linhas_rejeitadas_numeros: list[int] = field(default_factory=list)
     nulos_por_coluna: dict[str, int] = field(default_factory=dict)
     falhas_conversao: int = 0
+    #: campos de texto livre em que ``\r\n`` ou ``\r`` virou ``\n`` (issue #308). Só o relatório
+    #: em memória e o texto de ``formatar_relatorio`` trazem a contagem: ela depende de como o
+    #: checkout entregou os CSVs (CRLF no Windows), e o banco gravado fica igual nos dois casos.
+    campos_normalizados: int = 0
 
 
 @dataclass
@@ -196,6 +200,20 @@ class RelatorioQualidade:
         return self.tabelas[tabela]
 
 
+#: Colunas de texto livre, onde a quebra de linha é conteúdo do campo. Nelas a carga troca ``\r\n``
+#: e ``\r`` por ``\n``, para que o mesmo CSV gere o mesmo texto com checkout LF (Linux) e CRLF
+#: (Windows). As demais colunas não têm quebra de linha no dataset e ficam como estão.
+COLUNAS_TEXTO_LIVRE_CARGA: Final[Mapping[str, frozenset[str]]] = {
+    "order_reviews": frozenset({"review_comment_title", "review_comment_message"}),
+}
+
+
+def normalizar_quebras_de_linha(texto: str) -> str:
+    r"""``\r\n`` e ``\r`` isolado viram ``\n``. Outros separadores de linha (``\x85``, ``\u2028``)
+    não mudam."""
+    return texto.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def ler_blocos(
     caminho: Path,
     tabela: str,
@@ -214,6 +232,7 @@ def ler_blocos(
     nulos = resumo.nulos_por_coluna
     for nome, _ in colunas:
         nulos.setdefault(nome, 0)
+    texto_livre = COLUNAS_TEXTO_LIVRE_CARGA.get(tabela, frozenset())
     with caminho.open("r", encoding=ENCODING, newline="") as f:
         leitor = csv.reader(f)
         cabecalho = next(leitor, [])
@@ -234,6 +253,9 @@ def ler_blocos(
             valores: list[Valor] = []
             for (nome, tipo), i in zip(colunas, indices, strict=True):
                 texto = campos[i]
+                if nome in texto_livre and "\r" in texto:
+                    texto = normalizar_quebras_de_linha(texto)
+                    resumo.campos_normalizados += 1
                 try:
                     valor = converter(texto, tipo)
                 except ErroConversao:
@@ -510,6 +532,10 @@ def formatar_relatorio(relatorio: RelatorioQualidade) -> str:
         )
     total = sum(r.linhas_aceitas for r in relatorio.tabelas.values())
     linhas.append(f"Total de linhas aceitas: {total}")
+    normalizados = [r for r in relatorio.tabelas.values() if r.campos_normalizados]
+    if normalizados:
+        detalhe = ", ".join(f"{r.tabela}: {r.campos_normalizados}" for r in normalizados)
+        linhas.append(f"Quebras de linha normalizadas para LF em texto livre (campos): {detalhe}")
     if relatorio.falhas:
         linhas.append(f"Falhas de conversão (valores gravados como NULL): {len(relatorio.falhas)}")
     dr = relatorio.data_referencia

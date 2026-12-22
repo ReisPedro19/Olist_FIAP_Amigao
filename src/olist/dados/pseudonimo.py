@@ -17,7 +17,7 @@ from typing import Final
 PREFIXO: Final = "cp1_"
 TAMANHO_MINIMO_CHAVE: Final = 32
 VARIAVEL_CHAVE: Final = "PSEUDONIMO_CHAVE"
-PADRAO: Final = re.compile(r"^cp1_[0-9a-f]{32}$")
+PADRAO: Final = re.compile(r"^cp1_[0-9a-f]{32}\Z")
 
 
 class ErroChavePseudonimo(ValueError):

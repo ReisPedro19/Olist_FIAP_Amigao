@@ -49,6 +49,7 @@ from olist.api.rotas.stream import EventoSse
 from olist.composicao import montar_servico_chat
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
+from olist.nucleo.rascunhos import ServicoRascunhos
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 from tests.api.ambiente_acoes import conferir_erro_padronizado
 from tests.api.apoio_amigao import FonteFalsa, configuracao_amigao, formulario, montar_amigao
@@ -65,6 +66,7 @@ from tests.nucleo.apoio_acoes import (
     exemplo,
     montar,
 )
+from tests.nucleo.apoio_rascunhos import RedatorFalso, efeitos_de_rascunho, localizador
 
 T = TypeVar("T")
 
@@ -151,10 +153,9 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/cards"),
         ("GET", "/v1/cards/{card_id}"),
         ("GET", "/v1/categorias"),
-        # Tarefas 16.4 (rascunhos) e 17.1 (caixa de entrada de Reviews + Alertas).
+        # Tarefa 17.1 (caixa de entrada de Reviews + Alertas).
         ("GET", "/v1/reviews/casos"),
         ("GET", "/v1/reviews/casos/{id}"),
-        ("POST", "/v1/reviews/casos/{id}/rascunhos"),
         # Tarefa 18.8: API do Mercado.
         ("GET", "/v1/mercado/oportunidades"),
         ("GET", "/v1/mercado/relatorio-semanal"),
@@ -244,6 +245,7 @@ DEPENDENCIAS: Final = (
     "servico_eliminacao",
     "servico_amigao",
     "servico_chat",
+    "servico_rascunhos",
 )
 
 
@@ -264,6 +266,9 @@ class Cenario:
         card_invalido: bool = False,
         amigao_desabilitado: bool = False,
         amigao_falha_sql: bool = False,
+        rascunho_s7_reprova: bool = False,
+        rascunho_s6_degradado: bool = False,
+        rascunho_corrida: bool = False,
     ) -> None:
         assert set(sem) <= set(DEPENDENCIAS), sem
         self.fonte = FonteEventosFalsa()
@@ -274,11 +279,21 @@ class Cenario:
             else configuracao_viva(limite=limite)
         )
         publicador = PublicadorCardSse(self.fonte)
+        redator = RedatorFalso(
+            resposta="Fale conosco em fulano@exemplo.com." if rascunho_s7_reprova else TEXTO_BOM,
+            degradar="sem_perfil_local" if rascunho_s6_degradado else None,
+        )
+        efeitos = efeitos_de_rascunho(
+            redator,
+            LogEstruturado(self.repo_log, relogio=lambda: datetime(2018, 8, 20, tzinfo=UTC)),
+        )
         if card_invalido:
             reprovar = lambda _card: [{"campo": "corpo", "motivo": "incoerente"}]  # noqa: E731
-            self.montagem = montar(publicador_externo=publicador, validar_card=reprovar)
+            self.montagem = montar(
+                publicador_externo=publicador, validar_card=reprovar, efeitos=efeitos
+            )
         else:
-            self.montagem = montar(publicador_externo=publicador)
+            self.montagem = montar(publicador_externo=publicador, efeitos=efeitos)
         fonte_amigao = FonteFalsa()
         if amigao_falha_sql:
             fonte_amigao.falhas["amigao_benchmark"] = RuntimeError("falha de SQL")
@@ -303,6 +318,10 @@ class Cenario:
             ),
             "fonte_eventos": self.fonte,
             "servico_acoes": self.montagem.servico,
+            "servico_rascunhos": ServicoRascunhos(
+                acoes=self.montagem.servico,
+                localizar_card=localizador(self.montagem, obsoleto=rascunho_corrida),
+            ),
             "configuracao": self.viva,
             "servico_eliminacao": eliminacao_falsa,
         }
@@ -428,6 +447,11 @@ CHAT: Final = "/v1/agentes/amigao/chat"
 PERGUNTA: Final = {"seller_id": SELLER, "mensagem": "Por que o frete pesa no meu preço?"}
 GERAR_ANALISE: Final = Pedido("POST", ANALISE, corpo=formulario())
 CONFIG_GLOBAL: Final = "/v1/admin/agentes/global/config"
+
+
+REJEITAR: Final = pedido_acao(acao("rejeitar", REVIEW, n=1))
+RASCUNHO: Final = "/v1/reviews/casos/caso-0001/rascunhos"
+GERAR_RASCUNHO: Final = Pedido("POST", RASCUNHO)
 
 
 def _config_global_sem_ia(cenario: Cenario) -> dict[str, Any]:
@@ -1061,6 +1085,88 @@ CASOS: Final[tuple[Caso, ...]] = (
         Pedido("POST", CHAT, corpo=PERGUNTA),
         CodigoErro.ERRO_INTERNO,
         cenario={"sem": ("servico_chat",)},
+    ),
+    # ----------------------------------------------- POST /v1/reviews/casos/{id}/rascunhos
+    Caso("gerar_rascunho_caso", 201, "depois-de-rejeitar", GERAR_RASCUNHO, previas=(REJEITAR,)),
+    Caso(
+        "gerar_rascunho_caso",
+        201,
+        "s7-reprova-e-descarta",
+        GERAR_RASCUNHO,
+        previas=(REJEITAR,),
+        cenario={"rascunho_s7_reprova": True},
+    ),
+    Caso(
+        "gerar_rascunho_caso",
+        401,
+        "sem-identidade",
+        Pedido("POST", RASCUNHO, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "gerar_rascunho_caso",
+        403,
+        "administrador",
+        Pedido("POST", RASCUNHO, CAB_ADMIN),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "gerar_rascunho_caso",
+        404,
+        "caso-inexistente",
+        Pedido("POST", "/v1/reviews/casos/caso-9999/rascunhos"),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "gerar_rascunho_caso",
+        404,
+        "caso-de-outro-seller",
+        Pedido("POST", RASCUNHO, CAB_OUTRO),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "gerar_rascunho_caso",
+        409,
+        "card-mudou-entre-a-leitura-e-o-registro",
+        GERAR_RASCUNHO,
+        CodigoErro.CONFLITO_VERSAO,
+        motivo="versao_desatualizada",
+        previas=(REJEITAR,),
+        cenario={"rascunho_corrida": True},
+    ),
+    Caso(
+        "gerar_rascunho_caso",
+        422,
+        "rascunho-ativo",
+        GERAR_RASCUNHO,
+        CodigoErro.ACAO_NAO_PERMITIDA,
+        motivo="fora_de_acoes_permitidas",
+    ),
+    Caso(
+        "gerar_rascunho_caso",
+        429,
+        "limite-excedido",
+        GERAR_RASCUNHO,
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "gerar_rascunho_caso",
+        500,
+        "sem-servico",
+        GERAR_RASCUNHO,
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_rascunhos",)},
+    ),
+    Caso(
+        "gerar_rascunho_caso",
+        500,
+        "s6-sem-rascunho",
+        GERAR_RASCUNHO,
+        CodigoErro.ERRO_INTERNO,
+        previas=(REJEITAR,),
+        cenario={"rascunho_s6_degradado": True},
     ),
     # ------------------------------------------------------------------ GET /v1/openapi.json
     Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),

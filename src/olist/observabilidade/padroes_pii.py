@@ -30,6 +30,8 @@ PADROES_PII: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
     # telefone com pontos e/ou sem DDD: "11.91234.5678", "91234-5678" (revisão de segurança)
     ("telefone", re.compile(r"(?<![\w.,])\d{2}[.\s-]9?\d{4}[.\s-]?\d{4}(?![\w]|[.,]\d)")),
     ("telefone", re.compile(r"(?<![\w.,])9\d{4}[\s.-]?\d{4}(?![\w]|[.,]\d)")),
+    # celular com o 9 separado: "9 1234 5678", "9.1234.5678" (achado B-1)
+    ("telefone", re.compile(r"(?<![\w.,])9[\s.-]\d{4}[\s.-]\d{4}(?![\w]|[.,]\d)")),
     # 11 dígitos com qualquer separador entre eles: "123 456 789 09", "123-456-789.09"
     ("cpf", re.compile(r"(?<![\w.,])\d(?:[\s.\-]?\d){10}(?![\w]|[.,]\d)")),
     ("cep", re.compile(r"(?<!\d)\d{5}-\d{3}(?!\d)")),
@@ -38,10 +40,19 @@ PADROES_PII: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
     ("cep", re.compile(r"\bcep\b[^\d\n]{0,4}\d{2}\.?\d{3}[-.\s]?\d{3}(?!\d)", re.IGNORECASE)),
     # pseudônimo do cliente, mesmo curto ou truncado: "cp1_abcd1234"
     ("identificador", re.compile(r"\bcp1_[0-9a-f]", re.IGNORECASE)),
-    # 32 hexadecimais, com ou sem hífens entre eles (UUID 8-4-4-4-12, achado 43)
+    # 32 ou mais hexadecimais, com ou sem hífens entre eles (UUID 8-4-4-4-12, achado 43; hash
+    # maior que o id também é identificador)
     (
         "identificador",
-        re.compile(r"(?<![0-9a-fA-F])(?:[0-9a-f]-?){31}[0-9a-f](?![0-9a-fA-F])"),
+        re.compile(r"(?<![0-9a-f])(?:[0-9a-f]-?){31}[0-9a-f](?![0-9a-f])", re.IGNORECASE),
+    ),
+    (
+        "identificador",
+        # mais de 32: só com algum dígito, para "aaaa..." e palavras longas não serem hash
+        re.compile(
+            r"(?<![0-9a-f])(?=[0-9a-f-]{0,300}\d)(?:[0-9a-f]-?){32,}[0-9a-f](?![0-9a-f])",
+            re.IGNORECASE,
+        ),
     ),
     ("numero_longo", re.compile(r"(?<!\d)\d{10,}")),
     (
