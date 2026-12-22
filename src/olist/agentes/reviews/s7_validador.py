@@ -176,8 +176,22 @@ def _falhas(texto: str, config: ConfigGuardrails, campo: str) -> list[str]:
     return [f.regra for f in resultado.falhas]
 
 
+def _sem_order_id(texto: str, order_id: str | None) -> str:
+    """Cópia do texto sem as ocorrências exatas do ``order_id`` do caso, só para detectar PII.
+
+    O S6 preenche ``{numero_pedido}`` com o ``order_id`` (32 hexadecimais, permitido pelo
+    ADR-007). A busca ignora maiúscula e exige que o valor não encoste em outro caractere
+    alfanumérico, para que um hexadecimal maior que o contenha continue reprovando. Sem
+    ``order_id``, não remove nada (falha fechada).
+    """
+    if not isinstance(order_id, str) or not order_id.strip():
+        return texto
+    padrao = rf"(?<![0-9A-Za-z]){re.escape(order_id.strip())}(?![0-9A-Za-z])"
+    return re.sub(padrao, " ", texto, flags=re.IGNORECASE)
+
+
 def _checks_do_campo(
-    texto: object, campo: str, config: ConfigValidadorReview
+    texto: object, campo: str, config: ConfigValidadorReview, order_id: str | None = None
 ) -> tuple[set[str], list[ItemDecisao]]:
     """Checks e decisões de um campo. Valor que não é texto é ilegível."""
     limite = MAX_FRASES_POR_CAMPO[campo]
@@ -185,7 +199,8 @@ def _checks_do_campo(
         item = ItemDecisao(f"{CHECK_CARD_ILEGIVEL}_{campo}", None, None, STATUS_REPROVADO)
         return {CHECK_CARD_ILEGIVEL}, [item]
     base = ConfigGuardrails(emojis_permitidos=True)
-    em_pii = sum(1 for r in _falhas(texto, base, campo) if r == _REGRA_PII)
+    para_pii = _sem_order_id(texto, order_id)
+    em_pii = sum(1 for r in _falhas(para_pii, base, campo) if r == _REGRA_PII)
     proibidos = ConfigGuardrails(
         emojis_permitidos=True,
         termos_proibidos=config.termos_proibidos,
@@ -242,14 +257,21 @@ def _montar(
 # Pontos de entrada
 # ----------------------------------------------------------------------------------------------
 def validar_rascunho(
-    rascunho: Mapping[str, Any], config: ConfigValidadorReview | None = None
+    rascunho: Mapping[str, Any],
+    config: ConfigValidadorReview | None = None,
+    *,
+    order_id: str | None = None,
 ) -> ResultadoValidacaoReview:
     """Valida o rascunho do S6 (``resumo`` e ``resposta``). Campo ausente ou que não é texto é
-    ``card_ilegivel``. Só lê: o rascunho não é alterado (Req 14.9)."""
+    ``card_ilegivel``. Só lê: o rascunho não é alterado (Req 14.9).
+
+    ``order_id`` é o do caso: suas ocorrências exatas não contam como ``vazamento_pii``, porque o
+    S6 o usa como número do pedido (ADR-007). Qualquer outro identificador continua reprovando.
+    """
     cfg = config or ConfigValidadorReview()
     return _montar(
         [
-            _checks_do_campo(rascunho.get(campo), campo, cfg)
+            _checks_do_campo(rascunho.get(campo), campo, cfg, order_id)
             for campo in (CAMPO_RESUMO, CAMPO_RESPOSTA)
         ]
     )
@@ -260,14 +282,16 @@ def revalidar_texto_editado(
     config: ConfigValidadorReview | None = None,
     *,
     campo: str = CAMPO_RESPOSTA,
+    order_id: str | None = None,
 ) -> ResultadoValidacaoReview:
     """Revalida o texto editado pelo seller com a mesma regra do rascunho (R-13, Req 41.13).
 
     ``campo`` é ``resposta`` (padrão, limite de 4 frases) ou ``resumo`` (limite de 2).
+    ``order_id`` é o do caso, com o mesmo efeito de ``validar_rascunho``.
     """
     if campo not in MAX_FRASES_POR_CAMPO:
         raise ErroValidador("campo desconhecido")
-    return _montar([_checks_do_campo(texto, campo, config or ConfigValidadorReview())])
+    return _montar([_checks_do_campo(texto, campo, config or ConfigValidadorReview(), order_id)])
 
 
 __all__ = [

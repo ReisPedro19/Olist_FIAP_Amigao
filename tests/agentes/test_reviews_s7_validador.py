@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from jsonschema import Draft202012Validator
 
 from olist.agentes.reviews import s7_validador as s7
@@ -294,3 +295,140 @@ def test_aplicar_ao_card_aprovado_mantem_o_status() -> None:
     final = s7.aplicar_ao_rascunho_do_card(card, s7.validar_rascunho(card))
     assert final["status"] == "editado"
     assert final["checks"] == []
+
+
+# ----------------------------------------------------------------------------------------------
+# order_id do caso no texto do S6 (ADR-007; achado M-A do seguranca-lgpd)
+# ----------------------------------------------------------------------------------------------
+ORDER_ID_SINTETICO = "9f8e7d6c5b4a39281706f5e4d3c2b1a0"
+OUTRO_HEX32 = "aaaaaaaabbbbbbbbccccccccdddddddd"
+
+
+def _rascunho_do_s6(order_id: str) -> tuple[dict[str, Any], list[str]]:
+    """Rascunho que o S6 monta em Modo_Simulado com os templates reais de ``sinteticos.yaml``.
+
+    Devolve também os ids dos templates reais que tinham ``!``, trocado por ``.`` aqui: o ``!`` é
+    ``termo_proibido`` no S7 (issue #306) e esconderia o resultado do check de PII.
+    """
+    from dataclasses import replace
+
+    from olist.agentes.reviews import s6_redator as s6
+    from olist.agentes.reviews.s2_enriquecimento import Historico, ResultadoEnriquecimento
+    from olist.agentes.reviews.s5_decisor_escalonamento import ResultadoEscalonamento
+    from olist.dados.sinteticos import ler_config
+    from olist.llm.adaptadores.simulado import AdaptadorSimulado
+    from olist.llm.gateway import ConfigLLM, GatewayLLM
+    from tests.relogio import DATA_REFERENCIA_PADRAO
+
+    reais = ler_config(RAIZ / "config" / "sinteticos.yaml").templates
+    com_exclamacao = [t.id for t in reais if "!" in t.texto]
+    sem_exclamacao = tuple(replace(t, texto=t.texto.replace("!", ".")) for t in reais)
+    perfil = {"id": "simulado-padrao", "provedor": "simulado", "local": True}
+    config = ConfigLLM.de_valores(
+        {
+            "llm": {
+                "perfil": perfil["id"],
+                "retentativas": 0,
+                "classificacao_dado": "dado_sensivel",
+            },
+            "texto_padrao": "Escreva a resposta manualmente.",
+        },
+        {perfil["id"]: perfil},
+    )
+    tom_por_canal = yaml.safe_load(
+        (RAIZ / "config" / "agentes" / "reviews_alertas.yaml").read_text(encoding="utf-8")
+    )["redator_review"]["tom_por_canal"]
+    enriquecimento = ResultadoEnriquecimento(
+        cliente_pseudo="cp1_" + "ab12cd34" * 4,
+        texto="O pedido chegou muito depois do prazo.",
+        pedido={"order_id": order_id, "order_estimated_delivery_date": "2018-08-20"},
+        historico=Historico(n_pedidos=1, n_reclamacoes=0),
+        canal_preferido="marketplace",
+        tem_reclamacao_anterior=False,
+        canal_origem="sintetico",
+    )
+    resultado = s6.redigir(
+        GatewayLLM({"simulado": AdaptadorSimulado()}),
+        config,
+        enriquecimento=enriquecimento,
+        escalonamento=ResultadoEscalonamento(escalar=False, motivo=None, encaminhar_juridico=False),
+        classificacao={
+            "motivo": "atraso",
+            "sentimento": "negativo",
+            "severidade": "media",
+            "confianca_clf": 0.82,
+            "contraditorio": False,
+            "tom_agressivo": False,
+            "observacao_curta": "Cliente reclama de entrega fora do prazo.",
+            "origem": "ia",
+        },
+        templates=sem_exclamacao,
+        tom_por_canal=tom_por_canal,
+        data_referencia=DATA_REFERENCIA_PADRAO,
+    )
+    assert resultado.rascunho is not None, resultado.motivo
+    assert "marketplace" in resultado.template_id  # template real com {numero_pedido}
+    return dict(resultado.rascunho), com_exclamacao
+
+
+def test_s6_em_modo_simulado_com_order_id_do_caso_aprova_por_pii() -> None:
+    rascunho, com_exclamacao = _rascunho_do_s6(ORDER_ID_SINTETICO)
+    assert ORDER_ID_SINTETICO in rascunho["resposta"]
+    # Os templates reais de sinteticos.yaml trazem "!": isso reprova por termo_proibido e é a
+    # issue #306, fora desta correção. O teste troca "!" por "." para isolar o check de PII.
+    assert com_exclamacao
+    r = s7.validar_rascunho(rascunho, order_id=ORDER_ID_SINTETICO)
+    assert s7.CHECK_VAZAMENTO_PII not in r.checks
+    assert r.aprovado is True, r.checks
+
+
+def test_mesmo_texto_sem_order_id_reprova_por_vazamento_pii() -> None:
+    rascunho, _ = _rascunho_do_s6(ORDER_ID_SINTETICO)
+    for r in (
+        s7.validar_rascunho(rascunho),
+        s7.validar_rascunho(rascunho, order_id=None),
+        s7.revalidar_texto_editado(rascunho["resposta"]),
+    ):
+        assert r.aprovado is False
+        assert s7.CHECK_VAZAMENTO_PII in r.checks
+
+
+def test_order_id_sem_diferenciar_maiuscula_e_revalidacao_aceitam() -> None:
+    texto = (
+        f"Olá, o pedido {ORDER_ID_SINTETICO.upper()} segue em acompanhamento com a transportadora."
+    )
+    assert s7.revalidar_texto_editado(texto, order_id=ORDER_ID_SINTETICO).aprovado is True
+
+
+@pytest.mark.parametrize("outro", [OUTRO_HEX32, "cp1_" + HEX32])
+def test_order_id_do_caso_nao_libera_outro_identificador(outro: str) -> None:
+    texto = (
+        f"Olá, o pedido {ORDER_ID_SINTETICO} segue em acompanhamento. "
+        f"Fale com a gente sobre {outro} quando puder."
+    )
+    rascunho = _rascunho(resposta=texto)
+    for r in (
+        s7.validar_rascunho(rascunho, order_id=ORDER_ID_SINTETICO),
+        s7.revalidar_texto_editado(texto, order_id=ORDER_ID_SINTETICO),
+    ):
+        assert r.aprovado is False
+        assert s7.CHECK_VAZAMENTO_PII in r.checks
+
+
+@pytest.mark.parametrize("colado", [ORDER_ID_SINTETICO + "ab", "ab" + ORDER_ID_SINTETICO])
+def test_order_id_dentro_de_hexadecimal_maior_nao_e_removido(colado: str) -> None:
+    """Só a ocorrência exata (sem alfanumérico ao lado) sai da cópia usada na detecção."""
+    texto = f"Olá, fale com a gente sobre {colado} quando puder."
+    assert s7._sem_order_id(texto, ORDER_ID_SINTETICO) == texto
+    assert s7.revalidar_texto_editado(texto, order_id=ORDER_ID_SINTETICO).aprovado is False
+
+
+def test_validacao_com_order_id_nao_altera_o_texto() -> None:
+    rascunho, _ = _rascunho_do_s6(ORDER_ID_SINTETICO)
+    antes = copy.deepcopy(rascunho)
+    texto = rascunho["resposta"]
+    s7.validar_rascunho(rascunho, order_id=ORDER_ID_SINTETICO)
+    s7.revalidar_texto_editado(texto, order_id=ORDER_ID_SINTETICO)
+    assert rascunho == antes
+    assert rascunho["resposta"] == texto
+    assert ORDER_ID_SINTETICO in rascunho["resposta"]
