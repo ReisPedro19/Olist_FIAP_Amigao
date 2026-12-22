@@ -95,8 +95,8 @@ for (const largura of [360, 768, 1024, 1920]) {
 {
   const p = await abrir(1280);
   await ir(p, "amigao");
-  await p.locator(".trilha > summary").first().click();
-  ok((await p.locator(".trilha[open] .trilha__etapas li").count()) > 0, "trilha aberta mostra as etapas com o subagente");
+  await p.locator(".trilha [data-trilha-botao]").first().click();
+  ok((await p.locator('.trilha [data-trilha-botao][aria-expanded="true"] ~ .trilha__etapas:not([hidden]) li').count()) > 0, "trilha aberta mostra as etapas com o subagente");
   ok((await subagentesFora(p)).length === 0, "trilha aberta: nenhum nome fora dela");
   await p.locator('[data-acao="aplicar_preco_sugerido"]').first().click();
   await p.waitForSelector("[role=dialog], dialog");
