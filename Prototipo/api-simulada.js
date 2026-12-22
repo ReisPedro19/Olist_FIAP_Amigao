@@ -72,6 +72,8 @@ const clonar = (o) => structuredClone(o);
 
 // ---- Revisão de texto editado (S7 em Reviews, S6 em Reativação) ----
 const TERMOS_PROIBIDOS = ["garantido", "processo", "processar", "advogado", "indenização"];
+// Amostra sintética de `termos.agressivo` (config/sinteticos.yaml, D-R2). Só estes termos disparam `tom_agressivo` (contrato 1.6.0).
+const TERMOS_AGRESSIVOS = ["absurdo", "vergonha", "lixo", "incompetentes", "palhaçada", "ridículo"];
 const LIMITE_DE_FRASES = 3;
 const LIMITE_DE_CARACTERES = 300;
 
@@ -83,8 +85,10 @@ export function revisarTexto(texto, { tipoDeCard } = {}) {
   if (frases.length > LIMITE_DE_FRASES) motivos.push("limite_frases");
   if (tipoDeCard === "reativacao_mensagem" && texto.length > LIMITE_DE_CARACTERES && !motivos.includes("limite_frases")) motivos.push("limite_frases");
   const minusculo = texto.toLowerCase();
-  if (TERMOS_PROIBIDOS.some((t) => minusculo.includes(t))) motivos.push("termo_proibido");
-  if (/[A-ZÁÉÍÓÚÃÕÇ]{4,}\s+[A-ZÁÉÍÓÚÃÕÇ]{4,}/.test(texto) || /!{2,}/.test(texto)) motivos.push("tom_agressivo");
+  // Caixa alta e exclamação repetida contam como `termo_proibido`, não como `tom_agressivo` (contrato 1.6.0).
+  const gritando = /[A-ZÁÉÍÓÚÃÕÇ]{4,}\s+[A-ZÁÉÍÓÚÃÕÇ]{4,}/.test(texto) || /!{2,}/.test(texto);
+  if (gritando || TERMOS_PROIBIDOS.some((t) => minusculo.includes(t))) motivos.push("termo_proibido");
+  if (TERMOS_AGRESSIVOS.some((t) => minusculo.includes(t))) motivos.push("tom_agressivo");
   return motivos;
 }
 

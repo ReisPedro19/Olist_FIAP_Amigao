@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { paraHtml } from "../../Prototipo/lib/elemento.js";
-import { ACAO_CONCLUIDA, ACOES, ERROS } from "../../Prototipo/i18n/pt-BR.js";
+import { ACAO_CONCLUIDA, ACOES, CHECKS_VALIDACAO, ERROS } from "../../Prototipo/i18n/pt-BR.js";
 import { criarEstado } from "../../Prototipo/state.js";
 import {
   ACOES_CONHECIDAS,
@@ -66,6 +66,7 @@ test("checks reprovados junto ao campo, com os textos do glossário (Req 25.6)",
   const h = paraHtml(blocoDeChecks({ id: "c", motivos: ["vazamento_pii", "vazamento_pii", "tom_agressivo", "check_novo"] }));
   assert.ok(h.includes('role="alert"') && h.includes("O texto traz dado pessoal."));
   assert.equal((h.match(/O texto traz dado pessoal\./g) ?? []).length, 1, "sem repetir");
+  assert.ok(h.includes(CHECKS_VALIDACAO.tom_agressivo), "tom_agressivo tem texto próprio");
   assert.ok(h.includes(ERROS.VALIDACAO_TEXTO), "check desconhecido usa a mensagem geral");
   assert.equal(blocoDeChecks({ id: "c", motivos: [] }), null);
   assert.throws(() => blocoDeChecks({}), TypeError);

@@ -264,7 +264,10 @@ test("revisarTexto: texto cordial passa; PII, excesso de frases, termo proibido 
   assert.deepEqual(revisarTexto("Fale com a@b.com"), ["vazamento_pii"]);
   assert.deepEqual(revisarTexto("Um. Dois. Três. Quatro."), ["limite_frases"]);
   assert.deepEqual(revisarTexto("Entrega garantido."), ["termo_proibido"]);
-  assert.deepEqual(revisarTexto("RESPONDA AGORA!!"), ["tom_agressivo"]);
+  assert.deepEqual(revisarTexto("Isso é um absurdo."), ["tom_agressivo"], "só termo da lista agressivo dispara tom_agressivo (contrato 1.6.0)");
+  assert.deepEqual(revisarTexto("RESPONDA AGORA!!"), ["termo_proibido"], "caixa alta e exclamação são termo_proibido");
+  assert.deepEqual(revisarTexto("Que ridículo, vamos RESPONDER AGORA!!"), ["termo_proibido", "tom_agressivo"]);
+  assert.deepEqual(revisarTexto("Obrigado!"), []);
 });
 
 // Feature: olist-ai-agents-marketplace, Property F2/F8: qualquer sequência de ações mantém estado, ações e versão coerentes

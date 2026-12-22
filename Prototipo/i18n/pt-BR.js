@@ -552,8 +552,8 @@ export const CHECKS_VALIDACAO = {
   vazamento_pii: "O texto traz dado pessoal. Remova nomes, e-mails e telefones.",
   card_ilegivel: "O texto ficou difícil de ler. Reescreva com frases mais curtas.",
   limite_frases: "O texto passou do limite de frases. Reduza e envie de novo.",
-  termo_proibido: "O texto usa um termo não permitido. Troque a expressão.",
-  tom_agressivo: "O tom do texto está agressivo. Reescreva de forma cordial.",
+  termo_proibido: "O texto tem uma expressão não permitida. Evite promessa de garantia, ameaça, letras maiúsculas em excesso e exclamações seguidas.",
+  tom_agressivo: "O texto tem uma palavra de tom agressivo. Troque por uma palavra cordial.",
 };
 
 // ---- Confirmações fora de `acoes_permitidas` e notificações (FE Req 12.4 a 12.7) ----
