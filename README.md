@@ -1,4 +1,4 @@
-# Olist Intelligent Marketplace, Fase 2
+﻿# Olist Intelligent Marketplace, Fase 2
 
 Plataforma de agentes de IA para sellers da Olist: Amigão (cadastro e precificação), Reviews e Alertas, e Olist Plus (Mercado e Reativação). Roda localmente em Sandbox, em Modo_Simulado e com os CSVs de `Database_Olist/`, sem rede e sem credenciais.
 
@@ -89,7 +89,13 @@ Os testes de front-end (fast-check e testes de exemplo do Painel) usam Node.js s
 npm ci
 npm test
 ```
-A verificação com axe (`tests/frontend/axe/`) roda em navegador real, fica fora do `npm test` e continua manual até a tarefa fe 5.1.
+Os scripts de navegador (`tests/frontend/axe/*-navegador.mjs`, com Playwright e `@axe-core/playwright`, ambos em `devDependencies`) ficam fora do `npm test`, que não precisa de rede nem de navegador. O `npm ci` instala só os pacotes. Baixe o Chromium uma vez (usa rede, cerca de 150 MB) e rode os scripts:
+```powershell
+npx playwright install chromium
+node tests/frontend/axe/botao-navegador.mjs
+node tests/frontend/axe/modal-navegador.mjs
+```
+Cada script sobe um servidor estático para `Prototipo/` em porta livre, abre o Chromium, imprime `ok`/`FALHA` por verificação e sai com código diferente de zero se algo falhar. No Linux, use `npx playwright install --with-deps chromium`. No CI, o job `axe` roda todos os scripts `*-navegador.mjs` só por disparo manual (`workflow_dispatch`, opção `axe`). A verificação automática em todo PR continua com a tarefa fe 5.1.
 
 O `pre-commit` está no grupo `dev` (o `uv sync` o instala). O hook do gitleaks examina só o que está no stage (`--staged`). Para varrer todo o histórico, use `gitleaks git .`. A primeira execução do hook compila o gitleaks com Go e precisa de rede.
 

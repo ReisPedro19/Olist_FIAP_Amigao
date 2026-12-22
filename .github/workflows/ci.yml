@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 # Req 36.6: a suíte rápida roda em Modo_Simulado, sem credenciais e sem rede.
 # Nenhum job usa secrets. As actions estão fixadas por SHA de commit (tag entre comentários).
@@ -11,6 +11,10 @@ on:
     inputs:
       dataset:
         description: "Rodar também os testes -m dataset (lentos; exigem os CSVs em data_dir)"
+        type: boolean
+        default: false
+      axe:
+        description: "Rodar também os scripts de navegador (Playwright e axe) do Painel"
         type: boolean
         default: false
       data_dir:
@@ -196,3 +200,45 @@ jobs:
       # entra: continua manual até a tarefa fe 5.1.
       - name: Testes do Painel (fast-check e exemplos)
         run: npm test
+  axe:
+    name: Navegador e axe (manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.axe
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_VERSION: "26.15.0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configurar Node (com cache do npm)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Instalar dependências (package-lock.json congelado)
+        run: npm ci
+      # O cache guarda só os navegadores; a chave segue a versão do Playwright do lockfile.
+      - name: Cache dos navegadores do Playwright
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Instalar Chromium (com dependências do sistema)
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Instalar dependências do sistema do Chromium (cache atingido)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      # Cada script sai com código diferente de zero se uma verificação falhar.
+      - name: Scripts de navegador (axe e comportamento)
+        run: |
+          for f in tests/frontend/axe/*-navegador.mjs; do
+            echo "::group::$f"
+            node "$f" || { echo "::error file=$f::falhou"; status=1; }
+            echo "::endgroup::"
+          done
+          exit "${status:-0}"
