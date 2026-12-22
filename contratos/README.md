@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.3.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.3.1 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -47,6 +47,14 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `ia_habilitada` (booleano, padrão verdadeiro), `retencao_dias` (por tabela) e `rate_limit.requisicoes_por_minuto` na Configuracao_Global | `configuracao/configuracao_global.json`, `config/global.yaml` | 47.3, 47.6, 47.7 |
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
+
+### Correção 1.3.1 (pendências de contrato da Sprint 3: arquiteto-python)
+Só documentação do que o código já faz. O Esquema_Card continua `1.1`.
+
+| Mudança | Onde |
+|---|---|
+| `maxLength: 1000` em `ChatRequisicao.mensagem` e motivos `mensagem_vazia` e `mensagem_longa_demais` no 400 de `POST /v1/agentes/{agente}/chat` | `openapi.yaml` |
+| `ia_desabilitada` aceito como motivo de `degradado` (IA desligada por `ia_habilitada = false`, Req 47.7) | `resultado_etapa.json` |
 
 ### API_Painel 1.3.0 (tarefa 13.7, gate 6.6 A-02: arquiteto-python; dev-backend na 13.8, dev-frontend na fe 4.12)
 Só mudanças compatíveis. O Esquema_Card continua `1.1`, e `tipo_acao`, `acoes_permitidas` e `ciclo_de_vida.json` não mudam.
