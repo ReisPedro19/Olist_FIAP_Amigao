@@ -171,7 +171,7 @@ class TabelaDuckDB:
             if e.preserva_bloqueio:
                 # um hash por pseudônimo real vencido, sem repetir bloqueio já gravado
                 self._con.execute(
-                    f"INSERT INTO {ALIAS_ESTADO}.bloqueio_contato "
+                    f"INSERT INTO {ALIAS_ESTADO}.bloqueio_contato "  # nosec B608
                     f"SELECT v.hash_pseudo, min(v.chave_id) FROM ("
                     f"SELECT sha256(? || {e.coluna_pseudo}) AS hash_pseudo, chave_id "
                     f"FROM {e.qualificado} "
@@ -183,9 +183,10 @@ class TabelaDuckDB:
                     [PREFIXO_BLOQUEIO, corte, PREFIXO_DESCARTAVEL],
                 )
             linha = self._con.execute(
-                f"SELECT count(*) FROM {e.qualificado} WHERE {vencidos}", [corte]
+                f"SELECT count(*) FROM {e.qualificado} WHERE {vencidos}",  # nosec B608
+                [corte],
             ).fetchone()
-            self._con.execute(f"DELETE FROM {e.qualificado} WHERE {vencidos}", [corte])
+            self._con.execute(f"DELETE FROM {e.qualificado} WHERE {vencidos}", [corte])  # nosec B608
             self._con.commit()
         except Exception:
             self._con.rollback()
@@ -197,13 +198,13 @@ class TabelaDuckDB:
         self._con.begin()
         try:
             linha = self._con.execute(
-                f"SELECT count(*) FROM {e.qualificado} WHERE {e.coluna_pseudo} = ?",
+                f"SELECT count(*) FROM {e.qualificado} WHERE {e.coluna_pseudo} = ?",  # nosec B608
                 [cliente_pseudo],
             ).fetchone()
             achados = int(linha[0]) if linha else 0
             if achados and e.preserva_bloqueio:
                 self._con.execute(
-                    f"INSERT INTO {ALIAS_ESTADO}.bloqueio_contato "
+                    f"INSERT INTO {ALIAS_ESTADO}.bloqueio_contato "  # nosec B608
                     f"SELECT ?, min(chave_id) FROM {e.qualificado} WHERE {e.coluna_pseudo} = ? "
                     f"AND NOT EXISTS (SELECT 1 FROM {ALIAS_ESTADO}.bloqueio_contato "
                     "WHERE hash_pseudo = ?) HAVING count(*) > 0",
@@ -214,7 +215,7 @@ class TabelaDuckDB:
                 self._reescrever_ids(cliente_pseudo, descartavel, anulacoes)
             else:
                 self._con.execute(
-                    f"UPDATE {e.qualificado} SET {e.coluna_pseudo} = ?{anulacoes} "
+                    f"UPDATE {e.qualificado} SET {e.coluna_pseudo} = ?{anulacoes} "  # nosec B608
                     f"WHERE {e.coluna_pseudo} = ?",
                     [descartavel, cliente_pseudo],
                 )
@@ -234,7 +235,7 @@ class TabelaDuckDB:
         """
         e = self._espec
         antigos = self._con.execute(
-            f"SELECT id, tipo FROM {e.qualificado} WHERE {e.coluna_pseudo} = ? ORDER BY id",
+            f"SELECT id, tipo FROM {e.qualificado} WHERE {e.coluna_pseudo} = ? ORDER BY id",  # nosec B608
             [cliente_pseudo],
         ).fetchall()
         proximo: dict[str, int] = {}
@@ -242,7 +243,7 @@ class TabelaDuckDB:
             if tipo not in proximo:
                 prefixo = f"caso-{tipo}-eliminado-"
                 linha = self._con.execute(
-                    f"SELECT max(CAST(substr(id, ?) AS BIGINT)) FROM {e.qualificado} "
+                    f"SELECT max(CAST(substr(id, ?) AS BIGINT)) FROM {e.qualificado} "  # nosec B608
                     f"WHERE starts_with(id, ?) AND regexp_full_match(substr(id, ?), '[0-9]+')",
                     [len(prefixo) + 1, prefixo, len(prefixo) + 1],
                 ).fetchone()
@@ -250,7 +251,7 @@ class TabelaDuckDB:
             novo = f"caso-{tipo}-eliminado-{proximo[tipo]}"
             proximo[tipo] += 1
             self._con.execute(
-                f"UPDATE {e.qualificado} SET id = ?, {e.coluna_pseudo} = ?{anulacoes} WHERE id = ?",
+                f"UPDATE {e.qualificado} SET id = ?, {e.coluna_pseudo} = ?{anulacoes} WHERE id = ?",  # nosec B608
                 [novo, descartavel, id_antigo],
             )
 
@@ -287,16 +288,16 @@ class TabelaBloqueio:
 
     def anonimizar(self, cliente_pseudo: str, descartavel: str) -> int:
         fontes = (*self._estado, *self._extras)
-        existe = " OR ".join(f"EXISTS (SELECT 1 FROM {f} WHERE cliente_pseudo = ?)" for f in fontes)
+        existe = " OR ".join(f"EXISTS (SELECT 1 FROM {f} WHERE cliente_pseudo = ?)" for f in fontes)  # nosec B608
         if not existe:
             return 0
-        chaves = [f"(SELECT min(chave_id) FROM {f} WHERE cliente_pseudo = ?)" for f in self._estado]
+        chaves = [f"(SELECT min(chave_id) FROM {f} WHERE cliente_pseudo = ?)" for f in self._estado]  # nosec B608
         chave_sql = "coalesce(" + ", ".join([*chaves, "CAST(? AS VARCHAR)"]) + ")"
         hash_ = hash_bloqueio(cliente_pseudo)
         self._con.begin()
         try:
             self._con.execute(
-                f"INSERT INTO {ALIAS_ESTADO}.bloqueio_contato "
+                f"INSERT INTO {ALIAS_ESTADO}.bloqueio_contato "  # nosec B608
                 f"SELECT ?, {chave_sql} "
                 f"WHERE ({existe}) "
                 f"AND NOT EXISTS (SELECT 1 FROM {ALIAS_ESTADO}.bloqueio_contato "
@@ -320,7 +321,7 @@ def chave_atual_da_carga(con: duckdb.DuckDBPyConnection) -> str | None:
     """``chave_id`` de ``carga_meta`` (ou ``pseudonimo_meta``), ou ``None`` se não houver."""
     for tabela in TABELAS_META:
         if tem_tabela(con, tabela):
-            linha = con.execute(f"SELECT min(chave_id) FROM main.{tabela}").fetchone()
+            linha = con.execute(f"SELECT min(chave_id) FROM main.{tabela}").fetchone()  # nosec B608
             return None if linha is None or linha[0] is None else str(linha[0])
     return None
 

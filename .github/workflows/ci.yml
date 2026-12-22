@@ -145,6 +145,31 @@ jobs:
 
       - name: Gitleaks (histórico git, valores ocultos)
         run: gitleaks git . --redact
+  seguranca-codigo:
+    name: Seguranca do codigo (bandit) e das dependencias (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configurar uv (com cache)
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+      - name: Instalar dependências (uv.lock congelado)
+        run: uv sync --frozen
+      # Falha com severidade média ou alta (-ll). Achados baixos (B101, assert) só aparecem no log.
+      # Config e exclusões (tests/) em [tool.bandit] do pyproject.toml.
+      - name: Bandit (src/, severidade média ou alta)
+        run: uv run bandit -r src -c pyproject.toml -ll
+      # Falha em qualquer vulnerabilidade conhecida do ambiente do uv.lock. Exceções: só com
+      # `--ignore-vuln <ID>` aqui, um comentário com o motivo e a data de revisão (hoje: nenhuma).
+      # `--skip-editable` dispensa o pacote do próprio projeto, que não existe no PyPI.
+      # Usa a rede (PyPI/OSV); não usa segredos.
+      - name: pip-audit (dependências do uv.lock)
+        run: uv run pip-audit --skip-editable
   frontend:
     name: Testes de front-end (npm test)
     runs-on: ubuntu-latest

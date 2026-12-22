@@ -168,7 +168,7 @@ def migracoes_aplicadas(con: duckdb.DuckDBPyConnection) -> list[tuple[int, str]]
     if not tem_tabela(con, "estado_migracao", ALIAS_ESTADO):
         return []
     linhas = con.execute(
-        f"SELECT versao, nome FROM {ALIAS_ESTADO}.estado_migracao ORDER BY versao"
+        f"SELECT versao, nome FROM {ALIAS_ESTADO}.estado_migracao ORDER BY versao"  # nosec B608
     ).fetchall()
     return [(int(v), str(n)) for v, n in linhas]
 
@@ -340,9 +340,9 @@ def chaves_do_estado(con: duckdb.DuckDBPyConnection) -> set[str]:
     achados: set[str] = set()
     real = "WHERE starts_with(cliente_pseudo, 'cp1_')"
     consultas = (
-        f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.opt_out {real}",
-        f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.caso_review {real}",
-        f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.bloqueio_contato",
+        f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.opt_out {real}",  # nosec B608
+        f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.caso_review {real}",  # nosec B608
+        f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.bloqueio_contato",  # nosec B608
     )
     for sql in consultas:
         achados |= {str(r[0]) for r in con.execute(sql).fetchall()}
@@ -382,7 +382,7 @@ class ArmazemConfigVersao:
     def listar(self) -> list[LinhaConfigVersao]:
         if self._cache is None:
             linhas = self._con.execute(
-                "SELECT agente_id, versao, ts, responsavel, conteudo, hash, origem_rollback "
+                "SELECT agente_id, versao, ts, responsavel, conteudo, hash, origem_rollback "  # nosec B608
                 f"FROM {ALIAS_ESTADO}.config_versao ORDER BY versao, agente_id"
             ).fetchall()
             self._cache = [
@@ -409,7 +409,7 @@ class ArmazemConfigVersao:
         self._con.begin()
         try:
             self._con.executemany(
-                f"INSERT INTO {ALIAS_ESTADO}.config_versao VALUES (?, ?, ?, ?, ?, ?, ?)",
+                f"INSERT INTO {ALIAS_ESTADO}.config_versao VALUES (?, ?, ?, ?, ?, ?, ?)",  # nosec B608
                 [
                     [
                         li.agente_id,
@@ -445,7 +445,7 @@ class ArmazemOptOut:
         )
 
     def contar(self) -> int:
-        linha = self._con.execute(f"SELECT count(*) FROM {ALIAS_ESTADO}.opt_out").fetchone()
+        linha = self._con.execute(f"SELECT count(*) FROM {ALIAS_ESTADO}.opt_out").fetchone()  # nosec B608
         return int(linha[0]) if linha else 0
 
 
@@ -486,7 +486,7 @@ class ArmazemCasoReview:
             linha.rascunho_versao,
         ]
         self._con.execute(
-            f"INSERT INTO {ALIAS_ESTADO}.caso_review (id, order_id, cliente_pseudo, chave_id, "
+            f"INSERT INTO {ALIAS_ESTADO}.caso_review (id, order_id, cliente_pseudo, chave_id, "  # nosec B608
             "estado, severidade, status, aberto_em, primeira_resposta_em, modo, tipo, "
             "rascunho_versao) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             valores,
@@ -495,7 +495,7 @@ class ArmazemCasoReview:
     def registrar_primeira_resposta(self, id_: str, ts: datetime) -> bool:
         """Grava ``primeira_resposta_em`` só se ainda for nula (Req 15.7). ``False`` se já havia."""
         linhas = self._con.execute(
-            f"UPDATE {ALIAS_ESTADO}.caso_review SET primeira_resposta_em = ? "
+            f"UPDATE {ALIAS_ESTADO}.caso_review SET primeira_resposta_em = ? "  # nosec B608
             "WHERE id = ? AND primeira_resposta_em IS NULL RETURNING id",
             [_utc_ingenuo(ts), id_],
         ).fetchall()
@@ -503,7 +503,7 @@ class ArmazemCasoReview:
 
     def obter(self, id_: str) -> LinhaCasoReview | None:
         linha = self._con.execute(
-            "SELECT id, order_id, cliente_pseudo, chave_id, estado, severidade, status, "
+            "SELECT id, order_id, cliente_pseudo, chave_id, estado, severidade, status, "  # nosec B608
             "aberto_em, primeira_resposta_em, modo, tipo, rascunho_versao "
             f"FROM {ALIAS_ESTADO}.caso_review WHERE id = ?",
             [id_],
@@ -522,7 +522,7 @@ def data_referencia_da_carga(con: duckdb.DuckDBPyConnection) -> date | None:
     for tabela in ("carga_meta", "qualidade_carga"):
         if tem_tabela(con, tabela):
             # ``tabela`` vem da tupla fechada acima, nunca de requisição
-            linha = con.execute(f"SELECT max(data_referencia) FROM {tabela}").fetchone()
+            linha = con.execute(f"SELECT max(data_referencia) FROM {tabela}").fetchone()  # nosec B608
             if linha is not None and linha[0] is not None:
                 return linha[0] if isinstance(linha[0], date) else date.fromisoformat(str(linha[0]))
     return None

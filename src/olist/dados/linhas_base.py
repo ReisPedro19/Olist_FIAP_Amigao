@@ -94,7 +94,7 @@ def carga_id(con: duckdb.DuckDBPyConnection) -> str:
     """
     h = hashlib.sha256()
     for tabela in ("qualidade_carga", "qualidade_relatorio"):
-        for linha in con.execute(f"SELECT * FROM {tabela} ORDER BY ALL").fetchall():
+        for linha in con.execute(f"SELECT * FROM {tabela} ORDER BY ALL").fetchall():  # nosec B608
             h.update(repr(tuple(_normalizar(v) for v in linha)).encode("utf-8"))
     return "carga_" + h.hexdigest()[:16]
 
