@@ -242,7 +242,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 2.4, principal 10.2
     - _Requirements: 23.1, 23.2, 23.3, 23.4_
-  - [ ] 4.3 Nota de sinal e interações entre agentes na interface (Sprint 4)
+  - [x] 4.3 Nota de sinal e interações entre agentes na interface (Sprint 4)
     - Mostrar a nota com o agente de origem, o motivo de exclusão vindo do Reviews, a identificação só por `cliente_pseudo`, `log_de_jornada` só no Log/Auditoria, a quantidade do grupo de controle e a aba "Análise humana" para o Administrador.
     - Arquivos: `Prototipo/components/sinais.js`
     - Dono: dev-frontend

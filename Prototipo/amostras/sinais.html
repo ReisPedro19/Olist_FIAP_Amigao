@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Amostra de sinais | Olist Intelligent Marketplace</title>
+    <link rel="stylesheet" href="../theme/tokens.css" />
+    <link rel="stylesheet" href="../theme/tipografia.css" />
+    <link rel="stylesheet" href="../theme/base.css" />
+    <link rel="stylesheet" href="../theme/movimento.css" />
+    <link rel="stylesheet" href="../theme/agentes.css" />
+    <link rel="stylesheet" href="../components/botao.css" />
+    <link rel="stylesheet" href="../components/layout.css" />
+    <link rel="stylesheet" href="../theme/layout.css" />
+    <link rel="stylesheet" href="../components/card.css" />
+    <link rel="stylesheet" href="../components/sinais.css" />
+  </head>
+  <body>
+    <!-- Amostra da tarefa fe 4.3, usada por tests/frontend/axe/sinais-navegador.mjs. Dados sintéticos, sem PII. -->
+    <div class="app" data-modo="completa"><div class="conteudo"><main id="principal"></main></div></div>
+    <script type="module">
+      import { montar, el } from "../lib/elemento.js";
+      import { criarApi } from "../api.js";
+      import { card } from "../components/card.js";
+      import { abasDoLog, entradaDeJornada, grupoDeControle, ligarAbas, ligarAnaliseHumana, motivoDeExclusao, notasDeSinais } from "../components/sinais.js";
+      const api = await criarApi();
+      const sellerId = (await api.listarSellers()).itens[0].seller_id;
+      const resumo = await api.obterResumoReativacao({ sellerId });
+      const fila = await api.listarAnaliseHumana({ papel: "administrador" });
+      const sinais = [
+        { tipo: "risco_logistico_alto", origem: "amigao", resumo: "Amigão indicou risco logístico alto nesta rota." },
+        { tipo: "log_de_jornada", origem: "reviews_alertas", resumo: "Reviews + Alertas registrou atraso de entrega." },
+        { tipo: "padrao_recorrente", origem: "reviews_alertas", resumo: "Reviews + Alertas encontrou atrasos repetidos para este destino." },
+      ];
+      const registro = el(
+        "section",
+        { "aria-labelledby": "t-registro" },
+        el("h2", { id: "t-registro" }, "Registro"),
+        el("ul", {}, entradaDeJornada({ evento: "atraso", severidade: "media", categoria_canonica: "moveis_decoracao", uf_destino: "AM", caso_id: "caso-001" })),
+      );
+      const nos = [
+        el("h1", {}, "Sinais entre agentes"),
+        el(
+          "div",
+          { class: "grade-cards", id: "cards" },
+          card({ agente: "reviews", id: "c-nota", titulo: "Entrega atrasada", texto: "O pedido passou do prazo combinado.", confianca: "alta", dataReferencia: "2018-10-17", n: 12, notas: notasDeSinais(sinais), feedback: false }),
+        ),
+        el("h2", {}, "Clientes excluídos"),
+        el(
+          "div",
+          { id: "excluidos" },
+          motivoDeExclusao({ clientePseudo: "cp1_275379c2eac80538b2575058117a5d67", motivo: "atendimento_recentemente_aberto", origem: null }),
+          motivoDeExclusao({ clientePseudo: "cp1_00000000000000000000000000001a2b", motivo: "sem_opt_in", origem: null }),
+        ),
+        el("div", { id: "controle" }, grupoDeControle(Math.max(resumo.controle, 5))),
+        el("div", { id: "log" }, abasDoLog({ administrador: true, painelRegistro: registro, itens: fila.itens })),
+      ];
+      const main = document.getElementById("principal");
+      for (const no of nos) main.appendChild(montar(document, no));
+      ligarAbas(document.getElementById("log"));
+      ligarAnaliseHumana(document.getElementById("log"), { aoDecidir: (id, decisao) => api.decidirAnaliseHumana({ papel: "administrador", id, decisao }) });
+      document.body.dataset.pronto = "sim";
+    </script>
+  </body>
+</html>

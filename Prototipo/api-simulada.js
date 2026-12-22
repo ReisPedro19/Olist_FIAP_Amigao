@@ -45,6 +45,11 @@ const STATUS_DO_CODIGO = Object.freeze({
 });
 
 const FEEDBACK = ["feedback_util", "feedback_nao_util"];
+/** Itens sintéticos da Fila_Analise_Humana do protótipo (`padrao_recorrente`, sem PII). */
+const ANALISE_HUMANA_PADRAO = Object.freeze([
+  { id: "ah-001", sinal: { origem: "reviews_alertas", dimensao: "uf", valor: "AM", contagem: 6, janela_dias: 30, limiar: 5, evidencias: ["caso-001", "caso-002"] }, status: "pendente", decisao: null, responsavel: null, ts: "2018-10-17T12:00:00+00:00" },
+  { id: "ah-002", sinal: { origem: "amigao", dimensao: "categoria", valor: "moveis_decoracao", contagem: 4, janela_dias: 30, limiar: 3, evidencias: ["form-001"] }, status: "pendente", decisao: null, responsavel: null, ts: "2018-10-17T12:00:00+00:00" },
+]);
 /** UFs aceitas pelo S1 simulado (o servidor real valida o domínio em S1, Req 3.9). */
 const UFS = Object.freeze("AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" "));
 /** Limiar do frete sobre o preço acima do qual `sinal_pesa` é verdadeiro (Configuracao_Agente simulada, Req 5). */
@@ -301,6 +306,8 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
   const respostas = new Map(); // id_acao -> resposta já dada (idempotência, R-15); ações e reversões dividem o espaço
   const reversiveis = new Map(); // id_acao -> { card_id, tipo, versao_resultante, anterior, reversivel_ate, revertida }
   const ouvintes = new Set();
+  // Fila_Analise_Humana (R-10). Premissa: o exemplo não traz padrões; sem `dados.analise_humana` entram 2 itens sintéticos, sem PII.
+  const analise = new Map(clonar(dados.analise_humana ?? ANALISE_HUMANA_PADRAO).map((i) => [i.id, i]));
   const habilitados = { amigao: true, reviews_alertas: true, mercado: true, reativacao: true };
 
   const erro = (codigo, mensagem, detalhes = []) => new ErroDaApi({ status: STATUS_DO_CODIGO[codigo], codigo, mensagem, correlacao: novaCorrelacao(), detalhes });
@@ -595,7 +602,7 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
           itens: itens.map((i) =>
             status === "elegivel"
               ? { cliente_pseudo: i.cliente_pseudo, cluster_rfm: i.cluster_rfm, categoria_principal: i.categoria_principal, score_propensao: i.score_propensao, janela: i.janela }
-              : { cliente_pseudo: i.cliente_pseudo, motivo_exclusao: i.contato?.bloqueio ?? "fora_da_janela", origem_exclusao: null },
+              : { cliente_pseudo: i.cliente_pseudo, motivo_exclusao: i.contato?.bloqueio ?? "fora_da_janela", origem_exclusao: i.contato?.bloqueio === "atendimento_recentemente_aberto" ? "reviews_alertas" : null },
           ),
         };
       }),
@@ -603,8 +610,8 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       ler(() => {
         sellerValido(sellerId);
         const todos = cenarioAtual === "vazio" ? [] : dados.reativacao_fila.filter((i) => i.seller_id === sellerId);
-        // Premissa: o exemplo não traz Grupo_Controle; o resumo informa 0 (R-16).
-        return { seller_id: sellerId, data_referencia: meta.data_referencia, elegiveis: todos.filter((i) => i.elegivel).length, excluidos: todos.filter((i) => !i.elegivel).length, controle: 0 };
+        // Premissa: o exemplo não traz Grupo_Controle; o resumo informa 0, ou `dados.reativacao_controle[seller]` quando existir (R-16).
+        return { seller_id: sellerId, data_referencia: meta.data_referencia, elegiveis: todos.filter((i) => i.elegivel).length, excluidos: todos.filter((i) => !i.elegivel).length, controle: cenarioAtual === "vazio" ? 0 : (dados.reativacao_controle?.[sellerId] ?? 0) };
       }),
     obterMensagemReativacao: ({ sellerId, clientePseudo }) =>
       ler(() => {
@@ -613,6 +620,24 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
         return c;
       }),
 
+    // ---- Análise humana (só Administrador, R-10) ----
+    listarAnaliseHumana: ({ papel = "seller", status } = {}) =>
+      ler(() => {
+        if (papel !== "administrador") throw erro("ACESSO_NEGADO", "Acesso negado.");
+        const itens = cenarioAtual === "vazio" ? [] : [...analise.values()].filter((i) => !status || i.status === status);
+        return { itens };
+      }),
+    decidirAnaliseHumana: ({ papel = "seller", id, decisao } = {}) =>
+      ler(() => {
+        if (papel !== "administrador") throw erro("ACESSO_NEGADO", "Acesso negado.");
+        const item = analise.get(id);
+        if (!item) throw erro("RECURSO_NAO_ENCONTRADO", "Item não encontrado.");
+        if (!["piloto_mercado", "revisao_pdca", "sem_acao"].includes(decisao)) throw erro("REQUISICAO_INVALIDA", "Decisão inválida.");
+        if (item.status === "decidido") throw erro("ACAO_NAO_PERMITIDA", "Item já decidido.");
+        Object.assign(item, { status: "decidido", decisao, responsavel: "admin:demo", ts: agora() });
+        registrarLog({ correlacao: novaCorrelacao(), agente: item.sinal.origem, tipo_evento: "analise_humana.decisao", acao: decisao, decisao_humana: "admin:demo", resultado: "decidido" });
+        return item;
+      }),
     // ---- Log/Auditoria ----
     consultarLog: ({ sellerId, agente, tipoEvento, correlacao } = {}) =>
       ler(() => {

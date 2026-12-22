@@ -12,7 +12,7 @@ const NOMES_PROPRIOS = new Set([
   "Amigão", "Reviews", "Alertas", "Olist", "Plus", "Mercado", "Reativação", "Início",
   "Log", "Auditoria", "Configurações", "Plataforma", "Intelligent", "Marketplace",
 ]);
-const SIGLAS = new Set(["IA", "UF", "SQL", "PII"]);
+const SIGLAS = new Set(["IA", "UF", "SQL", "PII", "PDCA"]);
 const PROIBIDOS = [/\bLis\b/, /\bERP\b/, /\bPDV\b/, /\bEnvios\b/, /teste gr[aá]tis/i, /black friday/i, /\bgr[aá]tis\b/i, /\boferta\b/i, /\bpromo[cç][aã]o\b/i];
 const EMOJI = /\p{Extended_Pictographic}/u;
 

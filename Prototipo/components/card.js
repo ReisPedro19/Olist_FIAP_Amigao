@@ -117,6 +117,7 @@ export function transparenciaDoCard(c) {
  * @param {string} [o.destino] texto que anuncia o destino do clique, ex.: "abre o caso"
  * @param {boolean} [o.feedback] mostra "útil" e "não útil" (padrão: sim, Req 38.7)
  * @param {boolean} [o.dadoSensivel] `card.dado_sensivel`: mostra o aviso só quando for `true` (FE Req 23.7)
+ * @param {object|null} [o.notas] `notasDeSinais(card.sinais_contexto)` (components/sinais.js, FE Req 24.1): faixa depois do texto
  */
 export function card({
   agente,
@@ -140,6 +141,7 @@ export function card({
   feedback = true,
   selecionado = false,
   dadoSensivel = false,
+  notas = null,
 } = {}) {
   agenteValido(agente, "card");
   if (!titulo) throw new TypeError("card: informe `titulo`.");
@@ -171,6 +173,7 @@ export function card({
         el("strong", { class: "card__dado-valor" }, dadoChave),
       ),
     texto && el("p", { class: "card__texto" }, texto),
+    notas,
     dadoSensivel === true && avisoDadoSensivel(),
     el("footer", { class: "card__rodape" }, metadadosDoCard({ confianca, dataReferencia, n, dadosInsuficientes }), temAcoes && el("div", { class: "card__acoes" }, acoes, feedback && controlesDeFeedback())),
   );

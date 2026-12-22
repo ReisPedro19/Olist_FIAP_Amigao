@@ -144,7 +144,7 @@ export const CONTROLES = {
 };
 
 // Rótulos que não começam por verbo, por exigência do requisito (FE Req 8.8, 23.6).
-export const EXCECOES_VERBO = ["útil", "não útil", "por que esta decisão"];
+export const EXCECOES_VERBO = ["útil", "não útil", "por que esta decisão", "piloto no Mercado", "revisão PDCA", "sem ação"];
 
 // ---- Estados e níveis, como o seller lê (FE Req 9.1, 9.2, 25.2) ----
 // Os valores da API não têm acento ("media"). A interface mostra o texto abaixo.
@@ -224,6 +224,64 @@ export const DECISOES = {
   },
 };
 
+// ---- Sinais entre agentes (FE Req 24, tarefa fe 4.3) ----
+// O cliente aparece só por `cliente_pseudo`. Código fora das tabelas aparece como veio, em nó de texto.
+export const SINAIS = {
+  lista: "Informações de outros agentes",
+  nota: (nome) => `Informação de ${nome}`,
+  dado_oculto: "dado oculto",
+  cliente: (curto) => `Cliente ${curto}`,
+  exclusao: {
+    motivo: "Motivo da exclusão",
+    origem: "Origem",
+    motivos: {
+      ja_comprou_mais_de_uma_vez: "já comprou mais de uma vez",
+      sem_opt_in: "não autorizou receber mensagens",
+      opt_in_expirado: "a autorização para receber mensagens venceu",
+      reclamacao_em_aberto: "tem reclamação em aberto",
+      categoria_sem_janela: "a categoria não tem janela de contato",
+      atendimento_recentemente_aberto: "tem atendimento recente em aberto",
+      opt_out: "pediu para não receber mensagens",
+      fora_da_janela: "fora da janela de contato",
+    },
+  },
+  controle: {
+    rotulo: "Grupo de comparação",
+    quantidade: (n) => `${pluralizar(n, "cliente", "clientes")} no grupo de comparação`,
+    aviso: "Esses clientes não recebem sugestão de mensagem e não aparecem na lista.",
+  },
+  jornada: {
+    titulo: "Jornada registrada pelo Reviews + Alertas",
+    categoria: "Categoria",
+    destino: "UF de destino",
+    caso: "Caso",
+    evento: {
+      atraso: "atraso",
+      iminente: "atraso iminente",
+      avaliacao_baixa: "avaliação baixa",
+      escalado: "escalado",
+      resolvido: "resolvido",
+    },
+  },
+  analise: {
+    aba: "Análise humana",
+    registro: "Registro",
+    abas: "Seções do Log e Auditoria",
+    titulo: "Padrões recorrentes à espera de decisão",
+    vazio: "Nenhum padrão recorrente à espera de decisão.",
+    origem: "Origem",
+    dimensao: "Agrupado por",
+    dimensoes: { seller: "vendedor", uf: "UF de destino", categoria: "categoria" },
+    ocorrencias: (n, dias) => `${pluralizar(n, "ocorrência", "ocorrências")} em ${pluralizar(dias, "dia", "dias")}`,
+    limiar: "valor mínimo para alerta",
+    grupo_decisao: "Decisão para este padrão",
+    decisoes: { piloto_mercado: "piloto no Mercado", revisao_pdca: "revisão PDCA", sem_acao: "sem ação" },
+    decisoes_acessiveis: { piloto_mercado: "decidir piloto no Mercado", revisao_pdca: "decidir revisão PDCA", sem_acao: "decidir sem ação" },
+    decidido: (decisao) => `Decisão registrada: ${decisao}`,
+    pendente: "pendente",
+    erro: "Não foi possível registrar a decisão. Tente de novo em alguns segundos.",
+  },
+};
 // ---- Chat_Agente (FE Req 13.1 a 13.6, 23.5) ----
 // `agente` é o nome fixo do agente (AGENTES.<chave>.nome). As frases evitam artigo antes do nome.
 export const CHAT = {
