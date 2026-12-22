@@ -5,6 +5,7 @@ Regressão dos achados 26 e 27 em ``docs/revisoes/seguranca-sprint-2.md``.
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime
 from typing import Any
 
@@ -55,6 +56,9 @@ def test_titular_so_com_opt_in_sintetico_tambem_fica_bloqueado_com_a_chave_da_ca
     assert politica == (False, True)
 
 
+ORDER_A = "a" * 32
+
+
 def test_eliminacao_nao_deixa_order_id_no_caso_review() -> None:
     con = abrir()
     inserir_caso(con, "c1", SO_CASO, datetime(2018, 8, 1), estado="resolvido", order_id="a" * 32)
@@ -66,8 +70,47 @@ def test_eliminacao_nao_deixa_order_id_no_caso_review() -> None:
         correlacao="c-2",
         ator="admin-demo",
     )
-    linha = con.execute("SELECT order_id FROM estado.caso_review WHERE id = 'c1'").fetchone()
+    linha = con.execute("SELECT order_id FROM estado.caso_review").fetchone()
     assert linha is not None and linha[0] is None
+
+
+def test_eliminacao_reescreve_o_id_e_nenhuma_coluna_guarda_o_order_id() -> None:
+    """PEND-4, ADR-007 7: ``caso-<tipo>-<order_id>`` vira ``caso-<tipo>-eliminado-<n>``."""
+    outro_order = "b" * 32
+    outro_titular = "cp1_" + "c" * 32
+    con = abrir()
+    for tipo, order_id in (("atraso", ORDER_A), ("avaliacao", ORDER_A), ("atraso", outro_order)):
+        con.execute(
+            "INSERT INTO estado.caso_review VALUES (?, ?, ?, ?, 'aberto', 'media', 'aberto', ?, "
+            "NULL, 'reativo', ?, NULL)",
+            [
+                f"caso-{tipo}-{order_id}",
+                order_id,
+                SO_CASO if order_id == ORDER_A else outro_titular,
+                CHAVE_ID,
+                datetime(2018, 8, 1),
+                tipo,
+            ],
+        )
+    eliminar_titular(
+        cliente_pseudo=SO_CASO,
+        tabelas=tabelas_duckdb(con),
+        data_referencia=date(2018, 8, 20),
+        registro=_Log(),
+        correlacao="c-3",
+        ator="admin-demo",
+    )
+    linhas = con.execute("SELECT * FROM estado.caso_review ORDER BY id").fetchall()
+    eliminados = [x for x in linhas if x[2].startswith("anon_")]
+    assert sorted(x[0] for x in eliminados) == [
+        "caso-atraso-eliminado-1",
+        "caso-avaliacao-eliminado-1",
+    ]
+    assert ORDER_A not in json.dumps(linhas, default=str)
+    # O caso de outro Titular nao muda, nem o id nem o order_id.
+    assert (f"caso-atraso-{outro_order}", outro_order) == tuple(
+        next(x for x in linhas if x[2] == outro_titular)[:2]
+    )
 
 
 def test_expurgo_nao_grava_bloqueio_de_pseudonimo_descartavel() -> None:

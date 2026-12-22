@@ -805,7 +805,7 @@ Legenda:
     - Revisão: seguranca-lgpd, product-owner
     - Depende de: 15.2, 9.2, 15.7, 7.8
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 20.4, 23.1, 48.3, 48.7, 48.10_
-  - [ ] 15.4 Abertura de caso (R-06), tabela `caso_review`, tempo até a primeira resposta e evento `caso.novo`
+  - [x] 15.4 Abertura de caso (R-06), tabela `caso_review`, tempo até a primeira resposta e evento `caso.novo`
     - Arquivos: `src/olist/agentes/reviews/casos.py`
     - Dono: dev-backend
     - Revisão: product-owner

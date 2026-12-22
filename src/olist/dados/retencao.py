@@ -27,7 +27,9 @@ Fora do escopo desta entrega, por não terem DDL ainda: ``grupo_reativacao`` (o 
 coluna de data), ``feedback``, ``card_estado`` e ``acao_registrada`` (LGPD PEND-3). Eles entram
 como mais uma ``EspecTabela`` ou outra ``TabelaRetencao`` quando existirem. A eliminação do
 Titular anula ``caso_review.order_id`` (achado 26): o ``order_id`` é público no dataset e leva ao
-cliente. Nas demais camadas ele mantém o valor do dataset (decisão do usuário).
+cliente. Ela também reescreve ``caso_review.id`` (``caso-<tipo>-<order_id>``) para
+``caso-<tipo>-eliminado-<n>``, na mesma transação (PEND-4). Nas demais camadas ele mantém o
+valor do dataset (decisão do usuário).
 """
 
 from __future__ import annotations
@@ -122,6 +124,8 @@ class EspecTabela:
     coluna_pseudo: str
     preserva_bloqueio: bool = False
     colunas_a_anular: tuple[str, ...] = ()
+    # Chave `caso-<tipo>-<order_id>`: na eliminacao vira `caso-<tipo>-eliminado-<n>` (ADR-007 7).
+    reescreve_id_por_tipo: bool = False
 
     @property
     def qualificado(self) -> str:
@@ -140,6 +144,7 @@ ESPECIFICACOES: Final = (
         coluna_data="aberto_em",
         coluna_pseudo="cliente_pseudo",
         colunas_a_anular=("order_id",),
+        reescreve_id_por_tipo=True,
     ),
     EspecTabela(
         "opt_out", coluna_data="ts", coluna_pseudo="cliente_pseudo", preserva_bloqueio=True
@@ -205,16 +210,49 @@ class TabelaDuckDB:
                     [hash_bloqueio(cliente_pseudo), cliente_pseudo, hash_bloqueio(cliente_pseudo)],
                 )
             anulacoes = "".join(f", {c} = NULL" for c in e.colunas_a_anular)
-            self._con.execute(
-                f"UPDATE {e.qualificado} SET {e.coluna_pseudo} = ?{anulacoes} "
-                f"WHERE {e.coluna_pseudo} = ?",
-                [descartavel, cliente_pseudo],
-            )
+            if e.reescreve_id_por_tipo:
+                self._reescrever_ids(cliente_pseudo, descartavel, anulacoes)
+            else:
+                self._con.execute(
+                    f"UPDATE {e.qualificado} SET {e.coluna_pseudo} = ?{anulacoes} "
+                    f"WHERE {e.coluna_pseudo} = ?",
+                    [descartavel, cliente_pseudo],
+                )
             self._con.commit()
         except Exception:
             self._con.rollback()
             raise
         return achados
+
+    def _reescrever_ids(self, cliente_pseudo: str, descartavel: str, anulacoes: str) -> None:
+        """Troca o ``id`` por ``caso-<tipo>-eliminado-<n>``, sem ``order_id`` e sem relogio.
+
+        O ``n`` segue o maior ja usado no mesmo tipo, na ordem do ``id`` antigo. Roda na transacao
+        aberta por ``anonimizar``. Nenhuma outra tabela do Estado guarda o ``id`` do caso hoje; as
+        que vierem (``acao_registrada``, ``card_estado``, ``juridico_fila``) reescrevem a referencia
+        na mesma transacao, quando entrarem como ``EspecTabela`` (LGPD PEND-3).
+        """
+        e = self._espec
+        antigos = self._con.execute(
+            f"SELECT id, tipo FROM {e.qualificado} WHERE {e.coluna_pseudo} = ? ORDER BY id",
+            [cliente_pseudo],
+        ).fetchall()
+        proximo: dict[str, int] = {}
+        for id_antigo, tipo in antigos:
+            if tipo not in proximo:
+                prefixo = f"caso-{tipo}-eliminado-"
+                linha = self._con.execute(
+                    f"SELECT max(CAST(substr(id, ?) AS BIGINT)) FROM {e.qualificado} "
+                    f"WHERE starts_with(id, ?) AND regexp_full_match(substr(id, ?), '[0-9]+')",
+                    [len(prefixo) + 1, prefixo, len(prefixo) + 1],
+                ).fetchone()
+                proximo[tipo] = 1 if linha is None or linha[0] is None else int(linha[0]) + 1
+            novo = f"caso-{tipo}-eliminado-{proximo[tipo]}"
+            proximo[tipo] += 1
+            self._con.execute(
+                f"UPDATE {e.qualificado} SET id = ?, {e.coluna_pseudo} = ?{anulacoes} WHERE id = ?",
+                [novo, descartavel, id_antigo],
+            )
 
 
 class TabelaBloqueio:

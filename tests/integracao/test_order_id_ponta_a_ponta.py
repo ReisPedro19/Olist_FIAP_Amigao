@@ -561,10 +561,9 @@ def test_eliminar_titular_anula_o_order_id_do_caso_e_nao_mexe_na_base_carga(
         )
 
         assert resultado.anonimizados["caso_review"] == 1
-        caso = con.execute(
-            "SELECT order_id, cliente_pseudo FROM estado.caso_review WHERE id = 'caso-0001'"
-        ).fetchone()
-        assert caso == (None, "anon_" + "0" * 32)
+        caso = con.execute("SELECT id, order_id, cliente_pseudo FROM estado.caso_review").fetchall()
+        # O id `caso-<tipo>-<order_id>` tambem perde o order_id (ADR-007 7, PEND-4).
+        assert caso == [("caso-atraso-eliminado-1", None, "anon_" + "0" * 32)]
         bloqueio = con.execute(
             "SELECT count(*) FROM estado.bloqueio_contato WHERE hash_pseudo = ?",
             [hash_bloqueio(pedido.cliente_pseudo)],

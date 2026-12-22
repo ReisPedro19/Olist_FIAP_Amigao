@@ -224,6 +224,8 @@ def test_eliminacao_anonimiza_conta_e_nao_deixa_o_pseudonimo(
     assert con.execute(
         "SELECT cliente_pseudo FROM estado.caso_review WHERE id = 'k3'"
     ).fetchone() == (OUTRO,)
+    ids = {str(x[0]) for x in con.execute("SELECT id FROM estado.caso_review").fetchall()}
+    assert ids == {"k3", "caso-avaliacao-eliminado-1", "caso-avaliacao-eliminado-2"}
     por_id = {e.id: e for e in repo_log.consultar() if e.id > 100}
     assert por_id[101].prompt is None and por_id[101].resposta is None
     assert por_id[101].entrada_hash is None

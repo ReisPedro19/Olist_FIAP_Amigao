@@ -641,8 +641,21 @@ def _eliminar_e_conferir(mundo: _Mundo) -> None:
     # Anonimiza, não apaga: as mesmas linhas continuam, e só as do Titular mudam.
     casos_depois = _linhas(mundo.con, "estado.caso_review")
     assert len(casos_depois) == len(casos_antes)
-    assert sorted(r[0] for r in casos_depois) == sorted(r[0] for r in casos_antes)
+    # Casos de outros Titulares ficam idênticos, id incluído.
     assert [r for r in casos_antes if r[2] != alvo] == [r for r in casos_depois if r[2] in outros]
+    # Os do Titular eliminado continuam existindo, com id ``caso-<tipo>-eliminado-<n>`` (a regra
+    # vale para qualquer id antigo, como ``k<i>``), sem o order_id e sem repetir id (ADR-007 7).
+    antigos_do_alvo = [r for r in casos_antes if r[2] == alvo]
+    eliminados = [r for r in casos_depois if r[2] not in outros]
+    assert len(eliminados) == len(antigos_do_alvo)
+    ids_eliminados = [r[0] for r in eliminados]
+    assert len(set(ids_eliminados)) == len(ids_eliminados)
+    assert not set(ids_eliminados) & {r[0] for r in casos_antes}
+    for r in eliminados:
+        assert re.fullmatch(r"caso-[a-z_]+-eliminado-[0-9]+", r[0])
+        assert r[1] is None
+    for antigo in antigos_do_alvo:
+        assert antigo[1] is not None and all(antigo[1] not in r[0] for r in eliminados)
     assert len(_linhas(mundo.con, "estado.opt_out")) == len(opt_antes)
     assert [r for r in opt_antes if r[0] != alvo] == [
         r for r in _linhas(mundo.con, "estado.opt_out") if r[0] in outros
