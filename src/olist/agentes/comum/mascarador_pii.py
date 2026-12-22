@@ -138,14 +138,30 @@ _HEX32: Final = re.compile(r"[0-9a-fA-F]{32}")
 
 _MAIUSCULA: Final = "A-ZÀ-ÖØ-Þ"
 
+_PONTO_EXT: Final = (
+    r"(?:[ \t]{0,3}\.[ \t]{0,3}|[ \t]{0,3}(?:\[\s{0,2}dot\s{0,2}\]|\(\s{0,2}dot\s{0,2}\))[ \t]{0,3}"
+    r"|[ \t]{1,3}ponto[ \t]{1,3})"
+)
+_ARROBA_EXT: Final = (
+    r"(?:[ \t]{0,3}@[ \t]{0,3}|[ \t]{0,3}(?:\[\s{0,2}at\s{0,2}\]|\(\s{0,2}at\s{0,2}\))[ \t]{0,3}"
+    r"|[ \t]{1,3}arroba[ \t]{1,3})"
+)
+_EMAIL_DISFARCADO: Final = re.compile(
+    rf"(?<![\w+-])[\w+-]{{1,64}}(?:{_PONTO_EXT}[\w+-]{{1,64}}){{0,4}}{_ARROBA_EXT}"
+    rf"[\w-]{{2,63}}(?:{_PONTO_EXT}[\w-]{{1,63}}){{0,6}}{_PONTO_EXT}[a-z]{{2,24}}(?![\w-])"
+)
 #: Padrões sobre o texto plano (minúsculo, sem acento) além dos de ``observabilidade.padroes_pii``.
 _PADROES_EXTRAS_PLANO: Final[tuple[re.Pattern[str], ...]] = (
     # e-mail escrito por extenso ou com (at)
     # (quantificadores limitados: sem custo quadrático; espaços ao redor de "@" e ".", achado 7)
     re.compile(
-        r"[\w.+-]{1,64}[ \t]{0,3}(?:\(at\)|\[at\]|\(arroba\)|\barroba\b|@)[ \t]{0,3}[\w-]{1,63}"
+        r"[\w.+-]{1,64}[ \t]{0,3}(?:\(at\)|\[at\]|\(arroba\)|\barroba\b|@)[ \t]{0,3}[\w-]{2,63}"
         r"(?:[ \t]{0,3}\.[ \t]{0,3}[\w-]{1,63}|[ \t]{1,3}ponto[ \t]{1,3}[\w-]{1,63}){1,8}"
     ),
+    # e-mail disfarçado: "ana.silva (at) exemplo (dot) com", "ana . silva @ exemplo . com",
+    # "ana arroba exemplo ponto com". Só vale a forma completa (usuário, arroba, domínio,
+    # ponto e TLD), então "o ponto de venda" e "arroba" em outro sentido ficam (achado M-B).
+    _EMAIL_DISFARCADO,
     # usuário de rede social
     re.compile(r"(?<![\w@.])@[a-z0-9_.]{3,30}"),
     # endereço de internet

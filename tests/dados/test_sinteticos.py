@@ -101,7 +101,7 @@ def test_tabelas_de_cliente_usam_cliente_pseudo_e_nao_o_id_real(banco: Path) -> 
         assert "customer_unique_id" not in colunas
         valores = [r[0] for r in con.execute(f"SELECT cliente_pseudo FROM {tabela}").fetchall()]
         assert len(valores) == 40
-        assert all(PADRAO.match(v) for v in valores)
+        assert all(PADRAO.fullmatch(v) for v in valores)
     esperado = pseudonimo("u7", CHAVE)
     assert con.execute(
         "SELECT cliente_pseudo FROM cliente_pseudonimo WHERE customer_unique_id = 'u7'"
