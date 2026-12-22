@@ -2169,6 +2169,8 @@ components:
         contagem: {$ref: "esquema_card/comum.json#/$defs/contagem"}
         janela_dias: {type: integer, minimum: 1}
         limiar: {type: number, minimum: 0}
+        casos_minimos: {type: integer, minimum: 0}
+        proporcao_minima: {type: number, minimum: 0, maximum: 1}
         evidencias:
           type: array
           items: {$ref: "esquema_card/comum.json#/$defs/identificador"}

@@ -78,6 +78,8 @@
         "contagem": 6,
         "janela_dias": 30,
         "limiar": 5,
+        "casos_minimos": 5,
+        "proporcao_minima": 0.2,
         "evidencias": [
           "caso-0001",
           "caso-0002"

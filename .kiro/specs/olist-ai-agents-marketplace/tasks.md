@@ -811,7 +811,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 15.1, 10.4
     - _Requirements: 10.8, 15.1, 15.2, 15.5, 15.7_
-  - [ ] 15.5 Detecção de `padrao_recorrente` com os limiares de F-D3 e gravação de `log_de_jornada`
+  - [x] 15.5 Detecção de `padrao_recorrente` com os limiares de F-D3 e gravação de `log_de_jornada`
     - Arquivos: `src/olist/agentes/reviews/padroes.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
