@@ -11,6 +11,7 @@ sempre como parâmetros da consulta, nunca concatenados no SQL.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -44,6 +45,7 @@ CONSULTAS_POR_AGENTE: Mapping[str, Mapping[str, str]] = {
     },
     "reviews_alertas": {
         "reviews_detector_atraso": "reviews_detector_atraso.sql",
+        "reviews_pedidos_por_dimensao": "reviews_pedidos_por_dimensao.sql",
     },
 }
 
@@ -180,9 +182,32 @@ class RepositorioDuckDB:
         colunas = [d[0] for d in cursor.description]
         return [dict(zip(colunas, linha, strict=True)) for linha in cursor.fetchall()]
 
+    def pedidos_por_dimensao(
+        self, data_referencia: date | None, janela_dias: int
+    ) -> dict[tuple[str, str], int]:
+        """Denominador do ``padrao_recorrente`` (15.8, Req 20.3): pedidos por ``(dimensao, valor)``
+        com prazo previsto em ``(Data_Referencia - janela_dias, Data_Referencia]``. Só o agente
+        ``reviews_alertas`` pode pedir. A chave é a que ``avaliar_padroes`` espera. Sem PII."""
+        return pedidos_por_dimensao(self, data_referencia, janela_dias)
+
     def _autorizar(self, visao: str) -> None:
         if visao not in self._visoes:
             raise ErroAcessoVisao(f"visão {visao!r} não pertence ao agente {self.agente!r}")
+
+
+def pedidos_por_dimensao(
+    fonte: FonteConsulta, data_referencia: date | None, janela_dias: int
+) -> dict[tuple[str, str], int]:
+    """Pedidos por ``(dimensao, valor)`` com prazo previsto em
+    ``(Data_Referencia - janela_dias, Data_Referencia]``, com todos os status (15.8, Req 20.3).
+    Sem ``data_referencia``, vale a Data_Referencia do dataset. Nenhuma data atual é usada."""
+    if isinstance(janela_dias, bool) or janela_dias < 1:
+        raise ValueError("janela_dias deve ser inteiro maior ou igual a 1")
+    linhas = fonte.consultar(
+        "reviews_pedidos_por_dimensao",
+        {"data_referencia": data_referencia, "janela_dias": janela_dias},
+    )
+    return {(str(r["dimensao"]), str(r["valor"])): int(r["pedidos"]) for r in linhas}
 
 
 def exigir_vitrine(con: duckdb.DuckDBPyConnection) -> None:

@@ -825,7 +825,7 @@ Legenda:
     - Depende de: 15.3, 15.1
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.9, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10_
 
-  - [ ] 15.8 Consulta SQL `pedidos_por_dimensao` (denominador do limiar de atraso do `padrao_recorrente`)
+  - [x] 15.8 Consulta SQL `pedidos_por_dimensao` (denominador do limiar de atraso do `padrao_recorrente`)
     - Achado das revisões da Sprint 4. O detector da 15.5 compara "20% de atraso em 30 dias" e precisa do total de pedidos por dimensão (a mesma dimensão que ele agrupa os casos) na janela, sobre a Data_Referencia. Escrever a consulta em SQL, expô-la em `dados.repositorio` como método de leitura (somente leitura, Vitrine da 3.13) e testar sobre fixture e sobre o dataset real (contagem conferida por script independente). Sem PII e sem `order_id` junto de `cliente_pseudo`.
     - Arquivos: `src/olist/dados/sql/reviews_pedidos_por_dimensao.sql`, `src/olist/dados/repositorio.py`, `tests/dados/test_pedidos_por_dimensao.py`
     - Dono: engenheiro-dados
