@@ -42,6 +42,9 @@ CONSULTAS_POR_AGENTE: Mapping[str, Mapping[str, str]] = {
         "amigao_frete": "amigao_frete.sql",
         "amigao_risco_logistico": "amigao_risco_logistico.sql",
     },
+    "reviews_alertas": {
+        "reviews_detector_atraso": "reviews_detector_atraso.sql",
+    },
 }
 
 
