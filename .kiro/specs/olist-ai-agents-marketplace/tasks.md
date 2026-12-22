@@ -855,7 +855,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 16.2
     - _Requirements: 14.7, 14.8, 14.9, 14.10, 14.11, 41.13_
-  - [ ] 16.4 Rascunhos versionados: ação `gerar_rascunho` e `POST /v1/reviews/casos/{id}/rascunhos` (R-19)
+  - [x] 16.4 Rascunhos versionados: ação `gerar_rascunho` e `POST /v1/reviews/casos/{id}/rascunhos` (R-19)
     - Arquivos: `src/olist/api/rotas/reviews.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
