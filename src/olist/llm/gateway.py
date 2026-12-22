@@ -70,15 +70,17 @@ from olist.llm.guardrails import (
     ApoioMonetario as ApoioMonetario,
 )
 from olist.llm.guardrails import (
-    ConfigGuardrails,
-    ResultadoValidacao,
-    validar_saida,
+    ConfigGuardrails as ConfigGuardrails,
 )
 from olist.llm.guardrails import (
     ConteudoProibido as ConteudoProibido,
 )
 from olist.llm.guardrails import (
     GuardaPreco as GuardaPreco,
+)
+from olist.llm.guardrails import (
+    ResultadoValidacao,
+    validar_saida,
 )
 from olist.llm.guardrails import (
     contar_frases as contar_frases,
