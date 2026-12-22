@@ -84,7 +84,18 @@
         "limiar": {
           "type": "integer",
           "minimum": 0,
-          "description": "Limiar configurado que foi atingido."
+          "description": "Alias de compatibilidade de `casos_minimos`: tem o mesmo valor quando `casos_minimos` está presente. Novos consumidores leem `casos_minimos`. A remoção deste campo só entra em /v2 (Req 46.9)."
+        },
+        "casos_minimos": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Limiar de casos da regra (Reviews_Alertas: limiar_casos). Opcional e aditivo, premissa 5 da Sprint 0 (F-D3)."
+        },
+        "proporcao_minima": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Limiar de proporção de casos de atraso sobre os pedidos da dimensão (Reviews_Alertas: limiar_taxa_atraso). Opcional e aditivo, premissa 5 da Sprint 0 (F-D3)."
         },
         "evidencias": {
           "type": "array",
@@ -120,6 +131,8 @@
         "contagem": 6,
         "janela_dias": 30,
         "limiar": 5,
+        "casos_minimos": 5,
+        "proporcao_minima": 0.2,
         "evidencias": [
           "caso-0001",
           "caso-0002"
