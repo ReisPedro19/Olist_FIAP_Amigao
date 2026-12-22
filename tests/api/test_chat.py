@@ -360,7 +360,9 @@ def test_keepalive_enquanto_a_resposta_e_calculada_e_fechamento_limpo() -> None:
             blocos.append(await f.ler_bloco())
             blocos.append(await f.ler_bloco())
             blocos.append(await f.ler_bloco())
-            assert chat.iniciou.is_set()
+            # O keepalive sai por tempo (10 ms) e, no Windows, pode vir antes de a thread do
+            # cálculo começar. Espera o início sem bloquear o loop, em vez de supor que já começou.
+            assert await asyncio.to_thread(chat.iniciou.wait, 5.0)
             chat.liberar.set()  # type: ignore[union-attr]
             resto = await f.ler_corpo_ate_o_fim()
             blocos.append(resto)
