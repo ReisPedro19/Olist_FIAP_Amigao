@@ -93,6 +93,20 @@ A verificação com axe (`tests/frontend/axe/`) roda em navegador real, fica for
 
 O `pre-commit` está no grupo `dev` (o `uv sync` o instala). O hook do gitleaks examina só o que está no stage (`--staged`). Para varrer todo o histórico, use `gitleaks git .`. A primeira execução do hook compila o gitleaks com Go e precisa de rede.
 
+### Segurança do código e das dependências
+
+`bandit` e `pip-audit` estão no grupo `dev` (o `uv sync` os instala) e rodam no job `seguranca-codigo` do CI, em todo PR e push na `main`.
+
+```powershell
+uv run bandit -r src -c pyproject.toml -ll
+uv run pip-audit --skip-editable
+```
+
+- **bandit** varre `src/` (config em `[tool.bandit]`, `tests/` excluído). O `-ll` faz o comando falhar com severidade média ou alta. Achados baixos (B101, `assert`) aparecem no relatório sem falhar. Sem `-ll`, o comando lista todos os achados.
+- Falso positivo só com `# nosec <ID>` na linha reportada e o motivo registrado na revisão. Os `# nosec B608` de `src/olist/dados` marcam SQL com identificadores internos e valores sempre em parâmetros `?`.
+- **pip-audit** audita o ambiente criado pelo `uv.lock` e falha com qualquer vulnerabilidade conhecida. Precisa de rede (PyPI e OSV). Para aceitar uma exceção, use `--ignore-vuln <ID>` no comando do `ci.yml` com um comentário com o motivo e a data de revisão. Hoje não há exceções.
+- Para corrigir uma dependência vulnerável: `uv lock --upgrade-package <pacote>` e `uv sync`.
+
 ## Protótipo
 
 O protótipo navegável está em `Prototipo/`. Abra `Prototipo/index.html` no navegador.

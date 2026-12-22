@@ -154,7 +154,7 @@ class RepositorioDuckDB:
         desconhecidas = [c for c in (*escolhidas, *filtros) if c not in conhecidas]
         if desconhecidas:
             raise ErroAcessoVisao(f"colunas fora de {visao}: {', '.join(desconhecidas)}")
-        sql = f'SELECT {", ".join(_ident(c) for c in escolhidas)} FROM "{visao}"'
+        sql = f'SELECT {", ".join(_ident(c) for c in escolhidas)} FROM "{visao}"'  # nosec B608
         condicoes, parametros = [], []
         for coluna, valor in filtros.items():
             if valor is None:

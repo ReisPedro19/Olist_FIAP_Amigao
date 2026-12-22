@@ -22,7 +22,9 @@ test = [
 ]
 dev = [
     { include-group = "test" },
+    "bandit>=1.9",
     "mypy>=1.10",
+    "pip-audit>=2.10",
     "pre-commit>=3.7",
     "ruff>=0.5",
     "types-jsonschema>=4.23",
@@ -82,6 +84,17 @@ warn_return_any = true
 no_implicit_reexport = true
 strict_equality = true
 extra_checks = true
+
+# --------------------------------------------------------------- bandit
+# Varre so o codigo de producao. Testes ficam fora (usam assert e dados falsos).
+# Politica (CI e README): `bandit -r src -c pyproject.toml -ll` falha com severidade media ou
+# alta. B101 (assert, severidade baixa) nao falha o gate.
+# B608 (SQL por f-string): os 29 `# nosec B608` em src/olist/dados interpolam so identificadores
+# (constantes, listas fechadas, nomes validados por regex ou por lista de colunas); todo valor
+# de entrada vai por parametro `?`. Um `# nosec B608` novo exige o mesmo motivo na revisao.
+[tool.bandit]
+targets = ["src"]
+exclude_dirs = ["tests"]
 
 # --------------------------------------------------------------- pytest
 [tool.pytest.ini_options]

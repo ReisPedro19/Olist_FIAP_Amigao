@@ -446,7 +446,7 @@ def gravar_sinteticos(
 
 
 def _contar(con: duckdb.DuckDBPyConnection, tabela: str) -> int:
-    linha = con.execute(f'SELECT count(*) FROM "{tabela}"').fetchone()
+    linha = con.execute(f'SELECT count(*) FROM "{tabela}"').fetchone()  # nosec B608
     assert linha is not None
     return int(linha[0])
 

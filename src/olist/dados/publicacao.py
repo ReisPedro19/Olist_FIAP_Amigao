@@ -129,7 +129,7 @@ def _montar(base: Path, temporario: Path, meta: tuple[str, date, str]) -> None:
         ]
         for nome in [*visoes_publicadas(), *TABELAS_DE_APOIO, *sinteticos]:
             # nomes vêm de listas fechadas e do catálogo da própria Base_Carga
-            con.execute(f'CREATE TABLE main."{nome}" AS SELECT * FROM base.main."{nome}"')
+            con.execute(f'CREATE TABLE main."{nome}" AS SELECT * FROM base.main."{nome}"')  # nosec B608
         con.execute(
             "CREATE TABLE carga_meta "
             "(carga_id VARCHAR NOT NULL, data_referencia DATE NOT NULL, chave_id VARCHAR NOT NULL)"

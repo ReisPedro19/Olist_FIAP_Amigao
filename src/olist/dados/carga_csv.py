@@ -407,7 +407,7 @@ def impressao_digital(con: duckdb.DuckDBPyConnection) -> str:
     resumo = hashlib.sha256()
     for tabela in TABELAS_GRAVADAS:
         linha = con.execute(
-            f'SELECT count(*), coalesce(sum(hash(t)::HUGEINT), 0) FROM "{tabela}" AS t'
+            f'SELECT count(*), coalesce(sum(hash(t)::HUGEINT), 0) FROM "{tabela}" AS t'  # nosec B608
         ).fetchone()
         assert linha is not None
         resumo.update(f"{tabela}|{linha[0]}|{linha[1]}\n".encode())
