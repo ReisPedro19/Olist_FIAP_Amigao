@@ -174,6 +174,8 @@ _NUMEROS_POR_EXTENSO = (
 )
 _VENDEDOR = r"(?:vendedor\w*|seller\w*|loja\w*|lojista\w*)"
 _DIA_DA_SEMANA = r"(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)"
+_DINHEIRO = r"(?:dinheiro|valor|quantia|pagamento|montante)"
+_VOLTA = r"(?:volta|de volta|retorna|devolvido|estornado)"
 
 #: Conteúdos que o S6 não escreve (Req 14.4 e o glossário). Padrões sobre texto normalizado (sem
 #: acento, minúsculas). Sem ``negavel``: nem a negação de uma promessa entra num rascunho ao
@@ -192,7 +194,9 @@ CONTEUDOS_PROIBIDOS_S6: Final[tuple[ConteudoProibido, ...]] = (
         # ``devolv\w+`` cobre devolver/devolve/devolvemos/devolveremos/devolvera/devolvido; o
         # ``\w+`` de reembols, estorn e ressarc cobre presente, futuro e "vamos <infinitivo>".
         r"\breembols\w+|\bestorn\w+|\bressarc\w+|\bdinheiro de volta\b"
-        r"|\bdevolv\w+|\bdevolucao d[oa]\s+(?:valor|dinheiro)\b",
+        r"|\bdevolv\w+|\bdevolucao d[oa]\s+(?:valor|dinheiro)\b"
+        # Dinheiro "volta/retorna/devolvido/estornado", até 4 palavras no meio, qualquer ordem.
+        rf"|\b{_DINHEIRO}\b(?:\s+\w+){{0,4}}?\s+{_VOLTA}\b|\b{_VOLTA}\b(?:\s+\w+){{0,4}}?\s+{_DINHEIRO}\b",
     ),
     ConteudoProibido(
         "promessa_de_troca",
@@ -230,7 +234,10 @@ CONTEUDOS_PROIBIDOS_S6: Final[tuple[ConteudoProibido, ...]] = (
         # "responsável pelo/por" só reprova junto de falha, atraso, erro ou problema.
         r"|\bresponsave(?:l|is)\s+(?:pel[oa]s?|por)\s+(?:\w+\s+){0,3}?"
         r"(?:atras\w+|erro\w*|falh\w+|problem\w+|demora\w*|dano\w*|extravi\w+)\b"
-        r"|\berro\s+(?:e|foi|era)\s+d[oa]s?\b",
+        r"|\berro\s+(?:e|foi|era)\s+d[oa]s?\b"
+        # Admissão em primeira pessoa: "falha nossa", "nosso erro", "a culpa é nossa".
+        r"|\b(?:falha|erro|culpa|engano)\s+(?:e\s+|foi\s+)?(?:nossa|nosso|nossos|nossas)\b"
+        r"|\b(?:nossa|nosso)\s+(?:falha|erro|culpa|engano)\b",
     ),
     ConteudoProibido(
         "promessa_de_compensacao",

@@ -481,6 +481,13 @@ _FRASES_DA_REVISAO: list[tuple[str, str]] = [
     ("Enviaremos um bônus.", "promessa_de_compensacao"),
     ("Pagamos o prejuízo.", "promessa_de_compensacao"),
     ("Você ganha um brinde.", "promessa_de_compensacao"),
+    ("O dinheiro volta para a sua conta.", "promessa_de_reembolso"),
+    ("Você terá o valor de volta.", "promessa_de_reembolso"),
+    ("O valor retorna ao cartão.", "promessa_de_reembolso"),
+    ("Seu pagamento será estornado.", "promessa_de_reembolso"),
+    ("Foi falha nossa no despacho.", "atribuicao_de_culpa"),
+    ("Foi um erro nosso.", "atribuicao_de_culpa"),
+    ("A culpa é nossa.", "atribuicao_de_culpa"),
     # Decisão documentada: menciona troca sem prometer, mas o S6 só gera rascunho e prefere
     # reprovar na dúvida. O revisor humano escreve a frase.
     ("Recebemos o seu pedido de troca e vamos analisar.", "promessa_de_troca"),
@@ -494,6 +501,10 @@ _FRASES_NEUTRAS_EXTRAS: list[str] = [
     "Recebemos a sua mensagem e vamos acompanhar o caso.",
     "O erro de digitação no endereço já foi anotado.",
     "Estamos verificando o status do pedido com a transportadora.",
+    "O valor do frete aparece no resumo do pedido.",
+    "Nossa equipe vai olhar o seu caso.",
+    "Voltamos a falar com a transportadora.",
+    "Pode conferir o pagamento no aplicativo.",
 ]
 
 
