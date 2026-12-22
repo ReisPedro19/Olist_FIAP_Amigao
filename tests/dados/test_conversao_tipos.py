@@ -28,7 +28,7 @@ from olist.dados.tipos import COLUNAS_TIPADAS, ErroConversao, Tipo, converter
 def _csv(origem: Path, tabela: str, *linhas: str) -> Path:
     caminho = origem / ARQUIVOS[tabela]
     cab = ",".join(COLUNAS_ESPERADAS[tabela])
-    caminho.write_text("\n".join([cab, *linhas]) + "\n", encoding="utf-8")
+    caminho.write_text("\n".join([cab, *linhas]) + "\n", encoding="utf-8", newline="\n")
     return caminho
 
 
@@ -242,6 +242,7 @@ def test_cabecalho_em_outra_ordem_e_localizado_pelo_nome(tmp_path: Path) -> None
     caminho.write_text(
         "seller_state,seller_city,seller_zip_code_prefix,seller_id\nSP,campinas,13023,s1\n",
         encoding="utf-8",
+        newline="\n",
     )
     (bloco,) = list(ler_blocos(caminho, "sellers", RelatorioQualidade()))
     assert bloco[0] == ("s1", "13023", "campinas", "SP")
