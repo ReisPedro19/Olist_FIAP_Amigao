@@ -66,6 +66,7 @@ from tests.nucleo.apoio_acoes import (
     exemplo,
     montar,
 )
+from tests.nucleo.apoio_casos import servico_casos_de_exemplo
 from tests.nucleo.apoio_rascunhos import RedatorFalso, efeitos_de_rascunho, localizador
 
 T = TypeVar("T")
@@ -153,9 +154,6 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/cards"),
         ("GET", "/v1/cards/{card_id}"),
         ("GET", "/v1/categorias"),
-        # Tarefa 17.1 (caixa de entrada de Reviews + Alertas).
-        ("GET", "/v1/reviews/casos"),
-        ("GET", "/v1/reviews/casos/{id}"),
         # Tarefa 18.8: API do Mercado.
         ("GET", "/v1/mercado/oportunidades"),
         ("GET", "/v1/mercado/relatorio-semanal"),
@@ -197,6 +195,12 @@ NAO_EXERCITAVEIS: Final[Mapping[str, Mapping[int, str]]] = {
     },
     "gerar_analise_amigao": {
         404: "a rota não busca recurso por id: o seller vem do corpo e o 403 cobre o alheio",
+    },
+    "obter_caso_review": {
+        403: (
+            "o seller autenticado sempre tem seller_id e o Administrador lê qualquer caso. Caso de "
+            "outro seller dá 404, igual a caso inexistente, para não revelar quais casos existem"
+        ),
     },
     "registrar_acao": {
         404: (
@@ -246,6 +250,7 @@ DEPENDENCIAS: Final = (
     "servico_amigao",
     "servico_chat",
     "servico_rascunhos",
+    "servico_casos",
 )
 
 
@@ -322,6 +327,7 @@ class Cenario:
                 acoes=self.montagem.servico,
                 localizar_card=localizador(self.montagem, obsoleto=rascunho_corrida),
             ),
+            "servico_casos": servico_casos_de_exemplo(),
             "configuracao": self.viva,
             "servico_eliminacao": eliminacao_falsa,
         }
@@ -452,6 +458,7 @@ CONFIG_GLOBAL: Final = "/v1/admin/agentes/global/config"
 REJEITAR: Final = pedido_acao(acao("rejeitar", REVIEW, n=1))
 RASCUNHO: Final = "/v1/reviews/casos/caso-0001/rascunhos"
 GERAR_RASCUNHO: Final = Pedido("POST", RASCUNHO)
+CASOS_REVIEWS: Final = "/v1/reviews/casos"
 
 
 def _config_global_sem_ia(cenario: Cenario) -> dict[str, Any]:
@@ -1167,6 +1174,128 @@ CASOS: Final[tuple[Caso, ...]] = (
         CodigoErro.ERRO_INTERNO,
         previas=(REJEITAR,),
         cenario={"rascunho_s6_degradado": True},
+    ),
+    # ------------------------------------------------------------------ GET /v1/reviews/casos
+    Caso("listar_casos_reviews", 200, "seller", Pedido("GET", CASOS_REVIEWS)),
+    Caso(
+        "listar_casos_reviews",
+        200,
+        "filtros-e-pagina",
+        Pedido("GET", CASOS_REVIEWS + "?tipo=mensagem&severidade=alta&status=escalado&limite=1"),
+    ),
+    Caso(
+        "listar_casos_reviews",
+        200,
+        "administrador-com-seller",
+        Pedido("GET", CASOS_REVIEWS + "?seller_id=" + SELLER, CAB_ADMIN),
+    ),
+    Caso(
+        "listar_casos_reviews",
+        400,
+        "limite-fora-da-faixa",
+        Pedido("GET", CASOS_REVIEWS + "?limite=0"),
+        CodigoErro.REQUISICAO_INVALIDA,
+    ),
+    Caso(
+        "listar_casos_reviews",
+        400,
+        "filtro-fora-do-enum",
+        Pedido("GET", CASOS_REVIEWS + "?severidade=critica"),
+        CodigoErro.REQUISICAO_INVALIDA,
+    ),
+    Caso(
+        "listar_casos_reviews",
+        400,
+        "cursor-desconhecido",
+        Pedido("GET", CASOS_REVIEWS + "?cursor=lixo"),
+        CodigoErro.REQUISICAO_INVALIDA,
+        motivo="nao_reconhecido",
+    ),
+    Caso(
+        "listar_casos_reviews",
+        400,
+        "administrador-sem-seller",
+        Pedido("GET", CASOS_REVIEWS, CAB_ADMIN),
+        CodigoErro.REQUISICAO_INVALIDA,
+        motivo="obrigatorio_para_administrador",
+    ),
+    Caso(
+        "listar_casos_reviews",
+        401,
+        "sem-identidade",
+        Pedido("GET", CASOS_REVIEWS, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "listar_casos_reviews",
+        403,
+        "seller-de-outro-seller",
+        Pedido("GET", CASOS_REVIEWS + "?seller_id=" + OUTRO_SELLER),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "listar_casos_reviews",
+        429,
+        "limite-excedido",
+        Pedido("GET", CASOS_REVIEWS),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "listar_casos_reviews",
+        500,
+        "sem-servico",
+        Pedido("GET", CASOS_REVIEWS),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_casos",)},
+    ),
+    # --------------------------------------------------------------- GET /v1/reviews/casos/{id}
+    Caso("obter_caso_review", 200, "seller", Pedido("GET", CASOS_REVIEWS + "/caso-0001")),
+    Caso("obter_caso_review", 200, "escalado", Pedido("GET", CASOS_REVIEWS + "/caso-0002")),
+    Caso(
+        "obter_caso_review",
+        200,
+        "administrador",
+        Pedido("GET", CASOS_REVIEWS + "/caso-0003", CAB_ADMIN),
+    ),
+    Caso(
+        "obter_caso_review",
+        401,
+        "sem-identidade",
+        Pedido("GET", CASOS_REVIEWS + "/caso-0001", {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "obter_caso_review",
+        404,
+        "caso-inexistente",
+        Pedido("GET", CASOS_REVIEWS + "/caso-9999"),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "obter_caso_review",
+        404,
+        "caso-de-outro-seller",
+        Pedido("GET", CASOS_REVIEWS + "/caso-0003"),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "obter_caso_review",
+        429,
+        "limite-excedido",
+        Pedido("GET", CASOS_REVIEWS + "/caso-0001"),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "obter_caso_review",
+        500,
+        "sem-servico",
+        Pedido("GET", CASOS_REVIEWS + "/caso-0001"),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_casos",)},
     ),
     # ------------------------------------------------------------------ GET /v1/openapi.json
     Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),

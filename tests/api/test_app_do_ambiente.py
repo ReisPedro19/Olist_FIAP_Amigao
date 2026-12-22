@@ -81,6 +81,7 @@ def test_piloto_e_expansao_nao_sobem_sem_o_estado(
 AINDA_NAO_LIGADOS = {
     "fontes_contexto": "falta a fonte de Personas_Seller de produção",
     "servico_rascunhos": "a 17.4 liga o pipeline do Reviews (S2 a S6) e o localizador de Cards",
+    "servico_casos": "a 17.4 liga o repositório de Cards review_caso e o validador de Card",
 }
 
 

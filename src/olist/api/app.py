@@ -64,6 +64,7 @@ from olist.api.rotas.contexto import FontesDeContexto
 from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
 from olist.nucleo.acoes import ServicoAcoes
+from olist.nucleo.casos import ServicoCasos
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.rascunhos import ServicoRascunhos
 from olist.observabilidade.log_estruturado import LogEstruturado
@@ -174,6 +175,7 @@ def criar_app(
     servico_amigao: ServicoAmigao | None = None,
     servico_chat: Mapping[str, ChatDoAgente] | None = None,
     servico_rascunhos: ServicoRascunhos | None = None,
+    servico_casos: ServicoCasos | None = None,
     configuracao: ConfiguracaoViva | None = None,
     intervalo_keepalive_s: float = INTERVALO_KEEPALIVE_PADRAO_S,
     relogio_monotonico: Callable[[], float] = time.monotonic,
@@ -195,6 +197,8 @@ def criar_app(
     500 ``ERRO_INTERNO``.
     ``servico_rascunhos`` atende ``POST /v1/reviews/casos/{id}/rascunhos`` (tarefa 16.4). Sem ele,
     a rota responde 500 ``ERRO_INTERNO``. A tarefa 17.4 o monta em ``app_do_ambiente``.
+    ``servico_casos`` atende ``GET /v1/reviews/casos`` e ``GET /v1/reviews/casos/{id}`` (tarefa
+    17.1). Sem ele, as duas rotas respondem 500 ``ERRO_INTERNO``. A tarefa 17.4 também o monta.
     ``configuracao`` é a Configuração viva: dela saem o limite de taxa (``rate_limit``, Req 47.6) e
     a rota ``PUT /v1/admin/agentes/{id}/config`` (interruptor ``ia_habilitada``, Req 47.7). Sem ela
     não há limite, o que a subida só aceita em ``demo`` e ``sandbox``: nos demais ambientes o
@@ -239,6 +243,7 @@ def criar_app(
     app.state.servico_amigao = servico_amigao
     app.state.servico_chat = servico_chat
     app.state.servico_rascunhos = servico_rascunhos
+    app.state.servico_casos = servico_casos
     app.state.configuracao = configuracao
     app.state.intervalo_keepalive_s = intervalo_keepalive_s
     app.state.relogio_monotonico = relogio_monotonico
