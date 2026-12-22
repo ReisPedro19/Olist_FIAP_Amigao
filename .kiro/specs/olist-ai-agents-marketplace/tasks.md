@@ -839,7 +839,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 16.1, 15.3
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 11.12, 47.2_
-  - [ ] 16.3 S7 Validador_Review e revalidação de texto editado (R-13)
+  - [x] 16.3 S7 Validador_Review e revalidação de texto editado (R-13)
     - O S7 só aprova ou reprova, com os checks `vazamento_pii`, `card_ilegivel`, `limite_frases`, `termo_proibido` e `tom_agressivo`, e não reescreve o texto (decisão #193-P4).
     - Arquivos: `src/olist/agentes/reviews/s7_validador.py`
     - Dono: engenheiro-ia
