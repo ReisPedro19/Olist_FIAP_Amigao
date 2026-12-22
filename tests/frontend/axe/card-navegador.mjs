@@ -115,14 +115,19 @@ const dim = await p.evaluate(() => {
     caixa: [st(real), st(esq)],
     titulo: [h(".card__titulo", real), h(".esqueleto__titulo", esq)],
     dado: [h(".card__dado-valor", real), h(".esqueleto__dado", esq)],
-    meta: [h(".card__metadados", real), h(".esqueleto__meta", esq)],
     acao: [h(".card__feedback button", real), h(".esqueleto__acao", esq)],
-    cabecalho: [h(".card__cabecalho", real), h(".card__cabecalho", esq)],
+    // Blocos cuja altura depende do conteúdo e da largura da coluna: o esqueleto reserva uma linha
+    // (cabeçalho com um Selo ou nenhum). Compara-se com um Card sem Selos. Os metadados quebram de linha como no Card real.
+    // Antes (#276) o teste comparava o Card do Amigão, cujos dois Selos longos quebram nas 3 colunas
+    // de 1440 px (cabeçalho 84 px), o que o esqueleto não tem como prever; e o esqueleto tinha uma só
+    // linha de metadados (18 px) contra 2 no Card real (40 px), este sim um defeito do esqueleto.
+    cabecalhoUmaLinha: [h(".card__cabecalho", document.getElementById("c-mercado")), h(".card__cabecalho", esq)],
+    meta: [h(".card__metadados", real), h(".esqueleto__metadados", esq)],
   };
 });
 ok(Math.abs(dim.largura[0] - dim.largura[1]) < 1, `largura igual (${dim.largura.map(Math.round)})`);
 ok(dim.caixa[0] === dim.caixa[1], `padding, borda, raio e espaçamento iguais (${dim.caixa[0]})`);
-for (const k of ["titulo", "dado", "meta", "acao", "cabecalho"]) ok(Math.abs(dim[k][0] - dim[k][1]) <= 1.5, `esqueleto: altura do bloco "${k}" igual à real (${dim[k].map((v) => Math.round(v * 10) / 10)})`);
+for (const k of ["titulo", "dado", "acao", "cabecalhoUmaLinha", "meta"]) ok(Math.abs(dim[k][0] - dim[k][1]) <= 1.5, `esqueleto: altura do bloco "${k}" igual à real (${dim[k].map((v) => Math.round(v * 10) / 10)})`);
 ok((await p.$eval(".card--esqueleto", (e) => [e.getAttribute("role"), e.getAttribute("aria-busy")].join())) === "status,true", "esqueleto anunciado por role=status e aria-busy");
 const anim = await p.$$eval(".card--esqueleto, .card--esqueleto *", (els) => els.some((e) => getComputedStyle(e).animationName !== "none"));
 ok(!anim, "esqueleto sem animação em laço");
