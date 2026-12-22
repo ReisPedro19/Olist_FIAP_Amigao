@@ -85,8 +85,9 @@ export function revisarTexto(texto, { tipoDeCard } = {}) {
   if (frases.length > LIMITE_DE_FRASES) motivos.push("limite_frases");
   if (tipoDeCard === "reativacao_mensagem" && texto.length > LIMITE_DE_CARACTERES && !motivos.includes("limite_frases")) motivos.push("limite_frases");
   const minusculo = texto.toLowerCase();
-  // Caixa alta e exclamação repetida contam como `termo_proibido`, não como `tom_agressivo` (contrato 1.6.0).
-  const gritando = /[A-ZÁÉÍÓÚÃÕÇ]{4,}\s+[A-ZÁÉÍÓÚÃÕÇ]{4,}/.test(texto) || /!{2,}/.test(texto);
+  // Mesma regra do back-end (CONTEUDOS_PROIBIDOS_S6, categorias `exclamacao` e `caixa_alta`): qualquer "!" e qualquer
+  // palavra em caixa alta com 3 letras ou mais reprovam como `termo_proibido`, não como `tom_agressivo` (contrato 1.6.0).
+  const gritando = /!/.test(texto) || /(?<![\p{L}\p{N}_])[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]{3,}(?![\p{L}\p{N}_])/u.test(texto);
   if (gritando || TERMOS_PROIBIDOS.some((t) => minusculo.includes(t))) motivos.push("termo_proibido");
   if (TERMOS_AGRESSIVOS.some((t) => minusculo.includes(t))) motivos.push("tom_agressivo");
   return motivos;
@@ -361,7 +362,7 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
   const ctxDaAcao = (card) => ({
     erro,
     agora,
-    textoDoRascunho: "Olá! Estamos acompanhando seu pedido e avisaremos sobre qualquer mudança.",
+    textoDoRascunho: "Olá, entendemos a sua preocupação com a entrega e ficamos à disposição para esclarecimentos.",
     revisar(texto) {
       const motivos = revisarTexto(texto, { tipoDeCard: card.tipo });
       if (motivos.length > 0) throw erro("VALIDACAO_TEXTO", "O texto editado não passou na validação.", motivos.map((motivo) => ({ campo: "texto_editado", motivo })));
