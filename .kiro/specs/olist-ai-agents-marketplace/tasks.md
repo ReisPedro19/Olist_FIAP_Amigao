@@ -817,7 +817,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 15.4, 9.2
     - _Requirements: 20.3, 20.6, 20.9_
-  - [ ] 15.6 Testes de propriedade do Reviews determinístico: Properties 16, 17, 18 e 47
+  - [x] 15.6 Testes de propriedade do Reviews determinístico: Properties 16, 17, 18 e 47
     - Arquivos: `tests/propriedades/test_reviews_deterministico.py`
     - Dono: qa-testes
     - Revisão: engenheiro-dados, dev-backend
