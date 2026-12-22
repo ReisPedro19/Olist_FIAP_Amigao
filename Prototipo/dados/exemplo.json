@@ -502,7 +502,7 @@
           "rascunho_id": "rasc-0001",
           "versao": 1,
           "resumo": "Pedido está 83 dias após a estimativa de entrega.",
-          "resposta": "Oi! Vimos que o pedido ped_001 ainda não chegou. Já estamos acompanhando a entrega com a transportadora.",
+          "resposta": "Oi, vimos que o pedido ped_001 ainda não chegou. Sentimos muito pelo transtorno e ficamos à disposição para conversar.",
           "tom": "empatico",
           "checks": [],
           "status": "proposto"
@@ -734,7 +734,7 @@
           "rascunho_id": "rasc-0001",
           "versao": 1,
           "resumo": "Pedido está 174 dias após a estimativa de entrega.",
-          "resposta": "Olá! Sobre o pedido ped_003: estamos acompanhando a entrega e retornamos assim que houver novidade.",
+          "resposta": "Olá, sobre o pedido ped_003: entendemos a sua preocupação com a entrega e ficamos à disposição para esclarecimentos.",
           "tom": "empatico",
           "checks": [],
           "status": "proposto"
