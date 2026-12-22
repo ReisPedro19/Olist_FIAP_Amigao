@@ -14,10 +14,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
+from olist.agentes.comum.templates import CANAIS_TEMPLATE, TemplateAprovado
 from olist.agentes.reviews import s6_redator as s6
 from olist.agentes.reviews.s2_enriquecimento import Historico, ResultadoEnriquecimento
 from olist.agentes.reviews.s5_decisor_escalonamento import ResultadoEscalonamento
+from olist.dados.sinteticos import CANAIS_TEMPLATE as CANAIS_DADOS
 from olist.dados.sinteticos import Template
 from olist.llm.adaptador import (
     ErroProvedor,
@@ -77,6 +80,12 @@ TEMPLATES = (
         (),
     ),
 )
+
+RAIZ = Path(__file__).resolve().parents[2]
+#: Tabela da D18 como a configuração real a traz (``redator_review.tom_por_canal``).
+TOM_POR_CANAL: dict[str, str] = yaml.safe_load(
+    (RAIZ / "config" / "agentes" / "reviews_alertas.yaml").read_text(encoding="utf-8")
+)["redator_review"]["tom_por_canal"]
 
 NAO_ESCALA = ResultadoEscalonamento(escalar=False, motivo=None, encaminhar_juridico=False)
 ESCALA = ResultadoEscalonamento(escalar=True, motivo="duvida", encaminhar_juridico=False)
@@ -166,7 +175,7 @@ def _rodar(
         classificacao=classificacao,
         templates=templates,
         data_referencia=DATA_REFERENCIA_PADRAO,
-        **extra,
+        **{"tom_por_canal": TOM_POR_CANAL, **extra},
     )
     return resultado, falso
 
@@ -216,7 +225,7 @@ def test_exemplos_do_contrato_validam() -> None:
     ],
 )
 def test_tom_por_canal_segue_a_decisao_d18(canal: str, tom: str) -> None:
-    assert s6.tom_do_canal(canal) == tom
+    assert s6.tom_do_canal(canal, tabela=TOM_POR_CANAL) == tom
     resultado, _ = _rodar(_json(), enriq=_enriq(canal=canal), canal=canal)
     assert resultado.status_etapa == s6.STATUS_OK
     assert resultado.rascunho is not None
@@ -224,7 +233,7 @@ def test_tom_por_canal_segue_a_decisao_d18(canal: str, tom: str) -> None:
 
 
 def test_tom_vem_da_tabela_da_configuracao_quando_ela_e_passada() -> None:
-    tabela = {**s6.TOM_POR_CANAL, "email": "neutro"}
+    tabela = {**TOM_POR_CANAL, "email": "neutro"}
     assert s6.tom_do_canal("email", tabela=tabela) == "neutro"
     resultado, _ = _rodar(_json(), tom_por_canal=tabela)
     assert resultado.rascunho is not None
@@ -233,7 +242,7 @@ def test_tom_vem_da_tabela_da_configuracao_quando_ela_e_passada() -> None:
 
 @pytest.mark.parametrize("canal", ["chat", "email", "marketplace", "comentario_publico"])
 def test_comentario_positivo_usa_tom_neutro_e_template_de_agradecimento(canal: str) -> None:
-    assert s6.tom_do_canal(canal, positivo=True) == "neutro"
+    assert s6.tom_do_canal(canal, tabela=TOM_POR_CANAL, positivo=True) == "neutro"
     resultado, _ = _rodar(
         _json(complemento=""), enriq=_enriq(canal=canal), canal=canal, classificacao=POSITIVA
     )
@@ -243,9 +252,27 @@ def test_comentario_positivo_usa_tom_neutro_e_template_de_agradecimento(canal: s
     assert resultado.rascunho["resposta"].startswith("Obrigado pela avaliação!")
 
 
+def test_tabela_de_tons_da_configuracao_cobre_os_canais_com_tom_valido() -> None:
+    assert set(TOM_POR_CANAL) == set(CANAIS_TEMPLATE)
+    assert set(TOM_POR_CANAL.values()) <= {"empatico", "neutro", "formal"}
+
+
+def test_codigo_nao_guarda_tabela_de_tom_de_producao() -> None:
+    assert not hasattr(s6, "TOM_POR_CANAL")
+
+
+def test_canais_do_agente_sao_iguais_aos_dos_dados_sinteticos() -> None:
+    """ADR-003: ``agentes`` não importa ``dados.sinteticos``, então a tupla é espelhada."""
+    assert CANAIS_TEMPLATE == CANAIS_DADOS
+
+
+def test_template_dos_dados_satisfaz_o_protocolo_do_agente() -> None:
+    assert all(isinstance(t, TemplateAprovado) for t in TEMPLATES)
+
+
 def test_canal_desconhecido_e_erro() -> None:
     with pytest.raises(s6.ErroRedator):
-        s6.tom_do_canal("sms")
+        s6.tom_do_canal("sms", tabela=TOM_POR_CANAL)
 
 
 # ----------------------------------------------------------------------------------------------
@@ -362,6 +389,27 @@ def test_resposta_final_tem_no_maximo_4_frases() -> None:
         "A culpa foi da transportadora.",
         "O erro foi seu.",
         "Garantimos que isso não se repete.",
+        # Req 14.4: variantes de prazo, culpa e compensação.
+        "Voce recebera em cinco dias uteis.",
+        "Entregaremos na semana que vem.",
+        "Voce recebe na proxima semana.",
+        "Voce recebe em 5 dias.",
+        "Voce recebe ate sexta.",
+        "Voce recebe ate a proxima segunda-feira.",
+        "Enviamos amanha.",
+        "A falha foi do vendedor.",
+        "O seller errou ao enviar.",
+        "A loja errou no envio.",
+        "Isso foi erro do vendedor.",
+        "O lojista falhou na postagem.",
+        "Concederemos um desconto.",
+        "Enviaremos um cupom de credito.",
+        "Voce sera indenizado.",
+        "Daremos uma compensacao.",
+        "Faremos um reembolso parcial.",
+        # Glossário: sem exclamação e sem caixa alta.
+        "Pedimos desculpas pelo ocorrido!",
+        "Isso é MUITO importante para nós.",
     ],
 )
 def test_promessa_decisao_e_culpa_no_complemento_reprovam_a_saida(frase: str) -> None:
@@ -369,6 +417,38 @@ def test_promessa_decisao_e_culpa_no_complemento_reprovam_a_saida(frase: str) ->
     assert resultado.status_etapa == s6.STATUS_DEGRADADO
     assert resultado.motivo == MOTIVO_SAIDA_INVALIDA
     assert resultado.rascunho is None
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "Estamos acompanhando a entrega.",
+        "Seguimos acompanhando o caso.",
+        "Você pode nos escrever se tiver dúvidas.",
+        "A loja online segue aberta para você.",
+        "O pedido saiu de SP e segue em transporte.",
+        "Ficamos à disposição se você precisar de algo.",
+    ],
+)
+def test_frases_sem_promessa_nem_culpa_nao_sao_bloqueadas(frase: str) -> None:
+    resultado, _ = _rodar(_json(complemento=frase))
+    assert resultado.status_etapa == s6.STATUS_OK, resultado.motivo
+
+
+def test_categorias_reprovadas_por_variante_tem_o_nome_esperado() -> None:
+    from olist.llm.guardrails import categorias_proibidas
+
+    esperado = {
+        "Voce recebera em cinco dias uteis.": "promessa_de_prazo",
+        "A falha foi do vendedor.": "atribuicao_de_culpa",
+        "O seller errou ao enviar.": "atribuicao_de_culpa",
+        "Daremos uma compensacao.": "promessa_de_compensacao",
+        "Voce sera indenizado.": "promessa_de_compensacao",
+        "Pedimos desculpas!": "exclamacao",
+        "Isso é MUITO importante.": "caixa_alta",
+    }
+    for frase, categoria in esperado.items():
+        assert categoria in categorias_proibidas(frase, s6.CONTEUDOS_PROIBIDOS_S6), frase
 
 
 def test_promessa_no_resumo_tambem_reprova() -> None:
@@ -385,6 +465,17 @@ def test_emoji_e_pii_na_saida_reprovam() -> None:
 def test_numero_inventado_na_saida_reprova() -> None:
     resultado, _ = _rodar(_json(complemento="Seu pedido atrasou 17 dias."))
     assert resultado.status_etapa == s6.STATUS_DEGRADADO
+
+
+def test_saida_fora_do_contrato_degrada_com_motivo_e_texto_padrao(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(s6, "validar_no_contrato", lambda _r: False)
+    resultado, _ = _rodar(_json())
+    assert resultado.status_etapa == s6.STATUS_DEGRADADO
+    assert resultado.motivo == s6.MOTIVO_FORA_DO_CONTRATO == "saida_fora_do_contrato"
+    assert resultado.rascunho is None
+    assert resultado.texto_padrao == TEXTO_PADRAO
 
 
 # ----------------------------------------------------------------------------------------------
@@ -448,6 +539,7 @@ def test_modo_simulado_devolve_saida_no_contrato_e_e_deterministica() -> None:
             classificacao=NEGATIVA,
             templates=TEMPLATES,
             nota=1,
+            tom_por_canal=TOM_POR_CANAL,
             data_referencia=DATA_REFERENCIA_PADRAO,
         )
         for _ in range(2)
@@ -473,9 +565,42 @@ def test_modo_simulado_cobre_todos_os_canais_e_o_caso_positivo(canal: str) -> No
             classificacao=classificacao,
             templates=TEMPLATES,
             canal=canal,
+            tom_por_canal=TOM_POR_CANAL,
             data_referencia=DATA_REFERENCIA_PADRAO,
         )
         assert resultado.status_etapa == s6.STATUS_OK, resultado.motivo
+        assert resultado.rascunho is not None
+        resposta = resultado.rascunho["resposta"]
+        resumo = resultado.rascunho["resumo"]
+        assert resumo.startswith("Cliente ")
+        if classificacao is POSITIVA:
+            assert resposta.count("Obrigado") + resposta.count("Agradecemos") == 1
+            assert "Vamos analisar" not in resposta
+            assert "elogia" in resumo
+        else:
+            assert "acompanhando o caso" in resposta
+            assert "atraso" in resumo
+
+
+def test_modo_simulado_varia_o_complemento_por_tom_no_caso_negativo() -> None:
+    gateway = GatewayLLM({"simulado": AdaptadorSimulado()})
+    complementos = set()
+    for canal in ("chat", "email", "comentario_publico"):
+        resultado = s6.redigir(
+            gateway,
+            _config(),
+            enriquecimento=_enriq(canal=canal),
+            escalonamento=NAO_ESCALA,
+            classificacao=NEGATIVA,
+            templates=TEMPLATES,
+            canal=canal,
+            tom_por_canal=TOM_POR_CANAL,
+            data_referencia=DATA_REFERENCIA_PADRAO,
+        )
+        assert resultado.rascunho is not None
+        template = next(t for t in TEMPLATES if t.id == resultado.template_id)
+        complementos.add(resultado.rascunho["resposta"].split(template.texto.split("{")[-1])[-1])
+    assert len(complementos) == 3
 
 
 # ----------------------------------------------------------------------------------------------
@@ -535,6 +660,7 @@ def test_fallback_externo_nao_e_usado_no_fluxo_sensivel() -> None:
         escalonamento=NAO_ESCALA,
         classificacao=NEGATIVA,
         templates=TEMPLATES,
+        tom_por_canal=TOM_POR_CANAL,
         data_referencia=DATA_REFERENCIA_PADRAO,
     )
     assert chamadas == ["local-teste"]

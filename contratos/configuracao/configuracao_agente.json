@@ -78,6 +78,10 @@
       "description": "Parametros_Calibraveis do Roteador_Risco e do Decisor_Escalonamento (Req 13.2, 13.3, 13.9, D-R1). Só vale para agente=reviews_alertas. Tarefa 7.8.",
       "$ref": "#/$defs/roteamento"
     },
+    "redator_review": {
+      "description": "Parâmetros do Redator_Review (S6) do Reviews. Só vale para agente=reviews_alertas (Req 14.2, D18). Aditivo: a chave é opcional.",
+      "$ref": "#/$defs/redator_review"
+    },
     "oferta": {
       "description": "Parametros_Calibraveis da oferta do S4 da Reativação (Req 19.1, 19.2, D-A1, D-A2). Só vale para agente=reativacao. Tarefa 7.8.",
       "$ref": "#/$defs/oferta"
@@ -111,14 +115,14 @@
       "description": "Mercado: só aceita o bloco ranking (limiares, cortes e pesos do score_comb) entre os parâmetros específicos.",
       "if": { "properties": { "agente": { "const": "mercado" } }, "required": ["agente"] },
       "then": {
-        "properties": { "frequencia_mensal_max": false, "grupo_controle": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false, "sinais": false, "risco": false, "frete": false, "confianca": false, "roteamento": false, "oferta": false }
+        "properties": { "frequencia_mensal_max": false, "grupo_controle": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false, "sinais": false, "risco": false, "frete": false, "confianca": false, "roteamento": false, "redator_review": false, "oferta": false }
       }
     },
     {
       "description": "Reativação: só aceita frequencia_mensal_max e grupo_controle entre os parâmetros específicos.",
       "if": { "properties": { "agente": { "const": "reativacao" } }, "required": ["agente"] },
       "then": {
-        "properties": { "ranking": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false, "sinais": false, "risco": false, "frete": false, "confianca": false, "roteamento": false }
+        "properties": { "ranking": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false, "sinais": false, "risco": false, "frete": false, "confianca": false, "roteamento": false, "redator_review": false }
       }
     },
     {
@@ -131,6 +135,7 @@
           "grupo_controle": false,
           "severidade": false,
           "roteamento": false,
+          "redator_review": false,
           "oferta": false,
           "padrao_recorrente": {
             "properties": { "limiar_casos": false, "limiar_taxa_atraso": false }
@@ -446,6 +451,24 @@
           "minimum": 0,
           "maximum": 1,
           "default": 0.6
+        }
+      }
+    },
+    "redator_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tom_por_canal": {
+          "description": "Tom do rascunho por canal de resposta (Req 14.2, D18). Padrão da D18: chat e marketplace empatico, email formal, comentario_publico neutro. A regra do Req 14.3 (comentário positivo usa neutro) fica no código.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chat": { "enum": ["empatico", "neutro", "formal"] },
+            "email": { "enum": ["empatico", "neutro", "formal"] },
+            "marketplace": { "enum": ["empatico", "neutro", "formal"] },
+            "comentario_publico": { "enum": ["empatico", "neutro", "formal"] }
+          },
+          "default": { "chat": "empatico", "email": "formal", "marketplace": "empatico", "comentario_publico": "neutro" }
         }
       }
     },

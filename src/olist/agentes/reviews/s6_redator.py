@@ -27,8 +27,9 @@ degrada. Premissa: não existe campo de "tipo" no template. Os templates de agra
 de ``id`` que contém ``elogio``. O comentário positivo usa um deles, do canal ou, na falta, de
 outro canal (Req 14.3).
 
-**Tom por canal (Req 14.2, D18).** ``TOM_POR_CANAL`` é o padrão da decisão D18 e pode ser
-substituído pela tabela da configuração (``tom_por_canal``). O tom vem da REGRA, não do modelo.
+**Tom por canal (Req 14.2, D18).** A tabela vem da configuração
+(``redator_review.tom_por_canal`` em ``config/agentes/reviews_alertas.yaml``, decisão D18) e entra
+por argumento: o código não guarda constante de produção. O tom vem da REGRA, não do modelo.
 Comentário positivo usa ``neutro``, qualquer que seja o canal (Req 14.3).
 
 **Rascunho versionado (Req 2.7).** A saída aceita recebe ``rascunho_id`` e versão do Gateway. Com
@@ -55,6 +56,7 @@ from typing import Any, Final
 from jsonschema import Draft202012Validator
 
 from olist.agentes.comum.mascarador_pii import mascarar_texto
+from olist.agentes.comum.templates import CANAIS_TEMPLATE, TemplateAprovado
 from olist.agentes.reviews.s2_enriquecimento import ResultadoEnriquecimento
 from olist.agentes.reviews.s3_classificador import (
     PromptVersionado,
@@ -62,7 +64,6 @@ from olist.agentes.reviews.s3_classificador import (
     repete_texto_do_cliente,
 )
 from olist.agentes.reviews.s5_decisor_escalonamento import ResultadoEscalonamento
-from olist.dados.sinteticos import CANAIS_TEMPLATE, Template
 from olist.llm.gateway import (
     ConfigLLM,
     ConteudoProibido,
@@ -93,13 +94,6 @@ MAX_CARACTERES_COMPLEMENTO: Final = 400
 TOM_EMPATICO: Final = "empatico"
 TOM_NEUTRO: Final = "neutro"
 TOM_FORMAL: Final = "formal"
-#: Decisão D18 (Req 14.2): chat e marketplace empático, e-mail formal, comentário público neutro.
-TOM_POR_CANAL: Final[Mapping[str, str]] = {
-    "chat": TOM_EMPATICO,
-    "marketplace": TOM_EMPATICO,
-    "email": TOM_FORMAL,
-    "comentario_publico": TOM_NEUTRO,
-}
 SENTIMENTO_POSITIVO: Final = "positivo"
 #: Marca, no ``id`` do template, os de agradecimento (premissa: o template não tem campo de tipo).
 MARCA_ELOGIO: Final = "elogio"
@@ -113,6 +107,7 @@ MOTIVO_VARIAVEL_SEM_VALOR: Final = "variavel_do_template_sem_valor"
 MOTIVO_TEMPLATE_GRANDE: Final = "template_excede_limite_de_frases"
 MOTIVO_TEXTO_DO_CLIENTE: Final = "rascunho_repete_texto_cliente"
 MOTIVO_RESPOSTA_LONGA: Final = "resposta_excede_limite_de_frases"
+MOTIVO_FORA_DO_CONTRATO: Final = "saida_fora_do_contrato"
 
 NOME_CAMPO_TEXTO: Final = "avaliacao_cliente"
 
@@ -173,8 +168,24 @@ def esquema_do_modelo(max_frases_complemento: int) -> Mapping[str, Any]:
     }
 
 
-#: Conteúdos que o S6 não escreve (Req 14.4). Padrões sobre texto normalizado (sem acento,
-#: minúsculas). Sem ``negavel``: nem a negação de uma promessa entra num rascunho ao cliente.
+_NUMEROS_POR_EXTENSO = (
+    r"(?:um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze"
+    r"|quinze|vinte|trinta)"
+)
+_VENDEDOR = r"(?:vendedor\w*|seller\w*|loja\w*|lojista\w*)"
+_DIA_DA_SEMANA = r"(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)"
+
+#: Conteúdos que o S6 não escreve (Req 14.4 e o glossário). Padrões sobre texto normalizado (sem
+#: acento, minúsculas). Sem ``negavel``: nem a negação de uma promessa entra num rascunho ao
+#: cliente.
+#:
+#: ``promessa_de_compensacao`` (desconto, cupom, crédito, indenização, compensação, reembolso
+#: parcial) é premissa provisória do orquestrador: é mais restritiva que o Req 14.4, que lista só
+#: reembolso, troca, prazo, decisão final e culpa. A decisão final é do usuário.
+#:
+#: ``exclamacao`` e ``caixa_alta`` vêm do glossário (sem "!" e sem texto em caixa alta). Não há
+#: lista de siglas permitidas no glossário, então toda palavra de 3 letras ou mais em caixa alta
+#: reprova.
 CONTEUDOS_PROIBIDOS_S6: Final[tuple[ConteudoProibido, ...]] = (
     ConteudoProibido(
         "promessa_de_reembolso",
@@ -189,8 +200,12 @@ CONTEUDOS_PROIBIDOS_S6: Final[tuple[ConteudoProibido, ...]] = (
     ConteudoProibido(
         "promessa_de_prazo",
         r"\bprazo\b|\bem breve\b|\bhoje mesmo\b|\bamanha\b|\bimediatamente\b|\bnos proximos dias\b"
-        r"|\bate (?:o fim d\w+|a proxima|segunda|terca|quarta|quinta|sexta)\b"
-        r"|\bdentro de\b|\bem ate\b|\bnas proximas\b",
+        r"|\bate (?:o fim d\w+|a proxima)\b"
+        rf"|\bate\s+(?:(?:o|a|este|esta|proxim[oa])\s+)*{_DIA_DA_SEMANA}\b"
+        r"|\bdentro de\b|\bem ate\b|\bnas proximas\b"
+        rf"|\b(?:\d+|{_NUMEROS_POR_EXTENSO})\s+(?:dias?|semanas?|horas?|meses|mes)\b"
+        r"|\bsemana que vem\b|\bproxima semana\b|\bproximo mes\b|\bmes que vem\b"
+        r"|\bdias uteis\b",
     ),
     ConteudoProibido(
         "decisao_final",
@@ -203,12 +218,21 @@ CONTEUDOS_PROIBIDOS_S6: Final[tuple[ConteudoProibido, ...]] = (
         r"\bculpa\b|\bculpad[oa]s?\b|\bseu erro\b|\bvoce (?:errou|deveria ter|nao leu)\b"
         r"|\bo erro foi\b|\bfalha d[oa]\s+(?:cliente|transportadora|correios?)\b"
         r"|\b(?:a|o)\s+(?:transportadora|correios?)\s+(?:errou|falhou|atrasou)\b"
-        r"|\bresponsabilidade d[oa]\s+(?:cliente|transportadora|correios?)\b",
+        r"|\bresponsabilidade d[oa]\s+(?:cliente|transportadora|correios?)\b"
+        rf"|\b(?:falha|erro|culpa|problema)\s+(?:foi\s+)?d[oa]s?\s+{_VENDEDOR}"
+        rf"|\b{_VENDEDOR}\s+(?:errou|falhou|esqueceu|atrasou|cometeu)\b",
+    ),
+    ConteudoProibido(
+        "promessa_de_compensacao",
+        r"\bdescont\w+|\bcupo(?:m|ns)\b|\bcreditos?\b|\bindeniz\w+|\bcompensa\w*"
+        r"|\breembolso parcial\b|\bvale[- ]compras?\b",
     ),
     ConteudoProibido(
         "promessa_generica",
         r"\b(?:prometo|prometemos|garanto|garantimos|asseguramos)\b|\bcom certeza\b|\bsem falta\b",
     ),
+    ConteudoProibido("exclamacao", r"!", caixa_original=True),
+    ConteudoProibido("caixa_alta", r"\b[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]{3,}\b", caixa_original=True),
 )
 
 
@@ -290,27 +314,25 @@ class ResultadoRedacao:
 # ----------------------------------------------------------------------------------------------
 
 
-def tom_do_canal(
-    canal: str, *, positivo: bool = False, tabela: Mapping[str, str] | None = None
-) -> str:
+def tom_do_canal(canal: str, *, tabela: Mapping[str, str], positivo: bool = False) -> str:
     """Tom pelo canal (Req 14.2, D18). Comentário positivo usa ``neutro`` (Req 14.3)."""
     if canal not in CANAIS_TEMPLATE:
         raise ErroRedator("canal desconhecido")
     if positivo:
         return TOM_NEUTRO
-    tom = (tabela if tabela is not None else TOM_POR_CANAL).get(canal)
+    tom = tabela.get(canal)
     if tom not in (TOM_EMPATICO, TOM_NEUTRO, TOM_FORMAL):
         raise ErroRedator("canal sem tom na tabela")
     return tom
 
 
-def _eh_elogio(template: Template) -> bool:
+def _eh_elogio(template: TemplateAprovado) -> bool:
     return MARCA_ELOGIO in template.id
 
 
 def escolher_template(
-    templates: Sequence[Template], canal: str, *, positivo: bool
-) -> Template | None:
+    templates: Sequence[TemplateAprovado], canal: str, *, positivo: bool
+) -> TemplateAprovado | None:
     """Template aprovado do canal (Req 14.5), na ordem em que vieram, ou ``None``.
 
     O comentário positivo usa um template de agradecimento: o do canal ou, na falta, o primeiro
@@ -346,7 +368,7 @@ def variaveis_do_pedido(pedido: Mapping[str, Any]) -> dict[str, str]:
     return valores
 
 
-def preencher_template(template: Template, valores: Mapping[str, str]) -> str | None:
+def preencher_template(template: TemplateAprovado, valores: Mapping[str, str]) -> str | None:
     """Texto do template com as variáveis preenchidas, ou ``None`` se faltar algum valor."""
     if any(v not in valores for v in template.variaveis):
         return None
@@ -370,7 +392,7 @@ def _texto_sem_identificadores(enriquecimento: ResultadoEnriquecimento) -> str:
     """Texto do S2 mascarado outra vez (idempotente): nada de cliente segue sem passar por aqui."""
     return mascarar_texto(
         enriquecimento.texto,
-        preservar=[str(enriquecimento.pedido["order_id"])],
+        preservar=[],
         pseudonimos=[enriquecimento.cliente_pseudo],
     )
 
@@ -392,16 +414,17 @@ def redigir(
     enriquecimento: ResultadoEnriquecimento,
     escalonamento: ResultadoEscalonamento,
     classificacao: Mapping[str, Any] | None,
-    templates: Sequence[Template],
+    templates: Sequence[TemplateAprovado],
     canal: str | None = None,
     nota: int | None = None,
-    tom_por_canal: Mapping[str, str] | None = None,
+    tom_por_canal: Mapping[str, str],
     rascunho_id: str | None = None,
     data_referencia: date,
     correlacao: str | None = None,
 ) -> ResultadoRedacao:
     """Executa o S6 sobre a saída do S2, a classificação do S3 e a decisão do S5.
 
+    ``tom_por_canal`` é a tabela da configuração (D18).
     ``canal`` é o canal da resposta (padrão: ``canal_preferido`` do S2; comentário público vem
     do chamador). ``classificacao`` é a do S3, ou ``None`` quando o S3 degradou (então o caso
     não é tratado como positivo). ``rascunho_id`` pede uma nova versão de um rascunho existente
@@ -496,7 +519,13 @@ def redigir(
         )
     rascunho = {"resumo": resumo, "resposta": texto_resposta, "tom": tom}
     if resposta.rascunho is None or not validar_no_contrato(rascunho):
-        raise ErroRedator("saída do S6 fora do contrato")  # inalcançável: o Gateway valida
+        return _degradado(
+            MOTIVO_FORA_DO_CONTRATO,
+            config.texto_padrao,
+            canal=canal_final,
+            template_id=template.id,
+            eventos=resposta.eventos,
+        )
     return ResultadoRedacao(
         rascunho=rascunho,
         status_etapa=STATUS_OK,
