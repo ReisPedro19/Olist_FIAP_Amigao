@@ -263,7 +263,7 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: principal 10.5, principal 16.3, principal 20.2
     - _Requirements: 23.1, 23.2, 25.1, 25.2, 25.3, 25.4, 25.5, 25.6_
-  - [ ] 4.6 Teste de propriedade dos sinais sem PII: Property F6 (Sprint 4)
+  - [x] 4.6 Teste de propriedade dos sinais sem PII: Property F6 (Sprint 4)
     - Arquivos: `tests/propriedades/test_sinais_sem_pii.py`
     - Dono: qa-testes
     - Revisão: seguranca-lgpd
