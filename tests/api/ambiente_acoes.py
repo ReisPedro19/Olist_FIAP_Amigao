@@ -14,6 +14,7 @@ from __future__ import annotations
 import http.client
 import smtplib
 import socket
+import sys
 import urllib.request
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
@@ -191,6 +192,15 @@ class EnvioAoClienteDetectado(RuntimeError):
     """Algo tentou abrir conexão ou enviar mensagem para fora do processo."""
 
 
+def _chamado_por_socketpair() -> bool:
+    """Verdadeiro se o chamador direto do connect é o próprio ``socket.socketpair``."""
+    codigo = getattr(socket.socketpair, "__code__", None)
+    if codigo is None:  # implementação nativa (Linux): não usa connect em Python
+        return False
+    # frame 0: este helper; 1: o espião; 2: o chamador do connect
+    return sys._getframe(2).f_code is codigo
+
+
 class EspiaoDeEnvio:
     """Registra qualquer tentativa de conexão, de e-mail ou de requisição HTTP de saída.
 
@@ -200,8 +210,6 @@ class EspiaoDeEnvio:
     """
 
     ALVOS: Final = (
-        (socket.socket, "connect"),
-        (socket.socket, "connect_ex"),
         (socket, "create_connection"),
         (socket, "getaddrinfo"),
         (smtplib.SMTP, "connect"),
@@ -222,7 +230,28 @@ class EspiaoDeEnvio:
                 pilha.enter_context(
                     mock.patch.object(alvo, nome, side_effect=self._registrar(nome))
                 )
+            for nome in ("connect", "connect_ex"):
+                pilha.enter_context(
+                    mock.patch.object(
+                        socket.socket, nome, self._soquete(nome, getattr(socket.socket, nome))
+                    )
+                )
             yield self
+
+    def _soquete(self, nome: str, original: Callable[..., Any]) -> Callable[..., Any]:
+        """Espião de ``socket.connect`` que só deixa passar o par interno de ``socket.socketpair``.
+
+        No Windows, o ``ProactorEventLoop`` cria o self-pipe com ``socket.socketpair()``, que o
+        Python implementa com listen/connect em loopback. Qualquer outro connect é registrado.
+        """
+
+        def espiao(self_soquete: socket.socket, *args: Any, **kwargs: Any) -> Any:
+            if _chamado_por_socketpair():
+                return original(self_soquete, *args, **kwargs)
+            self.chamadas.append(nome)
+            raise EnvioAoClienteDetectado(nome)
+
+        return espiao
 
     def _registrar(self, nome: str) -> Callable[..., Any]:
         def espiao(*_args: Any, **_kwargs: Any) -> Any:
