@@ -33,7 +33,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 REF = date(2018, 8, 20)
 PSEUDO = "cp1_" + "ab12cd34" * 4
 OUTRO_PSEUDO = "cp1_" + "11223344" * 4
-ORDER = "e481f51cbdc54678b7cc49136f2d6af7"
+ORDER = "pedido_sintetico_0000000000000001"
 
 
 def _esquema() -> Draft202012Validator:
