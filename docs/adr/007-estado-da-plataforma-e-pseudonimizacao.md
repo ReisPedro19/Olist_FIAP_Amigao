@@ -268,13 +268,15 @@ O campo `order_id` carrega o valor do dataset (32 hexadecimais) em todas as cama
 | Vitrine e visões dos agentes | Valor do dataset | Junto de `cliente_pseudo` só onde a visão precisa do par, com o motivo anotado no SQL (3.13) |
 | Estado (`caso_review`, `acao_registrada`, `card_estado.conteudo`) | Valor do dataset | `caso_review.order_id` vira `NULL` na eliminação do Titular. `acao_registrada` e `card_estado` entram na eliminação quando existirem (PEND-3) |
 | Card, sinais, eventos e contratos | Valor do dataset | Sem mudança de contrato |
-| Log_Estruturado | Valor do dataset no campo `order_id` | `chaves_isentas` inclui `order_id`, `card_id` e `seller_id`. 32 hex soltos em texto livre seguem como `[omitido]` |
-| SSE | Valor do dataset | Isenta `order_id`, `card_id` e `seller_id` da omissão por padrão |
+| Log_Estruturado | Valor do dataset no campo `order_id` | `chaves_isentas` inclui `order_id`, `card_id` e `seller_id`, e `caso_id` (`caso-<tipo>-<order_id>`, emenda de 2026-12-22). 32 hex soltos em texto livre seguem como `[omitido]` |
+| SSE | Valor do dataset | Isenta `order_id`, `card_id` e `seller_id` da omissão por padrão. O `id` do quadro (`caso-novo.<caso_id>`) não passa pela omissão, então leva o `caso_id` inteiro, como o log (emenda de 2026-12-22) |
 | Resposta da API | Valor do dataset | Sem mudança |
 | Gateway_LLM | Valor do dataset no campo estruturado | O Mascarador mascara 32 hex soltos no texto, salvo `preservar`. `review_id` e a troca de denylist por allowlist seguem com o achado 4, fora deste ADR |
 | Painel | No sandbox, `order_id` abreviado na lista e no Card (oito primeiros caracteres e reticências) e completo no detalhe do caso, com botão de copiar | Decisão tomada aqui, sem pergunta: o número é público, a abreviação só poupa espaço e acompanha o `clienteCurto`. O `dev-frontend` e o `designer-ux-a11y` ajustam o microcopy |
 
 **Eliminação do Titular.** O `order_id` de `caso_review` já é anulado pela correção do achado 26 (`retencao.py`). Esta revisão não muda esse código, só exige que a 3.12 o mantenha funcionando no catálogo `estado.`. A PEND-4 do `lgpd.md` fica resolvida do ponto de vista técnico para `caso_review`, e o encarregado confirma.
+
+**Emenda de 2026-12-22 (tarefa 15.4).** A chave `caso_review.id` é `caso-<tipo>-<order_id>` e repetia o `order_id` que a eliminação anulava. Na eliminação do Titular, `retencao.py` reescreve o `id` para `caso-<tipo>-eliminado-<n>`, na mesma transação que troca o `cliente_pseudo` e anula o `order_id`. O `n` é determinístico (o maior já usado no tipo mais um, na ordem do `id` antigo), sem relógio e sem hash do `order_id`. O expurgo por prazo apaga a linha inteira, então não deixa `id`. Hoje nenhuma outra tabela do Estado referencia o `id` do caso (`acao_registrada`, `card_estado` e `juridico_fila` ainda não têm DDL). Quando entrarem, a eliminação reescreve a referência na mesma transação (PEND-3).
 
 ## Instruções para as tarefas 3.12 e 3.13
 

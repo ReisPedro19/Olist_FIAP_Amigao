@@ -5,6 +5,8 @@ Modo_Simulado: Estado DuckDB em memória, relógio injetado, publicador e Card d
 
 from __future__ import annotations
 
+import copy
+import json
 from collections.abc import Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
@@ -13,6 +15,7 @@ import duckdb
 import pytest
 
 from olist.agentes.reviews.casos import (
+    CHAVES_ISENTAS_DO_LOG,
     EVENTO_CASO_NAO_ABERTO,
     EVENTO_CASO_NOVO_NAO_PUBLICADO,
     AbridorDeCasos,
@@ -24,14 +27,19 @@ from olist.agentes.reviews.casos import (
     id_do_caso,
 )
 from olist.agentes.reviews.s1_detector_atraso import PedidoMarcado
-from olist.api.rotas.stream import EventoSse
+from olist.api.rotas.stream import EventoSse, _quadro_evento
 from olist.dados.estado import ALIAS_ESTADO, ArmazemCasoReview, preparar_estado
-from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
+from olist.observabilidade.log_estruturado import (
+    VALOR_OMITIDO,
+    LogEstruturado,
+    RepositorioLogEmMemoria,
+)
+from tests.api.contratos import RAIZ_CONTRATOS
 
 PSEUDO = "cp1_" + "9f2c4b7a1d3e5f60a8b9c0d1e2f30415"
 OUTRO_PSEUDO = "cp1_" + "1a2b3c4d5e6f708192a3b4c5d6e7f801"
-ORDER = "e481f51cbdc54678b7cc49136f2d6af7"
-OUTRO_ORDER = "53cdb2fc8bc7dce0b6741e2150273451"
+ORDER = "0" * 31 + "1"
+OUTRO_ORDER = "0" * 31 + "2"
 SELLER = "a" * 32
 CHAVE_ID = "0123456789ab"
 INICIO = datetime(2018, 8, 20, 9, 0, tzinfo=UTC)
@@ -175,8 +183,55 @@ def test_falha_do_publicador_mantem_o_caso_e_registra_so_o_tipo_da_falha(amb: Am
     assert r.criado and not r.evento_publicado
     assert amb.armazem.obter(r.caso.caso_id) is not None
     (registro,) = amb.eventos_do_log(EVENTO_CASO_NOVO_NAO_PUBLICADO)
-    # O Log_Estruturado omite 32 hexadecimais (o order_id) no caso_id; o tipo continua legível.
-    assert registro.detalhes == {"caso_id": "caso-atraso[omitido]", "falha": "RuntimeError"}
+    # `caso_id` e campo de identificador isento por nome (ADR-007 7): sai inteiro no log.
+    assert registro.detalhes == {"caso_id": f"caso-atraso-{ORDER}", "falha": "RuntimeError"}
+
+
+def test_caso_aberto_registra_o_caso_id_inteiro_e_texto_livre_com_order_id_segue_omitido(
+    amb: Ambiente,
+) -> None:
+    r = amb.proativo()
+    (aberto,) = amb.eventos_do_log("caso_aberto")
+    assert aberto.detalhes["caso_id"] == r.caso.caso_id == f"caso-atraso-{ORDER}"
+    # A isencao nao se generaliza: 32 hex em texto livre saem omitidos, mesmo com as chaves isentas.
+    entrada = amb.log.registrar(
+        correlacao="c-1",
+        evento="teste",
+        detalhes={"observacao": f"pedido {ORDER}", "caso_id": f"caso-atraso-{ORDER}"},
+        chaves_isentas=CHAVES_ISENTAS_DO_LOG,
+    )
+    assert ORDER not in entrada.detalhes["observacao"]
+    assert VALOR_OMITIDO in entrada.detalhes["observacao"]
+    assert entrada.detalhes["caso_id"] == f"caso-atraso-{ORDER}"
+    # Sem a isencao (o padrao do log), o proprio order_id some.
+    sem = amb.log.registrar(correlacao="c-1", evento="teste", detalhes={"order_id": ORDER})
+    assert sem.detalhes == {"order_id": VALOR_OMITIDO}
+
+
+def test_id_do_evento_sse_leva_o_caso_id_inteiro_e_o_card_id_nao_e_omitido(
+    amb: Ambiente,
+) -> None:
+    """O ``id`` do quadro nao passa pela omissao (so ``data`` passa); ``card_id`` e isento."""
+    r = amb.proativo()
+    (evento,) = amb.publicador.eventos
+    assert evento.id == f"caso-novo.caso-atraso-{ORDER}"
+    card = copy.deepcopy(
+        json.loads((RAIZ_CONTRATOS / "esquema_card" / "card.json").read_text(encoding="utf-8"))[
+            "examples"
+        ][0]
+    )
+    card["card_id"] = f"card-{r.caso.caso_id}"
+    card["seller_id"] = SELLER
+    descartes: list[tuple[str, str]] = []
+    bloco = _quadro_evento(
+        EventoSse(evento.id, evento.tipo, {"card": card}, SELLER),
+        lambda tipo, motivo: descartes.append((tipo, motivo)),
+    )
+    assert descartes == [] and bloco is not None
+    texto = bloco.decode("utf-8")
+    assert texto.startswith(f"id: caso-novo.caso-atraso-{ORDER}\nevent: caso.novo\n")
+    assert json.loads(texto.split("data: ", 1)[1])["card"]["card_id"] == f"card-caso-atraso-{ORDER}"
+    assert VALOR_OMITIDO not in texto
 
 
 def test_cliente_fora_do_formato_pseudo_e_recusado_sem_ecoar_o_valor(amb: Ambiente) -> None:
@@ -317,5 +372,9 @@ def test_log_nao_traz_pseudonimo_nem_order_id(amb: Ambiente) -> None:
     caso = amb.proativo().caso
     amb.relogio.agora = INICIO + timedelta(hours=1)
     amb.abridor.registrar_acao(caso.caso_id, "aprovar", seller_id=SELLER, correlacao="c-12")
-    texto = repr(amb.repo_log.consultar())
-    assert PSEUDO not in texto and ORDER not in texto
+    entradas = amb.repo_log.consultar()
+    assert PSEUDO not in repr(entradas)
+    # O order_id so aparece dentro do caso_id (campo isento, ADR-007 7), nunca em outro campo.
+    for e in entradas:
+        resto = {k: v for k, v in e.detalhes.items() if k != "caso_id"}
+        assert ORDER not in repr(resto)

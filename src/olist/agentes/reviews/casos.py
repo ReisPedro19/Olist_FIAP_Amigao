@@ -47,6 +47,9 @@ from olist.observabilidade.log_estruturado import LogEstruturado
 
 AGENTE: Final = "reviews_alertas"
 TIPO_EVENTO_NOVO_CASO: Final = "caso.novo"
+# Campos de identificador que o Log_Estruturado nao omite (ADR-007 7): `caso_id` e
+# `caso-<tipo>-<order_id>`. A isencao e por nome de chave, e texto livre segue omitido.
+CHAVES_ISENTAS_DO_LOG: Final = frozenset({"caso_id", "order_id"})
 EVENTO_CASO_ABERTO: Final = "caso_aberto"
 EVENTO_CASO_NAO_ABERTO: Final = "caso_nao_aberto"
 EVENTO_CASO_NOVO_NAO_PUBLICADO: Final = "caso_novo_nao_publicado"
@@ -330,6 +333,7 @@ class AbridorDeCasos:
             correlacao=correlacao,
             evento=EVENTO_CASO_ABERTO,
             agente=AGENTE,
+            chaves_isentas=CHAVES_ISENTAS_DO_LOG,
             detalhes={"caso_id": caso_id, "modo": modo, "tipo": tipo, "severidade": severidade},
         )
         publicado = self._emitir_caso_novo(caso, correlacao)
@@ -352,6 +356,7 @@ class AbridorDeCasos:
                 correlacao=correlacao,
                 evento=EVENTO_CASO_NOVO_NAO_PUBLICADO,
                 agente=AGENTE,
+                chaves_isentas=CHAVES_ISENTAS_DO_LOG,
                 detalhes={"caso_id": caso.caso_id, "falha": type(falha).__name__},
             )
             return False
@@ -381,6 +386,7 @@ class AbridorDeCasos:
             correlacao=correlacao,
             evento=EVENTO_PRIMEIRA_RESPOSTA,
             agente=AGENTE,
+            chaves_isentas=CHAVES_ISENTAS_DO_LOG,
             detalhes={
                 "caso_id": caso_id,
                 "acao": acao,
