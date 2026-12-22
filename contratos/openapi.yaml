@@ -2168,8 +2168,8 @@ components:
         valor: {type: string, minLength: 1}
         contagem: {$ref: "esquema_card/comum.json#/$defs/contagem"}
         janela_dias: {type: integer, minimum: 1}
-        limiar: {type: number, minimum: 0}
-        casos_minimos: {type: integer, minimum: 0}
+        limiar: {type: number, minimum: 0, description: "Alias de compatibilidade de `casos_minimos`: tem o mesmo valor quando `casos_minimos` está presente. Novos consumidores leem `casos_minimos`. A remoção deste campo só entra em /v2 (Req 46.9)."}
+        casos_minimos: {type: integer, minimum: 1}
         proporcao_minima: {type: number, minimum: 0, maximum: 1}
         evidencias:
           type: array
