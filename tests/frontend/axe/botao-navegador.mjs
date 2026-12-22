@@ -1,7 +1,7 @@
 // Verificações do Botao_Pilula que dependem de navegador real (FE Req 7.5 a 7.9):
 // contraste no hover e no pressionado, foco visível de 2 px ou mais, largura mantida em
 // carregando, bloqueio de novo acionamento, desabilitado fora da ordem de foco e link externo.
-// Requer: npm i --no-save playwright @axe-core/playwright. Uso: node tests/frontend/axe/botao-navegador.mjs
+// Requer: npm ci e npx playwright install chromium. Uso: node tests/frontend/axe/botao-navegador.mjs
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
 import { iniciarServidor } from "./servidor.mjs";

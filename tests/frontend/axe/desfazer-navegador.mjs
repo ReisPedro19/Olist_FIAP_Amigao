@@ -1,7 +1,7 @@
 // "Desfazer" na notificação em navegador real (tarefa fe 4.12; FE Req 12.6, 12.10, 25.4, 25.7): o botão
 // aparece na notificação da ação reversível, por teclado desfaz, o Card volta com as ações, o resultado é
 // anunciado na região dinâmica e o foco vai ao botão da ação desfeita. Inclui axe com a notificação aberta.
-// Requer: npm i --no-save playwright @axe-core/playwright. Uso: node tests/frontend/axe/desfazer-navegador.mjs
+// Requer: npm ci e npx playwright install chromium. Uso: node tests/frontend/axe/desfazer-navegador.mjs
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
 import { iniciarServidor } from "./servidor.mjs";

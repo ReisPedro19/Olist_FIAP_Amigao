@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 # Req 36.6: a suíte rápida roda em Modo_Simulado, sem credenciais e sem rede.
 # Nenhum job usa secrets. As actions estão fixadas por SHA de commit (tag entre comentários).

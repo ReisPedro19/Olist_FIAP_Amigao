@@ -1,4 +1,4 @@
-﻿# Olist Intelligent Marketplace, Fase 2
+# Olist Intelligent Marketplace, Fase 2
 
 Plataforma de agentes de IA para sellers da Olist: Amigão (cadastro e precificação), Reviews e Alertas, e Olist Plus (Mercado e Reativação). Roda localmente em Sandbox, em Modo_Simulado e com os CSVs de `Database_Olist/`, sem rede e sem credenciais.
 

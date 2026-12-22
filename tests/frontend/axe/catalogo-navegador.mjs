@@ -1,7 +1,7 @@
 // Verificações da página de catálogo em navegador real (FE Req 21.4, 20.5, 20.7, 2.9):
 // axe (WCAG 2.1 AA) em 360, 768, 1024 e 1920 px, sem rolagem horizontal, todos os estados presentes,
 // contraste nos estados hover e pressionado, foco por teclado visível e ordem de Tab coerente.
-// Requer: npm i --no-save playwright @axe-core/playwright. Uso: node tests/frontend/axe/catalogo-navegador.mjs
+// Requer: npm ci e npx playwright install chromium. Uso: node tests/frontend/axe/catalogo-navegador.mjs
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
 import { iniciarServidor } from "./servidor.mjs";

@@ -1,7 +1,7 @@
 // Verificações da tela Início (tarefa FE 3.2; FE Req 6.1 a 6.9, 15.6) em navegador real, em 360, 768, 1024 e 1920 px:
 // saudação, indicadores (número de 32 px ou mais), destaques na ordem da API, estado vazio, fundo alternado,
 // link com o item em foco, axe e ausência de rolagem horizontal.
-// Requer: npm i --no-save playwright @axe-core/playwright. Uso: node tests/frontend/axe/inicio-navegador.mjs
+// Requer: npm ci e npx playwright install chromium. Uso: node tests/frontend/axe/inicio-navegador.mjs
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
 import { iniciarServidor } from "./servidor.mjs";

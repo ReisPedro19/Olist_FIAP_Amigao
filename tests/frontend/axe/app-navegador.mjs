@@ -1,7 +1,7 @@
 // Verificações da aplicação (tarefa 6.2; Req 37.1 a 37.4, 37.9, 37.10, 45.1) em navegador real:
 // navegação por hash, foco no h1, título da aba, aria-current, troca de persona, Configurações
 // oculta sem Administrador, menu sobreposto, axe e rolagem horizontal.
-// Requer: npm i --no-save playwright @axe-core/playwright. Uso: node tests/frontend/axe/app-navegador.mjs
+// Requer: npm ci e npx playwright install chromium. Uso: node tests/frontend/axe/app-navegador.mjs
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
 import { iniciarServidor } from "./servidor.mjs";
