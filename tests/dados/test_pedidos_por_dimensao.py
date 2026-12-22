@@ -23,7 +23,7 @@ from olist.agentes.reviews.padroes import (
     formato_uf_valido,
 )
 from olist.dados.carga_csv import ARQUIVOS, carregar
-from olist.dados.repositorio import ErroAcessoVisao, RepositorioDuckDB
+from olist.dados.repositorio import ErroAcessoVisao, RepositorioDuckDB, pedidos_por_dimensao
 from olist.dados.sinteticos import carregar_sinteticos, ler_config
 from tests.dados.csv_util import escrever_csv, origem_vazia
 
@@ -256,3 +256,16 @@ def test_dataset_valores_tem_o_formato_que_o_detector_valida(banco_real: Path) -
     invalidos = [(d, v) for (d, v) in obtido if not validadores[d](v)]
     assert invalidos == []
     assert all(n >= 1 for n in obtido.values())
+
+
+def test_funcao_sobre_fonte_da_fixture_e_metodo_delegam_igual(banco: Path) -> None:
+    """A função do módulo roda sobre qualquer ``FonteConsulta`` e dá o mesmo que o método."""
+    with RepositorioDuckDB("reviews_alertas", banco) as repo:
+        assert pedidos_por_dimensao(repo, REF, JANELA) == ESPERADO
+        assert pedidos_por_dimensao(repo, None, JANELA) == repo.pedidos_por_dimensao(None, JANELA)
+
+
+@pytest.mark.parametrize("janela", [0, -1, True])
+def test_funcao_recusa_janela_invalida(banco: Path, janela: int) -> None:
+    with RepositorioDuckDB("reviews_alertas", banco) as repo, pytest.raises(ValueError):
+        pedidos_por_dimensao(repo, REF, janela)
