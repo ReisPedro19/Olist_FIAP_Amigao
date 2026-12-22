@@ -825,7 +825,7 @@ Legenda:
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.9, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10_
 
 - [ ] 16. Sprint 4: Reviews + Alertas, IA e validação
-  - [ ] 16.1 S3 Classificador (IA), com regra no modo proativo (R-05), elevação de severidade e `tom_agressivo`
+  - [x] 16.1 S3 Classificador (IA), com regra no modo proativo (R-05), elevação de severidade e `tom_agressivo`
     - Devolver o campo booleano `tom_agressivo`, usar só texto sem identificadores e rodar no fluxo `dado_sensivel` (só Perfil_Local ou Modo_Simulado, 11.12).
     - Arquivos: `src/olist/agentes/reviews/s3_classificador.py`, `prompts/classificador/v1.md`
     - Dono: engenheiro-ia
