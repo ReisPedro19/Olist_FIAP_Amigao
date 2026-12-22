@@ -486,13 +486,27 @@ class ArmazemCasoReview:
             linha.rascunho_versao,
         ]
         self._con.execute(
-            f"INSERT INTO {ALIAS_ESTADO}.caso_review VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"INSERT INTO {ALIAS_ESTADO}.caso_review (id, order_id, cliente_pseudo, chave_id, "
+            "estado, severidade, status, aberto_em, primeira_resposta_em, modo, tipo, "
+            "rascunho_versao) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             valores,
         )
 
+    def registrar_primeira_resposta(self, id_: str, ts: datetime) -> bool:
+        """Grava ``primeira_resposta_em`` só se ainda for nula (Req 15.7). ``False`` se já havia."""
+        linhas = self._con.execute(
+            f"UPDATE {ALIAS_ESTADO}.caso_review SET primeira_resposta_em = ? "
+            "WHERE id = ? AND primeira_resposta_em IS NULL RETURNING id",
+            [_utc_ingenuo(ts), id_],
+        ).fetchall()
+        return len(linhas) == 1
+
     def obter(self, id_: str) -> LinhaCasoReview | None:
         linha = self._con.execute(
-            f"SELECT * FROM {ALIAS_ESTADO}.caso_review WHERE id = ?", [id_]
+            "SELECT id, order_id, cliente_pseudo, chave_id, estado, severidade, status, "
+            "aberto_em, primeira_resposta_em, modo, tipo, rascunho_versao "
+            f"FROM {ALIAS_ESTADO}.caso_review WHERE id = ?",
+            [id_],
         ).fetchone()
         return None if linha is None else LinhaCasoReview(*linha)
 
