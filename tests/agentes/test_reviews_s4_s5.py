@@ -45,7 +45,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 REF = date(2018, 8, 20)
 AGORA = datetime(2018, 8, 20, 12, 0, tzinfo=UTC)
 PSEUDO = "cp1_" + "ab12cd34" * 4
-CASO = "caso-0001"
+CASO = "caso-avaliacao-a1b2c3d4e5f60718293a4b5c6d7e8f90"
 
 
 def _validador(arquivo: str) -> Draft202012Validator:

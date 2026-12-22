@@ -111,6 +111,16 @@ _ALFABETO_ID = st.characters(
 identificadores = st.text(_ALFABETO_ID, min_size=1, max_size=6)
 sellers = st.sampled_from(["seller_001", "seller_002", "seller_003", "s9"])
 _HEX = st.text("0123456789abcdef", min_size=32, max_size=32)
+#: seller_id do dataset Olist (32 hexadecimais), o formato de `comum.json#/$defs/seller_id`.
+sellers_olist = _HEX
+#: caso_id de `comum.json#/$defs/caso_id`: `caso-<tipo>-<order_id>` ou `caso-<tipo>-eliminado-<n>`.
+casos_id = st.builds(
+    "caso-{}-{}".format,
+    st.sampled_from(["atraso", "iminente", "avaliacao", "mensagem"]),
+    st.one_of(_HEX, st.integers(min_value=1, max_value=9999).map("eliminado-{}".format)),
+)
+#: Categoria_Canonica de `comum.json#/$defs/categoria_canonica`.
+categorias_canonicas = st.sampled_from(["cama_mesa_banho", "esporte_lazer", "moveis_decoracao"])
 cliente_pseudo = _HEX.map("cp1_{}".format)
 #: Poucos clientes, para que eventos diferentes do dia citem o mesmo cliente.
 clientes_do_dia = st.sampled_from([f"cp1_{n:032x}" for n in (1, 2, 3, 4)])
@@ -271,29 +281,31 @@ def _payload_do_sinal(draw: st.DrawFn, tipo: str, origem: str) -> dict[str, Any]
         }
     if tipo == "log_de_jornada":
         return {
-            "seller_id": draw(sellers),
-            "categoria_canonica": draw(st.sampled_from(["cama_mesa_banho", "esporte_lazer"])),
+            "seller_id": draw(sellers_olist),
+            "categoria_canonica": draw(categorias_canonicas),
             "uf_destino": draw(ufs),
             "evento": draw(
                 st.sampled_from(["atraso", "iminente", "avaliacao_baixa", "escalado", "resolvido"])
             ),
             "severidade": draw(st.sampled_from(_NIVEIS)),
-            "caso_id": draw(identificadores),
+            "caso_id": draw(casos_id),
         }
     if tipo == "atendimento_recentemente_aberto":
         return {
             "cliente_pseudo": draw(cliente_pseudo),
             "motivo": draw(st.sampled_from(_MOTIVOS)),
-            "caso_id": draw(identificadores),
+            "caso_id": draw(casos_id),
         }
+    dimensao = draw(st.sampled_from(["seller", "uf", "categoria"]))
+    valores = {"seller": sellers_olist, "uf": ufs, "categoria": categorias_canonicas}
     return {  # padrao_recorrente
         "origem": origem,
-        "dimensao": draw(st.sampled_from(["seller", "uf", "categoria"])),
-        "valor": draw(st.text(min_size=1, max_size=8)),
+        "dimensao": dimensao,
+        "valor": draw(valores[dimensao]),
         "contagem": draw(st.integers(min_value=0, max_value=500)),
         "janela_dias": draw(st.integers(min_value=1, max_value=90)),
         "limiar": draw(st.integers(min_value=0, max_value=500)),
-        "evidencias": draw(st.lists(identificadores, max_size=4)),
+        "evidencias": draw(st.lists(st.one_of(casos_id, uuids), max_size=4)),
     }
 
 

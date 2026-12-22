@@ -1,0 +1,21 @@
+{
+  "tipo": "padrao_recorrente",
+  "origem": "reviews_alertas",
+  "destino": "humano",
+  "payload": {
+    "origem": "reviews_alertas",
+    "dimensao": "categoria",
+    "valor": "123.456.789-09",
+    "contagem": 6,
+    "janela_dias": 30,
+    "limiar": 5,
+    "casos_minimos": 5,
+    "proporcao_minima": 0.2,
+    "evidencias": [
+      "caso-atraso-a1b2c3d4e5f60718293a4b5c6d7e8f90"
+    ]
+  },
+  "data_referencia": "2018-08-20",
+  "versao_config": 12,
+  "correlacao": "c-7f3a"
+}

@@ -69,7 +69,8 @@
         },
         "valor": {
           "type": "string",
-          "description": "Valor da dimensão (seller_id, UF ou categoria)."
+          "minLength": 1,
+          "description": "Valor da dimensão. Em `seller`, o seller_id (32 hexadecimais); em `uf`, uma das 27 siglas; em `categoria`, a Categoria_Canonica em snake_case. Qualquer outro texto (e-mail, CPF, nome) é rejeitado (R-09, Req 11.2)."
         },
         "contagem": {
           "type": "integer",
@@ -100,8 +101,15 @@
         "evidencias": {
           "type": "array",
           "items": {
-            "type": "string",
-            "description": "caso_id ou id_formulario."
+            "oneOf": [
+              {
+                "$ref": "../comum.json#/$defs/caso_id"
+              },
+              {
+                "$ref": "../comum.json#/$defs/id_formulario"
+              }
+            ],
+            "description": "`caso_id` (Reviews_Alertas) ou `id_formulario` (UUID, Amigão). Nunca nome, e-mail, CPF nem `cliente_pseudo`."
           },
           "description": "Identificadores das evidências."
         }
@@ -116,7 +124,66 @@
         "evidencias"
       ],
       "additionalProperties": false,
-      "description": "Payload do sinal padrao_recorrente."
+      "description": "Payload do sinal padrao_recorrente.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "dimensao": {
+                "const": "seller"
+              }
+            },
+            "required": [
+              "dimensao"
+            ]
+          },
+          "then": {
+            "properties": {
+              "valor": {
+                "$ref": "../comum.json#/$defs/seller_id"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "dimensao": {
+                "const": "uf"
+              }
+            },
+            "required": [
+              "dimensao"
+            ]
+          },
+          "then": {
+            "properties": {
+              "valor": {
+                "$ref": "../comum.json#/$defs/uf"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "dimensao": {
+                "const": "categoria"
+              }
+            },
+            "required": [
+              "dimensao"
+            ]
+          },
+          "then": {
+            "properties": {
+              "valor": {
+                "$ref": "../comum.json#/$defs/categoria_canonica"
+              }
+            }
+          }
+        }
+      ]
     }
   },
   "examples": [
@@ -134,8 +201,8 @@
         "casos_minimos": 5,
         "proporcao_minima": 0.2,
         "evidencias": [
-          "caso-0001",
-          "caso-0002"
+          "caso-atraso-a1b2c3d4e5f60718293a4b5c6d7e8f90",
+          "caso-atraso-0f1e2d3c4b5a69788796a5b4c3d2e1f0"
         ]
       },
       "data_referencia": "2018-08-20",

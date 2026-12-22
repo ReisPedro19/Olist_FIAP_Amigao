@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.4.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.5.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -47,6 +47,16 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `ia_habilitada` (booleano, padrão verdadeiro), `retencao_dias` (por tabela) e `rate_limit.requisicoes_por_minuto` na Configuracao_Global | `configuracao/configuracao_global.json`, `config/global.yaml` | 47.3, 47.6, 47.7 |
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
+
+### API_Painel 1.5.0 (correção de contrato da revisão do #296: arquiteto-python)
+Fecha a lacuna de PII em `padrao_recorrente` (R-09). O Esquema_Card continua `1.1`.
+| Mudança | Onde |
+|---|---|
+| Quatro `$defs` novos em `comum.json`: `caso_id`, `seller_id`, `categoria_canonica` e `id_formulario`, com os formatos que `olist.agentes.reviews.padroes` já valida na emissão | `comum.json` |
+| `padrao_recorrente.valor` segue a `dimensao` (seller, uf, categoria) e `evidencias[]` aceita só `caso_id` ou `id_formulario` | `sinais/padrao_recorrente.json`, `openapi.yaml` (`SinalPadraoRecorrente`) |
+| `log_de_jornada` e `atendimento_recentemente_aberto` usam os mesmos `$defs` em `seller_id`, `categoria_canonica` e `caso_id` | `sinais/log_de_jornada.json`, `sinais/atendimento_recentemente_aberto.json` |
+
+**Premissa para o usuário (compatibilidade).** A mudança só estreita valores e, em rigor, exigiria `/v2` (Req 46.9). Entra como versão menor pela mesma exceção das versões 1.1.0 e 1.2.0: os produtores do sinal são internos (Reviews_Alertas e Amigão) e nenhum emite valor fora desses formatos. Se algum consumidor externo emitir `padrao_recorrente`, a decisão volta ao usuário. Fora desta correção: `risco_logistico_alto.seller_id` e `caso_id` do Esquema_Card seguem sem formato.
 
 ### API_Painel 1.4.0 (tarefa 15.5, F-D3: arquiteto-python)
 Só campos opcionais novos (Req 46.9). O Esquema_Card continua `1.1`.
