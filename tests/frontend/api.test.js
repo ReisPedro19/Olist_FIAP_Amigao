@@ -169,7 +169,7 @@ test("422 VALIDACAO_TEXTO com um detalhe por check; o Card mantém a versão (R-
     return true;
   });
   assert.equal((await cardDe(api, c.card_id)).versao_card, c.versao_card);
-  const ok = await api.enviarAcao(pedido(c, "editar", { texto_editado: "Olá! Seguimos acompanhando o pedido.", preco: null }));
+  const ok = await api.enviarAcao(pedido(c, "editar", { texto_editado: "Olá, seguimos acompanhando o pedido.", preco: null }));
   assert.equal(ok.card.estado, "em_tratamento");
   assert.equal(ok.card.corpo.rascunho.status, "editado");
 });
@@ -211,7 +211,7 @@ test("integra com o controlador de ações: 409 recarrega e guarda o texto, 422 
   const c = await cardDe(api, "card-review-0001");
   estado.aplicarCard(c);
   await api.simularAtualizacaoExterna(c.card_id);
-  const texto = "Olá! Texto novo.";
+  const texto = "Olá, texto novo.";
   const r409 = await ctl.executar({ card: c, acao: "editar", payload: { texto_editado: texto, preco: null } });
   assert.equal(r409.resultado, "conflito");
   assert.equal(estado.textoEditado(c.card_id), texto);
@@ -260,11 +260,19 @@ test("cenários: vazio esvazia as listas, erro falha com 500 ERRO_INTERNO e fall
 });
 
 test("revisarTexto: texto cordial passa; PII, excesso de frases, termo proibido e tom agressivo reprovam", () => {
-  assert.deepEqual(revisarTexto("Olá! Estamos acompanhando seu pedido."), []);
+  assert.deepEqual(revisarTexto("Olá, estamos acompanhando seu pedido."), []);
+  assert.deepEqual(revisarTexto("Olá, entendemos a sua preocupação com a entrega e ficamos à disposição para esclarecimentos."), [], "texto do rascunho simulado passa na própria revisão");
   assert.deepEqual(revisarTexto("Fale com a@b.com"), ["vazamento_pii"]);
   assert.deepEqual(revisarTexto("Um. Dois. Três. Quatro."), ["limite_frases"]);
   assert.deepEqual(revisarTexto("Entrega garantido."), ["termo_proibido"]);
-  assert.deepEqual(revisarTexto("RESPONDA AGORA!!"), ["tom_agressivo"]);
+  assert.deepEqual(revisarTexto("Isso é um absurdo."), ["tom_agressivo"], "só termo da lista agressivo dispara tom_agressivo (contrato 1.6.0)");
+  assert.deepEqual(revisarTexto("RESPONDA AGORA!!"), ["termo_proibido"], "caixa alta e exclamação são termo_proibido");
+  assert.deepEqual(revisarTexto("Que ridículo, vamos RESPONDER AGORA!!"), ["termo_proibido", "tom_agressivo"]);
+  assert.deepEqual(revisarTexto("Obrigado!"), ["termo_proibido"], "qualquer \"!\" reprova, como no back-end (exclamacao)");
+  assert.deepEqual(revisarTexto("Obrigado pela compra"), []);
+  assert.deepEqual(revisarTexto("Seu pedido saiu HOJE."), ["termo_proibido"], "palavra em caixa alta com 3+ letras reprova (caixa_alta)");
+  assert.deepEqual(revisarTexto("Pedido de SP chegou."), [], "sigla de 2 letras não reprova");
+  assert.deepEqual(revisarTexto("Pedido de ÁGUA chegou."), ["termo_proibido"], "caixa alta com acento também reprova");
 });
 
 // Feature: olist-ai-agents-marketplace, Property F2/F8: qualquer sequência de ações mantém estado, ações e versão coerentes
@@ -275,7 +283,7 @@ test("propriedade: sequências aleatórias de ações respeitam as máquinas de 
       const api = novaApi();
       let atual = await cardDe(api, cardId);
       for (const tipo of acoes) {
-        const payload = { texto_editado: "Olá! Seguimos acompanhando.", preco: "99.90" };
+        const payload = { texto_editado: "Olá, seguimos acompanhando.", preco: "99.90" };
         const permitida = atual.acoes_permitidas.includes(tipo) || (tipo === "cancelar_preco_sugerido" && atual.acoes_permitidas.includes("aplicar_preco_sugerido"));
         try {
           const r = await api.enviarAcao(pedido(atual, tipo, payload));
