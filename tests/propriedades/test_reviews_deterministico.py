@@ -11,7 +11,7 @@ Os exemplos de borda e os testes por requisito ficam em `tests/agentes/test_revi
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from fractions import Fraction
@@ -24,8 +24,6 @@ from hypothesis import strategies as st
 from olist.agentes.reviews import s1_detector_atraso as s1
 from olist.agentes.reviews.s4_roteador_risco import LimiaresRoteamento, rotear_risco
 from olist.agentes.reviews.s5_decisor_escalonamento import (
-    MOTIVOS_SINAL,
-    ORDEM_MOTIVOS,
     TermosReviews,
     aplicar_escalonamento,
     decidir_escalonamento,
@@ -43,6 +41,10 @@ from tests.geradores.reviews import (
 )
 
 CONFIG = settings(max_examples=100, deadline=None)
+#: Ordem de precedência do motivo, escrita da definição (Req 13.5 a 13.9), sem importar do código.
+ORDEM_ESPERADA = ("risco_alto", "termo_critico", "tom_severo", "atendimento_aberto", "duvida")
+#: Motivos que geram o sinal atendimento_recentemente_aberto (Req 20.4).
+MOTIVOS_DO_SINAL = frozenset({"termo_critico", "tom_severo", "atendimento_aberto"})
 CATEGORIAS = ("beleza_saude", "brinquedos", "esporte_lazer")
 LIMIARES = LimiaresRoteamento.de_configuracao(
     score_limiar=2, confianca_zera_score=0.4, limiar_duvida_confianca=0.6
@@ -202,16 +204,20 @@ class _Registro:
         self.sinais: list[Mapping[str, Any]] = []
         self.juridico: list[tuple[str, str]] = []
         self.opt_outs: list[str] = []
+        self.chamadas: list[str] = []  # sequência única entre os três destinos
 
     def emitir(self, sinal: Mapping[str, Any]) -> str:
         self.sinais.append(sinal)
+        self.chamadas.append("sinal")
         return "aceito"
 
     def encaminhar(self, caso_id: str, motivo: str) -> None:
         self.juridico.append((caso_id, motivo))
+        self.chamadas.append("juridico")
 
     def registrar(self, cliente_pseudo: str) -> None:
         self.opt_outs.append(cliente_pseudo)
+        self.chamadas.append("opt_out")
 
 
 @CONFIG
@@ -250,7 +256,7 @@ def test_property_18_escalonamento_conservador(
         "atendimento_aberto": atendimento_aberto,
         "duvida": duvida,
     }
-    causas = tuple(m for m in ORDEM_MOTIVOS if ocorreu[m])
+    causas = tuple(m for m in ORDEM_ESPERADA if ocorreu[m])
 
     assert r.escalar == any(ocorreu.values())  # Req 13.5 a 13.9: qualquer causa escala
     assert r.causas == causas
@@ -279,7 +285,7 @@ def test_property_18_escalonamento_conservador(
         fila_juridico=destinos,
         opt_out=destinos,
     )
-    coberta = next((m for m in ORDEM_MOTIVOS if ocorreu[m] and m in MOTIVOS_SINAL), None)
+    coberta = next((m for m in ORDEM_ESPERADA if ocorreu[m] and m in MOTIVOS_DO_SINAL), None)
     assert efeitos.sinal_emitido == (coberta is not None)
     if coberta is None:
         assert destinos.sinais == []
@@ -289,6 +295,18 @@ def test_property_18_escalonamento_conservador(
         assert payload == {"cliente_pseudo": pseudo, "motivo": coberta, "caso_id": caso}
     assert destinos.juridico == ([(caso, r.motivo)] if r.encaminhar_juridico else [])
     assert destinos.opt_outs == ([pseudo] if opt_out and r.escalar else [])
+    # Ordem: o opt-out é gravado antes do sinal e do Jurídico.
+    assert destinos.chamadas == (
+        (["opt_out"] if opt_out and r.escalar else [])
+        + (["sinal"] if coberta is not None else [])
+        + (["juridico"] if r.encaminhar_juridico else [])
+    )
+
+    # Decisões (Req 48.3): o item de escalonamento leva o motivo e o resultado.
+    itens = [d for d in r.decisoes if d.regra == "escalonamento"]
+    assert len(itens) == 1
+    assert itens[0].valor == (causas[0] if causas else None)
+    assert itens[0].resultado == ("escalar" if causas else "nao_escalar")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -307,6 +325,14 @@ class _FonteMemoria:
 
     def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
         self._con = con
+
+    def ler(
+        self,
+        visao: str,
+        colunas: Sequence[str] | None = None,
+        filtros: Mapping[str, object] | None = None,
+    ) -> list[dict[str, Any]]:
+        raise NotImplementedError("o S1 só usa consultas nomeadas")
 
     def consultar(self, nome: str, parametros: Mapping[str, object]) -> list[dict[str, Any]]:
         arquivo = CONSULTAS_POR_AGENTE["reviews_alertas"][nome]
@@ -346,7 +372,7 @@ def _rota(draw: st.DrawFn, ref: date) -> list[_PedidoRota]:
         st.integers(min_value=-430, max_value=3),
         st.sampled_from([limite - 1, limite, limite + 1, 0, 1]),
     )
-    pedidos = st.builds(
+    pedido = st.builds(
         lambda destino, desloc, seg, prazo, invalido, outro: _PedidoRota(
             destino,
             _meia_noite(ref) + timedelta(days=desloc, seconds=seg),
@@ -358,10 +384,11 @@ def _rota(draw: st.DrawFn, ref: date) -> list[_PedidoRota]:
         deslocamento,
         st.integers(min_value=0, max_value=86_399),
         st.one_of(st.none(), _prazos, _prazos, _prazos),
-        st.booleans().map(lambda b: b and draw(st.integers(0, 3)) == 0),
+        # Entrega antes da compra em cerca de 1 de cada 8 pedidos.
+        st.tuples(st.booleans(), st.integers(0, 3)).map(lambda t: t[0] and t[1] == 0),
         st.booleans(),
     )
-    return draw(st.lists(pedidos, min_size=4, max_size=16))
+    return draw(st.lists(pedido, min_size=4, max_size=16))
 
 
 def _banco(
@@ -416,6 +443,7 @@ def _banco(
     dias_diff=st.integers(min_value=-3, max_value=3),
     segundos=st.integers(min_value=0, max_value=86_399),
     prazo_alvo_s=st.integers(min_value=3_600, max_value=40 * 86_400),
+    critica=st.booleans(),
     dados=st.data(),
 )
 def test_property_47_p95_da_rota_e_estado_iminente(
@@ -425,6 +453,7 @@ def test_property_47_p95_da_rota_e_estado_iminente(
     dias_diff: int,
     segundos: int,
     prazo_alvo_s: int,
+    critica: bool,
     dados: st.DataObject,
 ) -> None:
     """Feature: olist-ai-agents-marketplace, Property 47: p95 da rota e estado iminente."""
@@ -454,7 +483,7 @@ def test_property_47_p95_da_rota_e_estado_iminente(
         parametros = s1.ParametrosDetector.de_configuracao(
             limite_baixa_dias=3,
             limite_media_dias=7,
-            categorias_criticas=(),
+            categorias_criticas=("beleza_saude",) if critica else (),
             amostra_minima=amostra_minima,
         )
         r = s1.executar(
@@ -474,6 +503,8 @@ def test_property_47_p95_da_rota_e_estado_iminente(
     assert (marcado is not None and marcado.estado == "iminente") == deve_ser_iminente  # Req 10.4
     if marcado is not None:
         assert marcado.n_rota == n_ref
+        if marcado.estado == "iminente":  # Req 10.3: alta em categoria crítica, baixa nas demais
+            assert marcado.severidade_provisoria == ("alta" if critica else "baixa")
         if p95_ref is None:
             assert marcado.p95_prazo_rota_dias is None  # Req 26.4: nunca uma estimativa
         else:
