@@ -141,12 +141,18 @@ def test_de_ponta_a_ponta_anula_o_order_id_bloqueia_e_mantem_o_opt_out(
     assert antes == (False,)  # o opt-out já vale antes (a linha de Opt_In existe)
     r = cliente.post(_caminho(PSEUDO), cabecalhos=ADMIN)
     assert r.status == 200
-    assert con.execute("SELECT order_id FROM estado.caso_review WHERE id = 'k1'").fetchone() == (
-        None,
-    )
-    assert con.execute("SELECT order_id FROM estado.caso_review WHERE id = 'k2'").fetchone() == (
-        "2" * 32,
-    )  # outro Titular não muda
+    # O registro do Titular continua, anonimizado: id novo (sem o order_id) e order_id nulo.
+    assert con.execute("SELECT count(*) FROM estado.caso_review WHERE id = 'k1'").fetchone() == (0,)
+    (eliminado,) = con.execute(
+        "SELECT id, order_id, cliente_pseudo FROM estado.caso_review WHERE id <> 'k2'"
+    ).fetchall()
+    assert eliminado[0] == "caso-avaliacao-eliminado-1"
+    assert "1" * 32 not in eliminado[0]
+    assert eliminado[1] is None
+    assert eliminado[2] != PSEUDO
+    assert con.execute(
+        "SELECT id, order_id FROM estado.caso_review WHERE id = 'k2'"
+    ).fetchone() == ("k2", "2" * 32)  # outro Titular não muda
     assert con.execute(
         "SELECT count(*) FROM estado.bloqueio_contato WHERE hash_pseudo = ?",
         [hash_bloqueio(PSEUDO)],

@@ -108,12 +108,18 @@ def test_eliminacao_de_ponta_a_ponta_sobre_o_estado(
     assert corpo["anonimizados"]["caso_review"] == 1
     assert corpo["anonimizados"]["opt_out"] == 1
     # order_id anulado só do Titular eliminado.
-    assert con.execute("SELECT order_id FROM estado.caso_review WHERE id = 'k1'").fetchone() == (
-        None,
-    )
-    assert con.execute("SELECT order_id FROM estado.caso_review WHERE id = 'k2'").fetchone() == (
-        ORDER_OUTRO,
-    )
+    # O registro continua, anonimizado: id novo (sem o order_id) e order_id nulo.
+    assert con.execute("SELECT count(*) FROM estado.caso_review WHERE id = 'k1'").fetchone() == (0,)
+    (eliminado,) = con.execute(
+        "SELECT id, order_id, cliente_pseudo FROM estado.caso_review WHERE id <> 'k2'"
+    ).fetchall()
+    assert eliminado[0] == "caso-avaliacao-eliminado-1"
+    assert ORDER_PSEUDO not in eliminado[0]
+    assert eliminado[1] is None
+    assert eliminado[2] != PSEUDO
+    assert con.execute(
+        "SELECT id, order_id FROM estado.caso_review WHERE id = 'k2'"
+    ).fetchone() == ("k2", ORDER_OUTRO)
     # Bloqueio gravado só com o hash.
     assert con.execute(
         "SELECT count(*) FROM estado.bloqueio_contato WHERE hash_pseudo = ?",
