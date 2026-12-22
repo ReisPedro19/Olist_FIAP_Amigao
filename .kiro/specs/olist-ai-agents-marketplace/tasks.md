@@ -10,6 +10,7 @@ Legenda:
 - `GATE`: decisão do usuário. Nenhuma tarefa dependente começa antes do gate.
 - Os ajustes R-01 a R-22 e o Esquema_Card 1.1 vêm de `../olist-frontend-identidade-visual/design.md` e prevalecem sobre o design principal.
 - Tarefas acrescentadas pela revisão do feedback da Fase 2 (aprovada em 2026-12-02, `docs/revisoes/revisao-spec-feedback-fase2.md`) mantêm o número do grupo da etapa a que pertencem e ficam na seção da sprint em que rodam, sob um título "continuação do grupo N". Os ids são os da revisão: 2.5, 3.8, 3.9, 3.10, 7.8, 8.10, 9.6, 9.7, 10.9, 15.7 e 18.12.
+- Tarefas acrescentadas pelas revisões da Sprint 4 (2026-12-22): 15.8 e 17.4 na Sprint 4 e 13.10 na Sprint 5, com a mesma regra de numeração. As premissas ligadas a elas estão em `docs/governanca/decisoes-agentes.md`, seção 8.4.
 - Toda tarefa de teste de propriedade usa no mínimo 100 iterações, Modo_Simulado, sem rede e com relógio injetado, e traz o comentário `Feature: olist-ai-agents-marketplace, Property N: <texto>`.
 
 ## Sprint 0: Fundação
@@ -824,6 +825,14 @@ Legenda:
     - Depende de: 15.3, 15.1
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.9, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10_
 
+  - [ ] 15.8 Consulta SQL `pedidos_por_dimensao` (denominador do limiar de atraso do `padrao_recorrente`)
+    - Achado das revisões da Sprint 4. O detector da 15.5 compara "20% de atraso em 30 dias" e precisa do total de pedidos por dimensão (a mesma dimensão que ele agrupa os casos) na janela, sobre a Data_Referencia. Escrever a consulta em SQL, expô-la em `dados.repositorio` como método de leitura (somente leitura, Vitrine da 3.13) e testar sobre fixture e sobre o dataset real (contagem conferida por script independente). Sem PII e sem `order_id` junto de `cliente_pseudo`.
+    - Arquivos: `src/olist/dados/sql/reviews_pedidos_por_dimensao.sql`, `src/olist/dados/repositorio.py`, `tests/dados/test_pedidos_por_dimensao.py`
+    - Dono: engenheiro-dados
+    - Revisão: dev-backend, seguranca-lgpd
+    - Depende de: 15.5, 3.13, 5.1
+    - _Requirements: 20.3, 20.9_
+
 - [ ] 16. Sprint 4: Reviews + Alertas, IA e validação
   - [x] 16.1 S3 Classificador (IA), com regra no modo proativo (R-05), elevação de severidade e `tom_agressivo`
     - Devolver o campo booleano `tom_agressivo`, usar só texto sem identificadores e rodar no fluxo `dado_sensivel` (só Perfil_Local ou Modo_Simulado, 11.12).
@@ -886,7 +895,7 @@ Legenda:
     - Arquivos: `Prototipo/views/reviews.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
-    - Depende de: 17.1, fe 2.7, fe 2.9, fe 4.10
+    - Depende de: 17.1, 17.4, fe 2.7, fe 2.9, fe 4.10
     - _Requirements: 41.1, 41.2, 41.3, 41.4, 41.5, 41.6, 41.7, 41.8, 41.9, 15.6, 2.10_
   - [ ] 17.3 Teste de propriedade dos contadores com fast-check: Property 57
     - Arquivos: `tests/frontend/contadores.property.test.js`
@@ -894,6 +903,17 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 17.2
     - _Requirements: 41.6, 43.3, 43.4_
+  - [ ] 17.4 Raiz de composição do Reviews (`src/olist/composicao/reviews.py`, ADR-008)
+    - Achado das revisões da Sprint 4: nada em `src/` liga os subagentes do Reviews à aplicação, o mesmo problema que o ADR-008 resolveu para o Amigão. Criar `montar_pipeline_reviews` e `montar_servico_reviews`, no molde de `montar_servico_amigao`, com substituição por argumento nomeado para os testes. Escopo da montagem: (a) o pipeline S1 a S7 do Reviews; (b) a abertura de caso da 15.4; (c) o detector de `padrao_recorrente` da 15.5 com `LimiaresPadrao` lido da Configuracao_Agente (nenhum literal de limiar na raiz, Req 48.2); (d) o `padrao_pendente` ligado à Fila de Análise Humana do Barramento (Req 20.6 e 20.7); (e) as fontes SQL `casos` (leitura de `caso_review`) e `pedidos_por_dimensao` (consulta da 15.8), ambas por `dados.repositorio`; (f) o `tom_por_canal` de `reviews_alertas.redator_review`, passado ao S6.
+    - Ligações: a varredura diária do Agendador (9.3) passa a chamar o pipeline e o detector, e `criar_app` ganha `servico_reviews`, usado pelas rotas da 17.1 (`app_do_ambiente` o monta). Sem lógica de negócio na raiz: as regras 5 e 10 do `test_camadas.py` (sem `class`, `for`, `while`, `try`, comprehension, SQL literal, relógio do sistema; até 300 linhas por arquivo) valem para o arquivo.
+    - Teste "tudo ligado" do ADR-008 (regra 7) ampliado: `app_do_ambiente` em ambiente `demo` deve passar valor não nulo a `servico_reviews`, e um caso aberto pela varredura diária aparece em `GET /v1/reviews/casos` no Modo_Simulado, sem rede e com Data_Referencia fixa. Cobrir também que o limiar do `padrao_recorrente` muda quando a configuração muda (Recarga_Quente) e que um `padrao_recorrente` gera item na Fila de Análise Humana.
+    - Decisão do PO sobre a consulta `pedidos_por_dimensao`: fica na tarefa 15.8, com dono `engenheiro-dados`, porque o SQL e `dados.repositorio` são dele (acordo de trabalho) e porque somar o SQL à montagem passaria de um dia de trabalho. A 17.4 só consome a consulta.
+    - Dependência circular evitada: a 17.1 não depende da 17.4. A 17.4 depende da 17.1 (liga o serviço às rotas), e a tela 17.2 passa a depender das duas, para mostrar casos reais da varredura.
+    - Arquivos: `src/olist/composicao/reviews.py`, `src/olist/composicao/__init__.py` (reexporta `montar_*` e `app_do_ambiente`), `src/olist/api/app.py` (parâmetro `servico_reviews` de `criar_app`), `config/agentes/reviews_alertas.yaml` (se faltar `limiares_padrao`), `tests/api/test_app_do_ambiente.py`, `tests/api/apoio_reviews.py`, `tests/integracao/test_reviews_ligado.py`
+    - Dono: dev-backend
+    - Revisão: arquiteto-python, qa-testes
+    - Depende de: 15.5, 15.8, 16.2, 16.3, 17.1
+    - _Requirements: 1.6, 20.6, 20.7, 14.2, 48.2_
 
 - [ ] 18. Sprint 4: Gate da D4 (continuação do grupo 18)
   - [ ] 18.12 GATE: decisão da D4 (`score_comb`) antes da 18.3
@@ -905,6 +925,16 @@ Legenda:
     - _Requirements: 16.4, 16.6, 16.15_
 
 ## Sprint 5: Olist Plus · Mercado
+
+- [ ] 13. Sprint 5: Amigão, histórico de análises de risco alto (continuação do grupo 13)
+  - [ ] 13.10 Limiar do Amigão para `padrao_recorrente` (3 análises de risco alto em F-D3) com histórico para contar
+    - Achado das revisões da Sprint 4: o limiar "3 análises de risco alto" do F-D3 não tem o que contar, porque o Amigão não guarda as análises por seller e rota de forma consultável. Persistir o mínimo necessário (seller, rota, classe de risco, Data_Referencia, `card_id`, sem texto livre e sem PII) no estado da Plataforma (ADR-007) ou ler dos Cards já gravados em `repositorio_cards`, o que for menor. O `arquiteto-python` escolhe na revisão. Ligar a contagem ao detector da 15.5 por `LimiaresPadrao` da configuração, emitir `padrao_recorrente` para a Fila de Análise Humana e registrar o item em `log_de_jornada`. O Preco_Alvo continua independente dos sinais (Req 9.2, 20.10). Montagem na raiz: `montar_servico_amigao` (ADR-008).
+    - Motivo da Sprint 5: o Reviews fecha o piloto na Sprint 4 (17.4) e o único consumidor visível do `padrao_recorrente` do Amigão é a Fila de Análise Humana, que o Console_Admin só expõe na Sprint 7. Entrar na Sprint 5 deixa a Sprint 4 com 16.3 a 16.7, 17.1 a 17.4 e 15.8. Se o usuário quiser o padrão do Amigão já na demonstração da Sprint 4, a tarefa sobe uma sprint sem outra mudança.
+    - Arquivos: `src/olist/agentes/amigao/historico.py`, `src/olist/dados/migracoes/` (só se criar tabela), `src/olist/composicao/amigao.py`, `config/agentes/amigao.yaml`, `tests/exemplos/test_amigao_padrao.py`
+    - Dono: dev-backend
+    - Revisão: arquiteto-python, seguranca-lgpd, qa-testes
+    - Depende de: 15.5, 13.3, 3.12, 17.4
+    - _Requirements: 20.3, 20.6, 20.9, 20.10, 48.2_
 
 - [ ] 18. Sprint 5: Módulo Mercado
   - [ ] 18.1 Portão de assinatura (`sinteticos_assinatura`, R-12) e S1 Atualidade
@@ -1263,7 +1293,7 @@ Estas tarefas são as entregas da Fase 3 do curso. Elas não incluem os itens de
 
 | Requisito | Tarefas |
 |---|---|
-| 1 Painel único e orquestração | 1.3, 9.1, 9.3, 9.5, 9.6, 10.2, 10.4, 13.3, 14.1, 23.5, 23.6 |
+| 1 Painel único e orquestração | 1.3, 9.1, 9.3, 9.5, 9.6, 10.2, 10.4, 13.3, 14.1, 17.4, 23.5, 23.6 |
 | 2 Decisão humana e papel da IA | 1.3, 8.1, 8.4, 8.7, 8.8, 10.5, 13.2, 13.3, 13.7, 13.8, 13.9, 16.4, 17.2, 23.5, 24.3 |
 | 3 Normalizador (Amigão S1) | 4.2, 4.4, 12.1, 12.6, 12.7 |
 | 4 Benchmark_Preco (S2) | 7.2, 12.2, 12.6, 12.7 |
@@ -1276,13 +1306,13 @@ Estas tarefas são as entregas da Fase 3 do curso. Elas não incluem os itens de
 | 11 Mascarador_PII (Reviews S2) | 3.11, 3.13, 4.7, 11.1, 11.2, 11.3, 15.2, 16.7 |
 | 12 Classificador (Reviews S3) | 16.1, 16.6, 16.7 |
 | 13 Roteador e Decisor (S4, S5) | 4.7, 7.2, 7.8, 15.3, 15.6, 15.7 |
-| 14 Redator e Validador (S6, S7) | 4.7, 16.2, 16.3, 16.6, 16.7 |
+| 14 Redator e Validador (S6, S7) | 4.7, 16.2, 16.3, 16.6, 16.7, 17.4 |
 | 15 Avaliações baixas e consentimento | 15.4, 16.5, 16.7, 17.2, 23.6 |
 | 16 Mercado: ranking (S1 a S3) | 7.8, 12.6, 18.1, 18.2, 18.3, 18.4, 18.10, 18.11, 18.12 |
 | 17 Mercado: explicação e relatório (S4) | 18.5, 18.6, 18.7, 18.9, 18.10, 18.11, 18.13, 18.15 |
 | 18 Reativação: elegibilidade (S1 a S3) | 5.3, 9.3, 19.1, 19.2, 19.4, 19.6, 20.6, 23.6 |
 | 19 Reativação: oferta e aprovação (S4 a S6) | 4.7, 19.5, 19.6, 20.1, 20.2, 20.3, 20.5, 20.6 |
-| 20 Sinais | 2.2, 9.2, 9.5, 12.4, 12.8, 13.4, 15.3, 15.5, 18.7, 19.1, 20.3, 21.4, 21.5, 23.5 |
+| 20 Sinais | 2.2, 9.2, 9.5, 12.4, 12.8, 13.4, 13.10, 15.3, 15.5, 15.8, 17.4, 18.7, 19.1, 20.3, 21.4, 21.5, 23.5 |
 | 21 LGPD | 3.11, 3.12, 3.13, 5.2, 5.3, 11.1, 16.5, 16.6, 20.3, 23.4 (opt-out registrado pelo seller: 16.5, 20.3) |
 | 22 Observabilidade e PDCA | 7.4, 9.4, 10.5, 13.8, 19.3, 21.1, 21.4, 21.5, 21.6, 22.3 |
 | 23 Riscos operacionais | 10.5, 13.4, 15.3, 18.4, 19.4, 23.9 |
@@ -1310,7 +1340,7 @@ Estas tarefas são as entregas da Fase 3 do curso. Elas não incluem os itens de
 | 45 Protótipo navegável | 1.2, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 22.5, 23.3, 23.10, 24.2, 24.3 |
 | 46 Contrato de API | 1.6, 2.1, 2.4, 2.5, 3.6, 6.3, 10.1, 10.2, 10.4, 10.7, 10.8, 12.8, 13.7, 13.8, 13.9, 14.3, 14.7, 18.15, 23.3, 23.6 |
 | 47 Governança, segurança e LGPD | 2.5, 3.8, 3.9, 3.11, 3.12, 3.13, 7.8, 8.9, 8.10, 9.7, 10.9, 11.2, 11.3, 14.3, 23.4 |
-| 48 Critérios de decisão, priorização e explicação | 2.5, 3.7, 3.10, 7.8, 9.5, 9.6, 10.2, 10.7, 15.3, 15.7, 17.1, 18.3, 18.12, 19.5, 20.4, 21.3, 21.6 |
+| 48 Critérios de decisão, priorização e explicação | 2.5, 3.7, 3.10, 7.8, 9.5, 9.6, 10.2, 10.7, 13.10, 15.3, 15.7, 17.1, 17.4, 18.3, 18.12, 19.5, 20.4, 21.3, 21.6 |
 
 ### Property → tarefa
 
@@ -1355,12 +1385,12 @@ Contagem conjunta deste arquivo e de `../olist-frontend-identidade-visual/tasks.
 | Agente | Dono (principal) | Dono (fe) | Total como dono | Participações em revisão |
 |---|---|---|---|---|
 | qa-testes | 33 | 8 | 41 | 10 (mais a revisão de todas as tarefas de código) |
-| dev-backend | 43 | 0 | 43 | 31 |
+| dev-backend | 45 | 0 | 45 | 32 |
 | dev-frontend | 15 | 25 | 40 | 22 |
-| engenheiro-dados | 28 | 0 | 28 | 14 |
+| engenheiro-dados | 29 | 0 | 29 | 14 |
 | engenheiro-ia | 22 | 0 | 22 | 8 |
 | designer-ux-a11y | 2 | 12 | 14 | 37 |
-| arquiteto-python | 13 | 0 | 13 | 32 |
+| arquiteto-python | 13 | 0 | 13 | 34 |
 | product-owner | 10 | 2 | 12 | 29 |
 | devops | 5 | 0 | 5 | 1 |
 | seguranca-lgpd | 3 | 0 | 3 | 51 |
@@ -1369,6 +1399,8 @@ Contagem conjunta deste arquivo e de `../olist-frontend-identidade-visual/tasks.
 Gate 6.6 (issue #37): as colunas de dono somam as 26 tarefas novas (19 neste arquivo e 7 no de front-end). O total passou de 196 para 222. As participações em revisão não foram recontadas.
 
 Recontagem de 2026-12-02: a coluna de qa-testes foi conferida por busca nos dois arquivos (a contagem anterior tinha 36 e o valor correto era 37 antes desta revisão, com a tarefa 3.7). Os demais valores partem da tabela anterior mais as 11 tarefas novas da revisão (2.5, 3.8, 3.9, 3.10, 7.8, 8.10, 9.6, 9.7, 10.9, 15.7 e 18.12), as 3 tarefas novas de front-end (fe 4.9, 4.10 e 4.11) e as mudanças de revisor (seguranca-lgpd em 18.3, 18.4 e 18.5). O total de tarefas passou de 182 para 196 nos dois arquivos somados. As colunas de dono foram conferidas linha a linha em 2026-12-02 por script sobre o campo `Dono:` das 196 subtarefas, e batem com a tabela. As participações em revisão não foram recontadas.
+
+Sprint 4 (2026-12-22): as três tarefas novas (15.8, 17.4 e 13.10) somam 2 a dev-backend (17.4 e 13.10) e 1 a engenheiro-dados (15.8) como donos. Nas participações em revisão, arquiteto-python ganha 2 (17.4 e 13.10) e dev-backend ganha 1 (15.8). É incremento sobre a tabela, sem recontagem por script: o ambiente desta entrega não tinha shell. As issues de dados, LGPD e devops da Sprint 4 (templates sintéticos, `order_id` no comentário público, CRLF nos CSVs e `package.json`) são issues avulsas, sem subtarefa no `tasks.md`, e não entram nesta tabela.
 
 O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principalmente de revisão, como define o acordo de trabalho.
 
@@ -1391,7 +1423,8 @@ O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principa
 | D20 Preco_Alvo | p50 calculado por SQL | 12.2, 13.2 |
 | F-D1 Abertura de caso | Nota 1 ou 2, ou qualquer nota com comentário | 15.4 |
 | F-D2 Assinatura para a Reativação | Exigida | 18.1, 19.1 |
-| F-D3 Limiares de `padrao_recorrente` | 3 análises de risco alto; 5 casos e 20% de atraso em 30 dias | 15.5 |
+| F-D3 Limiares de `padrao_recorrente` | 3 análises de risco alto (Amigão, sem histórico para contar até a 13.10); 5 casos e 20% de atraso em 30 dias (Reviews) | 15.5, 15.8, 17.4, 13.10 |
+| Premissas da Sprint 4 (a a h, 2026-12-22) | Padrões descritos em `docs/governanca/decisoes-agentes.md`, seção 8.4. Aguardam o usuário | 15.3, 16.3, 17.4, 13.10 e as issues de dados, LGPD e devops da Sprint 4 |
 | F-D4 Validade dos sinais | `risco_logistico_alto` 90 dias. `atendimento_recentemente_aberto` 30 dias (provisório, 20.14) | 12.4, 15.1, 15.3, 19.1 |
 | F-D5 Encerramento de caso escalado | O Administrador marca como resolvido | 10.5, 15.3 |
 | F-D6 Ponderação do agregado de risco | Participação por UF nos 12 meses anteriores | 12.4 |
