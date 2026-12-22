@@ -798,7 +798,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 11.1, 5.3
     - _Requirements: 11.3, 11.4, 11.5, 11.7_
-  - [ ] 15.3 S4 Roteador_Risco e S5 Decisor_Escalonamento
+  - [x] 15.3 S4 Roteador_Risco e S5 Decisor_Escalonamento
     - Encaminhar à fila do Jurídico e emitir o sinal `atendimento_recentemente_aberto`. Aplicar a dúvida da D-R1 (`contraditorio`, `confianca_clf` abaixo de 0,6 ou classificação ausente), o escalonamento `tom_severo` quando `tom_agressivo` é verdadeiro ou há termo agressivo e o opt-out preventivo só quando as duas condições valem juntas (D-R2), e o score com a severidade final depois da elevação do 12.5. Ler os limiares da configuração e gravar em `decisoes` a regra, o valor e o limiar de cada decisão (D-R3 vem da 15.1).
     - Arquivos: `src/olist/agentes/reviews/s4_roteador_risco.py`, `s5_decisor_escalonamento.py`
     - Dono: dev-backend
