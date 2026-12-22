@@ -372,7 +372,7 @@ def test_property_28_sinais_autorizados(
         "tipo": "atendimento_recentemente_aberto",
         "origem": outro_agente,
         "destino": "reativacao",
-        "payload": {"cliente_pseudo": "cp1_" + "0" * 32, "motivo": "duvida", "caso_id": "k"},
+        "payload": {"cliente_pseudo": "cp1_" + "0" * 32, "motivo": "tom_severo", "caso_id": "k"},
     }
     antes = len(reativacao.recebidos)
     resultado = emitir(parcial)

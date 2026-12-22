@@ -113,7 +113,11 @@ Origem do código: **C** = exemplo citado no contrato da tarefa 2.5 e no design.
 | Reviews + Alertas | Severidade do atraso | `severidade_atraso` | C | Sim |
 | Reviews + Alertas | Score de risco | `score_risco` | C | Sim |
 | Reviews + Alertas | Escalonar ao atendimento humano | `escalonamento` | C | Sim (`resultado` = `escalar` ou `nao_escalar`, `valor` = motivo) |
-| Reviews + Alertas | Opt-out preventivo | `opt_out_preventivo` | P | Não, só no log (N1) |
+| Reviews + Alertas | Score zerado por confiança baixa (`valor` = `confianca_clf`, `limiar` = 0,4, `resultado` = `score_zerado`) | `confianca_zera_score` | P | Sim, só quando zera o score |
+| Reviews + Alertas | Dúvida da classificação | `duvida` | P | Sim (`valor` = `confianca_clf` ou nulo, `limiar` = limiar de dúvida) |
+| Reviews + Alertas | Termo crítico no texto | `termo_critico` | P | Sim (`valor` = contagem de termos, sem o texto) |
+| Reviews + Alertas | Tom severo | `tom_severo` | P | Sim (`valor` = contagem de termos agressivos, sem o texto) |
+| Reviews + Alertas | Opt-out preventivo | `opt_out_preventivo` | P | Sim, e no log (N1). O Card carrega o item com `resultado` `registrar` ou `sem_registrar` |
 | Reviews + Alertas | Encaminhar ao Jurídico | `encaminhar_juridico` | P | Sim no Card escalado, e no log (N1) |
 | Reviews + Alertas | Aprovar ou reprovar o rascunho | `validacao_rascunho` | P | Sim |
 | Mercado | Universo de candidatos | `universo_candidatos` | P | Sim |
