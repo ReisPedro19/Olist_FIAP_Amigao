@@ -31,9 +31,12 @@ Fila de Análise Humana. Com item pendente do mesmo padrão, o sinal não é emi
 **Sinal (contrato ``contratos/sinais/padrao_recorrente.json``).** ``origem = reviews_alertas``,
 ``destino = humano`` e o payload com ``dimensao``, ``valor``, ``contagem``, ``janela_dias``,
 ``limiar`` (= ``limiar_casos``), ``casos_minimos``, ``proporcao_minima`` e ``evidencias`` (os
-``caso_id``, em ordem). O payload não tem ``cliente_pseudo``, ``order_id``, texto do cliente nem
-campo de preço (Req 20.9, F6). O Barramento completa ``data_referencia``, ``versao_config`` e
-``correlacao`` pelo envelope e manda o sinal à Fila, sem acionar agente (Req 20.7).
+``caso_id``, em ordem). O payload não tem ``cliente_pseudo``, texto do cliente nem
+campo de preço (Req 20.9, F6). ``evidencias`` leva ``caso_id``, e o ``caso_id`` contém o
+``order_id`` (ADR-007): é identificador de pedido, não de pessoa, e só vai à Fila e ao
+Barramento depois da validação de formato. O Barramento completa ``data_referencia``,
+``versao_config`` e ``correlacao`` pelo envelope e manda o sinal à Fila, sem acionar agente
+(Req 20.7).
 
 **``log_de_jornada`` (Req 20.3, 20.10).** ``registrar_jornada`` emite o sinal para o Amigão com a
 chave (seller, categoria, UF de destino), o evento, a severidade e o ``caso_id``. É só log: o
@@ -42,13 +45,19 @@ Amigão não o usa como entrada do S2, então o Preco_Alvo e a faixa não mudam 
 **Decisões N1 (Req 48.10).** Cada dimensão que atinge ``limiar_casos`` gera uma entrada
 ``padrao_recorrente_avaliado`` no Log_Estruturado com ``decisoes`` (regra, valor, limiar,
 resultado). A varredura fecha com ``padrao_recorrente_varredura`` (totais e janela). Os
-identificadores (``valor``, ``caso_id``) vão isentos da omissão de padrão de segredo, porque o
-``seller_id`` e o ``order_id`` do Olist têm 32 hexadecimais. ``evidencias`` vai ao log só como
-contagem; a lista completa fica no item da Fila.
+identificadores (``valor_dimensao``, ``caso_id``) vão isentos da omissão de padrão de segredo,
+porque o ``seller_id`` e o ``order_id`` do Olist têm 32 hexadecimais. Como a isenção pula toda a
+omissão, o formato é validado antes de gravar e de emitir: ``seller_id`` com 32 hexadecimais,
+``uf`` entre as 27 UFs, ``categoria`` em ``snake_case`` de até 64 caracteres e ``caso_id`` no
+formato do ADR-007. Valor fora do formato não é emitido nem gravado: o log registra só a
+recusa (``padrao_recorrente_recusado`` e ``log_de_jornada_recusado``), com o motivo e sem o
+valor, e a varredura segue. ``evidencias`` vai ao log só como contagem; a lista completa fica
+no item da Fila.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -87,7 +96,74 @@ EVENTO_SUPRIMIDO: Final = "padrao_recorrente_suprimido"
 EVENTO_VARREDURA: Final = "padrao_recorrente_varredura"
 EVENTO_JORNADA: Final = "log_de_jornada_gravado"
 
-_CHAVES_ISENTAS: Final = frozenset({"valor", "caso_id", "seller_id"})
+EVENTO_RECUSADO: Final = "padrao_recorrente_recusado"
+EVENTO_JORNADA_RECUSADA: Final = "log_de_jornada_recusado"
+# Nome específico: o ``valor`` numérico de ``decisoes`` não fica isento.
+_CHAVES_ISENTAS: Final = frozenset({"valor_dimensao", "caso_id", "seller_id"})
+UFS: Final = frozenset(
+    [
+        "AC",
+        "AL",
+        "AP",
+        "AM",
+        "BA",
+        "CE",
+        "DF",
+        "ES",
+        "GO",
+        "MA",
+        "MT",
+        "MS",
+        "MG",
+        "PA",
+        "PB",
+        "PR",
+        "PE",
+        "PI",
+        "RJ",
+        "RN",
+        "RS",
+        "RO",
+        "RR",
+        "SC",
+        "SP",
+        "SE",
+        "TO",
+    ]
+)
+_RE_SELLER: Final = re.compile(r"[0-9a-f]{32}")
+_RE_CATEGORIA: Final = re.compile(r"[a-z0-9]+(_[a-z0-9]+)*")
+_RE_CASO_ID: Final = re.compile(
+    r"caso-(atraso|iminente|avaliacao|mensagem)-([0-9a-f]{32}|eliminado-[1-9][0-9]*)"
+)
+_CATEGORIA_MAX: Final = 64
+
+
+def formato_seller_valido(valor: object) -> bool:
+    return isinstance(valor, str) and _RE_SELLER.fullmatch(valor) is not None
+
+
+def formato_uf_valido(valor: object) -> bool:
+    return isinstance(valor, str) and valor in UFS
+
+
+def formato_categoria_valido(valor: object) -> bool:
+    return (
+        isinstance(valor, str)
+        and len(valor) <= _CATEGORIA_MAX
+        and _RE_CATEGORIA.fullmatch(valor) is not None
+    )
+
+
+def formato_caso_id_valido(valor: object) -> bool:
+    return isinstance(valor, str) and _RE_CASO_ID.fullmatch(valor) is not None
+
+
+_VALIDA_DIMENSAO: Final[dict[str, Callable[[object], bool]]] = {
+    "seller": formato_seller_valido,
+    "uf": formato_uf_valido,
+    "categoria": formato_categoria_valido,
+}
 _EVENTOS_JORNADA: Final = frozenset(get_args(EventoJornada))
 _SEVERIDADES: Final = frozenset(get_args(Severidade))
 
@@ -257,17 +333,29 @@ def avaliar_padroes(
     return tuple(avaliacoes)
 
 
+def _motivo_recusa(avaliacao: AvaliacaoPadrao) -> str | None:
+    """Motivo (sem o valor) quando o valor da dimensão ou uma evidência foge do formato."""
+    if not _VALIDA_DIMENSAO[avaliacao.dimensao](avaliacao.valor):
+        return f"{avaliacao.dimensao}_formato_invalido"
+    if not all(formato_caso_id_valido(e) for e in avaliacao.evidencias):
+        return "caso_id_formato_invalido"
+    return None
+
+
 @dataclass(frozen=True)
 class ResultadoVarredura:
     """O que a varredura fez. ``emitidos`` e ``suprimidos`` são pares (dimensão, valor).
 
     ``emitidos`` são os sinais entregues ao Barramento. ``suprimidos`` são os padrões com item
     pendente na Fila, barrados antes da emissão ou acusados como ``duplicado`` por ela.
+    ``recusados`` são as dimensões cujo valor ou evidência está fora do formato: só a
+    dimensão e o motivo ficam registrados, nunca o valor.
     """
 
     avaliacoes: tuple[AvaliacaoPadrao, ...]
     emitidos: tuple[tuple[str, str], ...]
     suprimidos: tuple[tuple[str, str], ...]
+    recusados: tuple[tuple[str, str], ...] = ()
 
 
 class DetectorPadraoRecorrente:
@@ -296,8 +384,21 @@ class DetectorPadraoRecorrente:
         avaliacoes = avaliar_padroes(casos, pedidos_por_dimensao, self._limiares, data_referencia)
         emitidos: list[tuple[str, str]] = []
         suprimidos: list[tuple[str, str]] = []
+        recusados: list[tuple[str, str]] = []
         for avaliacao in avaliacoes:
             if avaliacao.resultado == "abaixo_limiar_casos":
+                continue
+            motivo = _motivo_recusa(avaliacao)
+            if motivo is not None:
+                recusados.append((avaliacao.dimensao, motivo))
+                self._log.registrar(
+                    correlacao=correlacao,
+                    evento=EVENTO_RECUSADO,
+                    agente=AGENTE,
+                    versao_config=versao_config,
+                    resultado={"motivo": motivo},
+                    detalhes={"dimensao": avaliacao.dimensao, "contagem": avaliacao.contagem},
+                )
                 continue
             self._registrar(correlacao, versao_config, EVENTO_AVALIADO, avaliacao)
             if not avaliacao.detectado:
@@ -333,13 +434,14 @@ class DetectorPadraoRecorrente:
                 "avaliados": len(avaliacoes),
                 "emitidos": len(emitidos),
                 "suprimidos": len(suprimidos),
+                "recusados": len(recusados),
             },
             detalhes={
                 "data_referencia": data_referencia.isoformat(),
                 "janela_dias": self._limiares.janela_dias,
             },
         )
-        return ResultadoVarredura(avaliacoes, tuple(emitidos), tuple(suprimidos))
+        return ResultadoVarredura(avaliacoes, tuple(emitidos), tuple(suprimidos), tuple(recusados))
 
     def _registrar(
         self,
@@ -361,7 +463,7 @@ class DetectorPadraoRecorrente:
             resultado=resultado,
             detalhes={
                 "dimensao": avaliacao.dimensao,
-                "valor": avaliacao.valor,
+                "valor_dimensao": avaliacao.valor,
                 "pedidos": avaliacao.pedidos,
                 "n_evidencias": len(avaliacao.evidencias),
                 "decisoes": avaliacao.decisoes(),
@@ -409,9 +511,28 @@ def registrar_jornada(
 ) -> Any:
     """Emite ``log_de_jornada`` ao Amigão, só como log (Req 20.3), e registra a emissão.
 
-    Devolve o retorno do Barramento. O sinal não carrega preço e o Amigão não o usa no cálculo
+    Devolve o retorno do Barramento, ou ``None`` quando um campo da chave foge do formato (o sinal
+    não é emitido e o log registra só os nomes dos campos recusados). O sinal não carrega preço
+    e o Amigão não o usa no cálculo
     (Req 20.9, 20.10).
     """
+    campos = (
+        ("seller_id", formato_seller_valido(seller_id)),
+        ("uf_destino", formato_uf_valido(uf_destino)),
+        ("categoria_canonica", formato_categoria_valido(categoria_canonica)),
+        ("caso_id", formato_caso_id_valido(caso_id)),
+    )
+    invalidos = [nome for nome, ok in campos if not ok]
+    if invalidos:
+        # Só os nomes dos campos vão ao log, nunca os valores.
+        log.registrar(
+            correlacao=correlacao,
+            evento=EVENTO_JORNADA_RECUSADA,
+            agente=AGENTE,
+            versao_config=versao_config,
+            resultado={"motivo": "formato_invalido", "campos": invalidos},
+        )
+        return None
     payload = payload_jornada(
         seller_id=seller_id,
         categoria_canonica=categoria_canonica,

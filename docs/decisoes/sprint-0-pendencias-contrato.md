@@ -179,6 +179,7 @@ Itens que não estão nas listas dos PRs, mas que os revisores levantaram e que 
 3. **F-D5, encerramento de caso escalado.** Padrão provisório: fora do Painel do seller; na demonstração, o Administrador marca como resolvido. Falta escolher o caminho: rota própria só do Administrador (proposta do dev-backend) ou nenhum botão no MVP. Precisa de resposta antes da Sprint 4.
 4. **F-D4, validade do sinal.** `valido_ate` usa 90 dias provisórios sobre a Data_Referencia.
 5. **F-D3, limiares de `padrao_recorrente`.** O payload deve trazer `casos_minimos` e `proporcao_minima` (5 casos e 20% provisórios), e não um `limiar` único.
+   - Atualização 2026-12-22: `limiar` fica como alias de compatibilidade, igual a `casos_minimos` quando presente. Novos consumidores leem `casos_minimos`; a remoção de `limiar` só entra em `/v2`. `casos_minimos.minimum` passou a 1.
 6. **D8 e valores `<definir>`.** Os campos com `<definir>` (modelo, moeda do orçamento, período) continuam sem valor padrão inventado; o Console mostra "a definir".
 7. **Métricas do próprio seller.** Fora do MVP pela Decisão B. Se o usuário quiser essa visão, é um requisito novo, sem os blocos de LLM e de Grupo_Controle e com amostra mínima a definir.
 8. **Data_Referencia no Console.** Fica fora do Console no MVP. Se o usuário quiser trocar a data pela tela na demonstração, é um critério novo do Req 44 (44.13).

@@ -84,11 +84,11 @@
         "limiar": {
           "type": "integer",
           "minimum": 0,
-          "description": "Limiar configurado que foi atingido."
+          "description": "Alias de compatibilidade de `casos_minimos`: tem o mesmo valor quando `casos_minimos` está presente. Novos consumidores leem `casos_minimos`. A remoção deste campo só entra em /v2 (Req 46.9)."
         },
         "casos_minimos": {
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "description": "Limiar de casos da regra (Reviews_Alertas: limiar_casos). Opcional e aditivo, premissa 5 da Sprint 0 (F-D3)."
         },
         "proporcao_minima": {
