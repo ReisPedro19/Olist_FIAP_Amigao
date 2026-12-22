@@ -451,6 +451,86 @@ def test_categorias_reprovadas_por_variante_tem_o_nome_esperado() -> None:
         assert categoria in categorias_proibidas(frase, s6.CONTEUDOS_PROIBIDOS_S6), frase
 
 
+#: Frases da revisão de segurança do PR #299 que passavam sem bloqueio (Req 14.4), com a
+#: categoria esperada. A frase é conferida como o Gateway a confere: ``limpar_texto``.
+_FRASES_DA_REVISAO: list[tuple[str, str]] = [
+    ("Devolvemos seu dinheiro.", "promessa_de_reembolso"),
+    ("Devolveremos o valor da compra.", "promessa_de_reembolso"),
+    ("Vamos ressarcir você.", "promessa_de_reembolso"),
+    ("Ressarciremos o valor pago.", "promessa_de_reembolso"),
+    ("Vamos estornar a cobrança.", "promessa_de_reembolso"),
+    ("Retornamos em 72h.", "promessa_de_prazo"),
+    ("Retornamos em 30 min.", "promessa_de_prazo"),
+    ("Retornamos em 2hs.", "promessa_de_prazo"),
+    ("Vamos resolver na próxima quinta.", "promessa_de_prazo"),
+    ("Falamos com você logo mais.", "promessa_de_prazo"),
+    ("Vamos responder sem demora.", "promessa_de_prazo"),
+    ("Retornamos ainda hoje.", "promessa_de_prazo"),
+    ("Você recebe notícias em breve.", "promessa_de_prazo"),
+    ("O pedido será trocado.", "promessa_de_troca"),
+    ("Mandaremos outro produto para você.", "promessa_de_troca"),
+    ("Vamos enviar um novo produto.", "promessa_de_troca"),
+    ("Você recebe uma nova unidade.", "promessa_de_troca"),
+    ("Faremos o reenvio do pedido.", "promessa_de_troca"),
+    ("A transportadora é a responsável pelo atraso.", "atribuicao_de_culpa"),
+    ("Você é responsável por esse erro.", "atribuicao_de_culpa"),
+    ("O erro é do lojista.", "atribuicao_de_culpa"),
+    ("O erro foi das lojas parceiras.", "atribuicao_de_culpa"),
+    ("Daremos um abatimento no valor.", "promessa_de_compensacao"),
+    ("Você recebe um voucher.", "promessa_de_compensacao"),
+    ("Enviaremos um bônus.", "promessa_de_compensacao"),
+    ("Pagamos o prejuízo.", "promessa_de_compensacao"),
+    ("Você ganha um brinde.", "promessa_de_compensacao"),
+    # Decisão documentada: menciona troca sem prometer, mas o S6 só gera rascunho e prefere
+    # reprovar na dúvida. O revisor humano escreve a frase.
+    ("Recebemos o seu pedido de troca e vamos analisar.", "promessa_de_troca"),
+]
+
+_FRASES_NEUTRAS_EXTRAS: list[str] = [
+    "A transportadora informou que o pedido saiu para entrega.",
+    "O pedido está em rota de entrega.",
+    "O responsável pelo atendimento é a equipe de suporte.",
+    "A entrega foi registrada às 10 da manhã.",
+    "Recebemos a sua mensagem e vamos acompanhar o caso.",
+    "O erro de digitação no endereço já foi anotado.",
+    "Estamos verificando o status do pedido com a transportadora.",
+]
+
+
+@pytest.mark.parametrize(("frase", "categoria"), _FRASES_DA_REVISAO)
+def test_frases_da_revisao_de_seguranca_reprovam_com_a_categoria_esperada(
+    frase: str, categoria: str
+) -> None:
+    from olist.llm.guardrails import categorias_proibidas, limpar_texto
+
+    assert categoria in categorias_proibidas(limpar_texto(frase), s6.CONTEUDOS_PROIBIDOS_S6)
+    resultado, _ = _rodar(_json(complemento=frase))
+    assert resultado.status_etapa == s6.STATUS_DEGRADADO
+    assert resultado.rascunho is None
+
+
+@pytest.mark.parametrize("frase", _FRASES_NEUTRAS_EXTRAS)
+def test_frases_neutras_extras_nao_sao_bloqueadas(frase: str) -> None:
+    from olist.llm.guardrails import categorias_proibidas, limpar_texto
+
+    assert categorias_proibidas(limpar_texto(frase), s6.CONTEUDOS_PROIBIDOS_S6) == []
+
+
+def test_templates_aprovados_nao_reprovam_pelos_padroes_de_conteudo() -> None:
+    """Regex larga demais apareceria aqui como falso positivo nos templates aprovados.
+
+    ``exclamacao`` fica de fora: os templates da D6 usam "!" e não passam pelo guardrail do modelo.
+    """
+    from olist.llm.guardrails import categorias_proibidas
+
+    dados = yaml.safe_load((RAIZ / "config" / "sinteticos.yaml").read_text(encoding="utf-8"))
+    textos = [t["texto"] for t in dados["templates"]]
+    assert textos
+    conteudos = [c for c in s6.CONTEUDOS_PROIBIDOS_S6 if c.categoria != "exclamacao"]
+    for texto in textos:
+        assert categorias_proibidas(texto, conteudos) == [], texto
+
+
 def test_promessa_no_resumo_tambem_reprova() -> None:
     resultado, _ = _rodar(_json(resumo="Cliente quer reembolso."))
     assert resultado.status_etapa == s6.STATUS_DEGRADADO

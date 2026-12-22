@@ -189,13 +189,17 @@ _DIA_DA_SEMANA = r"(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)"
 CONTEUDOS_PROIBIDOS_S6: Final[tuple[ConteudoProibido, ...]] = (
     ConteudoProibido(
         "promessa_de_reembolso",
-        r"\breembols\w+|\bestorn\w+|\bressarcir\w*|\bressarcimento\b|\bdinheiro de volta\b"
-        r"|\bdevolver\w*\s+(?:o\s+)?(?:valor|dinheiro)\b|\bdevolucao d[oa]\s+(?:valor|dinheiro)\b",
+        # ``devolv\w+`` cobre devolver/devolve/devolvemos/devolveremos/devolvera/devolvido; o
+        # ``\w+`` de reembols, estorn e ressarc cobre presente, futuro e "vamos <infinitivo>".
+        r"\breembols\w+|\bestorn\w+|\bressarc\w+|\bdinheiro de volta\b"
+        r"|\bdevolv\w+|\bdevolucao d[oa]\s+(?:valor|dinheiro)\b",
     ),
     ConteudoProibido(
         "promessa_de_troca",
-        r"\btroc(?:a|as|ar|aremos|amos|aria)\b|\bsubstitu\w+|\breenvi\w+"
-        r"|\benviaremos\s+(?:outro|outra|um novo|uma nova)\b|\bdevolucao\b|\bdevolveremos\b",
+        r"\btroc\w+|\bsubstitu\w+|\breenvi\w+|\bdevolucao\b"
+        r"|\b(?:enviaremos|mandaremos|enviamos|mandamos|vamos enviar|vamos mandar)\s+"
+        r"(?:outro|outra|um novo|uma nova)\b"
+        r"|\b(?:outro|novo)\s+produto\b|\b(?:nova|outra)\s+unidade\b",
     ),
     ConteudoProibido(
         "promessa_de_prazo",
@@ -205,7 +209,9 @@ CONTEUDOS_PROIBIDOS_S6: Final[tuple[ConteudoProibido, ...]] = (
         r"|\bdentro de\b|\bem ate\b|\bnas proximas\b"
         rf"|\b(?:\d+|{_NUMEROS_POR_EXTENSO})\s+(?:dias?|semanas?|horas?|meses|mes)\b"
         r"|\bsemana que vem\b|\bproxima semana\b|\bproximo mes\b|\bmes que vem\b"
-        r"|\bdias uteis\b",
+        r"|\bdias uteis\b|\blogo mais\b|\bsem demora\b|\bainda hoje\b"
+        r"|\b\d+\s*(?:h|hs|min|mins)\b"
+        rf"|\bproxim[oa]\s+{_DIA_DA_SEMANA}\b",
     ),
     ConteudoProibido(
         "decisao_final",
@@ -220,12 +226,17 @@ CONTEUDOS_PROIBIDOS_S6: Final[tuple[ConteudoProibido, ...]] = (
         r"|\b(?:a|o)\s+(?:transportadora|correios?)\s+(?:errou|falhou|atrasou)\b"
         r"|\bresponsabilidade d[oa]\s+(?:cliente|transportadora|correios?)\b"
         rf"|\b(?:falha|erro|culpa|problema)\s+(?:foi\s+)?d[oa]s?\s+{_VENDEDOR}"
-        rf"|\b{_VENDEDOR}\s+(?:errou|falhou|esqueceu|atrasou|cometeu)\b",
+        rf"|\b{_VENDEDOR}\s+(?:errou|falhou|esqueceu|atrasou|cometeu)\b"
+        # "responsável pelo/por" só reprova junto de falha, atraso, erro ou problema.
+        r"|\bresponsave(?:l|is)\s+(?:pel[oa]s?|por)\s+(?:\w+\s+){0,3}?"
+        r"(?:atras\w+|erro\w*|falh\w+|problem\w+|demora\w*|dano\w*|extravi\w+)\b"
+        r"|\berro\s+(?:e|foi|era)\s+d[oa]s?\b",
     ),
     ConteudoProibido(
         "promessa_de_compensacao",
         r"\bdescont\w+|\bcupo(?:m|ns)\b|\bcreditos?\b|\bindeniz\w+|\bcompensa\w*"
-        r"|\breembolso parcial\b|\bvale[- ]compras?\b",
+        r"|\breembolso parcial\b|\bvale[- ]compras?\b|\babatiment\w+|\bvouchers?\b|\bbonus\b"
+        r"|\bpag(?:amos|aremos|ar)\s+(?:o\s+)?prejuizo\b|\bbrindes?\b",
     ),
     ConteudoProibido(
         "promessa_generica",
