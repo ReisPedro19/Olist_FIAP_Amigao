@@ -193,10 +193,11 @@ test("a fila mostra o padrão e as três decisões (Req 24.5)", () => {
   const h = paraHtml(painelAnaliseHumana({ itens: [ITEM] }));
   assert.ok(h.includes("<strong"));
   assert.ok(h.includes("AM"));
-  assert.ok(h.includes("UF de destino"));
+  assert.ok(h.includes("Agrupado por: UF de destino"));
+  assert.ok(!h.includes("limiar") && !h.includes("Dimensão"));
   assert.ok(h.includes("Reviews + Alertas"));
   assert.ok(h.includes("6 ocorrências em 30 dias"));
-  assert.ok(h.includes("limiar: 5"));
+  assert.ok(h.includes("valor mínimo para alerta: 5"));
   for (const d of ["piloto no Mercado", "revisão PDCA", "sem ação"]) assert.ok(h.includes(`>${d}<`), d);
   assert.equal((h.match(/data-decisao=/g) ?? []).length, 3);
   assert.match(h, /role="group"[^>]*aria-label="Decisão para este padrão"/);
@@ -323,6 +324,8 @@ test("ligarAnaliseHumana desabilita durante o envio, anuncia o resultado e ignor
   assert.equal(estado.textContent, "Decisão registrada: revisão PDCA");
   assert.equal(itemEl.getAttribute("data-status"), "decidido");
   assert.deepEqual(removidos, [grupo]);
+  assert.equal(estado.focado, true, "sucesso: o foco vai para a região de status");
+  assert.equal(estado.getAttribute("tabindex"), "-1");
   assert.throws(() => ligarAnaliseHumana(raiz, {}), TypeError);
 });
 test("no erro, os botões voltam e o aviso aparece", async () => {
@@ -334,6 +337,7 @@ test("no erro, os botões voltam e o aviso aparece", async () => {
   ligarAnaliseHumana({ contains: () => true, addEventListener: (t, f) => ouvintes.set(t, f), removeEventListener() {} }, { aoDecidir: () => Promise.reject(new Error("x")) });
   await ouvintes.get("click")({ target: botoes[0] });
   assert.equal(botoes[0].getAttribute("disabled"), null);
+  assert.equal(botoes[0].focado, true, "erro: o foco volta ao botão acionado");
   assert.ok(estado.textContent.startsWith("Não foi possível registrar a decisão."));
   assert.equal(itemEl.getAttribute("data-status"), null);
 });

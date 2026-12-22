@@ -17,7 +17,7 @@
  *   Administrador, com a Fila_Analise_Humana e as decisões "piloto no Mercado", "revisão PDCA" e "sem ação"
  *   (Req 24.5). Para o seller, `abasDoLog` devolve só o painel do registro.
  *
- * Acessibilidade: a nota é `<aside>` dentro de uma lista rotulada, com ícone e nome do agente (a cor sozinha
+ * Acessibilidade: a nota é um `<li>` dentro de uma lista rotulada, com ícone e nome do agente (a cor sozinha
  * não comunica). As abas seguem o padrão WAI-ARIA: `role="tablist"`, setas, Home e End, `tabindex` móvel.
  * O resultado da decisão e o erro são anunciados na região `role="status"` do item.
  */
@@ -260,7 +260,9 @@ export async function registrarDecisao(item, decisao, aoDecidir) {
 /**
  * Liga os botões de decisão dentro de `raiz` por delegação. Durante o envio os botões do item ficam
  * desabilitados (sem decisão duplicada). No sucesso, o grupo de botões sai e o resultado é anunciado em `role="status"`.
- * No erro, o aviso aparece na mesma região e os botões voltam. Devolve a função que desliga.
+ * No erro, o aviso aparece na mesma região, os botões voltam e o foco retorna ao botão acionado.
+ * No sucesso, o foco vai para a região de status do item (	abindex="-1"), porque o grupo de botões sai do DOM
+ * e o foco do teclado não pode se perder (FE Req 24.5). Devolve a função que desliga.
  */
 export function ligarAnaliseHumana(raiz, { aoDecidir } = {}) {
   if (typeof aoDecidir !== "function") throw new TypeError("ligarAnaliseHumana: informe `aoDecidir`.");
@@ -280,7 +282,14 @@ export function ligarAnaliseHumana(raiz, { aoDecidir } = {}) {
       itemEl.setAttribute("data-status", "decidido");
       const grupo = itemEl.querySelector(".analise__decisoes");
       grupo?.parentNode?.removeChild(grupo);
-    } else for (const x of botoes) x.removeAttribute("disabled");
+      if (estado) {
+        estado.setAttribute("tabindex", "-1");
+        estado.focus?.();
+      }
+    } else {
+      for (const x of botoes) x.removeAttribute("disabled");
+      b.focus?.();
+    }
   };
   raiz.addEventListener("click", aoClicar);
   return () => raiz.removeEventListener("click", aoClicar);

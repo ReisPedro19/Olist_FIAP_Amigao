@@ -77,8 +77,22 @@ await p.click('#log-painel-analise [data-item="ah-001"] [data-decisao="revisao_p
 await p.waitForFunction(() => document.querySelector('[data-item="ah-001"] .analise__estado').textContent.length > 0);
 const dec = await p.$eval('[data-item="ah-001"]', (i) => ({ txt: i.querySelector(".analise__estado").textContent, live: i.querySelector(".analise__estado").getAttribute("aria-live"), role: i.querySelector(".analise__estado").getAttribute("role"), botoes: i.querySelectorAll("[data-decisao]").length, st: i.getAttribute("data-status") }));
 ok(dec.txt === "Decisão registrada: revisão PDCA" && dec.live === "polite" && dec.role === "status" && dec.botoes === 0 && dec.st === "decidido", `decisão anunciada em aria-live: ${JSON.stringify(dec)}`);
+ok(await p.evaluate(() => document.activeElement === document.querySelector('[data-item="ah-001"] .analise__estado')), "depois da decisão, o foco está na região de status do item");
 const r3 = await axe(p);
 ok(r3.violations.length === 0, `axe sem violações depois da decisão${resumir(r3.violations)}`);
+// Erro na decisão: a API recusa, os botões voltam e o foco retorna ao botão acionado (Req 24.5).
+await p.evaluate(async () => {
+  const { painelAnaliseHumana, ligarAnaliseHumana } = await import("/components/sinais.js");
+  const { montar } = await import("/lib/elemento.js");
+  const painel = painelAnaliseHumana({ id: "analise-erro", itens: [{ id: "ah-erro", sinal: { origem: "amigao", dimensao: "uf", valor: "AM", contagem: 6, janela_dias: 30, limiar: 5, evidencias: [] }, status: "pendente", decisao: null, responsavel: null, ts: "2018-10-17T12:00:00+00:00" }] });
+  document.getElementById("principal").append(montar(document, painel));
+  ligarAnaliseHumana(document.getElementById("analise-erro"), { aoDecidir: () => Promise.reject(new Error("falha simulada")) });
+});
+await p.focus('[data-item="ah-erro"] [data-decisao="sem_acao"]');
+await p.keyboard.press("Enter");
+await p.waitForFunction(() => document.querySelector('[data-item="ah-erro"] .analise__estado').textContent.length > 0);
+const err = await p.evaluate(() => ({ foco: document.activeElement.getAttribute("data-decisao"), desab: document.activeElement.disabled, txt: document.querySelector('[data-item="ah-erro"] .analise__estado').textContent }));
+ok(err.foco === "sem_acao" && !err.desab && err.txt.startsWith("Não foi possível registrar"), `erro: foco volta ao botão acionado e o aviso aparece: ${JSON.stringify(err)}`);
 ok(p.erros.length === 0, `sem erro de script${p.erros.join("; ")}`);
 await navegador.close();
 servidor.close();
