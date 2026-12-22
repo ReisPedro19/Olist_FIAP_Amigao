@@ -225,6 +225,11 @@ Padrão provisório em uso, no Amigão: **o chat sempre usa `dado_sensivel`**, q
 | `dado_sensivel` (em uso) | Não depende de aviso na tela nem de o seller obedecer. Falha fechada: sem Perfil_Local o chat mostra a indisponibilidade e o Card com os números calculados (Req 39.8) | Em produção com só perfis externos o chat fica sempre indisponível, até haver um Perfil_Local |
 | `normal` com aviso | O chat funciona com qualquer perfil | A mensagem, mascarada só por regra e lista, pode chegar a provedor externo. Depende do aviso e do seller |
 Efeito no código se o encarregado escolher `normal`: trocar `CLASSIFICACAO_DO_CHAT`, retirar o `contem_texto_de_cliente` (ou configurá-lo por agente) e acrescentar o aviso na tela (tarefa 14.4). Enquanto não houver resposta, vale `dado_sensivel`. Os outros três agentes herdam o mesmo motor quando ganharem o perfil de chat.
+### 8.3 D4 no Mercado: fórmula do `score_comb` (gate 18.12, issue #211)
+Situação. O ranking do Mercado (S3, REGRA) ordena as categorias pelo `score_comb`. A Olist ainda não definiu a fórmula (D4).
+Padrão provisório em uso: `score_comb = round(0,5 × demanda + 0,3 × espaço + 0,2 × concorrência, 2)`, com desempate por maior volume e depois menor concentração (16.7). Os pesos ficam em `mercado.ranking.pesos` e a fórmula é uma função pura configurável (design.md, 16.6 e 16.15). Esta fórmula vale para a demonstração da Fase 2. **A D4 continua aberta para a Olist.**
+Pergunta ao usuário e à Olist: os pesos 0,5, 0,3 e 0,2 e a escolha dos três componentes refletem o critério da Olist para priorizar categorias? Se não, qual fórmula e quais pesos? Trocar os pesos é só configuração. Trocar a fórmula muda a função pura e os testes de propriedade da tarefa 16.6.
+A issue #211 fica aberta até a resposta. Enquanto isso, nenhum texto voltado ao seller deve apresentar o `score_comb` como critério oficial da Olist.
 ## 9. Rastreabilidade
 
 | Critério | Onde está neste documento |
