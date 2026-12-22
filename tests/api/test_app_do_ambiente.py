@@ -80,6 +80,7 @@ def test_piloto_e_expansao_nao_sobem_sem_o_estado(
 #: a lista curada de Personas_Seller. Quando a raiz ligar um deles, o teste obriga a tirá-lo daqui.
 AINDA_NAO_LIGADOS = {
     "fontes_contexto": "falta a fonte de Personas_Seller de produção",
+    "servico_rascunhos": "a 17.4 liga o pipeline do Reviews (S2 a S6) e o localizador de Cards",
 }
 
 
