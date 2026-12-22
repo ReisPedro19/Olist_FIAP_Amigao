@@ -1,0 +1,21 @@
+{
+  "tipo": "padrao_recorrente",
+  "origem": "reviews_alertas",
+  "destino": "humano",
+  "payload": {
+    "origem": "reviews_alertas",
+    "dimensao": "uf",
+    "valor": "AM",
+    "contagem": 6,
+    "janela_dias": 30,
+    "limiar": 5,
+    "casos_minimos": 5,
+    "proporcao_minima": 0.2,
+    "evidencias": [
+      "cp1_9f2c4b7a1d3e5f60a8b9c0d1e2f30415"
+    ]
+  },
+  "data_referencia": "2018-08-20",
+  "versao_config": 12,
+  "correlacao": "c-7f3a"
+}
