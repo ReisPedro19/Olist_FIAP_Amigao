@@ -155,6 +155,7 @@ def test_abrir_duas_vezes_devolve_o_mesmo_caso_sem_novo_evento(amb: Ambiente) ->
 def test_tipos_diferentes_do_mesmo_pedido_sao_casos_distintos() -> None:
     assert id_do_caso("atraso", ORDER) != id_do_caso("iminente", ORDER)
     assert id_do_caso("atraso", ORDER) == id_do_caso("atraso", ORDER)
+    assert id_do_caso("atraso", ORDER) == f"caso-atraso-{ORDER}"
 
 
 def test_caso_novo_leva_o_card_ao_seller_do_caso(amb: Ambiente) -> None:
@@ -174,7 +175,8 @@ def test_falha_do_publicador_mantem_o_caso_e_registra_so_o_tipo_da_falha(amb: Am
     assert r.criado and not r.evento_publicado
     assert amb.armazem.obter(r.caso.caso_id) is not None
     (registro,) = amb.eventos_do_log(EVENTO_CASO_NOVO_NAO_PUBLICADO)
-    assert registro.detalhes == {"caso_id": r.caso.caso_id, "falha": "RuntimeError"}
+    # O Log_Estruturado omite 32 hexadecimais (o order_id) no caso_id; o tipo continua legível.
+    assert registro.detalhes == {"caso_id": "caso-atraso[omitido]", "falha": "RuntimeError"}
 
 
 def test_cliente_fora_do_formato_pseudo_e_recusado_sem_ecoar_o_valor(amb: Ambiente) -> None:

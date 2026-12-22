@@ -12,7 +12,8 @@ relógio injetado e o "há quantos dias" vem da Data_Referencia.
   abertura (F-D1, provisória) é nota 1 ou 2, ou qualquer nota com comentário. A severidade vem da
   classificação, que o chamador já fez (Req 15.5 manda emitir o evento depois de classificar).
 
-**Idempotência.** O ``caso_id`` é derivado de ``tipo`` e ``order_id``. Abrir de novo o mesmo par
+**Idempotência.** O ``caso_id`` é composto por ``tipo`` e ``order_id`` (``caso-<tipo>-<order_id>``,
+ADR-007). Abrir de novo o mesmo par
 devolve o caso existente (``criado = False``) e não emite um segundo ``caso.novo``.
 
 **Evento ``caso.novo`` (Req 15.5).** Depois de gravar, o módulo pede o Card ao
@@ -35,7 +36,6 @@ registro de log repete o pseudônimo, o ``order_id`` ou texto do cliente.
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
@@ -167,9 +167,12 @@ def deve_abrir_por_avaliacao(nota: int, *, tem_comentario: bool) -> bool:
 
 
 def id_do_caso(tipo: str, order_id: str) -> str:
-    """Identificador estável do caso: o mesmo ``(tipo, order_id)`` gera sempre o mesmo id."""
-    resumo = hashlib.sha256(f"{tipo}:{order_id}".encode()).hexdigest()
-    return f"caso-{resumo[:16]}"
+    """Identificador estável do caso: ``caso-<tipo>-<order_id>``.
+
+    O ``order_id`` circula em claro (ADR-007, D5), então compor o id com ele não é derivar um
+    identificador. O mesmo ``(tipo, order_id)`` gera sempre o mesmo id (Req 15.1).
+    """
+    return f"caso-{tipo}-{order_id}"
 
 
 def _aware(ts: datetime) -> datetime:
