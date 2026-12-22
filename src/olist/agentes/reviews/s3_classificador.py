@@ -14,7 +14,13 @@ devolve ``sem_perfil_local``: o S3 não tem Texto_Padrao e degrada de forma expl
 o texto mascarado. Por defesa em profundidade o S3 passa o texto outra vez pelo ``mascarar_texto``
 (idempotente) antes de enviá-lo. O texto vai ao Gateway em ``textos_terceiros``, que o delimita como
 dado e nunca como instrução. O contexto estruturado leva só a nota da avaliação (inteiro de 1 a 5),
-quando existe. Nenhum identificador, nem o ``cliente_pseudo``, vai ao modelo.
+quando existe. O ``cliente_pseudo`` e demais identificadores não entram no contexto. A exceção é o
+``order_id``: ele é preservado na máscara (``preservar``) e segue ao modelo se o próprio cliente o
+escrever no texto. O ADR-007 admite o ``order_id`` e o fluxo é ``dado_sensivel`` (só Perfil_Local).
+
+**Observação sem texto literal (LGPD).** O prompt manda resumir. A REGRA também reprova a
+``observacao_curta`` que repete ``MIN_PALAVRAS_ECO`` palavras seguidas do texto do cliente
+(``MOTIVO_OBSERVACAO_ECO``): a etapa degrada, como em qualquer saída reprovada.
 
 **O que o modelo escreve.** ``motivo``, ``sentimento``, ``severidade``, ``confianca_clf``,
 ``contraditorio``, ``tom_agressivo`` e ``observacao_curta``. O ``origem = ia`` é da REGRA. O modelo
@@ -48,6 +54,8 @@ orçamento, falha da cadeia, saída reprovada), a classificação fica ausente (
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -95,6 +103,9 @@ STATUS_DEGRADADO: Final = "degradado"
 #: Motivo obrigatório da etapa ``pulado`` (design: toda etapa pulada tem motivo).
 MOTIVO_PULADO_PROATIVO: Final = "modo_proativo_sem_texto_do_cliente"
 MOTIVO_COMENTARIO_VAZIO: Final = "comentario_vazio"
+MOTIVO_OBSERVACAO_ECO: Final = "observacao_repete_texto_cliente"
+#: Palavras seguidas em comum entre observação e texto do cliente que contam como cópia literal.
+MIN_PALAVRAS_ECO: Final = 6
 
 #: Limite do campo (Req 12.4: uma frase).
 MAX_FRASES_OBSERVACAO: Final = 1
@@ -326,11 +337,38 @@ def elevar_severidade(severidade: str, tem_reclamacao_anterior: bool) -> str:
 
 
 def _com_nota(observacao: str, nota: int) -> str:
-    """Registra a nota na observação, em uma frase, se o modelo ainda não a citou."""
+    """Registra a nota na observação, em uma frase, se o modelo ainda não a citou.
+
+    O guardrail do Gateway já rodou, então o resultado respeita o limite de
+    ``MAX_CARACTERES_OBSERVACAO``: se preciso, a base é cortada em fronteira de palavra.
+    """
     if str(nota) in observacao:
         return observacao
     base = observacao.strip().rstrip(".!?;: ")
-    return f"{base} (nota {nota})." if base else f"Texto contraditório (nota {nota})."
+    if not base:
+        return f"Texto contraditório (nota {nota})."
+    sufixo = f" (nota {nota})."
+    limite = MAX_CARACTERES_OBSERVACAO - len(sufixo)
+    if len(base) > limite:
+        base = base[:limite].rsplit(" ", 1)[0].rstrip(".!?;:, ")
+    return f"{base}{sufixo}"
+
+
+def _palavras(texto: str) -> list[str]:
+    sem_acento = unicodedata.normalize("NFD", texto.casefold())
+    sem_acento = "".join(c for c in sem_acento if not unicodedata.combining(c))
+    return re.findall(r"\w+", sem_acento)
+
+
+def repete_texto_do_cliente(observacao: str, texto: str) -> bool:
+    """A observação contém ``MIN_PALAVRAS_ECO`` palavras seguidas do texto do cliente (LGPD)."""
+    n = MIN_PALAVRAS_ECO
+    obs = _palavras(observacao)
+    if len(obs) < n:
+        return False
+    original = _palavras(texto)
+    trechos = {tuple(original[i : i + n]) for i in range(len(original) - n + 1)}
+    return any(tuple(obs[i : i + n]) in trechos for i in range(len(obs) - n + 1))
 
 
 def aplicar_regras(
@@ -404,6 +442,9 @@ def classificar(
 
     texto = _texto_sem_identificadores(enriquecimento)
     if not texto.strip():
+        # Premissa (decisão do usuário pendente): Req 12.6 e 12.5 conflitam quando o comentário é
+        # vazio e há reclamação anterior. Vale 12.6 como final (``baixa``, sem elevar); a
+        # Property 19 dá esse resultado. Não mudar a regra sem a decisão do usuário.
         # Req 12.6: sem texto, a REGRA responde e o modelo não é chamado.
         return ResultadoClassificacao(
             classificacao=classificacao_comentario_vazio(),
@@ -435,6 +476,13 @@ def classificar(
             classificacao=None,
             status_etapa=STATUS_DEGRADADO,
             motivo=resposta.motivo_degradacao,
+            eventos=resposta.eventos,
+        )
+    if repete_texto_do_cliente(str(resposta.saida.get("observacao_curta", "")), texto):
+        return ResultadoClassificacao(
+            classificacao=None,
+            status_etapa=STATUS_DEGRADADO,
+            motivo=MOTIVO_OBSERVACAO_ECO,
             eventos=resposta.eventos,
         )
     final, elevou = aplicar_regras(

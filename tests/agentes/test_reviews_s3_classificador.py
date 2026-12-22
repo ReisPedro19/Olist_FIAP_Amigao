@@ -30,7 +30,7 @@ from olist.llm.fallback import (
 from olist.llm.gateway import ConfigLLM, GatewayLLM
 from tests.relogio import DATA_REFERENCIA_PADRAO
 
-ORDER = "e481f51cbdc54678b7cc49136f2d6af7"
+ORDER = "0123456789abcdef0123456789abcdef"
 PSEUDO = "cp1_" + "ab12cd34" * 4
 PERFIL_LOCAL = {"id": "simulado-padrao", "provedor": "simulado", "local": True}
 PERFIL_EXTERNO = {"id": "externo-teste", "provedor": "simulado", "local": False}
@@ -460,6 +460,49 @@ def test_contraditorio_nao_duplica_a_nota_que_o_modelo_ja_citou() -> None:
     )
     assert resultado.classificacao is not None
     assert resultado.classificacao["observacao_curta"].count("2") == 1
+
+
+def test_nota_acrescentada_respeita_o_limite_de_200_caracteres() -> None:
+    longa = " ".join(["palavra"] * 24) + " fim."  # 196 caracteres, dentro do limite
+    assert len(longa) <= s3.MAX_CARACTERES_OBSERVACAO
+    resultado, _ = _rodar(
+        _json(contraditorio=True, confianca_clf=0.4, observacao_curta=longa), nota=3
+    )
+    assert resultado.classificacao is not None
+    obs = resultado.classificacao["observacao_curta"]
+    assert len(obs) <= s3.MAX_CARACTERES_OBSERVACAO
+    assert obs.endswith("(nota 3).")
+    assert "palavra fim" not in obs or obs.count("fim") == 1
+
+
+@pytest.mark.parametrize("tamanho", [0, 150, 190, 200])
+def test_com_nota_nunca_passa_de_200_caracteres(tamanho: int) -> None:
+    base = ("abcdefg " * 40)[:tamanho].strip()
+    assert len(s3._com_nota(base, 4)) <= s3.MAX_CARACTERES_OBSERVACAO
+
+
+def test_observacao_que_copia_o_texto_do_cliente_degrada() -> None:
+    texto = "A caixa veio rasgada e o produto chegou quebrado na minha casa."
+    copia = "Cliente diz que a caixa veio rasgada e o produto chegou quebrado."
+    resultado, _ = _rodar(_json(observacao_curta=copia), enriq=_enriq(texto))
+    assert resultado.ausente
+    assert resultado.status_etapa == s3.STATUS_DEGRADADO
+    assert resultado.motivo == s3.MOTIVO_OBSERVACAO_ECO
+
+
+def test_observacao_parafraseada_nao_e_eco() -> None:
+    texto = "A caixa veio rasgada e o produto chegou quebrado na minha casa."
+    resultado, _ = _rodar(
+        _json(observacao_curta="Relata dano na embalagem e no produto."), enriq=_enriq(texto)
+    )
+    assert resultado.status_etapa == s3.STATUS_OK
+
+
+def test_eco_ignora_caixa_acento_e_pontuacao() -> None:
+    assert s3.repete_texto_do_cliente(
+        "CAIXA, veio rasgada: e o produto CHEGOU!", "a caixa veio rasgada e o produto chegou"
+    )
+    assert not s3.repete_texto_do_cliente("caixa veio rasgada", "a caixa veio rasgada")
 
 
 def test_nao_contraditorio_nao_mexe_na_confianca() -> None:
