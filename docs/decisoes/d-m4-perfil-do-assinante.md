@@ -98,8 +98,10 @@ Classes por piso de pedidos na janela (sellers com `n_pedidos_janela` maior ou i
 | 50 | 338 | 338 | 0 | 0 |
 | 100 | 152 | 152 | 0 | 0 |
 Leitura: a ancoragem resolveu o risco do fim do dataset (o contador `n_pedidos_janela` já não zera por a Data_Referencia cair depois dos dados), mas a classe `alta` segue em 100% dos assinantes com perfil. O piso de pedidos não muda isso: mesmo com 100 pedidos ou mais na janela, nenhum seller tem amplitude abaixo de 0,6176, acima do limiar 0,4. A causa provável não é amostra pequena. Com os 12 meses de 2017-09 a 2018-08 a plataforma cresceu muito, então a razão (máximo - mínimo) ÷ média mensal fica alta para qualquer seller (hipótese, não verificada nesta tarefa).
-## Pendência para o usuário (decisão do product-owner)
-A classe `sazonalidade` não separa os assinantes no Database_Olist, e este PR não decide o que fazer. Opções, sem escolha feita:
+## Decisão do usuário sobre a classe de sazonalidade (2026-12-23)
+**Decidido: classe informativa (opção 2).** O cálculo e a publicação da classe e da amplitude continuam; nenhuma regra de decisão do Mercado usa a classe. Nada muda no critério 16.3 nem nos limiares 0,2 e 0,4. A classe volta à revisão mensal do PDCA (Req 22.12) com a nova distribuição. A 18.3 e o S3 só repassam a classe.
+
+Contexto da decisão. A classe `sazonalidade` não separa os assinantes no Database_Olist. Opções consideradas:
 1. **Piso de pedidos** (Parametro_Calibravel, abaixo do qual o perfil vira `perfil_insuficiente`). Pelos números acima, não altera a distribuição entre os que sobram, que seguem 100% `alta`, e só aumenta os insuficientes (de 358 para 1.417 com piso 5 e para 2.008 com piso 12).
 2. **Classe informativa**: manter o cálculo e publicar a classe como informação, sem uso em regra de decisão do Mercado, com a amplitude visível no perfil. Nenhuma regra do ranking usa a classe hoje (a 18.3 e o S3 só a repassam), então o efeito é de texto na tela.
 3. Fora do escopo das duas opções que o texto da 18.18 pediu: rever o método ou os limiares (por exemplo, amplitude sobre a tendência), o que mudaria o critério 16.3 e os Parametros_Calibraveis. Não foi feito.
