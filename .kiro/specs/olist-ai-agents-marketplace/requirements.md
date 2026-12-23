@@ -423,17 +423,19 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 2. THE Modulo_Mercado SHALL calcular o perfil do assinante com volume histórico por categoria, ticket médio, ticket p75, sazonalidade e mix de categoria e UF.
 3. THE Modulo_Mercado SHALL classificar a sazonalidade como "alta" para amplitude relativa acima de 0,4, "media" entre 0,2 e 0,4 e "baixa" abaixo de 0,2.
 4. THE Modulo_Mercado SHALL calcular, por par Categoria_Canonica e UF de destino (customer_state), concorrentes ativos (seller_id distintos), concentração da receita do top 10%, faixa de preço p25 e p75, frete médio e prazo médio nos 90 dias anteriores à Data_Referencia. O universo de candidatos é formado pelos pares com n_amostra maior ou igual a 30 (critério 16.5), excluídos os pares cuja Categoria_Canonica o assinante já vende na mesma UF de destino.
+4a. THE Modulo_Mercado SHALL definir n_amostra de um par Categoria_Canonica e UF de destino como o número de pedidos distintos com order_status 'delivered' e order_purchase_timestamp entre (Data_Referencia − 90 dias) e o fim do dia da Data_Referencia.
 5. IF n_amostra é menor que 30, THEN THE Modulo_Mercado SHALL marcar amostra_baixa e dados_insuficientes e excluir a oportunidade do ranking.
 6. THE Modulo_Mercado SHALL ordenar as oportunidades por score_comb decrescente com duas casas decimais e limitar o resultado a 5. O score_comb é, em caráter provisório (decisão D4 em aberto com a Olist), a soma ponderada de três fatores calculados sobre os candidatos elegíveis do critério 16.4: demanda, igual ao volume de pedidos do par normalizado por min-max de 0 a 1, com peso 0,5; espaço de entrada, igual a 1 menos concentracao_top10pct, com peso 0,3; e concorrência, igual a 1 menos o número de concorrentes normalizado por min-max de 0 a 1, com peso 0,2. Quando o máximo e o mínimo de um fator coincidem, o fator normalizado vale 0 (convenção provisória). Os pesos são Parametros_Calibraveis (critério 16.15).
 7. THE Modulo_Mercado SHALL desempatar priorizando maior volume e, depois, menor concentração.
 8. THE Modulo_Mercado SHALL classificar a confiança como "alta" para n_amostra maior ou igual a 200, "media" entre 30 e 199 e "baixa" abaixo de 30.
-9. IF a lista de oportunidades está vazia, THEN THE Modulo_Mercado SHALL retornar o motivo "amostra_insuficiente".
+9. IF a lista de oportunidades está vazia, THEN THE Modulo_Mercado SHALL retornar o motivo "amostra_insuficiente". Nota (decisão D-M3, opção A): o S1 conta os pares com n_amostra maior ou igual à Amostra_Minima antes da exclusão do critério 16.4 (categoria que o assinante já vende na UF). Por isso o S1 pode devolver "apto" e o S3 devolver "amostra_insuficiente" depois da exclusão.
 10. THE Modulo_Mercado SHALL calcular todas as métricas por SQL e regras, sem fontes externas.
 11. THE Modulo_Mercado SHALL classificar como "baixa_concentracao" os pares Categoria_Canonica e UF cuja concentracao_top10pct é menor que o limiar_concentracao, com valor padrão 0,675.
 12. THE Modulo_Mercado SHALL incluir no máximo corte_por_categoria oportunidades da mesma Categoria_Canonica no ranking de 5, com valor padrão 2.
 13. WHEN existe ao menos um par elegível classificado como "baixa_concentracao", THE Modulo_Mercado SHALL incluir no ranking de 5 pelo menos exposicao_minima pares classificados como "baixa_concentracao", com valor padrão 1.
 14. THE Modulo_Mercado SHALL ler limiar_concentracao, corte_por_categoria e exposicao_minima da Configuracao_Agente como Parametros_Calibraveis.
 15. THE Modulo_Mercado SHALL ler da Configuracao_Agente os pesos peso_demanda (padrão 0,5), peso_espaco (padrão 0,3) e peso_concorrencia (padrão 0,2) do score_comb como Parametros_Calibraveis, e SHALL rejeitar a configuração com o motivo "limiar_invalido" quando um peso é negativo ou a soma dos pesos difere de 1.
+16. WHEN um gatilho do Modulo_Mercado ocorre, THE Modulo_Mercado SHALL verificar antes do critério 16.1 se o seller tem assinatura do Olist Plus vigente na Data_Referencia (ativo_desde menor ou igual à Data_Referencia e ativo_ate nulo ou maior ou igual a ela, limites inclusivos, qualquer plano). IF não tem, THEN THE Modulo_Mercado SHALL abster-se de executar a análise. Premissa registrada: sem Data_Referencia o portão não bloqueia e o S1 responde "sem_data_referencia".
 
 ### Requirement 17: Módulo Mercado — explicação e relatório semanal (M1 S4)
 
@@ -899,6 +901,8 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 8. THE API_Painel SHALL expor o ranking de até 5 oportunidades, a quantidade de oportunidades que atingiram o piso combinado, o motivo de lista vazia e o relatório semanal mais recente com a Data_Referencia de geração, para atender aos critérios 42.1, 42.4, 42.5 e 42.6.
 9. THE Painel SHALL exibir na seção "Relatório semanal" o conteúdo do relatório do critério 17.12, além da Data_Referencia de geração (gate 6.6, ajuste A-06).
 10. IF ainda não existe relatório semanal para o assinante, THEN THE Painel SHALL explicar o que o relatório traz e em que dia ele é gerado.
+11. IF o seller não é assinante do Olist Plus, THEN THE Painel SHALL exibir o estado 'disponível para assinantes', sem motivo de lista vazia.
+12. THE API_Painel SHALL informar ao Painel, para atender ao critério 42.11, que o seller não é assinante.
 
 ### Requirement 43: Interface do Olist Plus — Reativação
 
