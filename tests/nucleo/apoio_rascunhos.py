@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from olist.agentes.reviews.acoes import LIBERADO
 from olist.agentes.reviews.rascunhos import ContextoRascunho, GeradorRascunhos
 from olist.agentes.reviews.s6_redator import STATUS_DEGRADADO, STATUS_OK, ResultadoRedacao
 from olist.agentes.reviews.s7_validador import (
@@ -123,7 +124,9 @@ def efeitos_de_rascunho(
             ordens.append(order_id)
         return validar_rascunho(rascunho, ConfigValidadorReview(), order_id=order_id)
 
-    gerador = GeradorRascunhos(redigir=redator, validar=s7, log=log)
+    gerador = GeradorRascunhos(
+        redigir=redator, validar=s7, log=log, verificar_contato=lambda _: LIBERADO
+    )
     return {"gerar_rascunho": montar_efeito_gerar_rascunho(gerador)}
 
 

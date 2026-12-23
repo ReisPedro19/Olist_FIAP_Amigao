@@ -229,6 +229,9 @@ class ResultadoEfeito:
     rascunho: Mapping[str, Any] | None = None
     rascunho_cadastro: Mapping[str, Any] | None = None
     detalhes_log: Mapping[str, Any] | None = None
+    #: Motivo de recusa do efeito (código, sem texto livre). Com ele o Serviço responde 422
+    #: ``ACAO_NAO_PERMITIDA`` com esse motivo, sem aplicar a ação e sem guardar o ``id_acao``.
+    recusa: str | None = None
 
 
 class EfeitoAcao(Protocol):
@@ -691,6 +694,12 @@ class ServicoAcoes:
                 correlacao=pedido.correlacao,
             )
         )
+        if resultado.recusa is not None:
+            raise ErroAcao(
+                CodigoErroAcao.ACAO_NAO_PERMITIDA,
+                "Esta ação não está disponível: o contato com o cliente está bloqueado.",
+                [{"campo": "tipo", "motivo": resultado.recusa}],
+            )
         if pedido.tipo == "gerar_rascunho" and resultado.rascunho is None:
             raise _indisponivel("Geração de rascunho")
         return resultado.rascunho_cadastro, resultado.rascunho, resultado.detalhes_log or {}

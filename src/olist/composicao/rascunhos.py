@@ -19,4 +19,6 @@ def montar_efeito_gerar_rascunho(gerador: GeradorRascunhos) -> EfeitoAcao:
 
 def _resultado(gerador: GeradorRascunhos, contexto: ContextoEfeito) -> ResultadoEfeito:
     gerado = gerador.gerar_do_card(contexto.card, correlacao=contexto.correlacao)
-    return ResultadoEfeito(rascunho=gerado.rascunho, detalhes_log=gerado.detalhes_log)
+    return ResultadoEfeito(
+        rascunho=gerado.rascunho, detalhes_log=gerado.detalhes_log, recusa=gerado.recusa
+    )
