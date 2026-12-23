@@ -9,8 +9,9 @@
  * Níveis da API não têm acento: "baixa", "media", "alta". "leve" não existe
  * mais (FE Req 9.2). Um nível fora dessa lista é erro de contrato e lança RangeError.
  */
-import { CONFIANCA, SELOS, SEVERIDADE } from "../i18n/pt-BR.js";
+import { CADASTRO_GUIADO, CONFIANCA, SELOS, SEVERIDADE } from "../i18n/pt-BR.js";
 import { el, icone } from "../lib/elemento.js";
+import { formatarData, formatarMoeda } from "../lib/formatacao.js";
 
 export const NIVEIS = Object.freeze(["baixa", "media", "alta"]);
 
@@ -61,3 +62,32 @@ export const seloModoSimulado = () =>
 export const seloTextoPadrao = () => selo({ cor: "info", icone: "info", texto: SELOS.texto_padrao });
 /** Selo "modelo de reserva: <perfil>" (A-11). O nome técnico "fallback" fica só no código e na API. */
 export const seloFallback = (perfil) => selo({ cor: "info", icone: "info", texto: SELOS.fallback(perfil) });
+
+/** Selo do cadastro guiado: o Amigão foi aberto pelo "seguir" de uma oportunidade do Mercado (FE Req 24.3). */
+export const seloOportunidadeMercado = () =>
+  selo({ cor: "info", icone: "info", texto: SELOS.a_partir_de_oportunidade, extras: { "data-origem": "mercado-oportunidade" } });
+
+/**
+ * Campos reaproveitados do `rascunho_cadastro` (OpenAPI `RascunhoCadastro`), como lista de termos e valores.
+ * Mostra só o que a API trouxe: categoria (nome de exibição quando houver), UFs e faixa de referência.
+ * Não mostra identificadores. Os valores da API entram como texto, nunca como HTML.
+ */
+export function camposReaproveitados(rascunho) {
+  const r = CADASTRO_GUIADO;
+  const f = rascunho.referencia_faixa;
+  const itens = [
+    [r.categoria, rascunho.nome_exibicao || rascunho.categoria],
+    [r.uf_vendedor, rascunho.uf_vendedor],
+    [r.uf_destino, rascunho.uf_destino_oportunidade],
+    [r.faixa, r.faixa_valor(formatarMoeda(f.p25), formatarMoeda(f.p75), formatarData(f.data_referencia))],
+  ];
+  return el(
+    "dl",
+    { class: "campos-reaproveitados", "aria-label": r.rotulo, "data-origem": "mercado-oportunidade" },
+    itens.map(([termo, valor]) => el("div", {}, el("dt", {}, termo), el("dd", {}, valor))),
+  );
+}
+
+/** Selo e campos juntos, na ordem em que a tela do Amigão os mostra. */
+export const origemCadastroGuiado = (rascunho) =>
+  el("div", { class: "origem-cadastro" }, seloOportunidadeMercado(), camposReaproveitados(rascunho));
