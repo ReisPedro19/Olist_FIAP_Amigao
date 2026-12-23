@@ -25,7 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 from olist.api.app import Aplicacao, correlacao_aleatoria, criar_app
-from olist.composicao.acoes import montar_servico_acoes
+from olist.composicao.acoes import montar_servico_acoes, montar_validador_texto
 from olist.composicao.amigao import (
     EVENTO_SINAL_DESCARTADO,
     VISAO_CATEGORIAS,
@@ -37,6 +37,13 @@ from olist.composicao.amigao import (
 )
 from olist.composicao.chat import montar_config_do_agente, montar_servico_chat
 from olist.composicao.eliminacao import montar_servico_eliminacao
+from olist.composicao.reviews import (
+    montar_efeitos_reviews_da_app,
+    montar_fabrica_fonte_reviews,
+    montar_pipeline_reviews,
+    montar_servico_reviews,
+    montar_sinteticos,
+)
 from olist.dados.estado import (
     ArmazemConfigVersao,
     arquivo_do_estado,
@@ -68,12 +75,18 @@ __all__ = [
     "app_do_ambiente",
     "montar_config_do_agente",
     "montar_configuracao_viva",
+    "montar_efeitos_reviews_da_app",
     "montar_fabrica_emissor_descartado",
+    "montar_fabrica_fonte_reviews",
     "montar_pipeline_amigao",
+    "montar_pipeline_reviews",
     "montar_servico_acoes",
     "montar_servico_amigao",
     "montar_servico_chat",
     "montar_servico_eliminacao",
+    "montar_servico_reviews",
+    "montar_sinteticos",
+    "montar_validador_texto",
 ]
 
 
@@ -125,6 +138,36 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
     repositorio_cards = RepositorioCardsEmMemoria()
     # Um só Gateway_LLM: o Orcamento_LLM do Amigão conta a análise e o chat juntos.
     gateway = GatewayLLM({"simulado": AdaptadorSimulado()})
+    sinteticos = montar_sinteticos()
+    fonte_reviews = montar_fabrica_fonte_reviews(con, ambiente=ambiente, lgpd_md=lgpd_md)
+    pipeline_reviews = montar_pipeline_reviews(
+        configuracao=configuracao,
+        log=log,
+        con=con,
+        fabrica_fonte=fonte_reviews,
+        sinteticos=sinteticos,
+        gateway=gateway,
+    )
+    servico_acoes = montar_servico_acoes(
+        log=log,
+        repositorio_cards=repositorio_cards,
+        correlacao=correlacao_aleatoria,
+        janela_reversao=lambda: configuracao.vigente().janela_reversao(),
+        efeitos_reviews=montar_efeitos_reviews_da_app(
+            con=con, pipeline=pipeline_reviews, fabrica_fonte=fonte_reviews, log=log
+        ),
+        validador_texto=montar_validador_texto(pipeline_reviews.config_validador),
+    )
+    reviews = montar_servico_reviews(
+        configuracao=configuracao,
+        log=log,
+        repositorio_cards=repositorio_cards,
+        pipeline=pipeline_reviews,
+        servico_acoes=servico_acoes,
+        con=con,
+        fabrica_fonte=fonte_reviews,
+        sinteticos=sinteticos,
+    )
     return criar_app(
         ambiente=ambiente,
         auth_modo=os.environ.get("OLIST_AUTH_MODO", "oidc"),
@@ -147,11 +190,9 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
             repositorio_cards=repositorio_cards,
             gateway=gateway,
         ),
-        servico_acoes=montar_servico_acoes(
-            log=log,
-            repositorio_cards=repositorio_cards,
-            correlacao=correlacao_aleatoria,
-            janela_reversao=lambda: configuracao.vigente().janela_reversao(),
-        ),
+        servico_acoes=servico_acoes,
+        servico_casos=reviews.casos,
+        servico_rascunhos=reviews.rascunhos,
+        servico_reviews=reviews,
         configuracao=configuracao,
     )

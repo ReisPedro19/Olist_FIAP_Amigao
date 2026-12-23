@@ -67,6 +67,7 @@ from olist.nucleo.acoes import ServicoAcoes
 from olist.nucleo.casos import ServicoCasos
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.rascunhos import ServicoRascunhos
+from olist.nucleo.servico_reviews import ServicoReviews
 from olist.observabilidade.log_estruturado import LogEstruturado
 
 CONTRATO_OPENAPI: Final = Path(__file__).resolve().parents[3] / "contratos" / "openapi.yaml"
@@ -176,6 +177,7 @@ def criar_app(
     servico_chat: Mapping[str, ChatDoAgente] | None = None,
     servico_rascunhos: ServicoRascunhos | None = None,
     servico_casos: ServicoCasos | None = None,
+    servico_reviews: ServicoReviews | None = None,
     configuracao: ConfiguracaoViva | None = None,
     intervalo_keepalive_s: float = INTERVALO_KEEPALIVE_PADRAO_S,
     relogio_monotonico: Callable[[], float] = time.monotonic,
@@ -198,7 +200,11 @@ def criar_app(
     ``servico_rascunhos`` atende ``POST /v1/reviews/casos/{id}/rascunhos`` (tarefa 16.4). Sem ele,
     a rota responde 500 ``ERRO_INTERNO``. A tarefa 17.4 o monta em ``app_do_ambiente``.
     ``servico_casos`` atende ``GET /v1/reviews/casos`` e ``GET /v1/reviews/casos/{id}`` (tarefa
-    17.1). Sem ele, as duas rotas respondem 500 ``ERRO_INTERNO``. A tarefa 17.4 também o monta.
+    17.1). Sem ele, as duas rotas respondem 500 ``ERRO_INTERNO``. ``app_do_ambiente`` o monta na
+    tarefa 17.4, junto com ``servico_rascunhos`` e ``servico_reviews``.
+    ``servico_reviews`` é o conjunto do Reviews (casos, rascunhos, Fila de Análise Humana e a
+    varredura diária por Data_Referencia, tarefa 17.4). Nenhuma rota o chama: o Agendador e o teste
+    de integração usam ``app.state.servico_reviews.varrer_dia``.
     ``configuracao`` é a Configuração viva: dela saem o limite de taxa (``rate_limit``, Req 47.6) e
     a rota ``PUT /v1/admin/agentes/{id}/config`` (interruptor ``ia_habilitada``, Req 47.7). Sem ela
     não há limite, o que a subida só aceita em ``demo`` e ``sandbox``: nos demais ambientes o
@@ -244,6 +250,7 @@ def criar_app(
     app.state.servico_chat = servico_chat
     app.state.servico_rascunhos = servico_rascunhos
     app.state.servico_casos = servico_casos
+    app.state.servico_reviews = servico_reviews
     app.state.configuracao = configuracao
     app.state.intervalo_keepalive_s = intervalo_keepalive_s
     app.state.relogio_monotonico = relogio_monotonico

@@ -322,6 +322,16 @@ class RepositorioCardsEmMemoria:
             self._cards.pop(str(card["card_id"]), None)
             self._cards[str(card["card_id"])] = copy.deepcopy(dict(card))
 
+    def listar(self, *, tipo: str, seller_id: str | None = None) -> list[Card]:
+        """Cópias dos Cards do ``tipo`` (e do seller, se informado), na ordem do último salvamento.
+        Leitura da caixa de entrada do Reviews (tarefa 17.4)."""
+        with self._trava:
+            return [
+                copy.deepcopy(card)
+                for card in self._cards.values()
+                if card.get("tipo") == tipo and seller_id in (None, card.get("seller_id"))
+            ]
+
     def ultimo_do_seller(self, seller_id: str, tipo: str) -> Card | None:
         with self._trava:
             for card in reversed(self._cards.values()):
