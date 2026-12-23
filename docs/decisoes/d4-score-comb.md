@@ -35,19 +35,20 @@ Os três fatores ficam em `decisoes` do Card, com regra, valor e limiar (Req 48.
 ## Onde os valores vivem
 
 Os pesos são Parametros_Calibraveis em `config/agentes/mercado.yaml`. O código não tem literal de peso (Req 48.2). Mudar um peso passa pelo Serviço de Configuração, que gera nova versão com comparação e rollback (Req 30), sem mudança de código.
+- Quando o máximo e o mínimo de um fator coincidem (max = min), o fator normalizado vale 0 (convenção provisória, Req 16.6).
+- A configuração é rejeitada com o motivo `limiar_invalido` quando um peso é negativo ou a soma dos pesos difere de 1 (Req 16.15).
 
 ## O que continua aberto com a Olist
 
 - A fórmula do `score_comb` (soma ponderada, fatores e escolha do min-max).
 - Os pesos 0,5, 0,3 e 0,2.
-- O piso `n >= 30` do universo e a regra de exclusão da categoria já vendida.
-
-A Olist não validou nenhum desses itens. Até a validação, o Card e o relatório semanal não apresentam o `score_comb` como medida de negócio da Olist.
-
+- A regra de exclusão da categoria já vendida.
+O piso `n >= 30` não depende da Olist: é a Amostra_Minima do relatório (Req 16.4) e o valor vem do relatório. Fica aberto só o que está acima: fórmula, pesos e min-max.
+Sem validação registrada até 2026-12-23. A Olist ainda não validou a fórmula; o score é uma ordenação provisória da demonstração.
 ## Premissa
 
 O padrão provisório vale para a demonstração e para a Sprint 5. Se a Olist mudar a fórmula ou os pesos, a mudança de pesos é de configuração. A mudança de fórmula (outros fatores ou outra normalização) altera o requisito 16.6 e o design e exige nova aprovação do usuário (Req 45.8). A Property 22 (tarefa 18.10) cobre a fórmula, o min-max, os pesos e o universo, e acompanha a versão aceita.
 
 ## Tarefas afetadas
 
-18.3 (desbloqueada), 18.4, 18.10 e 18.11. A linha D4 da tabela "Decisões em aberto que afetam o backlog" de `tasks.md` segue com o padrão provisório e o status "aceito como provisório, aberto para a Olist".
+18.3 (desbloqueada), 18.4, 18.10 e 18.11. A linha D4 da tabela "Decisões em aberto que afetam o backlog" de `tasks.md` segue com o status "Aberta para a Olist. Padrão provisório aceito pelo usuário no gate 18.12, sem validação registrada até 2026-12-23".
