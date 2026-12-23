@@ -354,7 +354,7 @@ def test_ref_anterior_muda_o_resultado(banco: Path) -> None:
 
 
 def test_decisoes_gravam_os_tres_fatores(banco: Path) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 66: decisões explicadas no Card (Req 48.3).
+    """Ex 48.3 (parcial da Property 66): decisões explicadas no Card (Req 48.3).
     Regra, valor medido (fator) e limiar (peso da configuração) de cada fator."""
     topo = _rodar(banco).oportunidades[0]  # cama x SP: fatores 1, 0 e 1
     decisoes = topo.decisoes()
@@ -365,6 +365,29 @@ def test_decisoes_gravam_os_tres_fatores(banco: Path) -> None:
         {"regra": "score_concorrencia", "valor": 1.0, "limiar": 0.2, "resultado": "0.2000"},
     ]
     assert sum(Decimal(d["resultado"]) for d in decisoes) == Decimal(str(topo.como_dict()["score"]))
+
+
+def test_par_incompleto_sai_do_universo_e_do_min_max_mas_conta_no_piso(tmp_path: Path) -> None:
+    """Ex 16.21 (Req 16.21, 26.4): esporte x RJ tem 2 pedidos (no piso), sem preço, sem frete e
+    sem entrega. Sai do universo e do min-max, fica em ``atingiram_piso`` e entra em
+    ``descartados_incompletos``."""
+    vendas = _cenario()
+    for n, compra in ((20, "2018-07-14 10:00:00"), (21, "2018-07-15 10:00:00")):
+        base = _venda(n, "s4", "cRJ", "p3", "", "", compra)
+        vendas.append((*base[:5], "", *base[6:]))
+    r = _rodar(_banco(tmp_path, vendas), seller="s5")
+    (tmp_path / "base").mkdir()
+    com_a = _rodar(_banco(tmp_path / "base", _cenario()), seller="s5")
+    pares = {(o.pontuado.candidato.categoria, o.pontuado.candidato.uf) for o in r.ranking_completo}
+    assert ("esporte_lazer", "RJ") not in pares
+    assert r.descartados_incompletos == 1
+    assert r.atingiram_piso == com_a.atingiram_piso + 1
+    assert com_a.descartados_incompletos == 0
+    # O min-max não muda: as notas do universo são as mesmas de antes do par incompleto.
+    assert [o.como_dict() for o in r.ranking_completo] == [
+        o.como_dict() for o in com_a.ranking_completo
+    ]
+    assert len(r.ranking_completo) == len(com_a.ranking_completo) == 4
 
 
 def test_limite_de_cinco_oportunidades(tmp_path: Path) -> None:

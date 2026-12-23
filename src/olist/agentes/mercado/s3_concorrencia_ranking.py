@@ -37,16 +37,17 @@ valores de ``corte_por_categoria`` e ``exposicao_minima`` são só lidos e repet
 **Decisões do Card (Req 48.3).** ``Oportunidade.decisoes()`` devolve os três fatores com a regra, o
 valor medido e o peso (limiar) da Configuracao_Agente, no formato de
 ``contratos/esquema_card/decisoes.json``.
-Premissas, a confirmar com o product-owner:
-- Preço p25 e p75 e frete médio são por item vendido (``price`` e ``freight_value`` de cada linha de
-  ``order_items``), como no benchmark do Amigão. Prazo médio é por pedido. A concentração usa a
+Premissas aprovadas (2026-12-23, Req 45.8): ``docs/decisoes/mercado-s3-ranking.md`` e critérios
+16.20 e 16.21 do Requisito 16.
+- Preço p25 e p75 e frete médio são por item vendido (``price`` e ``freight_value`` de cada linha
+  de ``order_items``), como no benchmark do Amigão. Prazo médio é por pedido. A concentração usa a
   receita (soma de ``price``) por seller no par, e o top 10% tem ``ceil(10% x sellers do par)``
   sellers (mínimo 1), com desempate por ``seller_id``, como na linha de base do relatório.
-- Par sem preço, sem frete, sem prazo ou sem receita não tem métrica a publicar (Req 26.4). Ele
-  conta em ``candidatos_avaliados`` e ``atingiram_piso``, mas sai do universo e do ``min-max``.
+- Par sem preço, sem frete, sem prazo ou sem receita não tem métrica a publicar (Req 16.21, 26.4).
+  Ele conta em ``candidatos_avaliados`` e ``atingiram_piso``, mas sai do universo e do ``min-max``.
   O número fica em ``descartados_incompletos``.
-- ``N_CONFIANCA_ALTA`` (200, Req 16.8) não está no catálogo de Parametros_Calibraveis do Mercado.
-  Fica numa constante até o product-owner decidir se vira ``ranking.confianca_n_alta``.
+- ``N_CONFIANCA_ALTA`` (200, Req 16.8) é provisório no código até a tarefa 18.4 ler
+  ``ranking.confianca_n_alta`` da Configuracao_Agente (Req 16.20).
 """
 
 from __future__ import annotations
