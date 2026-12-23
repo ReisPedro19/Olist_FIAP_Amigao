@@ -897,7 +897,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 17.1, 17.4, fe 2.7, fe 2.9, fe 4.10
     - _Requirements: 41.1, 41.2, 41.3, 41.4, 41.5, 41.6, 41.7, 41.8, 41.9, 15.6, 2.10_
-  - [ ] 17.3 Teste de propriedade dos contadores com fast-check: Property 57
+  - [x] 17.3 Teste de propriedade dos contadores com fast-check: Property 57
     - Arquivos: `tests/frontend/contadores.property.test.js`
     - Dono: qa-testes
     - Revisão: dev-frontend
