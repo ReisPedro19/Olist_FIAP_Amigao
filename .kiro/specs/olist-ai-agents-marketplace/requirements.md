@@ -37,7 +37,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 | 13 Roteamento e escalonamento (Reviews S4 e S5) | BE | Back-end | — |
 | 14 Resumo, resposta e validação (Reviews S6 e S7) | BE | Back-end e governança de IA | Revalidação de resposta editada em 41.13. |
 | 15 Avaliações baixas e consentimento | BE (misto em 15.1 e 15.2) | Back-end e front-end | Novos: 15.5 e 15.7 (BE), 15.6 (FE). |
-| 16 Módulo Mercado: ranking (M1 S1 a S3) | BE | Back-end | Novo: 16.15 (BE, pesos do score_comb). 16.4 e 16.6 alterados. |
+| 16 Módulo Mercado: ranking (M1 S1 a S3) | BE | Back-end | Novo: 16.15 (BE, pesos do score_comb). 16.4 e 16.6 alterados. Decisão D-M4 (2026-12-23): 16.3 reescrito e novos 16.17 a 16.19 (BE, sazonalidade e perfil_insuficiente). |
 | 17 Módulo Mercado: explicação e relatório (M1 S4) | BE (misto em 17.6) | Back-end e front-end | Novos: 17.10 (BE) e 17.11 (FE, remete a 42.2). Gate 6.6: 17.12 (BE, conteúdo do relatório semanal, A-06). |
 | 18 Módulo Reativação: elegibilidade (M2 S1 a S3) | BE | Back-end | — |
 | 19 Módulo Reativação: oferta e aprovação (M2 S4 a S6) | BE (19.10 é FE) | Back-end e front-end | Novos: 19.16 e 19.17 (BE). Interface em 43.3 a 43.8. |
@@ -420,8 +420,8 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 #### Acceptance Criteria
 
 1. WHEN um gatilho do Modulo_Mercado ocorre, THE Modulo_Mercado SHALL verificar a atualidade dos dados, a referência utilizada e o tamanho mínimo da amostra antes da análise.
-2. THE Modulo_Mercado SHALL calcular o perfil do assinante com volume histórico por categoria, ticket médio, ticket p75, sazonalidade e mix de categoria e UF.
-3. THE Modulo_Mercado SHALL classificar a sazonalidade como "alta" para amplitude relativa acima de 0,4, "media" entre 0,2 e 0,4 e "baixa" abaixo de 0,2.
+2. THE Modulo_Mercado SHALL calcular o perfil do assinante com volume histórico por categoria, ticket médio, ticket p75, sazonalidade e mix de categoria e UF. O perfil expõe n_pedidos (pedidos distintos com order_status 'delivered' do assinante até o fim do dia da Data_Referencia) e n_pedidos_janela (os mesmos pedidos dentro da janela de 12 meses do critério 16.17), sem piso mínimo de pedidos por enquanto (decisão em aberto registrada em `docs/decisoes/d-m4-perfil-do-assinante.md`).
+3. THE Modulo_Mercado SHALL classificar a sazonalidade como "alta" para amplitude relativa acima de 0,4, "media" de 0,2 a 0,4, com os dois limites inclusivos, e "baixa" abaixo de 0,2.
 4. THE Modulo_Mercado SHALL calcular, por par Categoria_Canonica e UF de destino (customer_state), concorrentes ativos (seller_id distintos), concentração da receita do top 10%, faixa de preço p25 e p75, frete médio e prazo médio nos 90 dias anteriores à Data_Referencia. O universo de candidatos é formado pelos pares com n_amostra maior ou igual a 30 (critério 16.5), excluídos os pares cuja Categoria_Canonica o assinante já vende na mesma UF de destino.
 4a. THE Modulo_Mercado SHALL definir n_amostra de um par Categoria_Canonica e UF de destino como o número de pedidos distintos com order_status 'delivered' e order_purchase_timestamp entre (Data_Referencia − 90 dias) e o fim do dia da Data_Referencia.
 5. IF n_amostra é menor que 30, THEN THE Modulo_Mercado SHALL marcar amostra_baixa e dados_insuficientes e excluir a oportunidade do ranking.
@@ -433,9 +433,12 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 11. THE Modulo_Mercado SHALL classificar como "baixa_concentracao" os pares Categoria_Canonica e UF cuja concentracao_top10pct é menor que o limiar_concentracao, com valor padrão 0,675.
 12. THE Modulo_Mercado SHALL incluir no máximo corte_por_categoria oportunidades da mesma Categoria_Canonica no ranking de 5, com valor padrão 2.
 13. WHEN existe ao menos um par elegível classificado como "baixa_concentracao", THE Modulo_Mercado SHALL incluir no ranking de 5 pelo menos exposicao_minima pares classificados como "baixa_concentracao", com valor padrão 1.
-14. THE Modulo_Mercado SHALL ler limiar_concentracao, corte_por_categoria e exposicao_minima da Configuracao_Agente como Parametros_Calibraveis.
+14. THE Modulo_Mercado SHALL ler limiar_concentracao, corte_por_categoria e exposicao_minima da Configuracao_Agente como Parametros_Calibraveis. Os limiares de sazonalidade (sazonalidade.limiar_media e sazonalidade.limiar_alta) também são Parametros_Calibraveis, conforme o critério 16.18.
 15. THE Modulo_Mercado SHALL ler da Configuracao_Agente os pesos peso_demanda (padrão 0,5), peso_espaco (padrão 0,3) e peso_concorrencia (padrão 0,2) do score_comb como Parametros_Calibraveis, e SHALL rejeitar a configuração com o motivo "limiar_invalido" quando um peso é negativo ou a soma dos pesos difere de 1.
 16. WHEN um gatilho do Modulo_Mercado ocorre, THE Modulo_Mercado SHALL verificar antes do critério 16.1 se o seller tem assinatura do Olist Plus vigente na Data_Referencia (ativo_desde menor ou igual à Data_Referencia e ativo_ate nulo ou maior ou igual a ela, limites inclusivos, qualquer plano). IF não tem, THEN THE Modulo_Mercado SHALL abster-se de executar a análise. Premissa registrada: sem Data_Referencia o portão não bloqueia e o S1 responde "sem_data_referencia".
+17. THE Modulo_Mercado SHALL calcular a amplitude relativa como (máximo − mínimo) dividido pela média mensal do número de pedidos distintos com order_status 'delivered', agrupados pelo mês de order_purchase_timestamp, nos 12 meses civis completos anteriores ao mês da Data_Referencia, contando 0 para o mês sem pedido.
+18. THE Modulo_Mercado SHALL ler sazonalidade.limiar_media (padrão 0,2) e sazonalidade.limiar_alta (padrão 0,4) da Configuracao_Agente como Parametros_Calibraveis, e SHALL rejeitar a configuração com o motivo "limiar_invalido" quando limiar_media não é positivo ou não é menor que limiar_alta.
+19. IF o assinante não tem pedido 'delivered' até a Data_Referencia ou nenhum nos 12 meses da janela da sazonalidade, THEN THE Modulo_Mercado SHALL marcar dados_insuficientes no perfil com o motivo "perfil_insuficiente" e SHALL abster-se de estimar ticket médio, ticket p75 e sazonalidade.
 
 ### Requirement 17: Módulo Mercado — explicação e relatório semanal (M1 S4)
 

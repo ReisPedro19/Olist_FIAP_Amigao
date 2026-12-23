@@ -17,7 +17,7 @@ Este documento descreve o design da Plataforma de agentes de IA para sellers da 
 - A falha do LLM nunca derruba a análise. O Card sai com números e Texto_Padrao (Requisito 33).
 - O LLM é trocado por configuração, sem mudar código dos agentes (Requisitos 28 a 36).
 - O Preco_Alvo do Amigão é o p50 da Categoria_Canonica, calculado por SQL e arredondado a 2 casas. O LLM só pode citar esse valor e nunca cria outro preço (Requisitos 4.7 a 4.10, 8.9 a 8.11).
-- Parâmetros sem número no relatório são Parametros_Calibraveis com padrão definido nos requisitos, lidos da Configuracao_Agente e revisados no checkpoint PDCA mensal (Requisitos 16.14, 16.15, 19.14, 22.9, 22.12, 48.2).
+- Parâmetros sem número no relatório são Parametros_Calibraveis com padrão definido nos requisitos, lidos da Configuracao_Agente e revisados no checkpoint PDCA mensal (Requisitos 16.14, 16.15, 16.18, 19.14, 22.9, 22.12, 48.2).
 - Texto de cliente ou de seller que chega a um Subagente_IA é dado delimitado e nunca instrução (Requisitos 47.2 e 47.12). Os fluxos Reviews S3 e S6 são `dado_sensivel` (11.12).
 - Cada decisão tem um Nivel_Autonomia (N0 a N3) e uma linha na Matriz_Decisao (48.1). Nada de nível N3 tem caminho no código (48.9).
 - A regra aplicada a cada decisão aparece no Card, no campo aditivo `decisoes` (48.3), montado sem LLM.
@@ -627,7 +627,8 @@ Esquemas de saída de S1, S2 e S4 (R-11):
 // S2 Perfil_Assinante
 { "seller_id": "string", "volume_por_categoria": [{"categoria": "string", "pedidos": 0}],
   "ticket_medio": 0, "ticket_p75": 0, "sazonalidade": "baixa|media|alta",
-  "amplitude_relativa": 0.0, "mix": [{"categoria": "string", "uf": "SP", "participacao": 0.0}],
+  "amplitude_relativa": 0.0, "n_pedidos": 0, "n_pedidos_janela": 0,
+  "dados_insuficientes": false, "motivo": "perfil_insuficiente|null", "mix": [{"categoria": "string", "uf": "SP", "participacao": 0.0}],
   "data_referencia": "YYYY-MM-DD" }
 // S3 Concorrencia_Ranking
 { "candidatos_avaliados": 0, "atingiram_piso": 0, "oportunidades": ["Oportunidade"],
@@ -660,7 +661,7 @@ O cálculo é determinístico e usa só os candidatos elegíveis da Data_Referen
 Regras do Modulo_Mercado:
 
 - S1 Atualidade verifica antes da análise se a Data_Referencia existe, se a carga mais recente está registrada e se há pelo menos uma oportunidade com n >= amostra mínima. Falha devolve `dados_insuficientes` com motivo (16.1).
-- S2 calcula, por seller assinante, volume por categoria, ticket médio, ticket p75, mix de categoria e UF e sazonalidade. Sazonalidade usa amplitude relativa mensal `(max − min) / média` dos 12 meses antes da Data_Referencia: acima de 0,4 alta, de 0,2 a 0,4 média, abaixo de 0,2 baixa (16.2, 16.3).
+- S2 calcula, por seller assinante, volume por categoria, ticket médio, ticket p75, mix de categoria e UF e sazonalidade. Sazonalidade usa amplitude relativa mensal `(max − min) / média` dos 12 meses antes da Data_Referencia: acima de 0,4 alta, de 0,2 a 0,4 média, abaixo de 0,2 baixa (16.2, 16.3). Sazonalidade: média mensal de pedidos `delivered` por mês de `order_purchase_timestamp`, 12 meses civis completos antes do mês da Data_Referencia, mês sem pedido conta 0 (16.17). Limiares lidos de `sazonalidade` na configuração (16.18). Sem pedido `delivered` até a Data_Referencia ou na janela, o S2 devolve `dados_insuficientes` com o motivo `perfil_insuficiente` e não estima ticket, ticket p75 nem sazonalidade (16.19). O perfil expõe `n_pedidos` e `n_pedidos_janela` (16.2).
 - S3 calcula por (Categoria_Canonica, customer_state), nos 90 dias antes da Data_Referencia: concorrentes ativos (seller_id distintos), concentração da receita do top 10% de sellers, preço p25 e p75, frete médio e prazo médio (16.4). O universo de candidatos exclui os pares cuja categoria o assinante já vende na mesma UF de destino (D-M2).
 - Lista vazia devolve um de três motivos (42.5): `sem_data_referencia` (Data_Referencia não configurada), `sem_carga` (Carga_CSV não concluída) ou `amostra_insuficiente` (16.9). S1 Atualidade os produz nessa ordem de precedência. Todas as métricas vêm das visões `v_mercado_*`, sem fonte externa (16.10).
 - S4 gera por oportunidade título curto, dado-chave em uma linha, confiança, origem e próximo passo (17.1).
@@ -1314,6 +1315,7 @@ Revisão dos Parametros_Calibraveis (22.12): o checkpoint lista todos os Paramet
 | proporcao_controle | 0,10 | `reativacao.grupo_controle.proporcao_controle` | 22.9 |
 | amostra_minima | 30 | `limites.amostra_minima` | 28.4 |
 | pesos do score_comb | 0,5 / 0,3 / 0,2 (provisório, D4) | `mercado.ranking.pesos` | 16.6, 16.15 |
+| limiar_media e limiar_alta da sazonalidade | 0,2 e 0,4 | `mercado.sazonalidade.limiar_media` e `mercado.sazonalidade.limiar_alta` | 16.3, 16.18 |
 | limites de severidade de atraso | 3 e 7 dias | `reviews_alertas.severidade` | 10.3 |
 | categorias_criticas | lista vazia | `reviews_alertas.severidade.categorias_criticas` | 10.3 |
 | limiar_duvida_confianca | 0,6 | `reviews_alertas.roteamento.limiar_duvida_confianca` | 13.9 |
@@ -1491,6 +1493,7 @@ sinteticos_origem_obrigatoria: true
 ```yaml
 # trechos especificos de agente
 # config/agentes/mercado.yaml  (Parametros_Calibraveis, revisados no PDCA mensal)
+sazonalidade: {limiar_media: 0.2, limiar_alta: 0.4}                                    # 16.3, 16.18 (D-M4)
 ranking:                                                                              # 16.6, 16.11 a 16.15
   limiar_concentracao: 0.675
   corte_por_categoria: 2
@@ -2133,6 +2136,8 @@ Para qualquer conjunto de eventos de uma mesma Data_Referencia, em qualquer orde
 | Alteração ou exclusão de entrada do Log_Estruturado | Repositório do log | Operação inexistente na interface. A tentativa por caminho interno é recusada e registrada | 47.5 |
 | Perfil não local em ambiente `piloto` sem RIPD aprovado | Serviço de Configuração | Rejeita a ativação com o motivo `ripd_ausente` | 47.10 |
 | Pesos do `score_comb` negativos ou de soma diferente de 1 | Serviço de Configuração | Rejeita a configuração com o motivo `limiar_invalido` | 16.15 |
+| `limiar_media` não positivo ou não menor que `limiar_alta` | Serviço de Configuração | Rejeita a configuração com o motivo `limiar_invalido` | 16.18 |
+| Assinante sem pedido `delivered` até a Data_Referencia ou na janela de 12 meses | S2 Perfil_Assinante | Perfil com `dados_insuficientes` e motivo `perfil_insuficiente`, sem ticket, ticket p75 nem sazonalidade | 16.19 |
 | Rascunho com termo proibido ou tom agressivo | S7 Validador_Review | Reprova com o check `termo_proibido` ou `tom_agressivo`, sem reescrever. O seller pode pedir novo rascunho | 14.9 |
 | Lista de oportunidades vazia | Mercado S1 e S3 | Motivo `sem_data_referencia`, `sem_carga` ou `amostra_insuficiente` | 16.9, 42.5 |
 
@@ -2258,7 +2263,7 @@ Legenda da coluna Camada de código: pacotes de `src/olist/` do ADR-003 (`docs/a
 | 13 | BE | agentes | Reviews S4 e S5, fila do Jurídico | P17 (13.1 a 13.4), P18 (13.5 a 13.10), P34 (13.11 via `llm_nao_permitido`) | Ex 13.11 (configuração de S4 sem LLM). Ex 13.7 (escala com `tom_agressivo` ou com termo agressivo, sozinhos). Ex 13.9 (dúvida por `contraditorio`, `confianca_clf` abaixo de 0,6 e classificação ausente). P66 (decisões do escalonamento no Card) |
 | 14 | BE | agentes, llm | Reviews S6 e S7 | P14 (14.1, 14.4, 14.9, 14.10), P20 (14.7, 14.8), PF5 (revalidação da edição) | Ex 14.9 (S7 reprova com `termo_proibido` ou `tom_agressivo` e não altera o texto). Ex 14.2 (tom por canal). Ex 14.3 (comentário positivo abre caso, R-06). Ex 14.5 (só template aprovado). Ex 14.6 (rascunho sem envio). Ex 14.11 (`card_ilegivel`) |
 | 15 | BE (misto em 15.1 e 15.2). Novos: 15.5 e 15.7 (BE), 15.6 (FE) | agentes, nucleo, api, Painel | Reviews_Alertas, `caso_review`, filtro de abertura (R-06) | P50 (15.3), P56 (15.4) | Int 15.1 (avaliação 1 ou 2 gera card). Ex 15.2 (tempo até a primeira resposta). Int 15.5 (`caso.novo` com o Card). Ex 15.6 (caso entra na caixa de entrada). Ex 15.7 (`primeira_resposta_em` na primeira `aprovar`) |
-| 16 | BE. Novo: 16.4a, 16.15, 16.16 (BE) | agentes, dados | Mercado S1 a S3 (esquemas R-11), assinatura (R-12), seleção do top 5 | P9 (16.5), P22 (16.3 a 16.8, 16.15), P52 (16.11 a 16.13), P66 (fatores do score em `decisoes`) | Ex 16.6 (fórmula provisória sobre fixture com valores conhecidos, max igual a min dá fator 0). Ex 16.15 (pesos 0,5, 0,3 e 0,2 carregados, pesos inválidos rejeitados). Ex 16.1 (verificação de atualidade). Ex 16.16 (portão: assinatura vigente na Data_Referencia com limites inclusivos, `ativo_ate` nulo, seller sem assinatura não roda o pipeline, sem Data_Referencia o portão não bloqueia; precedência dos motivos como teste sem Property numerada). Ex 16.4a (n_amostra: pedidos distintos `delivered` entre Data_Referencia − 90 dias e o fim do dia). Ex 16.9 (S1 `apto` e S3 `amostra_insuficiente`, opção A de D-M3). Ex 16.2 (perfil do assinante). Ex 16.4 (métricas por categoria e UF sobre fixture). Ex 16.9 (lista vazia). Man 16.10 e Ex 16.10 (rede externa bloqueada). Ex 16.11 (concentração igual a 0,675 não é baixa_concentracao). Ex 16.14 (alterar `ranking` na configuração muda o top 5 sem mudar código; padrões 0,675, 2 e 1 carregados) |
+| 16 | BE. Novo: 16.4a, 16.15, 16.16, 16.17, 16.18, 16.19 (BE) | agentes, dados | Mercado S1 a S3 (esquemas R-11), assinatura (R-12), seleção do top 5 | P9 (16.5), P22 (16.3 a 16.8, 16.15), P52 (16.11 a 16.13), P66 (fatores do score em `decisoes`) | Ex 16.6 (fórmula provisória sobre fixture com valores conhecidos, max igual a min dá fator 0). Ex 16.15 (pesos 0,5, 0,3 e 0,2 carregados, pesos inválidos rejeitados). Ex 16.1 (verificação de atualidade). Ex 16.16 (portão: assinatura vigente na Data_Referencia com limites inclusivos, `ativo_ate` nulo, seller sem assinatura não roda o pipeline, sem Data_Referencia o portão não bloqueia; precedência dos motivos como teste sem Property numerada). Ex 16.4a (n_amostra: pedidos distintos `delivered` entre Data_Referencia − 90 dias e o fim do dia). Ex 16.9 (S1 `apto` e S3 `amostra_insuficiente`, opção A de D-M3). Ex 16.2 (perfil do assinante, com n_pedidos e n_pedidos_janela). Ex 16.3 (limites 0,2 e 0,4 inclusivos em `media`). Ex 16.17 (12 meses civis completos antes do mês da Data_Referencia, mês sem pedido conta 0). Ex 16.18 (limiares padrão carregados, `limiar_media` não positivo ou não menor que `limiar_alta` rejeitado com `limiar_invalido`). Ex 16.19 (assinante sem pedido `delivered` ou sem pedido na janela devolve `perfil_insuficiente`, sem ticket nem sazonalidade). Ex 16.4 (métricas por categoria e UF sobre fixture). Ex 16.9 (lista vazia). Man 16.10 e Ex 16.10 (rede externa bloqueada). Ex 16.11 (concentração igual a 0,675 não é baixa_concentracao). Ex 16.14 (alterar `ranking` na configuração muda o top 5 sem mudar código; padrões 0,675, 2 e 1 carregados) |
 | 17 | BE (misto em 17.6). Novos: 17.10 (BE), 17.11 (FE) | agentes, llm, nucleo, api, Painel | Mercado S4, agendador, `interesse_mercado` | P14 (17.2, 17.7), P23 (17.3, 17.4), P48 (17.5), P56 (17.6, 17.10) | Ex 17.1 (campos do card). Ex 17.8 (esquema sem preço e estoque). Ex 17.9 (Mercado sem permissão de escrita em cadastro). Ex 17.11 (três ações conforme 42.2 e 42.3). Ex 17.12 (gate 6.6: conteúdo do relatório semanal, tarefa 18.13) |
 | 18 | BE | agentes, dados, nucleo | Reativação S1 a S3 (esquema do S3, R-11), Grupo_Controle depois de S2 (R-16) | P24 (18.2 a 18.8), P25 (18.10 a 18.12), P51 (18.5, 18.14 a 18.16), P58 (18.13) | Int 18.1 (gatilhos). Ex 18.9 (RFM, propensão e Janela_Tipica sobre fixture). Ex 18.14 (janelas 14 e 26: [14, 26], [27, 39], [40, 52]) |
 | 19 | BE (19.10 é FE). Novos: 19.16 e 19.17 (BE) | agentes, llm, dados, api, Painel | Reativação S4 a S6 (esquemas R-11, limite mensal R-17), Tela Reativação | P14 (19.12), P26 (19.6 a 19.9), P27 (19.1 a 19.5, 19.13), P56 (19.11, 19.17) | Ex 19.10 (opções aprovar, editar, rejeitar). Ex 19.4 (`aprovada` e `contato_confirmado` contam para `ja_enviado_no_mes`). Ex 19.13 (mensagem em 31/jan não bloqueia 01/fev). Ctr 19.16 (só mensagens válidas, com estado e motivo). Ex 19.14 (padrão 1 carregado e alteração na configuração aplicada). Ex 19.15 (Alçada lida só de `sinteticos_cupom`, registros com origem `sintetico`) |

@@ -219,7 +219,7 @@ Legenda:
     - Dono: designer-ux-a11y
     - Revisão: product-owner, dev-frontend
     - Depende de: principal 6.6
-    - _Requirements: 8.2, 7.4, 3.2_
+    - _Requirements: 8.2, 8.10, 7.4, 7.10, 3.2_
   - [ ] 3.9 Registrar as Properties F9 a F15 no design e na rastreabilidade
     - Incluir em "Correctness Properties" as Properties F9 a F15 já testadas em `tests/frontend/formatacao.property.test.js` (moeda, round-trip, percentual, data, ausência de NaN e "Invalid Date", data relativa só pela Data_Referencia, singular e plural), com o "Validates" de cada uma, e acrescentá-las à tabela "Property → tarefa". Pedir ao `qa-testes` que renomeie o segundo teste "Property F9" (caso BUG-FMT-1) para caso de regressão da F9.
     - Arquivos: `.kiro/specs/olist-frontend-identidade-visual/design.md`, `.kiro/specs/olist-frontend-identidade-visual/tasks.md`
@@ -228,6 +228,20 @@ Legenda:
     - Depende de: 2.13
     - _Requirements: 3.8, 10.8_
 
+  - [ ] 3.10 Remover ou usar os textos "em resumo" que nenhuma tela mostra (A-16, achado da 3.8)
+    - Conferir por grep que `amigao.resumo` e `amigao.resumo_rotulos` de `Prototipo/views/_textos.js` não têm uso e removê-los. Se algum uso aparecer, redigir o texto conforme o critério 7.10 (substantivo em caixa de frase, seta, Cor_Marca e alvo de 44 × 44 px). Rodar `npm test` e `node Prototipo/i18n/verificar-microcopy.mjs`.
+    - Arquivos: `Prototipo/views/_textos.js`, `Prototipo/views/amigao.js`
+    - Dono: dev-frontend
+    - Revisão: designer-ux-a11y
+    - Depende de: 3.8
+    - _Requirements: 7.10, 7.4_
+  - [ ] 3.11 Atualizar o roteiro e o resultado do aceite com a tela real do Amigão (A-16, achado da 3.8)
+    - Ajustar o passo "Abra em resumo" (linha 53 de `docs/aceite/roteiro-prototipo.md`) e a menção em `docs/aceite/resultado-roteiro-aceite.md` ao que a tela mostra de fato (seção "Números da análise" sem título visível), sem alterar o resultado já registrado do aceite.
+    - Arquivos: `docs/aceite/roteiro-prototipo.md`, `docs/aceite/resultado-roteiro-aceite.md`
+    - Dono: qa-testes
+    - Revisão: designer-ux-a11y
+    - Depende de: 3.8
+    - _Requirements: 7.10, 21.5_
 ## Sprints 2 a 6: Componentes de transparência e interações entre agentes
 
 - [ ] 4. Sprints 2 a 6: Chat, trilha, sinais e testes de ciclo de vida
@@ -370,7 +384,7 @@ Legenda:
 | 4 Cabeçalho e Barra_Aviso | 2.1, 3.4 |
 | 5 Barra lateral e navegação | 2.1 |
 | 6 Tela Início | 3.2 |
-| 7 Botões e links | 2.12, 3.3, 3.7, 3.8, 5.2 |
+| 7 Botões e links | 2.12, 3.3, 3.7, 3.8, 3.10, 3.11, 5.2 |
 | 8 Cards e Destaque_Agente | 2.4, 3.4, 3.7, 3.8 |
 | 9 Selos e chips | 2.5, 3.5 |
 | 10 Formulários | 2.6, 2.13, 3.9, principal 14.6 (10.10) |
