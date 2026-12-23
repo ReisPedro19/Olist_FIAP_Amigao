@@ -257,7 +257,7 @@
             "opt_out",
             null
           ],
-          "description": "Motivo do bloqueio de contato. Nulo quando o contato está liberado. Com bloqueio, `aprovar` sai de `acoes_permitidas`."
+          "description": "Motivo do bloqueio de contato. Nulo quando o contato está liberado. Com qualquer bloqueio, `aprovar` e `gerar_rascunho` saem de `acoes_permitidas`. Com `opt_out`, `registrar_pedido_opt_out` também sai."
         }
       },
       "required": [

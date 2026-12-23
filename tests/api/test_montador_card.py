@@ -199,8 +199,8 @@ def test_acoes_do_review_aberto_seguem_rascunho_e_bloqueio(
         del corpo["rascunho"]
     acoes = montador.montar(entrada_do_exemplo(EXEMPLOS[3], corpo=corpo))["acoes_permitidas"]
     assert ("aprovar" in acoes) is (com_rascunho and bloqueio is None)
-    assert ("gerar_rascunho" in acoes) is (not com_rascunho)
-    assert ("registrar_pedido_opt_out" in acoes) is (bloqueio is None)
+    assert ("gerar_rascunho" in acoes) is (not com_rascunho and bloqueio is None)
+    assert ("registrar_pedido_opt_out" in acoes) is (bloqueio != "opt_out")  # #331
     assert "escalar" in acoes
 
 
