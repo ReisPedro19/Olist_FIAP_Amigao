@@ -28,15 +28,9 @@ Req 3.2 (Plus Jakarta Sans como Fonte_Titulo sem licença da Soleil): a mudança
 - `tests/frontend/axe/catalogo-navegador.mjs` falha de forma intermitente em 1 a 3 larguras com `color-contrast` nas notificações (`.notificacao__texto`, botão "desfazer"). Também falha na `main` sem as mudanças desta tarefa (conferido com `git stash`), então não vem dela; pertence à revisão de contraste da issue #355.
 - Não verificado: leitor de tela (NVDA), que o usuário executa, e o esqueleto do Card de Mercado, que ainda reserva a altura de indicador (40 px) e pode mudar 1 a 2 linhas ao virar o Card final. Pendência para o `dev-frontend`, se o usuário notar o salto.
 
-### Diff proposto para o product-owner (não aplicado em `requirements.md`)
-Requirement 8, critério 2, acrescentar uma frase:
-```diff
- 2. THE Painel SHALL organizar cada Card na ordem: cabeçalho com nome do agente e selos, título, dado-chave em destaque, texto explicativo, metadados e ações.
-+   WHEN o dado-chave é uma frase, com mais de 20 caracteres, THE Painel SHALL exibi-lo na escala de título de seção (20 px a 24 px) e reservar a escala de indicador (32 px a 40 px) a números curtos.
-```
-Requirement 7, critério 4, acrescentar uma exceção:
-```diff
- 4. THE Painel SHALL redigir os rótulos de botões e links em letras minúsculas, ... como "aplicar preço sugerido", "aprovar resposta" e "ver detalhes".
-+   Os nomes de seções recolhíveis (elemento de resumo), como "Números da oportunidade", são substantivos em caixa de frase e não seguem esta regra, mas devem ter aparência de controle: cor de marca, seta e alvo de 44 × 44 px.
-```
-Os critérios 7.4 e 8.2 já estão marcados como "podem mudar" em `design.md` e em `tasks.md`; a regra do glossário (`Prototipo/docs/glossario.md`, "Rótulos de ação") não muda.
+### Critérios finais (aprovado pelo usuário em 2026-12-23, aplicado no PR de critérios)
+O texto abaixo substitui o diff proposto. Os dois critérios entram em `.kiro/specs/olist-frontend-identidade-visual/requirements.md` como critérios novos, e o 8.2 e o 7.4 ficam como estavam.
+Requirement 8, critério 10 (novo):
+> 10. WHEN o dado-chave do Card tem mais de 20 caracteres, THE Painel SHALL exibi-lo no tamanho de título de seção do critério 3.5 (20 px a 24 px). WHEN o dado-chave tem até 20 caracteres, THE Painel SHALL exibi-lo com 32 px a 40 px. THE Painel SHALL manter o peso e a cor do dado-chave nos dois casos, sem alterar o texto recebido.
+Requirement 7, critério 10 (novo):
+> 10. THE Painel SHALL redigir o nome de uma seção recolhível (elemento de resumo) como substantivo em caixa de frase, com inicial maiúscula, como "Números da oportunidade", em exceção ao critério 7.4. THE Painel SHALL exibir esse nome com texto na Cor_Marca, um indicador de seta que muda de direção quando a seção abre ou fecha, e área de toque mínima de 44 × 44 px (critério 7.7).
