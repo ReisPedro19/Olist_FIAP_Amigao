@@ -182,27 +182,30 @@ Legenda:
 ## Sprint 2: Ajustes do gate do protótipo (principal 6.6)
 
 - [ ] 3. Sprint 2: Ajustes aceitos e adiados no gate do protótipo (continuação do grupo 3)
-  - [ ] 3.4 Layout e componentes: lista larga, avisos, carregando e indicador de Modo_Simulado (A-04, A-08, A-09, A-15)
+  - [x] 3.4 Layout e componentes: lista larga, avisos, carregando e indicador de Modo_Simulado (A-04, A-08, A-09, A-15)
     - Lista: título e resumo na largura toda, com selos, situação e data numa linha abaixo, em Reviews e Reativação, de 1024 a 1920 px. Avisos: fora da área das ações, no máximo 3 visíveis, fechando o mais antigo, mantendo os 5 s mínimos e a pausa com ponteiro ou foco. Carregando: um único `role="status"` para o conjunto e esqueletos com `aria-hidden="true"`. Modo_Simulado: indicador visível em 360 px e ao rolar; "dados de exemplo" continua fechável. Rodar o axe nas telas alteradas.
     - Arquivos: `Prototipo/components/lista.css`, `Prototipo/components/lista.js`, `Prototipo/components/notificacao.js`, `Prototipo/components/notificacao.css`, `Prototipo/components/card.js`, `Prototipo/components/layout.js`, `Prototipo/components/layout.css`, `tests/frontend/*.test.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: principal 6.6
     - _Requirements: 11.8, 12.8, 8.9, 4.8, 4.9_
-  - [ ] 3.5 Textos e tema: linguagem do seller, "modelo de reserva" e Cards sem sombra (A-10, A-11, A-13)
+    - Evidência: código em `main` (PRs #228 e #340): `MAX_VISIVEIS = 3` em `Prototipo/components/notificacao.js` e teste em `tests/frontend/ajustes-gate-6-6.test.js`. Conferido pelo `product-owner` por leitura do registro do usuário, sem rodar a suíte neste ambiente.
+  - [x] 3.5 Textos e tema: linguagem do seller, "modelo de reserva" e Cards sem sombra (A-10, A-11, A-13)
     - Trocar "Data_Referencia" e "Card" nos textos do seller ("…a cada dia de referência", "Ainda não há análises deste agente."), trocar o selo "fallback: <perfil>" por "modelo de reserva: <perfil>", atualizar o glossário e o verificador de microcopy, e tirar do tema o token `--sombra-leve` se ele não tiver uso.
     - Arquivos: `Prototipo/i18n/pt-BR.js`, `Prototipo/i18n/verificar-microcopy.mjs`, `Prototipo/docs/glossario.md`, `Prototipo/components/selo.js`, `Prototipo/theme/tokens.css`
     - Dono: designer-ux-a11y
     - Revisão: dev-frontend, product-owner
     - Depende de: principal 6.6
     - _Requirements: 14.8, 14.6, 9.4, 1.7_
-  - [ ] 3.6 Foco no controle de origem depois de redesenhar o Card (A-12)
+    - Evidência: código em `main` (PRs #228 e #340): "modelo de reserva" em `Prototipo/i18n/pt-BR.js` e `Prototipo/components/selo.js`, com teste em `tests/frontend/ajustes-gate-6-6.test.js`. O token `--sombra-leve` foi mantido, porque `Prototipo/components/botao.css` e `Prototipo/catalogo.html` ainda o usam, o que atende a condição "se ele não tiver uso".
+  - [x] 3.6 Foco no controle de origem depois de redesenhar o Card (A-12)
     - Depois de uma ação que redesenha o Card ou a tela (como "editar texto"), devolver o foco ao controle que a acionou ou ao equivalente mais próximo, sem perder o anúncio por `aria-live`. Cobrir com teste de exemplo.
     - Arquivos: `Prototipo/a11y.js`, `Prototipo/components/acoes.js`, `Prototipo/views/reviews.js`, `tests/frontend/foco.test.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: principal 6.6
     - _Requirements: 20.8, 20.4_
+    - Evidência: código em `main` (PRs #228 e #340), com teste em `tests/frontend/ajustes-gate-6-6.test.js`.
   - [ ] 3.7 Revisão de microcopy dos rótulos "útil" e "não útil" (A-14, adiado)
     - Decidir se os rótulos passam a começar por verbo (ex.: "marcar útil") ou se ficam como exceção registrada ao critério 7.4. Se o critério mudar, propor o diff ao `product-owner` antes de alterar. O `aria-label` atual ("marcar como útil") continua.
     - Arquivos: `Prototipo/docs/glossario.md`, `Prototipo/i18n/pt-BR.js`
