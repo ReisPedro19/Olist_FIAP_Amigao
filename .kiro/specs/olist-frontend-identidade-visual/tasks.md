@@ -228,14 +228,14 @@ Legenda:
     - Depende de: 2.13
     - _Requirements: 3.8, 10.8_
 
-  - [ ] 3.10 Remover ou usar os textos "em resumo" que nenhuma tela mostra (A-16, achado da 3.8)
+  - [x] 3.10 Remover ou usar os textos "em resumo" que nenhuma tela mostra (A-16, achado da 3.8)
     - Conferir por grep que `amigao.resumo` e `amigao.resumo_rotulos` de `Prototipo/views/_textos.js` não têm uso e removê-los. Se algum uso aparecer, redigir o texto conforme o critério 7.10 (substantivo em caixa de frase, seta, Cor_Marca e alvo de 44 × 44 px). Rodar `npm test` e `node Prototipo/i18n/verificar-microcopy.mjs`.
     - Arquivos: `Prototipo/views/_textos.js`, `Prototipo/views/amigao.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 3.8
     - _Requirements: 7.10, 7.4_
-  - [ ] 3.11 Atualizar o roteiro e o resultado do aceite com a tela real do Amigão (A-16, achado da 3.8)
+  - [x] 3.11 Atualizar o roteiro e o resultado do aceite com a tela real do Amigão (A-16, achado da 3.8)
     - Ajustar o passo "Abra em resumo" (linha 53 de `docs/aceite/roteiro-prototipo.md`) e a menção em `docs/aceite/resultado-roteiro-aceite.md` ao que a tela mostra de fato (seção "Números da análise" sem título visível), sem alterar o resultado já registrado do aceite.
     - Arquivos: `docs/aceite/roteiro-prototipo.md`, `docs/aceite/resultado-roteiro-aceite.md`
     - Dono: qa-testes
