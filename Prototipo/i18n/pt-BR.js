@@ -576,6 +576,10 @@ export const NOTIFICACAO = {
     acao_nao_reversivel: "Esta ação não pode ser desfeita. A decisão registrada continua valendo.",
   },
 };
+// Ação recusada pelo servidor (422 ACAO_NAO_PERMITIDA, `detalhes[].motivo`; principal 17.2, Req 15.3, 21.9). Premissa: texto provisório, revisão do designer-ux-a11y.
+export const ACAO_RECUSADA = {
+  contato_bloqueado: "Esta resposta não pode ser aprovada nem editada porque o cliente não pode receber mensagens. Você ainda pode rejeitar ou escalar o caso.",
+};
 // ---- Avisos globais (FE Req 4.3) ----
 export const AVISOS = {
   modo_simulado: "Modo simulado ativo. Os textos de IA são de exemplo e nenhum modelo externo é chamado.",

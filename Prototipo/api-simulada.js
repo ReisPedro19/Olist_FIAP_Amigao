@@ -75,6 +75,9 @@ const TERMOS_PROIBIDOS = ["garantido", "processo", "processar", "advogado", "ind
 // Amostra sintética de `termos.agressivo` (config/sinteticos.yaml, D-R2). Só estes termos disparam `tom_agressivo` (contrato 1.6.0).
 const TERMOS_AGRESSIVOS = ["absurdo", "vergonha", "lixo", "incompetentes", "palhaçada", "ridículo"];
 const LIMITE_DE_FRASES = 3;
+/** Resposta do Reviews: até 4 frases (Req 41.6, 14.10; `MAX_FRASES_RESPOSTA` do back-end). */
+const LIMITE_DE_FRASES_RESPOSTA = 4;
+const ORDEM_SEVERIDADE = Object.freeze(["alta", "media", "baixa"]);
 const LIMITE_DE_CARACTERES = 300;
 
 /** Checks reprovados de um texto editado. Vazio quando o texto passa. */
@@ -82,7 +85,7 @@ export function revisarTexto(texto, { tipoDeCard } = {}) {
   const motivos = [];
   if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(texto) || /\(?\d{2}\)?\s?9?\d{4}-?\d{4}/.test(texto)) motivos.push("vazamento_pii");
   const frases = texto.split(/[.!?]+/).filter((f) => f.trim() !== "");
-  if (frases.length > LIMITE_DE_FRASES) motivos.push("limite_frases");
+  if (frases.length > (tipoDeCard === "review_caso" ? LIMITE_DE_FRASES_RESPOSTA : LIMITE_DE_FRASES)) motivos.push("limite_frases");
   if (tipoDeCard === "reativacao_mensagem" && texto.length > LIMITE_DE_CARACTERES && !motivos.includes("limite_frases")) motivos.push("limite_frases");
   const minusculo = texto.toLowerCase();
   // Mesma regra do back-end (CONTEUDOS_PROIBIDOS_S6, categorias `exclamacao` e `caixa_alta`): qualquer "!" e qualquer
@@ -504,6 +507,10 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       // `cancelar_preco_sugerido` não consta em `acoes_permitidas` (ADR-005); vale enquanto o preço sugerido pode ser aplicado.
       const cancelaConfirmacao = pedido.tipo === "cancelar_preco_sugerido" && card.acoes_permitidas.includes("aplicar_preco_sugerido");
       if (!cancelaConfirmacao && !card.acoes_permitidas.includes(pedido.tipo)) throw erro("ACAO_NAO_PERMITIDA", "Ação fora de acoes_permitidas.");
+      // Como o efeito do back-end (`registrar_tratamento`): `editar` está em `acoes_permitidas` com contato bloqueado, mas o servidor recusa (Req 15.3, 21.9).
+      if (card.tipo === "review_caso" && (pedido.tipo === "aprovar" || pedido.tipo === "editar") && card.corpo.contato?.bloqueio) {
+        throw erro("ACAO_NAO_PERMITIDA", "O contato com o cliente está bloqueado.", [{ campo: "tipo", motivo: "contato_bloqueado" }]);
+      }
       const ctx = ctxDaAcao(card);
       const copia = clonar(card);
       const efeito = TRANSICOES[pedido.tipo](copia, pedido, ctx) ?? {};
@@ -568,15 +575,23 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
     },
 
     // ---- Reviews + Alertas ----
+    // Ordem do contrato (Req 41.14): escalado primeiro, depois severidade (alta, media, baixa) e, em empate, o caso aberto há mais tempo.
     listarCasosReviews: ({ sellerId, tipo, severidade, status } = {}) =>
       ler(() =>
         lista(
           doSeller(
             sellerId,
             (c) => c.tipo === "review_caso" && (!tipo || c.corpo.tipo === tipo) && (!severidade || c.corpo.classificacao.severidade === severidade) && (!status || c.corpo.status === status),
-          ),
+          ).sort((a, b) => (b.corpo.status === "escalado") - (a.corpo.status === "escalado") || ORDEM_SEVERIDADE.indexOf(a.corpo.classificacao.severidade) - ORDEM_SEVERIDADE.indexOf(b.corpo.classificacao.severidade) || String(a.corpo.tempos?.aberto_em).localeCompare(String(b.corpo.tempos?.aberto_em))),
         ),
       ),
+    /** `GET /v1/reviews/casos/{id}` (`obter_caso_review`): o Card `review_caso` do caso, pelo `caso_id`. */
+    obterCaso: (casoId) =>
+      ler(() => {
+        const c = [...cards.values()].find((x) => x.tipo === "review_caso" && x.corpo.caso_id === casoId);
+        if (!c) throw erro("RECURSO_NAO_ENCONTRADO", "Caso não encontrado.");
+        return c;
+      }),
 
     // ---- Olist Plus · Mercado ----
     listarOportunidadesMercado: ({ sellerId }) =>

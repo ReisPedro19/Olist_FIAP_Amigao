@@ -59,9 +59,14 @@ const dl = (itens) =>
 function campoDeTexto(c, { valor, rotulo, limiteFrases, motivos }) {
   const id = `texto-${c.card_id}`;
   const no = campo({ id, rotulo, tipo: "area", valor, contador: limiteFrases ? { limite: limiteFrases, tipo: "frases" } : undefined, linhas: 4 });
-  // O componente `acoes` lê o texto pelo `data-card-id` do campo.
-  const comId = (n) => (n.tag === "textarea" ? { ...n, attrs: { ...n.attrs, "data-card-id": c.card_id } } : { ...n, filhos: n.filhos.map((f) => (typeof f === "string" ? f : comId(f))) });
-  return [comId(no), motivos?.length ? blocoDeChecks({ id: `checks-${c.card_id}`, motivos }) : null];
+  // O componente `acoes` lê o texto pelo `data-card-id` do campo. Com checks do 422, o campo fica `aria-invalid` e aponta para o bloco.
+  const idChecks = `checks-${c.card_id}`;
+  const recusado = motivos?.length > 0;
+  const comId = (n) =>
+    n.tag === "textarea"
+      ? { ...n, attrs: { ...n.attrs, "data-card-id": c.card_id, "aria-invalid": recusado ? "true" : n.attrs["aria-invalid"], "aria-describedby": [n.attrs["aria-describedby"], recusado && idChecks].filter(Boolean).join(" ") } }
+      : { ...n, filhos: n.filhos.map((f) => (typeof f === "string" ? f : comId(f))) };
+  return [comId(no), recusado ? blocoDeChecks({ id: idChecks, motivos }) : null];
 }
 
 // ---- Amigão (Req 40.2, 40.7, 40.8) ----
@@ -160,6 +165,12 @@ export function precoDoCampo(doc, cardId) {
 
 // ---- Reviews + Alertas ----
 export const tituloDoCaso = (c) => TEXTOS.reviews.tipos[c.corpo.tipo] ?? c.corpo.tipo;
+/** Motivo da classificação do caso, em pt-BR (Req 41.2). */
+export const motivoDoCaso = (c) => TEXTOS.reviews.motivo_do_caso(TEXTOS.reviews.motivos_caso[c.corpo.classificacao?.motivo] ?? c.corpo.classificacao?.motivo ?? "");
+/** Tempo desde a abertura (Req 41.2), do campo `tempos.aberto_ha_dias` da API. Sem o campo, mostra a data de abertura. */
+export const aberturaDoCaso = (c) => (Number.isInteger(c.corpo.tempos?.aberto_ha_dias) ? TEXTOS.reviews.aberto_ha(c.corpo.tempos.aberto_ha_dias) : formatarData(c.corpo.tempos?.aberto_em));
+/** Limite de frases da resposta ao cliente (Req 41.6, 14.10), o mesmo `MAX_FRASES_RESPOSTA` do back-end. */
+export const LIMITE_FRASES_RESPOSTA = 4;
 
 export function cardCaso(c, { checks, textoEditado }) {
   return seguro(c, () => {
@@ -167,16 +178,19 @@ export function cardCaso(c, { checks, textoEditado }) {
     const rascunho = corpo.rascunho;
     const utilizavel = rascunho && ["proposto", "editado"].includes(rascunho.status);
     const editavel = c.acoes_permitidas.some((a) => ["editar", "aprovar"].includes(a));
-    const campoTexto = editavel && utilizavel ? campoDeTexto(c, { valor: textoEditado ?? rascunho.resposta, rotulo: TEXTOS.reviews.resposta, limiteFrases: 3, motivos: checks.get(c.card_id) }) : [];
+    const campoTexto = editavel && utilizavel ? campoDeTexto(c, { valor: textoEditado ?? rascunho.resposta, rotulo: TEXTOS.reviews.resposta, limiteFrases: LIMITE_FRASES_RESPOSTA, motivos: checks.get(c.card_id) }) : [];
     return envolverCard(
       c.card_id,
       cardBase({
         ...comuns(c),
         titulo: tituloDoCaso(c),
-        texto: rascunho?.resumo ?? (corpo.status === "escalado" ? TEXTOS.reviews.escalado : TEXTOS.reviews.sem_rascunho),
+        texto: rascunho?.resumo ?? (corpo.status === "escalado" ? TEXTOS.reviews.sem_resposta_escalado : TEXTOS.reviews.sem_rascunho),
         acoes: [...campoTexto, ...acoesDoCard(c)],
       }),
-      corpo.mensagem_cliente ? el("blockquote", { class: "tela__citacao" }, el("p", { class: "texto-apoio" }, TEXTOS.reviews.mensagem_cliente), el("p", {}, corpo.mensagem_cliente)) : null,
+      el("p", { class: "texto-apoio", "data-caso": "motivo" }, `${motivoDoCaso(c)} · ${aberturaDoCaso(c)}`),
+      corpo.mensagem_cliente
+        ? el("blockquote", { class: "tela__citacao" }, el("p", { class: "texto-apoio" }, TEXTOS.reviews.mensagem_cliente), el("p", {}, corpo.mensagem_cliente))
+        : el("p", { class: "texto-apoio", "data-caso": "sem-mensagem" }, TEXTOS.reviews.sem_mensagem),
       corpo.escalonamento?.escalado ? el("p", { class: "tela__aviso", role: "note" }, `${TEXTOS.reviews.escalado} ${TEXTOS.escalonamento_motivo(TEXTOS.reviews.motivos_escalonamento[corpo.escalonamento.motivo] ?? corpo.escalonamento.motivo)}`) : null,
       corpo.contato?.bloqueio ? el("p", { class: "tela__aviso", role: "note" }, TEXTOS.reviews.bloqueios[corpo.contato.bloqueio] ?? "") : null,
       trilhaDoCard(c),

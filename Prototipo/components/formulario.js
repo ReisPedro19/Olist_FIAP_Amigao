@@ -60,10 +60,14 @@ export function opcaoExata(opcoes, texto) {
   return q === "" ? undefined : opcoes.find((o) => normalizar(o.rotulo) === q || normalizar(o.valor) === q);
 }
 export const contarCaracteres = (texto) => [...String(texto ?? "")].length;
-/** Frases: trechos separados por ponto, interrogação, exclamação ou reticências. Vazios não contam. */
+/**
+ * Frases: trechos separados por espaço depois de ponto, interrogação, exclamação ou reticências, ou por quebra de
+ * linha. Vazios não contam. Mesma regra de `contar_frases` do back-end (`olist/llm/guardrails.py`): ponto dentro de
+ * número ("1.234,50") ou de sigla sem espaço depois não separa frase (Property 57).
+ */
 export const contarFrases = (texto) =>
   String(texto ?? "")
-    .split(/[.!?…]+(?:\s+|$)/u)
+    .split(/(?<=[.!?…])\s+|\n+/u)
     .filter((t) => t.trim() !== "").length;
 /**
  * Estado do contador. `tipo`: "caracteres" ou "frases". `atingido` vale quando `usado >= limite`
