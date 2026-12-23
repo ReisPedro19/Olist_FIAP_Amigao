@@ -288,7 +288,7 @@ Legenda:
     - Revisão: designer-ux-a11y, seguranca-lgpd
     - Depende de: 2.4, 4.2, principal 2.5
     - _Requirements: 23.6, 23.7_
-  - [ ] 4.10 Ação "registrar pedido de opt-out do cliente" com confirmação (Sprint 4 no Reviews e Sprint 6 na Reativação)
+  - [x] 4.10 Ação "registrar pedido de opt-out do cliente" com confirmação (Sprint 4 no Reviews e Sprint 6 na Reativação)
     - Exibir a ação como botão secundário quando estiver em `acoes_permitidas`, pedir confirmação com a explicação de que a Plataforma deixará de sugerir contato ao cliente e enviar com `id_acao` novo, sem tratar `opt_out` como ação pública.
     - Arquivos: `Prototipo/components/acoes.js`, `Prototipo/views/reviews.js`, `Prototipo/views/reativacao.js`
     - Dono: dev-frontend

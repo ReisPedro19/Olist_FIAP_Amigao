@@ -28,10 +28,18 @@ PADROES_PII: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
     ("telefone", re.compile(r"\(\d{2}\)\s?9?\d{4}[\s-]?\d{4}(?!\d)")),
     ("telefone", re.compile(r"(?<!\d)\d{2}[\s-]?9\d{4}[\s-]?\d{4}(?!\d)")),
     # telefone com pontos e/ou sem DDD: "11.91234.5678", "91234-5678" (revisão de segurança)
-    ("telefone", re.compile(r"(?<![\w.,])\d{2}[.\s-]9?\d{4}[.\s-]?\d{4}(?![\w]|[.,]\d)")),
-    ("telefone", re.compile(r"(?<![\w.,])9\d{4}[\s.-]?\d{4}(?![\w]|[.,]\d)")),
+    (
+        "telefone",
+        re.compile(
+            r"(?<![\w.,])\d{2}[\s.\u00a0-]{1,2}9?\d{4}(?:[\s.\u00a0-]{1,2})?\d{4}(?![\w]|[.,]\d)"
+        ),
+    ),
+    ("telefone", re.compile(r"(?<![\w.,])9\d{4}[\s.\u00a0-]{0,2}\d{4}(?![\w]|[.,]\d)")),
     # celular com o 9 separado: "9 1234 5678", "9.1234.5678" (achado B-1)
-    ("telefone", re.compile(r"(?<![\w.,])9[\s.-]\d{4}[\s.-]\d{4}(?![\w]|[.,]\d)")),
+    (
+        "telefone",
+        re.compile(r"(?<![\w.,])9[\s.\u00a0-]{1,2}\d{4}[\s.\u00a0-]{1,2}\d{4}(?![\w]|[.,]\d)"),
+    ),
     # 11 dígitos com qualquer separador entre eles: "123 456 789 09", "123-456-789.09"
     ("cpf", re.compile(r"(?<![\w.,])\d(?:[\s.\-]?\d){10}(?![\w]|[.,]\d)")),
     ("cep", re.compile(r"(?<!\d)\d{5}-\d{3}(?!\d)")),
@@ -68,21 +76,23 @@ PADROES_PII: Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
 
 _PADRAO_EMAIL: Final = PADROES_PII[0][1]
 _ARROBA_POR_EXTENSO: Final = re.compile(
-    r"[ \t]{0,3}(?:\[\s{0,2}at\s{0,2}\]|\(\s{0,2}at\s{0,2}\)|[ \t]{1,3}arroba[ \t]{1,3})[ \t]{0,3}",
+    r"\s{0,3}(?:[{(\[]\s{0,2}at\s{0,2}[})\]]|\(arroba\)|-at-)\s{0,3}|\s{1,3}\(?arroba\)?\s{1,3}",
     re.IGNORECASE,
 )
-_ESPACOS_NO_ARROBA: Final = re.compile(r"[ \t]{1,3}@[ \t]{0,3}|@[ \t]{1,3}")
+_ESPACOS_NO_ARROBA: Final = re.compile(r"\s{1,3}@\s{0,3}|@\s{1,3}")
+# "dot" solto só entra aqui porque a troca só roda quando já há "@" (ou "arroba", "[at]") no texto.
 _PONTO_POR_EXTENSO: Final = re.compile(
-    r"[ \t]{0,3}(?:\[\s{0,2}dot\s{0,2}\]|\(\s{0,2}dot\s{0,2}\)"
-    r"|[ \t]{1,3}ponto[ \t]{1,3})[ \t]{0,3}",
+    r"\s{0,3}(?:[{(\[]\s{0,2}(?:dot|\.)\s{0,2}[})\]]|\(ponto\)|-dot-)\s{0,3}"
+    r"|\s{1,3}(?:\(?ponto\)?|dot)\s{1,3}",
     re.IGNORECASE,
 )
-_PONTO_ESPACADO: Final = re.compile(r"(?<=\w)[ \t]{1,3}\.[ \t]{1,3}(?=\w)")
+_PONTO_ESPACADO: Final = re.compile(r"(?<=\w)\s{1,3}\.\s{1,3}(?=\w)")
 
 
 def normalizar_email_disfarcado(texto: str) -> str:
-    """Troca ``[at]``, ``(at)``, `` arroba ``, ``[dot]``, ``(dot)``, `` ponto `` e espaços ao redor
-    de ``@`` e ``.`` pelo caractere real. As trocas de ponto só valem se houver ``@`` (assim
+    """Troca ``[at]``, ``{at}``, ``(arroba)``, ``-at-``, `` arroba ``, ``[dot]``, ``[.]``, ``(.)``,
+    ``(ponto)``, `` ponto ``, `` dot `` e espaços (inclusive quebra de linha) ao redor de ``@`` e
+    ``.`` pelo caractere real. As trocas de ponto só valem se houver ``@`` (assim
     "o ponto de venda" fica como está). Serve só para detectar, nunca para mostrar."""
     t = _ARROBA_POR_EXTENSO.sub("@", texto)
     if "@" not in t:

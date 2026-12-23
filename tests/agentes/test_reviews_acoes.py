@@ -154,8 +154,8 @@ def test_com_bloqueio_o_card_mostra_o_motivo_e_aprovar_sai(bloqueio: ac.ContatoR
     card = _card_com(bloqueio)
     assert card["corpo"]["contato"]["bloqueio"] == bloqueio.bloqueio
     assert "aprovar" not in card["acoes_permitidas"]
-    assert ac.ACAO_OPT_OUT not in card["acoes_permitidas"]
     assert {"editar", "rejeitar", "escalar"} <= set(card["acoes_permitidas"])
+    assert ac.ACAO_OPT_OUT not in card["acoes_permitidas"]
 
 
 def test_aprovar_com_bloqueio_e_recusado_pelo_servico() -> None:
@@ -207,7 +207,8 @@ def _ligar(efeito: ac.EfeitoReview) -> EfeitoAcao:
     """O adaptador da raiz de composição: troca o resultado do agente pelo do Serviço."""
 
     def ligado(contexto: ContextoEfeito) -> ResultadoEfeito:
-        return ResultadoEfeito(detalhes_log=efeito(contexto).detalhes_log)
+        resultado = efeito(contexto)
+        return ResultadoEfeito(detalhes_log=resultado.detalhes_log, recusa=resultado.recusa)
 
     return ligado
 
@@ -227,9 +228,17 @@ def _pedido(
     )
 
 
-def _efeitos(gravador: GravadorFalso, casos: CasosFalsos | None = None) -> dict[str, EfeitoAcao]:
+def _efeitos(
+    gravador: GravadorFalso,
+    casos: CasosFalsos | None = None,
+    linhas: Sequence[Mapping[str, object]] | None = None,
+) -> dict[str, EfeitoAcao]:
     efeitos = ac.criar_efeitos(
-        gravador=gravador, casos=casos or CasosFalsos(), instante=lambda: INSTANTE
+        gravador=gravador,
+        casos=casos or CasosFalsos(),
+        instante=lambda: INSTANTE,
+        fonte=FonteFalsa([_linha()] if linhas is None else linhas),
+        data_referencia=lambda: REF,
     )
     return {tipo: _ligar(e) for tipo, e in efeitos.items()}
 
@@ -363,9 +372,60 @@ def test_caso_inexistente_falha_fechado_e_o_card_nao_muda() -> None:
 
 def test_efeitos_cobrem_o_pedido_de_opt_out_e_as_quatro_acoes_de_tratamento() -> None:
     efeitos = ac.criar_efeitos(
-        gravador=GravadorFalso(), casos=CasosFalsos(), instante=lambda: INSTANTE
+        gravador=GravadorFalso(),
+        casos=CasosFalsos(),
+        instante=lambda: INSTANTE,
+        fonte=FonteFalsa([_linha()]),
+        data_referencia=lambda: REF,
     )
     assert set(efeitos) == {ac.ACAO_OPT_OUT, "aprovar", "editar", "rejeitar", "escalar"}
+
+
+# ---------------------------------------------------- contato bloqueado depois do Card (#324)
+@pytest.mark.parametrize("acao", ["aprovar", "editar"])
+@pytest.mark.parametrize(
+    "linhas",
+    [[_linha(opt_out=True)], [], [_linha(validade=date(2018, 8, 19))]],
+    ids=["opt_out", "sem_linha", "opt_in_vencido"],
+)
+def test_aprovar_e_editar_recusam_contato_bloqueado_sem_registrar_nada(
+    acao: str, linhas: list[dict[str, object]]
+) -> None:
+    """#324: o Card ainda mostra o contato liberado, mas a política já bloqueia."""
+    casos = CasosFalsos()
+    m = montar(efeitos=_efeitos(GravadorFalso(), casos, linhas))
+    texto = "Olá. Já estamos cuidando do seu pedido." if acao == "editar" else None
+    with pytest.raises(ErroAcao) as erro:
+        m.servico.registrar(_pedido(acao, texto=texto))
+    assert erro.value.codigo is CodigoErroAcao.ACAO_NAO_PERMITIDA
+    assert erro.value.detalhes[0]["motivo"] == "contato_bloqueado"
+    assert casos.chamadas == [] and m.entradas() == []
+    assert m.card(REVIEW)["versao_card"] == 3
+
+
+@pytest.mark.parametrize("acao", ["rejeitar", "escalar"])
+def test_rejeitar_e_escalar_seguem_aceitos_com_contato_bloqueado(acao: str) -> None:
+    casos = CasosFalsos()
+    m = montar(efeitos=_efeitos(GravadorFalso(), casos, [_linha(opt_out=True)]))
+    assert m.servico.registrar(_pedido(acao))["aceita"] is True
+    assert len(casos.chamadas) == 1
+
+
+def test_recusa_nao_consome_o_id_acao() -> None:
+    linhas: list[dict[str, object]] = [_linha(opt_out=True)]
+    fonte = FonteFalsa(linhas)
+    efeitos = ac.criar_efeitos(
+        gravador=GravadorFalso(),
+        casos=CasosFalsos(),
+        instante=lambda: INSTANTE,
+        fonte=fonte,
+        data_referencia=lambda: REF,
+    )
+    m = montar(efeitos={t: _ligar(e) for t, e in efeitos.items()})
+    with pytest.raises(ErroAcao):
+        m.servico.registrar(_pedido("aprovar"))
+    fonte.linhas = [_linha()]  # o contato foi liberado: o mesmo id_acao vale
+    assert m.servico.registrar(_pedido("aprovar"))["aceita"] is True
 
 
 # ------------------------------------------------------------- Estado real (v_politica_contato)

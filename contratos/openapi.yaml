@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: API_Painel do Olist Intelligent Marketplace
-  version: 1.6.0
+  version: 1.6.1
   summary: Contrato inicial da API_Painel, base /v1 (Req 46.1, 46.9, 46.10, 46.11).
   description: |
     Contrato da API_Painel, escrito à mão como fonte da verdade da tarefa 2.4. Ele reúne todas as rotas do design principal (seção API_Painel) e as adições do design de front-end (R-10, R-15, R-16, R-18, R-19).
@@ -1442,7 +1442,7 @@ components:
             correlacao: c-9d27
             detalhes: []
     Erro422Acao:
-      description: Erro semântico de ação. `ACAO_NAO_PERMITIDA` (ação fora de `acoes_permitidas`, decisão já registrada, `id_acao` reutilizado com conteúdo diferente, com `detalhes[].motivo = id_acao_reutilizado`, ou reversão recusada, com `detalhes[].motivo` em `acao_nao_reversivel`, `acao_ja_revertida`, `janela_vencida` ou `card_mudou_depois`) ou `VALIDACAO_TEXTO` (texto editado reprovado, com um detalhe por check).
+      description: Erro semântico de ação. `ACAO_NAO_PERMITIDA` (ação fora de `acoes_permitidas`, decisão já registrada, `id_acao` reutilizado com conteúdo diferente, com `detalhes[].motivo = id_acao_reutilizado`, ou reversão recusada, com `detalhes[].motivo` em `acao_nao_reversivel`, `acao_ja_revertida`, `janela_vencida` ou `card_mudou_depois`, ou contato recusado em `aprovar`, `editar` e `gerar_rascunho` do Card `review_caso`, com `detalhes[].motivo = contato_bloqueado`, quando a política de contato do cliente (`opt_out` ou sem Opt_In válido na Data_Referencia) bloqueia a ação, mesmo que o Card ainda não mostre o bloqueio) ou `VALIDACAO_TEXTO` (texto editado reprovado, com um detalhe por check).
       content:
         application/json:
           schema:

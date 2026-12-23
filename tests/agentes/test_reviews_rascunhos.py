@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from olist.agentes.reviews.acoes import LIBERADO
 from olist.agentes.reviews.rascunhos import (
     ContextoRascunho,
     GeradorRascunhos,
@@ -35,7 +36,12 @@ def gerador(
         return validar_rascunho(rascunho, ConfigValidadorReview(), order_id=order_id)
 
     log = LogEstruturado(repo, relogio=lambda: datetime(2018, 8, 20, tzinfo=UTC))
-    return GeradorRascunhos(redigir=redigir, validar=validar, log=log), repo
+    return (
+        GeradorRascunhos(
+            redigir=redigir, validar=validar, log=log, verificar_contato=lambda _: LIBERADO
+        ),
+        repo,
+    )
 
 
 def contexto(*, anterior: str | None = None, versao: int = 0) -> ContextoRascunho:
@@ -44,7 +50,10 @@ def contexto(*, anterior: str | None = None, versao: int = 0) -> ContextoRascunh
 
 def test_contexto_do_card_le_caso_pedido_e_rascunho_anterior() -> None:
     ctx = contexto_do_card(exemplo("card-review-0001"), correlacao="c-9")
-    assert ctx == ContextoRascunho("caso-0001", ORDER_ID, "seller_001", "rasc-0001", 1, "c-9")
+    assert ctx == ContextoRascunho(
+        "caso-0001", ORDER_ID, "seller_001", "rasc-0001", 1, "c-9", ctx.cliente_pseudo
+    )
+    assert ctx.cliente_pseudo is not None
 
 
 def test_contexto_do_card_sem_rascunho_comeca_na_versao_zero() -> None:
@@ -79,3 +88,26 @@ def test_s6_sem_id_de_rascunho_nao_gera_versao_e_loga_so_codigos() -> None:
     entrada = repo.consultar()[0]
     assert entrada.evento == "rascunho_indisponivel"
     assert RESPOSTA not in repr(entrada) and RESUMO not in repr(entrada)
+
+
+def test_contato_bloqueado_nao_chama_o_s6_e_recusa() -> None:
+    """#324: com bloqueio o gerador devolve a recusa e o S6 nem roda."""
+    from olist.agentes.reviews.acoes import COM_OPT_OUT, SEM_OPT_IN
+
+    for bloqueio in (SEM_OPT_IN, COM_OPT_OUT):
+        chamadas: list[ContextoRascunho] = []
+
+        def redigir(c: ContextoRascunho, chamadas: list[ContextoRascunho] = chamadas) -> Any:
+            chamadas.append(c)
+
+        ger = GeradorRascunhos(
+            redigir=redigir,
+            validar=lambda r, *, order_id: None,
+            log=LogEstruturado(
+                RepositorioLogEmMemoria(), relogio=lambda: datetime(2018, 8, 20, tzinfo=UTC)
+            ),
+            verificar_contato=lambda _, b=bloqueio: b,
+        )
+        gerado = ger.gerar(contexto())
+        assert gerado.rascunho is None and gerado.recusa == "contato_bloqueado"
+        assert chamadas == []

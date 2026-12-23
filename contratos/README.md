@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.6.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.6.1 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -47,6 +47,10 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `ia_habilitada` (booleano, padrão verdadeiro), `retencao_dias` (por tabela) e `rate_limit.requisicoes_por_minuto` na Configuracao_Global | `configuracao/configuracao_global.json`, `config/global.yaml` | 47.3, 47.6, 47.7 |
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
+
+### API_Painel 1.6.1 (correção de documentação do #324: arquiteto-python)
+
+Só a descrição de `Erro422Acao` e o `info.version`. `ACAO_NAO_PERMITIDA` passa a citar o motivo `contato_bloqueado`, que `aprovar`, `editar` e `gerar_rascunho` do Card `review_caso` recebem quando a política de contato do cliente bloqueia a ação. Nenhum campo, rota ou enum muda.
 
 ### API_Painel 1.6.0 (correção de contrato da revisão do #300 e do #301: arquiteto-python)
 Um acréscimo (`tom_agressivo`) e um estreitamento (formatos dos sinais). O Esquema_Card continua `1.1`.

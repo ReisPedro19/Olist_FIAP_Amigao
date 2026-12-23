@@ -138,18 +138,31 @@ _HEX32: Final = re.compile(r"[0-9a-fA-F]{32}")
 
 _MAIUSCULA: Final = "A-ZÀ-ÖØ-Þ"
 
-_PONTO_EXT: Final = (
-    r"(?:[ \t]{0,3}\.[ \t]{0,3}|[ \t]{0,3}(?:\[\s{0,2}dot\s{0,2}\]|\(\s{0,2}dot\s{0,2}\))[ \t]{0,3}"
-    r"|[ \t]{1,3}ponto[ \t]{1,3})"
+# Formas de "." e "@" por extenso (issues #314 e #325). Tudo com quantificadores limitados e sem
+# alternativas que casem o mesmo trecho de dois jeitos, para não haver backtracking exponencial.
+# ``\s`` cobre quebra de linha e NBSP. "dot" e "at" soltos não são delimitados: "dot" só vale
+# quando a forma tem "@" ou "arroba" (``_EMAIL_DISFARCADO_DOT``); "at" solto nunca vale.
+_PONTO_DELIM: Final = (
+    r"\s{0,3}(?:\.|[{(\[]\s{0,2}(?:dot|\.)\s{0,2}[})\]]|\(ponto\)|-dot-)\s{0,3}"
+    r"|\s{1,3}\(?ponto\)?\s{1,3}"
 )
-_ARROBA_EXT: Final = (
-    r"(?:[ \t]{0,3}@[ \t]{0,3}|[ \t]{0,3}(?:\[\s{0,2}at\s{0,2}\]|\(\s{0,2}at\s{0,2}\))[ \t]{0,3}"
-    r"|[ \t]{1,3}arroba[ \t]{1,3})"
+_PONTO_SOLTO: Final = _PONTO_DELIM + r"|\s{1,3}dot\s{1,3}"
+_ARROBA_DELIM: Final = (
+    r"\s{0,3}(?:@|[{(\[]\s{0,2}at\s{0,2}[})\]]|\(arroba\)|-at-)\s{0,3}"
+    r"|\s{1,3}\(?arroba\)?\s{1,3}"
 )
-_EMAIL_DISFARCADO: Final = re.compile(
-    rf"(?<![\w+-])[\w+-]{{1,64}}(?:{_PONTO_EXT}[\w+-]{{1,64}}){{0,4}}{_ARROBA_EXT}"
-    rf"[\w-]{{2,63}}(?:{_PONTO_EXT}[\w-]{{1,63}}){{0,6}}{_PONTO_EXT}[a-z]{{2,24}}(?![\w-])"
-)
+_ARROBA_SIMPLES: Final = r"\s{0,3}@\s{0,3}|\s{1,3}\(?arroba\)?\s{1,3}|\s{0,3}\(arroba\)\s{0,3}"
+
+
+def _email_disfarcado(arroba: str, ponto: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"(?<![\w+-])[\w+-]{{1,64}}(?:(?:{ponto})[\w+-]{{1,64}}){{0,4}}(?:{arroba})"
+        rf"[\w-]{{2,63}}(?:(?:{ponto})[\w-]{{1,63}}){{0,6}}(?:{ponto})[a-z]{{2,24}}(?![\w-])"
+    )
+
+
+_EMAIL_DISFARCADO: Final = _email_disfarcado(_ARROBA_DELIM, _PONTO_DELIM)
+_EMAIL_DISFARCADO_DOT: Final = _email_disfarcado(_ARROBA_SIMPLES, _PONTO_SOLTO)
 #: Padrões sobre o texto plano (minúsculo, sem acento) além dos de ``observabilidade.padroes_pii``.
 _PADROES_EXTRAS_PLANO: Final[tuple[re.Pattern[str], ...]] = (
     # e-mail escrito por extenso ou com (at)
@@ -162,6 +175,7 @@ _PADROES_EXTRAS_PLANO: Final[tuple[re.Pattern[str], ...]] = (
     # "ana arroba exemplo ponto com". Só vale a forma completa (usuário, arroba, domínio,
     # ponto e TLD), então "o ponto de venda" e "arroba" em outro sentido ficam (achado M-B).
     _EMAIL_DISFARCADO,
+    _EMAIL_DISFARCADO_DOT,
     # usuário de rede social
     re.compile(r"(?<![\w@.])@[a-z0-9_.]{3,30}"),
     # endereço de internet
@@ -183,8 +197,10 @@ _PADROES_EXTRAS_PLANO: Final[tuple[re.Pattern[str], ...]] = (
         r"\b(?:fone|tel|telefone|cel|celular|whats|whatsapp|zap)\b[^\d\n]{0,6}(?P<pii>\d{8,9})(?!\d)"
     ),
     # telefone sem DDD (8 ou 9 dígitos), exceto intervalo de anos ("2017-2018")
-    re.compile(r"(?<![\d.,-])(?!(?:19|20)\d{2}[\s-](?:19|20)\d{2})[2-9]\d{3}[\s-]\d{4}(?!\d)"),
-    re.compile(r"(?<![\d.,-])9\d{4}[\s-]\d{4}(?!\d)"),
+    re.compile(
+        r"(?<![\d.,-])(?!(?:19|20)\d{2}[\s\u00a0-]{1,2}(?:19|20)\d{2})[2-9]\d{3}[\s\u00a0-]{1,2}\d{4}(?!\d)"
+    ),
+    re.compile(r"(?<![\d.,-])9\d{4}[\s\u00a0-]{1,2}\d{4}(?!\d)"),
     # complemento de endereço
     re.compile(r"\b(?:apto?|apartamento|ap\.)\s*(?:n[º°o.]?\s*)?\d+[a-z]?\b"),
     # logradouro sem número, com preposição: "rua das flores"

@@ -28,10 +28,11 @@ raiz de composição liga a primeira ao pipeline do Reviews (S2 a S6) e a segund
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
+from olist.agentes.reviews.acoes import MOTIVO_CONTATO_BLOQUEADO, ContatoReview
 from olist.agentes.reviews.s6_redator import ResultadoRedacao
 from olist.agentes.reviews.s7_validador import STATUS_CARD_DESCARTADO, ResultadoValidacaoReview
 from olist.observabilidade.log_estruturado import LogEstruturado
@@ -53,6 +54,7 @@ class ContextoRascunho:
     rascunho_id_anterior: str | None
     versao_anterior: int
     correlacao: str
+    cliente_pseudo: str | None = None
 
 
 class RedigirVersao(Protocol):
@@ -69,6 +71,11 @@ class ValidarRascunho(Protocol):
     ) -> ResultadoValidacaoReview: ...
 
 
+VerificarContato = Callable[[str], ContatoReview]
+"""``cliente_pseudo -> ContatoReview``: ``verificar_contato`` com fonte e Data_Referencia
+injetadas pela raiz de composição. Pseudônimo fora do formato dá ``sem_opt_in``."""
+
+
 @dataclass(frozen=True)
 class RascunhoGerado:
     """``rascunho`` é o do corpo do Card, ou ``None`` quando o S6 não entregou rascunho.
@@ -76,6 +83,7 @@ class RascunhoGerado:
 
     rascunho: Mapping[str, Any] | None
     detalhes_log: Mapping[str, Any]
+    recusa: str | None = None
 
 
 def contexto_do_card(card: Mapping[str, Any], *, correlacao: str) -> ContextoRascunho:
@@ -94,6 +102,9 @@ def contexto_do_card(card: Mapping[str, Any], *, correlacao: str) -> ContextoRas
         rascunho_id_anterior=rascunho_id if isinstance(rascunho_id, str) else None,
         versao_anterior=versao if isinstance(versao, int) and not isinstance(versao, bool) else 0,
         correlacao=correlacao,
+        cliente_pseudo=corpo.get("cliente_pseudo")
+        if isinstance(corpo.get("cliente_pseudo"), str)
+        else None,
     )
 
 
@@ -101,8 +112,14 @@ class GeradorRascunhos:
     """Roda S6 e S7 e monta o ``rascunho`` versionado do Card."""
 
     def __init__(
-        self, *, redigir: RedigirVersao, validar: ValidarRascunho, log: LogEstruturado
+        self,
+        *,
+        redigir: RedigirVersao,
+        validar: ValidarRascunho,
+        log: LogEstruturado,
+        verificar_contato: VerificarContato,
     ) -> None:
+        self._verificar_contato = verificar_contato
         self._redigir = redigir
         self._validar = validar
         self._log = log
@@ -111,6 +128,13 @@ class GeradorRascunhos:
         return self.gerar(contexto_do_card(card, correlacao=correlacao))
 
     def gerar(self, contexto: ContextoRascunho) -> RascunhoGerado:
+        contato = self._verificar_contato(contexto.cliente_pseudo or "")
+        if not contato.liberado:  # Req 15.3, 21.3: com bloqueio o S6 nem roda
+            return RascunhoGerado(
+                rascunho=None,
+                detalhes_log={"rascunho_motivo": MOTIVO_CONTATO_BLOQUEADO},
+                recusa=MOTIVO_CONTATO_BLOQUEADO,
+            )
         redacao = self._redigir(contexto)
         if redacao.rascunho is None:
             return self._sem_rascunho(contexto, redacao)
@@ -174,5 +198,6 @@ __all__ = [
     "RascunhoGerado",
     "RedigirVersao",
     "ValidarRascunho",
+    "VerificarContato",
     "contexto_do_card",
 ]
