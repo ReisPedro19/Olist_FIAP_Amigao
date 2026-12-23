@@ -67,6 +67,7 @@ Leitura do N3 (48.9): o nível proíbe só a execução sem ação humana. Quand
 | score_comb | S3 | REGRA | Soma ponderada, provisória (D4) | 0,5 / 0,3 / 0,2 | `mercado.ranking.pesos` | N0 |
 | Baixa concentração | S3 | REGRA | concentracao_top10pct menor que o limiar | 0,675 | `mercado.ranking.limiar_concentracao` | N0 |
 | Corte e exposição mínima | S3 | REGRA | Corte por categoria e vagas de baixa concentração | 2 e 1 | `mercado.ranking.*` | N0 |
+| Sazonalidade do assinante | S2 | REGRA | Amplitude relativa mensal dos 12 meses: acima do limiar alta é alta, de media a alta (inclusive) é media | 0,2 e 0,4 | `mercado.sazonalidade` | N0 |
 | Explicação da oportunidade | S4 | IA | Título, dado-chave, próximo passo | até 3 frases | `limites.max_frases` | N2 |
 | Seguir, ignorar, registrar interesse | Assinante | humano | Ação no Painel | n/a | n/a | N3 se automático |
 

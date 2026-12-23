@@ -61,6 +61,8 @@ ESPERADO: dict[tuple[str, str], Any] = {
     ("mercado", "ranking.limiar_concentracao"): 0.675,
     ("mercado", "ranking.corte_por_categoria"): 2,
     ("mercado", "ranking.exposicao_minima"): 1,
+    ("mercado", "sazonalidade.limiar_media"): 0.2,
+    ("mercado", "sazonalidade.limiar_alta"): 0.4,
     ("reativacao", "frequencia_mensal_max"): 1,
     ("reativacao", "grupo_controle.proporcao_controle"): 0.1,
     ("global", "limites.amostra_minima"): 30,

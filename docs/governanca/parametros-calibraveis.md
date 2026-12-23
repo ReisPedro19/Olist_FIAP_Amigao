@@ -52,6 +52,8 @@ Fora desta lista, por serem premissas técnicas e não limiares de decisão: tem
 | mercado | `ranking.pesos.demanda` | `0.5` | 16.6, 16.15, D-M1 | provisório (D4) |
 | mercado | `ranking.pesos.espaco` | `0.3` | 16.6, 16.15, D-M1 | provisório (D4) |
 | mercado | `ranking.pesos.concorrencia` | `0.2` | 16.6, 16.15, D-M1 | provisório (D4) |
+| mercado | `sazonalidade.limiar_media` | `0.2` | 16.3 | requisito |
+| mercado | `sazonalidade.limiar_alta` | `0.4` | 16.3 | requisito |
 | reativacao | `frequencia_mensal_max` | `1` | 19.13, 19.14 | requisito |
 | reativacao | `grupo_controle.proporcao_controle` | `0.1` | 22.9, D16 | requisito |
 | reativacao | `oferta.coocorrencia_minima` | `30` | 19.1, D-A1 | requisito |
@@ -59,11 +61,11 @@ Fora desta lista, por serem premissas técnicas e não limiares de decisão: tem
 
 ## Regras de coerência aplicadas na validação
 
-O Serviço de Configuração rejeita com `limiar_invalido` (`regras.py`): `limite_baixa_dias` maior ou igual a `limite_media_dias` (10.3), `prob_atraso_media` maior ou igual a `prob_atraso_alta` (6.3), `n_media` maior ou igual a `n_alta` (7.3), `rota_media` maior ou igual a `rota_alta` (6.4), pesos do `score_comb` negativos ou de soma diferente de 1 (16.15) e `amostra_minima` menor que 1 (29.6).
+O Serviço de Configuração rejeita com `limiar_invalido` (`regras.py`): `limite_baixa_dias` maior ou igual a `limite_media_dias` (10.3), `prob_atraso_media` maior ou igual a `prob_atraso_alta` (6.3), `n_media` maior ou igual a `n_alta` (7.3), `rota_media` maior ou igual a `rota_alta` (6.4), `limiar_media` maior ou igual a `limiar_alta` da sazonalidade (16.3), pesos do `score_comb` negativos ou de soma diferente de 1 (16.15) e `amostra_minima` menor que 1 (29.6).
 
 ## Pendências desta tarefa
 
-- Resolvido pelo `arquiteto-python`: `ParametroCalibravelRevisao.nome` do OpenAPI (`/v1/admin/pdca`) deixou de ser enum de seis nomes. É o caminho completo `<id da configuração>.<caminho>` (por exemplo `mercado.ranking.limiar_concentracao`, `global.limites.amostra_minima`), conferido por padrão de texto. `valor_efetivo` e `novo_valor` aceitam número, booleano, texto, lista de textos e nulo. O servidor (tarefa 21.4) responde 422 `CONFIG_INVALIDA` para nome fora de `PARAMETROS_CALIBRAVEIS`. Os 42 itens do catálogo casam com o padrão. Os nomes curtos antigos deixam de valer, e nenhum consumidor os usava.
+- Resolvido pelo `arquiteto-python`: `ParametroCalibravelRevisao.nome` do OpenAPI (`/v1/admin/pdca`) deixou de ser enum de seis nomes. É o caminho completo `<id da configuração>.<caminho>` (por exemplo `mercado.ranking.limiar_concentracao`, `global.limites.amostra_minima`), conferido por padrão de texto. `valor_efetivo` e `novo_valor` aceitam número, booleano, texto, lista de textos e nulo. O servidor (tarefa 21.4) responde 422 `CONFIG_INVALIDA` para nome fora de `PARAMETROS_CALIBRAVEIS`. Os 44 itens do catálogo casam com o padrão. Os nomes curtos antigos deixam de valer, e nenhum consumidor os usava.
 - O resumo de até 2 frases do Redator_Review (14.1) e o limite de 300 caracteres da mensagem de reativação (19.6) ainda não têm campo próprio no esquema. `limites.max_frases` do Reviews vale 4, o da resposta sugerida.
 - Os pontos do score de risco (2, 1 e 1, Req 13.1) são regra fixa do requisito, e não parâmetro.
 - `<definir>` para o `product-owner` (achado 35): `limites_requisicao.max_texto_editado` (padrão provisório 2000 caracteres) e `limites_requisicao.max_corpo_bytes` (padrão provisório 16384 bytes) limitam `POST /v1/acoes`. Ficam em `config/global.yaml` e no contrato `comum.json`, fora do catálogo `PARAMETROS_CALIBRAVEIS` até a confirmação. O `arquiteto-python` precisa registrar no OpenAPI a resposta 422 `REQUISICAO_INVALIDA` de `/v1/acoes` (hoje o contrato reserva 400 para erro de forma).

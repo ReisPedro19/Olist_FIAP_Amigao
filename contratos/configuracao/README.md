@@ -23,6 +23,7 @@ Extensão aditiva do `configuracao_agente.json`, proposta pelo `dev-backend` e c
 | amigao | `confianca` | `n_alta` (30), `n_media` (10), `rota_alta` (200), `rota_media` (30) | 7.3, 6.4 |
 | amigao | `sinais` | `validade_risco_logistico_alto_dias` (90), `validade_atendimento_recentemente_aberto_dias` (30) | 20.14 |
 | reviews_alertas | `roteamento` | `score_limiar` (2), `confianca_zera_score` (0,4), `limiar_duvida_confianca` (0,6) | 13.2, 13.3, 13.9 |
+| mercado | `sazonalidade` | `limiar_media` (0,2), `limiar_alta` (0,4) | 16.3 |
 | reativacao | `oferta` | `coocorrencia_minima` (30), `cupom` (`piso_da_alcada`) | 19.1, 19.2 |
 
 ```yaml
@@ -35,6 +36,10 @@ sinais: {validade_risco_logistico_alto_dias: 90, validade_atendimento_recentemen
 ```yaml
 # reviews_alertas.yaml (Req 13.2, 13.3, 13.9)
 roteamento: {score_limiar: 2, confianca_zera_score: 0.4, limiar_duvida_confianca: 0.6}
+```
+```yaml
+# mercado.yaml (Req 16.3)
+sazonalidade: {limiar_media: 0.2, limiar_alta: 0.4}
 ```
 ```yaml
 # reativacao.yaml (Req 19.1, 19.2)

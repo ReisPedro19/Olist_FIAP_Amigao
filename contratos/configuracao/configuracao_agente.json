@@ -66,6 +66,10 @@
       "description": "Limiares de classe do risco logístico do S4 (Req 6.3). Só vale para agente=amigao. Tarefa 7.8.",
       "$ref": "#/$defs/risco"
     },
+    "sazonalidade": {
+      "description": "Parametros_Calibraveis do S2 Perfil_Assinante do Modulo_Mercado: limiares da classe de sazonalidade pela amplitude relativa (Req 16.3). Só vale para agente=mercado. Tarefa 18.2.",
+      "$ref": "#/$defs/sazonalidade"
+    },
     "frete": {
       "description": "Limiar do sinal_pesa do S3 (Req 5.4). Só vale para agente=amigao. Tarefa 7.8.",
       "$ref": "#/$defs/frete"
@@ -112,7 +116,7 @@
       "then": { "properties": { "agente": { "enum": ["amigao", "reviews_alertas", "mercado", "reativacao"] } } }
     },
     {
-      "description": "Mercado: só aceita o bloco ranking (limiares, cortes e pesos do score_comb) entre os parâmetros específicos.",
+      "description": "Mercado: só aceita os blocos ranking (limiares, cortes e pesos do score_comb) e sazonalidade (limiares do S2) entre os parâmetros específicos.",
       "if": { "properties": { "agente": { "const": "mercado" } }, "required": ["agente"] },
       "then": {
         "properties": { "frequencia_mensal_max": false, "grupo_controle": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false, "sinais": false, "risco": false, "frete": false, "confianca": false, "roteamento": false, "redator_review": false, "oferta": false }
@@ -122,7 +126,7 @@
       "description": "Reativação: só aceita frequencia_mensal_max e grupo_controle entre os parâmetros específicos.",
       "if": { "properties": { "agente": { "const": "reativacao" } }, "required": ["agente"] },
       "then": {
-        "properties": { "ranking": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false, "sinais": false, "risco": false, "frete": false, "confianca": false, "roteamento": false, "redator_review": false }
+        "properties": { "ranking": false, "parametros_amigao": false, "padrao_recorrente": false, "severidade": false, "sinais": false, "risco": false, "frete": false, "sazonalidade": false, "confianca": false, "roteamento": false, "redator_review": false }
       }
     },
     {
@@ -131,6 +135,7 @@
       "then": {
         "properties": {
           "ranking": false,
+          "sazonalidade": false,
           "frequencia_mensal_max": false,
           "grupo_controle": false,
           "severidade": false,
@@ -155,6 +160,7 @@
           "sinais": false,
           "risco": false,
           "frete": false,
+          "sazonalidade": false,
           "confianca": false,
           "oferta": false,
           "padrao_recorrente": {
@@ -385,6 +391,24 @@
         }
       }
     },
+    "sazonalidade": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "limiar_alta": {
+          "description": "Amplitude relativa acima deste valor classifica a sazonalidade como `alta`. Padrão 0,4 (Req 16.3). Exige `limiar_media` menor que `limiar_alta`.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 0.4
+        },
+        "limiar_media": {
+          "description": "Amplitude relativa a partir deste valor, até `limiar_alta` inclusive, classifica a sazonalidade como `media`. Abaixo dele é `baixa`. Padrão 0,2 (Req 16.3).",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 0.2
+        }
+      }
+    },
     "frete": {
       "type": "object",
       "additionalProperties": false,
@@ -549,7 +573,8 @@
         "corte_por_categoria": 2,
         "exposicao_minima": 1,
         "pesos": { "demanda": 0.5, "espaco": 0.3, "concorrencia": 0.2 }
-      }
+      },
+      "sazonalidade": { "limiar_media": 0.2, "limiar_alta": 0.4 }
     },
     {
       "agente": "reativacao",
