@@ -1,4 +1,4 @@
-"""Mercado S2 Perfil_Assinante (tarefa 18.2; Req 16.2, 16.3).
+"""Mercado S2 Perfil_Assinante (tarefas 18.2 e 18.18; Req 16.2, 16.3, 16.17, 16.19, 26.4).
 
 Exemplos sobre um banco da Carga_CSV com CSVs mínimos (as visões reais do Mercado) e testes de
 propriedade da sazonalidade e do perfil completo contra uma referência em Python puro. A
@@ -39,7 +39,8 @@ REGISTRO: Registry[Any] = Registry().with_resource(COMUM["$id"], Resource.from_c
 VALIDADOR = Draft202012Validator(ESQUEMA, registry=REGISTRO)
 
 REF = date(2018, 8, 20)
-# Janela da sazonalidade para REF: os 12 meses civis completos de 2017-08 a 2018-07.
+# Meses de ``_mensais``. Sem pedido de nenhum seller depois de 2018-07, o mês-âncora é 2018-07 e a
+# janela da sazonalidade vai de 2017-08 a 2018-07 (D-M4, DA; Req 16.17).
 MESES = [f"2017-{m:02d}" for m in range(8, 13)] + [f"2018-{m:02d}" for m in range(1, 8)]
 PARAMETROS = s2.ParametrosPerfil(Fraction(1, 5), Fraction(2, 5))
 CHAVE = b"k" * 32
@@ -101,13 +102,12 @@ def _banco(tmp_path: Path, vendas: Sequence[Venda]) -> Path:
     return _carregar(o, tmp_path)
 
 
-def _perfil(banco: Path, seller: str = "s1", ref: date = REF) -> dict[str, Any] | None:
+def _perfil(banco: Path, seller: str = "s1", ref: date = REF) -> dict[str, Any]:
     with RepositorioDuckDB("mercado", banco) as fonte:
         resultado = s2.perfil(fonte, seller_id=seller, data_referencia=ref, parametros=PARAMETROS)
-    if resultado is None:
-        return None
     saida = resultado.como_dict()
     _validar(saida)
+    assert saida["n_pedidos_janela"] <= saida["n_pedidos"]
     return saida
 
 
@@ -153,14 +153,19 @@ def test_perfil_completo_do_exemplo(banco_exemplo: Path) -> None:
         # Pedidos: 10, 50, 40, 90, 60 e 70. Média 320 / 6, p75 = 60 + 0,75 x (70 - 60).
         "ticket_medio": 53.33,
         "ticket_p75": 67.5,
-        # Janela: 2017-09 com 1 pedido, 2018-03 com 2 e 2018-07 com 1. (2 - 0) x 12 / 4 = 6.
+        # Mês-âncora 2018-08, janela 2017-09 a 2018-08: 2017-09 com 1 pedido, 2018-03 com 2,
+        # 2018-07 com 1 e 2018-08 com 2. (2 - 0) x 12 / 6 = 4.
         "sazonalidade": "alta",
-        "amplitude_relativa": 6.0,
+        "amplitude_relativa": 4.0,
         "mix": [
             {"categoria": "beleza_saude", "uf": "SP", "participacao": 0.5714},
             {"categoria": "cama_mesa_banho", "uf": "SP", "participacao": 0.2857},
             {"categoria": "cama_mesa_banho", "uf": "RJ", "participacao": 0.1429},
         ],
+        "n_pedidos": 6,
+        "n_pedidos_janela": 6,
+        "dados_insuficientes": False,
+        "motivo": None,
         "data_referencia": "2018-08-20",
     }
 
@@ -230,8 +235,9 @@ def test_mes_sem_venda_conta_zero_na_janela(tmp_path: Path) -> None:
     assert saida["sazonalidade"] == "alta"
 
 
-def test_janela_vai_dos_12_meses_civis_antes_do_mes_da_referencia(tmp_path: Path) -> None:
-    """Pedidos de 2017-07 (antes) e de 2018-08 (mês corrente) não entram na sazonalidade."""
+def test_janela_termina_no_mes_ancora_e_inclui_o_mes_incompleto(tmp_path: Path) -> None:
+    """Req 16.17: com pedidos em 2018-08 (mês da Data_Referencia, incompleto), o mês-âncora é
+    2018-08 e a janela vai de 2017-09 a 2018-08. Pedidos de 2017-07 e 2017-08 ficam de fora."""
     vendas = [
         *_mensais("s1", [1] * 12),
         _venda(500, "s1", "2017-07-31 23:59:59", [("p1", "10.00")]),
@@ -239,11 +245,55 @@ def test_janela_vai_dos_12_meses_civis_antes_do_mes_da_referencia(tmp_path: Path
         _venda(502, "s1", "2018-08-02 00:00:00", [("p1", "10.00")]),
     ]
     saida = _perfil(_banco(tmp_path, vendas))
-    assert saida is not None
-    assert saida["amplitude_relativa"] == 0.0
-    assert saida["sazonalidade"] == "baixa"
+    # 2017-09 a 2018-07 com 1 cada (11 meses) e 2018-08 com 2: (2 - 1) x 12 / 13.
+    assert saida["n_pedidos"] == 15
+    assert saida["n_pedidos_janela"] == 13
+    assert saida["amplitude_relativa"] == pytest.approx(12 / 13, abs=0.0001)
+    assert saida["sazonalidade"] == "alta"
     # O histórico (volume) conta os 15 pedidos.
     assert saida["volume_por_categoria"] == [{"categoria": "beleza_saude", "pedidos": 15}]
+
+
+def test_ancora_vem_de_qualquer_seller_e_mes_sem_pedido_do_assinante_conta_zero(
+    tmp_path: Path,
+) -> None:
+    """O s2 vende só em 2018-03, mas o s1 vendeu em 2018-07: o mês-âncora é 2018-07 e os meses
+    sem pedido do s2 contam 0 (2 pedidos em um mês: (2 - 0) x 12 / 2 = 12)."""
+    vendas = [
+        _venda(1, "s2", "2018-03-10 10:00:00", [("p1", "10.00")]),
+        _venda(2, "s2", "2018-03-11 10:00:00", [("p1", "10.00")]),
+        _venda(3, "s1", "2018-07-15 10:00:00", [("p1", "10.00")]),
+    ]
+    saida = _perfil(_banco(tmp_path, vendas), seller="s2")
+    assert saida["n_pedidos_janela"] == 2
+    assert saida["amplitude_relativa"] == 12.0
+
+
+def test_ancora_ignora_pedidos_nao_entregues_e_posteriores_a_referencia(tmp_path: Path) -> None:
+    """Só pedido delivered até o fim do dia da Data_Referencia define o mês-âncora."""
+    vendas = [
+        _venda(1, "s1", "2018-03-10 10:00:00", [("p1", "10.00")]),
+        _venda(2, "s2", "2018-07-10 10:00:00", [("p1", "10.00")], status="canceled"),
+        _venda(3, "s2", "2018-08-21 00:00:00", [("p1", "10.00")]),  # depois da referência
+        _venda(4, "s2", "2018-08-20 23:59:59", [("p1", "10.00")]),  # no último dia
+    ]
+    banco = _banco(tmp_path, vendas)
+    # Âncora 2018-08 (pedido 4): a janela vai de 2017-09 a 2018-08, e o pedido 3 não entra.
+    s2_ = _perfil(banco, seller="s2")
+    assert (s2_["n_pedidos"], s2_["n_pedidos_janela"]) == (1, 1)
+    # Antes do pedido 4, a âncora é 2018-03: nada do s1 muda.
+    saida = _perfil(banco, ref=date(2018, 7, 31))
+    assert (saida["n_pedidos"], saida["n_pedidos_janela"]) == (1, 1)
+
+
+def test_pedido_do_assinante_depois_da_referencia_no_mes_ancora_fica_fora(tmp_path: Path) -> None:
+    """Mesmo dentro do mês-âncora, pedido depois do fim do dia da Data_Referencia não conta."""
+    vendas = [
+        _venda(1, "s1", "2018-08-10 10:00:00", [("p1", "10.00")]),
+        _venda(2, "s1", "2018-08-25 10:00:00", [("p1", "10.00")]),
+    ]
+    saida = _perfil(_banco(tmp_path, vendas))
+    assert (saida["n_pedidos"], saida["n_pedidos_janela"]) == (1, 1)
 
 
 def test_limiares_vem_da_configuracao(tmp_path: Path) -> None:
@@ -284,24 +334,97 @@ def test_parametros_invalidos_sao_recusados() -> None:
 
 
 # --------------------------------------------------------------------- dados insuficientes
-def test_sem_pedido_do_assinante_devolve_none(banco_exemplo: Path) -> None:
-    """Req 26.4: sem histórico, nenhuma estimativa."""
-    assert _perfil(banco_exemplo, seller="s2", ref=date(2018, 3, 1)) is None
-    assert _perfil(banco_exemplo, seller="inexistente") is None
+def _assert_insuficiente(saida: Mapping[str, Any]) -> None:
+    """Req 16.19 e 26.4: perfil incompleto, sem estimativa de ticket nem sazonalidade."""
+    assert saida["dados_insuficientes"] is True
+    assert saida["motivo"] == "perfil_insuficiente"
+    assert saida["ticket_medio"] is None
+    assert saida["ticket_p75"] is None
+    assert saida["sazonalidade"] is None
+    assert saida["amplitude_relativa"] is None
+    assert 0 in (saida["n_pedidos"], saida["n_pedidos_janela"])
 
 
-def test_sem_pedido_na_janela_devolve_none(tmp_path: Path) -> None:
-    """Tem histórico, mas nada nos 12 meses da janela: sem média mensal, sem estimativa."""
-    banco = _banco(tmp_path, [_venda(1, "s1", "2017-07-01 10:00:00", [("p1", "10.00")])])
-    assert _perfil(banco) is None
+def test_sem_pedido_do_assinante_devolve_perfil_insuficiente(banco_exemplo: Path) -> None:
+    """Req 16.19, 26.4: sem histórico, nenhuma estimativa e contadores em 0."""
+    for seller, ref in (("s2", date(2018, 3, 1)), ("inexistente", REF)):
+        saida = _perfil(banco_exemplo, seller=seller, ref=ref)
+        _assert_insuficiente(saida)
+        assert (saida["n_pedidos"], saida["n_pedidos_janela"]) == (0, 0)
+        assert saida["volume_por_categoria"] == []
+        assert saida["mix"] == []
 
 
-def test_so_pedidos_nao_entregues_devolve_none(tmp_path: Path) -> None:
+def test_sem_pedido_na_janela_devolve_perfil_insuficiente_com_volume_e_mix(tmp_path: Path) -> None:
+    """Req 16.19, DB: tem histórico fora da janela. O perfil é incompleto, não vazio: volume e mix
+    saem preenchidos (o S3 usa o mix para a exclusão "já vende")."""
+    vendas = [
+        _venda(1, "s1", "2017-07-01 10:00:00", [("p2", "10.00")]),
+        _venda(2, "s2", "2018-07-15 10:00:00", [("p1", "10.00")]),  # âncora 2018-07
+    ]
+    saida = _perfil(_banco(tmp_path, vendas))
+    _assert_insuficiente(saida)
+    assert (saida["n_pedidos"], saida["n_pedidos_janela"]) == (1, 0)
+    assert saida["volume_por_categoria"] == [{"categoria": "cama_mesa_banho", "pedidos": 1}]
+    assert saida["mix"] == [{"categoria": "cama_mesa_banho", "uf": "SP", "participacao": 1.0}]
+
+
+def test_so_pedidos_nao_entregues_devolve_perfil_insuficiente(tmp_path: Path) -> None:
     banco = _banco(
         tmp_path,
         [_venda(1, "s1", "2018-03-01 10:00:00", [("p1", "10.00")], status="canceled")],
     )
-    assert _perfil(banco) is None
+    saida = _perfil(banco)
+    _assert_insuficiente(saida)
+    assert (saida["n_pedidos"], saida["n_pedidos_janela"]) == (0, 0)
+
+
+def test_plataforma_sem_pedido_entregue_nao_tem_ancora(tmp_path: Path) -> None:
+    """Sem nenhum delivered até a Data_Referencia, a janela é vazia e o perfil é insuficiente."""
+    banco = _banco(tmp_path, [_venda(1, "s1", "2018-09-01 10:00:00", [("p1", "10.00")])])
+    saida = _perfil(banco)
+    _assert_insuficiente(saida)
+    assert (saida["n_pedidos"], saida["n_pedidos_janela"]) == (0, 0)
+
+
+def test_contadores_vem_da_mesma_fonte_com_price_nulo(tmp_path: Path) -> None:
+    """Pedido delivered com price nulo conta em n_pedidos e em n_pedidos_janela (sem filtro de
+    price) e fica fora do ticket."""
+    o = origem_vazia(tmp_path)
+    escrever_csv(o, "customers", "c1,u1,01000,cidade,SP")
+    escrever_csv(o, "sellers", "s1,01000,sp,SP")
+    escrever_csv(o, "products", "p1,beleza_saude,10,20,1,100,10,10,10")
+    escrever_csv(
+        o,
+        "orders",
+        "o1,c1,delivered,2018-03-10 10:00:00,,,2018-09-01 00:00:00,2018-09-15 00:00:00",
+        "o2,c1,delivered,2018-03-11 10:00:00,,,2018-09-01 00:00:00,2018-09-15 00:00:00",
+    )
+    escrever_csv(
+        o,
+        "order_items",
+        "o1,1,p1,s1,2018-09-01 00:00:00,10.00,1.00",
+        "o2,1,p1,s1,2018-09-01 00:00:00,,1.00",
+    )
+    saida = _perfil(_carregar(o, tmp_path))
+    assert (saida["n_pedidos"], saida["n_pedidos_janela"]) == (2, 2)
+    assert saida["ticket_medio"] == 10.0
+    assert saida["dados_insuficientes"] is False
+
+
+def test_todos_os_pedidos_sem_price_acusa_erro(tmp_path: Path) -> None:
+    o = origem_vazia(tmp_path)
+    escrever_csv(o, "customers", "c1,u1,01000,cidade,SP")
+    escrever_csv(o, "sellers", "s1,01000,sp,SP")
+    escrever_csv(o, "products", "p1,beleza_saude,10,20,1,100,10,10,10")
+    escrever_csv(
+        o,
+        "orders",
+        "o1,c1,delivered,2018-03-10 10:00:00,,,2018-09-01 00:00:00,2018-09-15 00:00:00",
+    )
+    escrever_csv(o, "order_items", "o1,1,p1,s1,2018-09-01 00:00:00,,1.00")
+    with pytest.raises(s2.ErroPerfil, match="price"):
+        _perfil(_carregar(o, tmp_path))
 
 
 def test_item_sem_categoria_conta_no_ticket_mas_nao_no_volume(tmp_path: Path) -> None:
@@ -346,7 +469,8 @@ def test_entradas_invalidas_sao_recusadas(banco_exemplo: Path) -> None:
 
 def test_valor_malicioso_vai_como_parametro(banco_exemplo: Path) -> None:
     """O seller_id é parâmetro da consulta, nunca texto do SQL."""
-    assert _perfil(banco_exemplo, seller="x' OR '1'='1") is None
+    saida = _perfil(banco_exemplo, seller="x' OR '1'='1")
+    assert (saida["n_pedidos"], saida["n_pedidos_janela"]) == (0, 0)
 
 
 def test_saida_nao_tem_pii() -> None:
@@ -440,6 +564,7 @@ class _BancoDaPropriedade:
         self.caminho = caminho
         self.sellers = count(1)
         self.pedidos = count(1)
+        self.ancora = ANCORA_INICIAL  # índice em MESES_PROPRIEDADE do mês-âncora atual
 
     def inserir(self, seller: str, pedidos: Sequence[tuple[str, str, str, str]]) -> None:
         """``pedidos``: (compra, status, preço, UF 'c1' ou 'c2')."""
@@ -478,13 +603,18 @@ def _p75(valores: list[Fraction]) -> Fraction:
     return ordenados[baixo] + (posicao - baixo) * (ordenados[alto] - ordenados[baixo])
 
 
-# Feature: olist-ai-agents-marketplace, Req 16.2 e 16.3 (sem número de Property atribuído): o
-# perfil do SQL coincide com o cálculo de referência em Python para qualquer histórico, e a saída
-# sempre valida contra o JSON Schema do S2.
+# Feature: olist-ai-agents-marketplace, Req 16.2, 16.17 e 16.19 (sem número de Property atribuído
+# na matriz do design; a 18.10 cobre as Properties 22 e 23 do ranking): o perfil do SQL coincide
+# com o cálculo de referência em Python para qualquer histórico, com a janela ancorada no último
+# mês com pedido delivered da plataforma. Vale também a coerência de dados_insuficientes, motivo e
+# nulos, n_pedidos_janela <= n_pedidos, e a saída valida contra o JSON Schema do S2.
+MESES_PROPRIEDADE = [*MESES, "2018-08"]  # 13 meses; o mês-âncora mínimo é 2018-03 (índice 7)
+ANCORA_INICIAL = MESES_PROPRIEDADE.index("2018-03")
+
+
 @settings(max_examples=120, deadline=None)
 @given(
-    por_mes=st.lists(st.integers(min_value=0, max_value=6), min_size=12, max_size=12),
-    mes_corrente=st.integers(min_value=0, max_value=3),
+    por_mes=st.lists(st.integers(min_value=0, max_value=6), min_size=13, max_size=13),
     antigos=st.integers(min_value=0, max_value=3),
     ignorados=st.integers(min_value=0, max_value=3),
     precos=st.lists(st.integers(min_value=1, max_value=100_000), min_size=1, max_size=200),
@@ -493,7 +623,6 @@ def _p75(valores: list[Fraction]) -> Fraction:
 def test_perfil_coincide_com_a_referencia(
     banco_propriedade: _BancoDaPropriedade,
     por_mes: list[int],
-    mes_corrente: int,
     antigos: int,
     ignorados: int,
     precos: list[int],
@@ -501,9 +630,11 @@ def test_perfil_coincide_com_a_referencia(
 ) -> None:
     seller = f"prop{next(banco_propriedade.sellers)}"
     datas = [
-        f"{mes}-10 10:00:00" for mes, qtd in zip(MESES, por_mes, strict=True) for _ in range(qtd)
+        f"{mes}-10 10:00:00"
+        for mes, qtd in zip(MESES_PROPRIEDADE, por_mes, strict=True)
+        for _ in range(qtd)
     ]
-    datas += ["2018-08-05 10:00:00"] * mes_corrente + ["2017-06-15 10:00:00"] * antigos
+    datas += ["2017-03-15 10:00:00"] * antigos  # antes de qualquer janela possível
     entregues = [
         (d, "delivered", f"{precos[i % len(precos)] / 100:.2f}", ufs[i % len(ufs)])
         for i, d in enumerate(datas)
@@ -511,23 +642,28 @@ def test_perfil_coincide_com_a_referencia(
     descartados = [("2018-03-10 10:00:00", "canceled", "999.00", "c1")] * ignorados + [
         ("2018-08-21 00:00:00", "delivered", "999.00", "c1")
     ] * ignorados
+    # Mês-âncora: o mais recente entre o da plataforma até agora e o dos pedidos deste seller.
+    com_pedido = [i for i, qtd in enumerate(por_mes) if qtd > 0]
+    ancora = max([banco_propriedade.ancora, *com_pedido])
+    banco_propriedade.ancora = ancora
     banco_propriedade.inserir(seller, entregues + descartados)
-
     saida = _perfil(banco_propriedade.caminho, seller=seller)
-    na_janela = sum(por_mes)
-    if not entregues or na_janela == 0:
-        assert saida is None
+    janela = [por_mes[i] if 0 <= i < 13 else 0 for i in range(ancora - 11, ancora + 1)]
+    n_janela = sum(janela)
+    assert saida["n_pedidos"] == len(entregues)
+    assert saida["n_pedidos_janela"] == n_janela
+    assert saida["n_pedidos_janela"] <= saida["n_pedidos"]
+    assert saida["dados_insuficientes"] is (n_janela == 0 or not entregues)
+    assert saida["motivo"] == ("perfil_insuficiente" if saida["dados_insuficientes"] else None)
+    if saida["dados_insuficientes"]:
+        _assert_insuficiente(saida)
         return
-    assert saida is not None
-
     valores = [Fraction(p[2]) for p in entregues]
     assert saida["ticket_medio"] == pytest.approx(float(sum(valores) / len(valores)), abs=0.0051)
     assert saida["ticket_p75"] == pytest.approx(float(_p75(valores)), abs=0.0051)
-
-    amplitude = Fraction((max(por_mes) - min(por_mes)) * 12, na_janela)
+    amplitude = Fraction((max(janela) - min(janela)) * 12, n_janela)
     assert saida["amplitude_relativa"] == pytest.approx(float(amplitude), abs=0.00006)
     assert saida["sazonalidade"] == s2.classificar_sazonalidade(amplitude, PARAMETROS)
-
     volume = {v["categoria"]: v["pedidos"] for v in saida["volume_por_categoria"]}
     assert volume == {"beleza_saude": len(entregues)}
     esperado_mix: dict[str, int] = {}
@@ -539,3 +675,40 @@ def test_perfil_coincide_com_a_referencia(
     for uf, qtd in esperado_mix.items():
         assert mix[uf] == pytest.approx(qtd / len(entregues), abs=0.00006)
     assert sum(mix.values()) == pytest.approx(1.0, abs=0.0005)
+
+
+# Feature: olist-ai-agents-marketplace, Req 16.2 e 16.19 (sem número de Property atribuído):
+# a regra n_pedidos_janela <= n_pedidos e a coerência de dados_insuficientes, motivo e nulos valem
+# para qualquer par de contadores no objeto do perfil, e o esquema recusa o par incoerente.
+@settings(max_examples=200)
+@given(
+    n_pedidos=st.integers(min_value=0, max_value=1000),
+    n_janela=st.integers(min_value=0, max_value=1000),
+)
+def test_contadores_e_coerencia_do_perfil(n_pedidos: int, n_janela: int) -> None:
+    insuficiente = n_pedidos < 1 or n_janela < 1
+    resultado = s2.ResultadoPerfil(
+        seller_id="s1",
+        data_referencia=REF,
+        volume_por_categoria=(),
+        ticket_medio=None if insuficiente else 10.0,
+        ticket_p75=None if insuficiente else 12.0,
+        sazonalidade=None if insuficiente else "baixa",
+        amplitude_relativa=None if insuficiente else 0.1,
+        mix=(),
+        n_pedidos=n_pedidos,
+        n_pedidos_janela=n_janela,
+    )
+    saida = resultado.como_dict()
+    assert saida["dados_insuficientes"] is insuficiente
+    assert saida["motivo"] == ("perfil_insuficiente" if insuficiente else None)
+    # O esquema aceita a saída coerente quando a regra n_pedidos_janela <= n_pedidos vale e a
+    # recusa quando ela falha só se algum contador for 0 (a regra em si é do teste e do S2).
+    if n_janela <= n_pedidos:
+        _validar(saida)
+    if insuficiente:
+        assert saida["ticket_medio"] is saida["ticket_p75"] is saida["sazonalidade"] is None
+        assert saida["amplitude_relativa"] is None
+    else:
+        # Preenchido com dados_insuficientes verdadeiro: o esquema recusa.
+        assert not VALIDADOR.is_valid({**saida, "dados_insuficientes": True})
