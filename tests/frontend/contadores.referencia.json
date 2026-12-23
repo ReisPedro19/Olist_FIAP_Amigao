@@ -1,0 +1,5374 @@
+[
+{
+"texto": "",
+"frases": 0
+},
+{
+"texto": " ",
+"frases": 0
+},
+{
+"texto": "\n",
+"frases": 0
+},
+{
+"texto": "...",
+"frases": 1
+},
+{
+"texto": "…",
+"frases": 1
+},
+{
+"texto": ".",
+"frases": 1
+},
+{
+"texto": "Olá.",
+"frases": 1
+},
+{
+"texto": "Olá. Tudo bem? Sim! Claro… Certo.",
+"frases": 5
+},
+{
+"texto": "Dr. Silva chegou. Ele sentou.",
+"frases": 3
+},
+{
+"texto": "Dr.Silva chegou.Ele sentou.",
+"frases": 1
+},
+{
+"texto": "Preço de R$ 1.234,50 e frete de 12.5.",
+"frases": 1
+},
+{
+"texto": "a.b.c.d",
+"frases": 1
+},
+{
+"texto": "Linha um\nLinha dois\n\nLinha três",
+"frases": 3
+},
+{
+"texto": "Linha um.\nLinha dois.",
+"frases": 2
+},
+{
+"texto": "Aguardando... Resposta... Final...",
+"frases": 3
+},
+{
+"texto": "Aguardando...Resposta",
+"frases": 1
+},
+{
+"texto": "Fim… Começo",
+"frases": 2
+},
+{
+"texto": "Fim…Começo",
+"frases": 1
+},
+{
+"texto": "  Espaços  no  início.  E  fim.  ",
+"frases": 2
+},
+{
+"texto": "Sem pontuação final",
+"frases": 1
+},
+{
+"texto": "😀 Ótimo produto! 👍 Recomendo.",
+"frases": 2
+},
+{
+"texto": "Texto.  Com nbsp.",
+"frases": 2
+},
+{
+"texto": "Um.\r\nDois.\r\nTrês.",
+"frases": 3
+},
+{
+"texto": "Olá Olá",
+"frases": 1
+},
+{
+"texto": "Olá Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Olá Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Olá Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Olá v1.2.3",
+"frases": 1
+},
+{
+"texto": "Olá www.olist.com",
+"frases": 1
+},
+{
+"texto": "Olá ok",
+"frases": 1
+},
+{
+"texto": "Olá 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Olá Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Olá Fim...",
+"frases": 1
+},
+{
+"texto": "Olá. Olá",
+"frases": 2
+},
+{
+"texto": "Olá. Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Olá. Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Olá. Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Olá. v1.2.3",
+"frases": 2
+},
+{
+"texto": "Olá. www.olist.com",
+"frases": 2
+},
+{
+"texto": "Olá. ok",
+"frases": 2
+},
+{
+"texto": "Olá. 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Olá. Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Olá. Fim...",
+"frases": 2
+},
+{
+"texto": "Olá! Olá",
+"frases": 2
+},
+{
+"texto": "Olá! Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Olá! Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Olá! Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Olá! v1.2.3",
+"frases": 2
+},
+{
+"texto": "Olá! www.olist.com",
+"frases": 2
+},
+{
+"texto": "Olá! ok",
+"frases": 2
+},
+{
+"texto": "Olá! 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Olá! Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Olá! Fim...",
+"frases": 2
+},
+{
+"texto": "Olá? Olá",
+"frases": 2
+},
+{
+"texto": "Olá? Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Olá? Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Olá? Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Olá? v1.2.3",
+"frases": 2
+},
+{
+"texto": "Olá? www.olist.com",
+"frases": 2
+},
+{
+"texto": "Olá? ok",
+"frases": 2
+},
+{
+"texto": "Olá? 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Olá? Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Olá? Fim...",
+"frases": 2
+},
+{
+"texto": "Olá… Olá",
+"frases": 2
+},
+{
+"texto": "Olá… Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Olá… Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Olá… Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Olá… v1.2.3",
+"frases": 2
+},
+{
+"texto": "Olá… www.olist.com",
+"frases": 2
+},
+{
+"texto": "Olá… ok",
+"frases": 2
+},
+{
+"texto": "Olá… 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Olá… Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Olá… Fim...",
+"frases": 2
+},
+{
+"texto": "Olá...Olá",
+"frases": 1
+},
+{
+"texto": "Olá...Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Olá...Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Olá...Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Olá...v1.2.3",
+"frases": 1
+},
+{
+"texto": "Olá...www.olist.com",
+"frases": 1
+},
+{
+"texto": "Olá...ok",
+"frases": 1
+},
+{
+"texto": "Olá...😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Olá...Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Olá...Fim...",
+"frases": 1
+},
+{
+"texto": "Olá\nOlá",
+"frases": 2
+},
+{
+"texto": "Olá\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Olá\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Olá\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Olá\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Olá\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Olá\nok",
+"frases": 2
+},
+{
+"texto": "Olá\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Olá\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Olá\nFim...",
+"frases": 2
+},
+{
+"texto": "Olá.\nOlá",
+"frases": 2
+},
+{
+"texto": "Olá.\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Olá.\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Olá.\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Olá.\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Olá.\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Olá.\nok",
+"frases": 2
+},
+{
+"texto": "Olá.\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Olá.\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Olá.\nFim...",
+"frases": 2
+},
+{
+"texto": "Olá. \n\nOlá",
+"frases": 2
+},
+{
+"texto": "Olá. \n\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Olá. \n\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Olá. \n\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Olá. \n\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Olá. \n\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Olá. \n\nok",
+"frases": 2
+},
+{
+"texto": "Olá. \n\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Olá. \n\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Olá. \n\nFim...",
+"frases": 2
+},
+{
+"texto": "Olá.Olá",
+"frases": 1
+},
+{
+"texto": "Olá.Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Olá.Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Olá.Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Olá.v1.2.3",
+"frases": 1
+},
+{
+"texto": "Olá.www.olist.com",
+"frases": 1
+},
+{
+"texto": "Olá.ok",
+"frases": 1
+},
+{
+"texto": "Olá.😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Olá.Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Olá.Fim...",
+"frases": 1
+},
+{
+"texto": "Olá  Olá",
+"frases": 1
+},
+{
+"texto": "Olá  Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Olá  Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Olá  Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Olá  v1.2.3",
+"frases": 1
+},
+{
+"texto": "Olá  www.olist.com",
+"frases": 1
+},
+{
+"texto": "Olá  ok",
+"frases": 1
+},
+{
+"texto": "Olá  😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Olá  Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Olá  Fim...",
+"frases": 1
+},
+{
+"texto": "Olá\tOlá",
+"frases": 1
+},
+{
+"texto": "Olá\tDr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Olá\tAguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Olá\tCusta R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Olá\tv1.2.3",
+"frases": 1
+},
+{
+"texto": "Olá\twww.olist.com",
+"frases": 1
+},
+{
+"texto": "Olá\tok",
+"frases": 1
+},
+{
+"texto": "Olá\t😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Olá\tEle disse?!",
+"frases": 1
+},
+{
+"texto": "Olá\tFim...",
+"frases": 1
+},
+{
+"texto": "Olá, Olá",
+"frases": 1
+},
+{
+"texto": "Olá, Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Olá, Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Olá, Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Olá, v1.2.3",
+"frases": 1
+},
+{
+"texto": "Olá, www.olist.com",
+"frases": 1
+},
+{
+"texto": "Olá, ok",
+"frases": 1
+},
+{
+"texto": "Olá, 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Olá, Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Olá, Fim...",
+"frases": 1
+},
+{
+"texto": "Dr. Silva chegou Olá",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou v1.2.3",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou www.olist.com",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou ok",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou Fim...",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou. Olá",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. Dr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou. Aguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou. Custa R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. v1.2.3",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. www.olist.com",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. ok",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. 😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. Ele disse?!",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. Fim...",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou! Olá",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou! Dr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou! Aguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou! Custa R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou! v1.2.3",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou! www.olist.com",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou! ok",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou! 😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou! Ele disse?!",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou! Fim...",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou? Olá",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou? Dr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou? Aguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou? Custa R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou? v1.2.3",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou? www.olist.com",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou? ok",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou? 😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou? Ele disse?!",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou? Fim...",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou… Olá",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou… Dr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou… Aguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou… Custa R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou… v1.2.3",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou… www.olist.com",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou… ok",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou… 😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou… Ele disse?!",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou… Fim...",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou...Olá",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou...Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou...Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou...Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou...v1.2.3",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou...www.olist.com",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou...ok",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou...😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou...Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou...Fim...",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou\nOlá",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou\nDr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou\nAguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou\nCusta R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou\nv1.2.3",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou\nwww.olist.com",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou\nok",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou\n😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou\nEle disse?!",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou\nFim...",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou.\nOlá",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou.\nDr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou.\nAguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou.\nCusta R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou.\nv1.2.3",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou.\nwww.olist.com",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou.\nok",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou.\n😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou.\nEle disse?!",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou.\nFim...",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. \n\nOlá",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. \n\nDr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou. \n\nAguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Dr. Silva chegou. \n\nCusta R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. \n\nv1.2.3",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. \n\nwww.olist.com",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. \n\nok",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. \n\n😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. \n\nEle disse?!",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou. \n\nFim...",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou.Olá",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou.Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou.Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou.Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou.v1.2.3",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou.www.olist.com",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou.ok",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou.😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou.Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou.Fim...",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou  Olá",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou  Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou  Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou  Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou  v1.2.3",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou  www.olist.com",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou  ok",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou  😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou  Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou  Fim...",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou\tOlá",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou\tDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou\tAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou\tCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou\tv1.2.3",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou\twww.olist.com",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou\tok",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou\t😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou\tEle disse?!",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou\tFim...",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou, Olá",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou, Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou, Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Dr. Silva chegou, Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou, v1.2.3",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou, www.olist.com",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou, ok",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou, 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou, Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Dr. Silva chegou, Fim...",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo Olá",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo v1.2.3",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo www.olist.com",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo ok",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo Fim...",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo. Olá",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. Dr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo. Aguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo. Custa R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. v1.2.3",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. www.olist.com",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. ok",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. 😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. Ele disse?!",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. Fim...",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo! Olá",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo! Dr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo! Aguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo! Custa R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo! v1.2.3",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo! www.olist.com",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo! ok",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo! 😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo! Ele disse?!",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo! Fim...",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo? Olá",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo? Dr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo? Aguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo? Custa R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo? v1.2.3",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo? www.olist.com",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo? ok",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo? 😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo? Ele disse?!",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo? Fim...",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo… Olá",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo… Dr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo… Aguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo… Custa R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo… v1.2.3",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo… www.olist.com",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo… ok",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo… 😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo… Ele disse?!",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo… Fim...",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo...Olá",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo...Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo...Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo...Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo...v1.2.3",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo...www.olist.com",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo...ok",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo...😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo...Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo...Fim...",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo\nOlá",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo\nDr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo\nAguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo\nCusta R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo\nv1.2.3",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo\nwww.olist.com",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo\nok",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo\n😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo\nEle disse?!",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo\nFim...",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo.\nOlá",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo.\nDr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo.\nAguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo.\nCusta R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo.\nv1.2.3",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo.\nwww.olist.com",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo.\nok",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo.\n😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo.\nEle disse?!",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo.\nFim...",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. \n\nOlá",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. \n\nDr. Silva chegou",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo. \n\nAguardo… e confirmo",
+"frases": 4
+},
+{
+"texto": "Aguardo… e confirmo. \n\nCusta R$ 1.234,50 hoje",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. \n\nv1.2.3",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. \n\nwww.olist.com",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. \n\nok",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. \n\n😀 ótimo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. \n\nEle disse?!",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo. \n\nFim...",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo.Olá",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo.Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo.Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo.Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo.v1.2.3",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo.www.olist.com",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo.ok",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo.😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo.Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo.Fim...",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo  Olá",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo  Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo  Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo  Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo  v1.2.3",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo  www.olist.com",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo  ok",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo  😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo  Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo  Fim...",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo\tOlá",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo\tDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo\tAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo\tCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo\tv1.2.3",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo\twww.olist.com",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo\tok",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo\t😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo\tEle disse?!",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo\tFim...",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo, Olá",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo, Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo, Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Aguardo… e confirmo, Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo, v1.2.3",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo, www.olist.com",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo, ok",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo, 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo, Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Aguardo… e confirmo, Fim...",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje Olá",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje v1.2.3",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje www.olist.com",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje ok",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje Fim...",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. Olá",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. v1.2.3",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. www.olist.com",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. ok",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. Fim...",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje! Olá",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje! Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje! Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje! Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje! v1.2.3",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje! www.olist.com",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje! ok",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje! 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje! Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje! Fim...",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje? Olá",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje? Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje? Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje? Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje? v1.2.3",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje? www.olist.com",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje? ok",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje? 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje? Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje? Fim...",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje… Olá",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje… Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje… Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje… Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje… v1.2.3",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje… www.olist.com",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje… ok",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje… 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje… Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje… Fim...",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje...Olá",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje...Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje...Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje...Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje...v1.2.3",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje...www.olist.com",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje...ok",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje...😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje...Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje...Fim...",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\nOlá",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\nok",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\nFim...",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.\nOlá",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.\nok",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.\nFim...",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. \n\nOlá",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. \n\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. \n\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. \n\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. \n\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. \n\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. \n\nok",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. \n\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. \n\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje. \n\nFim...",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.Olá",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.v1.2.3",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.www.olist.com",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.ok",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje.Fim...",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje  Olá",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje  Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje  Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje  Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje  v1.2.3",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje  www.olist.com",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje  ok",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje  😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje  Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje  Fim...",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\tOlá",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\tDr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\tAguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\tCusta R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\tv1.2.3",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\twww.olist.com",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\tok",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\t😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\tEle disse?!",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje\tFim...",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje, Olá",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje, Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje, Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Custa R$ 1.234,50 hoje, Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje, v1.2.3",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje, www.olist.com",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje, ok",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje, 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje, Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Custa R$ 1.234,50 hoje, Fim...",
+"frases": 1
+},
+{
+"texto": "v1.2.3 Olá",
+"frases": 1
+},
+{
+"texto": "v1.2.3 Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "v1.2.3 Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "v1.2.3 Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "v1.2.3 v1.2.3",
+"frases": 1
+},
+{
+"texto": "v1.2.3 www.olist.com",
+"frases": 1
+},
+{
+"texto": "v1.2.3 ok",
+"frases": 1
+},
+{
+"texto": "v1.2.3 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "v1.2.3 Ele disse?!",
+"frases": 1
+},
+{
+"texto": "v1.2.3 Fim...",
+"frases": 1
+},
+{
+"texto": "v1.2.3. Olá",
+"frases": 2
+},
+{
+"texto": "v1.2.3. Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "v1.2.3. Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "v1.2.3. Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "v1.2.3. v1.2.3",
+"frases": 2
+},
+{
+"texto": "v1.2.3. www.olist.com",
+"frases": 2
+},
+{
+"texto": "v1.2.3. ok",
+"frases": 2
+},
+{
+"texto": "v1.2.3. 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "v1.2.3. Ele disse?!",
+"frases": 2
+},
+{
+"texto": "v1.2.3. Fim...",
+"frases": 2
+},
+{
+"texto": "v1.2.3! Olá",
+"frases": 2
+},
+{
+"texto": "v1.2.3! Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "v1.2.3! Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "v1.2.3! Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "v1.2.3! v1.2.3",
+"frases": 2
+},
+{
+"texto": "v1.2.3! www.olist.com",
+"frases": 2
+},
+{
+"texto": "v1.2.3! ok",
+"frases": 2
+},
+{
+"texto": "v1.2.3! 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "v1.2.3! Ele disse?!",
+"frases": 2
+},
+{
+"texto": "v1.2.3! Fim...",
+"frases": 2
+},
+{
+"texto": "v1.2.3? Olá",
+"frases": 2
+},
+{
+"texto": "v1.2.3? Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "v1.2.3? Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "v1.2.3? Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "v1.2.3? v1.2.3",
+"frases": 2
+},
+{
+"texto": "v1.2.3? www.olist.com",
+"frases": 2
+},
+{
+"texto": "v1.2.3? ok",
+"frases": 2
+},
+{
+"texto": "v1.2.3? 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "v1.2.3? Ele disse?!",
+"frases": 2
+},
+{
+"texto": "v1.2.3? Fim...",
+"frases": 2
+},
+{
+"texto": "v1.2.3… Olá",
+"frases": 2
+},
+{
+"texto": "v1.2.3… Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "v1.2.3… Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "v1.2.3… Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "v1.2.3… v1.2.3",
+"frases": 2
+},
+{
+"texto": "v1.2.3… www.olist.com",
+"frases": 2
+},
+{
+"texto": "v1.2.3… ok",
+"frases": 2
+},
+{
+"texto": "v1.2.3… 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "v1.2.3… Ele disse?!",
+"frases": 2
+},
+{
+"texto": "v1.2.3… Fim...",
+"frases": 2
+},
+{
+"texto": "v1.2.3...Olá",
+"frases": 1
+},
+{
+"texto": "v1.2.3...Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "v1.2.3...Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "v1.2.3...Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "v1.2.3...v1.2.3",
+"frases": 1
+},
+{
+"texto": "v1.2.3...www.olist.com",
+"frases": 1
+},
+{
+"texto": "v1.2.3...ok",
+"frases": 1
+},
+{
+"texto": "v1.2.3...😀 ótimo",
+"frases": 1
+},
+{
+"texto": "v1.2.3...Ele disse?!",
+"frases": 1
+},
+{
+"texto": "v1.2.3...Fim...",
+"frases": 1
+},
+{
+"texto": "v1.2.3\nOlá",
+"frases": 2
+},
+{
+"texto": "v1.2.3\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "v1.2.3\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "v1.2.3\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "v1.2.3\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "v1.2.3\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "v1.2.3\nok",
+"frases": 2
+},
+{
+"texto": "v1.2.3\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "v1.2.3\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "v1.2.3\nFim...",
+"frases": 2
+},
+{
+"texto": "v1.2.3.\nOlá",
+"frases": 2
+},
+{
+"texto": "v1.2.3.\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "v1.2.3.\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "v1.2.3.\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "v1.2.3.\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "v1.2.3.\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "v1.2.3.\nok",
+"frases": 2
+},
+{
+"texto": "v1.2.3.\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "v1.2.3.\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "v1.2.3.\nFim...",
+"frases": 2
+},
+{
+"texto": "v1.2.3. \n\nOlá",
+"frases": 2
+},
+{
+"texto": "v1.2.3. \n\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "v1.2.3. \n\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "v1.2.3. \n\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "v1.2.3. \n\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "v1.2.3. \n\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "v1.2.3. \n\nok",
+"frases": 2
+},
+{
+"texto": "v1.2.3. \n\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "v1.2.3. \n\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "v1.2.3. \n\nFim...",
+"frases": 2
+},
+{
+"texto": "v1.2.3.Olá",
+"frases": 1
+},
+{
+"texto": "v1.2.3.Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "v1.2.3.Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "v1.2.3.Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "v1.2.3.v1.2.3",
+"frases": 1
+},
+{
+"texto": "v1.2.3.www.olist.com",
+"frases": 1
+},
+{
+"texto": "v1.2.3.ok",
+"frases": 1
+},
+{
+"texto": "v1.2.3.😀 ótimo",
+"frases": 1
+},
+{
+"texto": "v1.2.3.Ele disse?!",
+"frases": 1
+},
+{
+"texto": "v1.2.3.Fim...",
+"frases": 1
+},
+{
+"texto": "v1.2.3  Olá",
+"frases": 1
+},
+{
+"texto": "v1.2.3  Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "v1.2.3  Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "v1.2.3  Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "v1.2.3  v1.2.3",
+"frases": 1
+},
+{
+"texto": "v1.2.3  www.olist.com",
+"frases": 1
+},
+{
+"texto": "v1.2.3  ok",
+"frases": 1
+},
+{
+"texto": "v1.2.3  😀 ótimo",
+"frases": 1
+},
+{
+"texto": "v1.2.3  Ele disse?!",
+"frases": 1
+},
+{
+"texto": "v1.2.3  Fim...",
+"frases": 1
+},
+{
+"texto": "v1.2.3\tOlá",
+"frases": 1
+},
+{
+"texto": "v1.2.3\tDr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "v1.2.3\tAguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "v1.2.3\tCusta R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "v1.2.3\tv1.2.3",
+"frases": 1
+},
+{
+"texto": "v1.2.3\twww.olist.com",
+"frases": 1
+},
+{
+"texto": "v1.2.3\tok",
+"frases": 1
+},
+{
+"texto": "v1.2.3\t😀 ótimo",
+"frases": 1
+},
+{
+"texto": "v1.2.3\tEle disse?!",
+"frases": 1
+},
+{
+"texto": "v1.2.3\tFim...",
+"frases": 1
+},
+{
+"texto": "v1.2.3, Olá",
+"frases": 1
+},
+{
+"texto": "v1.2.3, Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "v1.2.3, Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "v1.2.3, Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "v1.2.3, v1.2.3",
+"frases": 1
+},
+{
+"texto": "v1.2.3, www.olist.com",
+"frases": 1
+},
+{
+"texto": "v1.2.3, ok",
+"frases": 1
+},
+{
+"texto": "v1.2.3, 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "v1.2.3, Ele disse?!",
+"frases": 1
+},
+{
+"texto": "v1.2.3, Fim...",
+"frases": 1
+},
+{
+"texto": "www.olist.com Olá",
+"frases": 1
+},
+{
+"texto": "www.olist.com Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "www.olist.com Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "www.olist.com Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "www.olist.com v1.2.3",
+"frases": 1
+},
+{
+"texto": "www.olist.com www.olist.com",
+"frases": 1
+},
+{
+"texto": "www.olist.com ok",
+"frases": 1
+},
+{
+"texto": "www.olist.com 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "www.olist.com Ele disse?!",
+"frases": 1
+},
+{
+"texto": "www.olist.com Fim...",
+"frases": 1
+},
+{
+"texto": "www.olist.com. Olá",
+"frases": 2
+},
+{
+"texto": "www.olist.com. Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "www.olist.com. Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "www.olist.com. Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "www.olist.com. v1.2.3",
+"frases": 2
+},
+{
+"texto": "www.olist.com. www.olist.com",
+"frases": 2
+},
+{
+"texto": "www.olist.com. ok",
+"frases": 2
+},
+{
+"texto": "www.olist.com. 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "www.olist.com. Ele disse?!",
+"frases": 2
+},
+{
+"texto": "www.olist.com. Fim...",
+"frases": 2
+},
+{
+"texto": "www.olist.com! Olá",
+"frases": 2
+},
+{
+"texto": "www.olist.com! Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "www.olist.com! Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "www.olist.com! Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "www.olist.com! v1.2.3",
+"frases": 2
+},
+{
+"texto": "www.olist.com! www.olist.com",
+"frases": 2
+},
+{
+"texto": "www.olist.com! ok",
+"frases": 2
+},
+{
+"texto": "www.olist.com! 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "www.olist.com! Ele disse?!",
+"frases": 2
+},
+{
+"texto": "www.olist.com! Fim...",
+"frases": 2
+},
+{
+"texto": "www.olist.com? Olá",
+"frases": 2
+},
+{
+"texto": "www.olist.com? Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "www.olist.com? Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "www.olist.com? Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "www.olist.com? v1.2.3",
+"frases": 2
+},
+{
+"texto": "www.olist.com? www.olist.com",
+"frases": 2
+},
+{
+"texto": "www.olist.com? ok",
+"frases": 2
+},
+{
+"texto": "www.olist.com? 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "www.olist.com? Ele disse?!",
+"frases": 2
+},
+{
+"texto": "www.olist.com? Fim...",
+"frases": 2
+},
+{
+"texto": "www.olist.com… Olá",
+"frases": 2
+},
+{
+"texto": "www.olist.com… Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "www.olist.com… Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "www.olist.com… Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "www.olist.com… v1.2.3",
+"frases": 2
+},
+{
+"texto": "www.olist.com… www.olist.com",
+"frases": 2
+},
+{
+"texto": "www.olist.com… ok",
+"frases": 2
+},
+{
+"texto": "www.olist.com… 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "www.olist.com… Ele disse?!",
+"frases": 2
+},
+{
+"texto": "www.olist.com… Fim...",
+"frases": 2
+},
+{
+"texto": "www.olist.com...Olá",
+"frases": 1
+},
+{
+"texto": "www.olist.com...Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "www.olist.com...Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "www.olist.com...Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "www.olist.com...v1.2.3",
+"frases": 1
+},
+{
+"texto": "www.olist.com...www.olist.com",
+"frases": 1
+},
+{
+"texto": "www.olist.com...ok",
+"frases": 1
+},
+{
+"texto": "www.olist.com...😀 ótimo",
+"frases": 1
+},
+{
+"texto": "www.olist.com...Ele disse?!",
+"frases": 1
+},
+{
+"texto": "www.olist.com...Fim...",
+"frases": 1
+},
+{
+"texto": "www.olist.com\nOlá",
+"frases": 2
+},
+{
+"texto": "www.olist.com\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "www.olist.com\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "www.olist.com\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "www.olist.com\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "www.olist.com\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "www.olist.com\nok",
+"frases": 2
+},
+{
+"texto": "www.olist.com\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "www.olist.com\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "www.olist.com\nFim...",
+"frases": 2
+},
+{
+"texto": "www.olist.com.\nOlá",
+"frases": 2
+},
+{
+"texto": "www.olist.com.\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "www.olist.com.\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "www.olist.com.\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "www.olist.com.\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "www.olist.com.\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "www.olist.com.\nok",
+"frases": 2
+},
+{
+"texto": "www.olist.com.\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "www.olist.com.\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "www.olist.com.\nFim...",
+"frases": 2
+},
+{
+"texto": "www.olist.com. \n\nOlá",
+"frases": 2
+},
+{
+"texto": "www.olist.com. \n\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "www.olist.com. \n\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "www.olist.com. \n\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "www.olist.com. \n\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "www.olist.com. \n\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "www.olist.com. \n\nok",
+"frases": 2
+},
+{
+"texto": "www.olist.com. \n\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "www.olist.com. \n\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "www.olist.com. \n\nFim...",
+"frases": 2
+},
+{
+"texto": "www.olist.com.Olá",
+"frases": 1
+},
+{
+"texto": "www.olist.com.Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "www.olist.com.Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "www.olist.com.Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "www.olist.com.v1.2.3",
+"frases": 1
+},
+{
+"texto": "www.olist.com.www.olist.com",
+"frases": 1
+},
+{
+"texto": "www.olist.com.ok",
+"frases": 1
+},
+{
+"texto": "www.olist.com.😀 ótimo",
+"frases": 1
+},
+{
+"texto": "www.olist.com.Ele disse?!",
+"frases": 1
+},
+{
+"texto": "www.olist.com.Fim...",
+"frases": 1
+},
+{
+"texto": "www.olist.com  Olá",
+"frases": 1
+},
+{
+"texto": "www.olist.com  Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "www.olist.com  Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "www.olist.com  Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "www.olist.com  v1.2.3",
+"frases": 1
+},
+{
+"texto": "www.olist.com  www.olist.com",
+"frases": 1
+},
+{
+"texto": "www.olist.com  ok",
+"frases": 1
+},
+{
+"texto": "www.olist.com  😀 ótimo",
+"frases": 1
+},
+{
+"texto": "www.olist.com  Ele disse?!",
+"frases": 1
+},
+{
+"texto": "www.olist.com  Fim...",
+"frases": 1
+},
+{
+"texto": "www.olist.com\tOlá",
+"frases": 1
+},
+{
+"texto": "www.olist.com\tDr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "www.olist.com\tAguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "www.olist.com\tCusta R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "www.olist.com\tv1.2.3",
+"frases": 1
+},
+{
+"texto": "www.olist.com\twww.olist.com",
+"frases": 1
+},
+{
+"texto": "www.olist.com\tok",
+"frases": 1
+},
+{
+"texto": "www.olist.com\t😀 ótimo",
+"frases": 1
+},
+{
+"texto": "www.olist.com\tEle disse?!",
+"frases": 1
+},
+{
+"texto": "www.olist.com\tFim...",
+"frases": 1
+},
+{
+"texto": "www.olist.com, Olá",
+"frases": 1
+},
+{
+"texto": "www.olist.com, Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "www.olist.com, Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "www.olist.com, Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "www.olist.com, v1.2.3",
+"frases": 1
+},
+{
+"texto": "www.olist.com, www.olist.com",
+"frases": 1
+},
+{
+"texto": "www.olist.com, ok",
+"frases": 1
+},
+{
+"texto": "www.olist.com, 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "www.olist.com, Ele disse?!",
+"frases": 1
+},
+{
+"texto": "www.olist.com, Fim...",
+"frases": 1
+},
+{
+"texto": "ok Olá",
+"frases": 1
+},
+{
+"texto": "ok Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "ok Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "ok Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "ok v1.2.3",
+"frases": 1
+},
+{
+"texto": "ok www.olist.com",
+"frases": 1
+},
+{
+"texto": "ok ok",
+"frases": 1
+},
+{
+"texto": "ok 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "ok Ele disse?!",
+"frases": 1
+},
+{
+"texto": "ok Fim...",
+"frases": 1
+},
+{
+"texto": "ok. Olá",
+"frases": 2
+},
+{
+"texto": "ok. Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "ok. Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "ok. Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "ok. v1.2.3",
+"frases": 2
+},
+{
+"texto": "ok. www.olist.com",
+"frases": 2
+},
+{
+"texto": "ok. ok",
+"frases": 2
+},
+{
+"texto": "ok. 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "ok. Ele disse?!",
+"frases": 2
+},
+{
+"texto": "ok. Fim...",
+"frases": 2
+},
+{
+"texto": "ok! Olá",
+"frases": 2
+},
+{
+"texto": "ok! Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "ok! Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "ok! Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "ok! v1.2.3",
+"frases": 2
+},
+{
+"texto": "ok! www.olist.com",
+"frases": 2
+},
+{
+"texto": "ok! ok",
+"frases": 2
+},
+{
+"texto": "ok! 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "ok! Ele disse?!",
+"frases": 2
+},
+{
+"texto": "ok! Fim...",
+"frases": 2
+},
+{
+"texto": "ok? Olá",
+"frases": 2
+},
+{
+"texto": "ok? Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "ok? Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "ok? Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "ok? v1.2.3",
+"frases": 2
+},
+{
+"texto": "ok? www.olist.com",
+"frases": 2
+},
+{
+"texto": "ok? ok",
+"frases": 2
+},
+{
+"texto": "ok? 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "ok? Ele disse?!",
+"frases": 2
+},
+{
+"texto": "ok? Fim...",
+"frases": 2
+},
+{
+"texto": "ok… Olá",
+"frases": 2
+},
+{
+"texto": "ok… Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "ok… Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "ok… Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "ok… v1.2.3",
+"frases": 2
+},
+{
+"texto": "ok… www.olist.com",
+"frases": 2
+},
+{
+"texto": "ok… ok",
+"frases": 2
+},
+{
+"texto": "ok… 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "ok… Ele disse?!",
+"frases": 2
+},
+{
+"texto": "ok… Fim...",
+"frases": 2
+},
+{
+"texto": "ok...Olá",
+"frases": 1
+},
+{
+"texto": "ok...Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "ok...Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "ok...Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "ok...v1.2.3",
+"frases": 1
+},
+{
+"texto": "ok...www.olist.com",
+"frases": 1
+},
+{
+"texto": "ok...ok",
+"frases": 1
+},
+{
+"texto": "ok...😀 ótimo",
+"frases": 1
+},
+{
+"texto": "ok...Ele disse?!",
+"frases": 1
+},
+{
+"texto": "ok...Fim...",
+"frases": 1
+},
+{
+"texto": "ok\nOlá",
+"frases": 2
+},
+{
+"texto": "ok\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "ok\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "ok\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "ok\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "ok\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "ok\nok",
+"frases": 2
+},
+{
+"texto": "ok\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "ok\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "ok\nFim...",
+"frases": 2
+},
+{
+"texto": "ok.\nOlá",
+"frases": 2
+},
+{
+"texto": "ok.\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "ok.\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "ok.\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "ok.\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "ok.\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "ok.\nok",
+"frases": 2
+},
+{
+"texto": "ok.\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "ok.\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "ok.\nFim...",
+"frases": 2
+},
+{
+"texto": "ok. \n\nOlá",
+"frases": 2
+},
+{
+"texto": "ok. \n\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "ok. \n\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "ok. \n\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "ok. \n\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "ok. \n\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "ok. \n\nok",
+"frases": 2
+},
+{
+"texto": "ok. \n\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "ok. \n\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "ok. \n\nFim...",
+"frases": 2
+},
+{
+"texto": "ok.Olá",
+"frases": 1
+},
+{
+"texto": "ok.Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "ok.Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "ok.Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "ok.v1.2.3",
+"frases": 1
+},
+{
+"texto": "ok.www.olist.com",
+"frases": 1
+},
+{
+"texto": "ok.ok",
+"frases": 1
+},
+{
+"texto": "ok.😀 ótimo",
+"frases": 1
+},
+{
+"texto": "ok.Ele disse?!",
+"frases": 1
+},
+{
+"texto": "ok.Fim...",
+"frases": 1
+},
+{
+"texto": "ok  Olá",
+"frases": 1
+},
+{
+"texto": "ok  Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "ok  Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "ok  Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "ok  v1.2.3",
+"frases": 1
+},
+{
+"texto": "ok  www.olist.com",
+"frases": 1
+},
+{
+"texto": "ok  ok",
+"frases": 1
+},
+{
+"texto": "ok  😀 ótimo",
+"frases": 1
+},
+{
+"texto": "ok  Ele disse?!",
+"frases": 1
+},
+{
+"texto": "ok  Fim...",
+"frases": 1
+},
+{
+"texto": "ok\tOlá",
+"frases": 1
+},
+{
+"texto": "ok\tDr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "ok\tAguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "ok\tCusta R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "ok\tv1.2.3",
+"frases": 1
+},
+{
+"texto": "ok\twww.olist.com",
+"frases": 1
+},
+{
+"texto": "ok\tok",
+"frases": 1
+},
+{
+"texto": "ok\t😀 ótimo",
+"frases": 1
+},
+{
+"texto": "ok\tEle disse?!",
+"frases": 1
+},
+{
+"texto": "ok\tFim...",
+"frases": 1
+},
+{
+"texto": "ok, Olá",
+"frases": 1
+},
+{
+"texto": "ok, Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "ok, Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "ok, Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "ok, v1.2.3",
+"frases": 1
+},
+{
+"texto": "ok, www.olist.com",
+"frases": 1
+},
+{
+"texto": "ok, ok",
+"frases": 1
+},
+{
+"texto": "ok, 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "ok, Ele disse?!",
+"frases": 1
+},
+{
+"texto": "ok, Fim...",
+"frases": 1
+},
+{
+"texto": "😀 ótimo Olá",
+"frases": 1
+},
+{
+"texto": "😀 ótimo Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "😀 ótimo Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "😀 ótimo v1.2.3",
+"frases": 1
+},
+{
+"texto": "😀 ótimo www.olist.com",
+"frases": 1
+},
+{
+"texto": "😀 ótimo ok",
+"frases": 1
+},
+{
+"texto": "😀 ótimo 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "😀 ótimo Ele disse?!",
+"frases": 1
+},
+{
+"texto": "😀 ótimo Fim...",
+"frases": 1
+},
+{
+"texto": "😀 ótimo. Olá",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "😀 ótimo. Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "😀 ótimo. Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. v1.2.3",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. www.olist.com",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. ok",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. Ele disse?!",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. Fim...",
+"frases": 2
+},
+{
+"texto": "😀 ótimo! Olá",
+"frases": 2
+},
+{
+"texto": "😀 ótimo! Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "😀 ótimo! Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "😀 ótimo! Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "😀 ótimo! v1.2.3",
+"frases": 2
+},
+{
+"texto": "😀 ótimo! www.olist.com",
+"frases": 2
+},
+{
+"texto": "😀 ótimo! ok",
+"frases": 2
+},
+{
+"texto": "😀 ótimo! 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo! Ele disse?!",
+"frases": 2
+},
+{
+"texto": "😀 ótimo! Fim...",
+"frases": 2
+},
+{
+"texto": "😀 ótimo? Olá",
+"frases": 2
+},
+{
+"texto": "😀 ótimo? Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "😀 ótimo? Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "😀 ótimo? Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "😀 ótimo? v1.2.3",
+"frases": 2
+},
+{
+"texto": "😀 ótimo? www.olist.com",
+"frases": 2
+},
+{
+"texto": "😀 ótimo? ok",
+"frases": 2
+},
+{
+"texto": "😀 ótimo? 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo? Ele disse?!",
+"frases": 2
+},
+{
+"texto": "😀 ótimo? Fim...",
+"frases": 2
+},
+{
+"texto": "😀 ótimo… Olá",
+"frases": 2
+},
+{
+"texto": "😀 ótimo… Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "😀 ótimo… Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "😀 ótimo… Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "😀 ótimo… v1.2.3",
+"frases": 2
+},
+{
+"texto": "😀 ótimo… www.olist.com",
+"frases": 2
+},
+{
+"texto": "😀 ótimo… ok",
+"frases": 2
+},
+{
+"texto": "😀 ótimo… 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo… Ele disse?!",
+"frases": 2
+},
+{
+"texto": "😀 ótimo… Fim...",
+"frases": 2
+},
+{
+"texto": "😀 ótimo...Olá",
+"frases": 1
+},
+{
+"texto": "😀 ótimo...Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "😀 ótimo...Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo...Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "😀 ótimo...v1.2.3",
+"frases": 1
+},
+{
+"texto": "😀 ótimo...www.olist.com",
+"frases": 1
+},
+{
+"texto": "😀 ótimo...ok",
+"frases": 1
+},
+{
+"texto": "😀 ótimo...😀 ótimo",
+"frases": 1
+},
+{
+"texto": "😀 ótimo...Ele disse?!",
+"frases": 1
+},
+{
+"texto": "😀 ótimo...Fim...",
+"frases": 1
+},
+{
+"texto": "😀 ótimo\nOlá",
+"frases": 2
+},
+{
+"texto": "😀 ótimo\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "😀 ótimo\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "😀 ótimo\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "😀 ótimo\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "😀 ótimo\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "😀 ótimo\nok",
+"frases": 2
+},
+{
+"texto": "😀 ótimo\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "😀 ótimo\nFim...",
+"frases": 2
+},
+{
+"texto": "😀 ótimo.\nOlá",
+"frases": 2
+},
+{
+"texto": "😀 ótimo.\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "😀 ótimo.\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "😀 ótimo.\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "😀 ótimo.\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "😀 ótimo.\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "😀 ótimo.\nok",
+"frases": 2
+},
+{
+"texto": "😀 ótimo.\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo.\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "😀 ótimo.\nFim...",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. \n\nOlá",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. \n\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "😀 ótimo. \n\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "😀 ótimo. \n\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. \n\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. \n\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. \n\nok",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. \n\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. \n\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "😀 ótimo. \n\nFim...",
+"frases": 2
+},
+{
+"texto": "😀 ótimo.Olá",
+"frases": 1
+},
+{
+"texto": "😀 ótimo.Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "😀 ótimo.Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo.Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "😀 ótimo.v1.2.3",
+"frases": 1
+},
+{
+"texto": "😀 ótimo.www.olist.com",
+"frases": 1
+},
+{
+"texto": "😀 ótimo.ok",
+"frases": 1
+},
+{
+"texto": "😀 ótimo.😀 ótimo",
+"frases": 1
+},
+{
+"texto": "😀 ótimo.Ele disse?!",
+"frases": 1
+},
+{
+"texto": "😀 ótimo.Fim...",
+"frases": 1
+},
+{
+"texto": "😀 ótimo  Olá",
+"frases": 1
+},
+{
+"texto": "😀 ótimo  Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "😀 ótimo  Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo  Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "😀 ótimo  v1.2.3",
+"frases": 1
+},
+{
+"texto": "😀 ótimo  www.olist.com",
+"frases": 1
+},
+{
+"texto": "😀 ótimo  ok",
+"frases": 1
+},
+{
+"texto": "😀 ótimo  😀 ótimo",
+"frases": 1
+},
+{
+"texto": "😀 ótimo  Ele disse?!",
+"frases": 1
+},
+{
+"texto": "😀 ótimo  Fim...",
+"frases": 1
+},
+{
+"texto": "😀 ótimo\tOlá",
+"frases": 1
+},
+{
+"texto": "😀 ótimo\tDr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "😀 ótimo\tAguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo\tCusta R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "😀 ótimo\tv1.2.3",
+"frases": 1
+},
+{
+"texto": "😀 ótimo\twww.olist.com",
+"frases": 1
+},
+{
+"texto": "😀 ótimo\tok",
+"frases": 1
+},
+{
+"texto": "😀 ótimo\t😀 ótimo",
+"frases": 1
+},
+{
+"texto": "😀 ótimo\tEle disse?!",
+"frases": 1
+},
+{
+"texto": "😀 ótimo\tFim...",
+"frases": 1
+},
+{
+"texto": "😀 ótimo, Olá",
+"frases": 1
+},
+{
+"texto": "😀 ótimo, Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "😀 ótimo, Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "😀 ótimo, Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "😀 ótimo, v1.2.3",
+"frases": 1
+},
+{
+"texto": "😀 ótimo, www.olist.com",
+"frases": 1
+},
+{
+"texto": "😀 ótimo, ok",
+"frases": 1
+},
+{
+"texto": "😀 ótimo, 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "😀 ótimo, Ele disse?!",
+"frases": 1
+},
+{
+"texto": "😀 ótimo, Fim...",
+"frases": 1
+},
+{
+"texto": "Ele disse?! Olá",
+"frases": 2
+},
+{
+"texto": "Ele disse?! Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Ele disse?! Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Ele disse?! Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Ele disse?! v1.2.3",
+"frases": 2
+},
+{
+"texto": "Ele disse?! www.olist.com",
+"frases": 2
+},
+{
+"texto": "Ele disse?! ok",
+"frases": 2
+},
+{
+"texto": "Ele disse?! 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Ele disse?! Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Ele disse?! Fim...",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. Olá",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Ele disse?!. Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Ele disse?!. Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. v1.2.3",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. www.olist.com",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. ok",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. Fim...",
+"frases": 2
+},
+{
+"texto": "Ele disse?!! Olá",
+"frases": 2
+},
+{
+"texto": "Ele disse?!! Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Ele disse?!! Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Ele disse?!! Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Ele disse?!! v1.2.3",
+"frases": 2
+},
+{
+"texto": "Ele disse?!! www.olist.com",
+"frases": 2
+},
+{
+"texto": "Ele disse?!! ok",
+"frases": 2
+},
+{
+"texto": "Ele disse?!! 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!! Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Ele disse?!! Fim...",
+"frases": 2
+},
+{
+"texto": "Ele disse?!? Olá",
+"frases": 2
+},
+{
+"texto": "Ele disse?!? Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Ele disse?!? Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Ele disse?!? Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Ele disse?!? v1.2.3",
+"frases": 2
+},
+{
+"texto": "Ele disse?!? www.olist.com",
+"frases": 2
+},
+{
+"texto": "Ele disse?!? ok",
+"frases": 2
+},
+{
+"texto": "Ele disse?!? 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!? Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Ele disse?!? Fim...",
+"frases": 2
+},
+{
+"texto": "Ele disse?!… Olá",
+"frases": 2
+},
+{
+"texto": "Ele disse?!… Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Ele disse?!… Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Ele disse?!… Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Ele disse?!… v1.2.3",
+"frases": 2
+},
+{
+"texto": "Ele disse?!… www.olist.com",
+"frases": 2
+},
+{
+"texto": "Ele disse?!… ok",
+"frases": 2
+},
+{
+"texto": "Ele disse?!… 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!… Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Ele disse?!… Fim...",
+"frases": 2
+},
+{
+"texto": "Ele disse?!...Olá",
+"frases": 1
+},
+{
+"texto": "Ele disse?!...Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Ele disse?!...Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!...Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Ele disse?!...v1.2.3",
+"frases": 1
+},
+{
+"texto": "Ele disse?!...www.olist.com",
+"frases": 1
+},
+{
+"texto": "Ele disse?!...ok",
+"frases": 1
+},
+{
+"texto": "Ele disse?!...😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Ele disse?!...Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Ele disse?!...Fim...",
+"frases": 1
+},
+{
+"texto": "Ele disse?!\nOlá",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Ele disse?!\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Ele disse?!\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\nok",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\nFim...",
+"frases": 2
+},
+{
+"texto": "Ele disse?!.\nOlá",
+"frases": 2
+},
+{
+"texto": "Ele disse?!.\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Ele disse?!.\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Ele disse?!.\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Ele disse?!.\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Ele disse?!.\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Ele disse?!.\nok",
+"frases": 2
+},
+{
+"texto": "Ele disse?!.\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!.\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Ele disse?!.\nFim...",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. \n\nOlá",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. \n\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Ele disse?!. \n\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Ele disse?!. \n\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. \n\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. \n\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. \n\nok",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. \n\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. \n\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Ele disse?!. \n\nFim...",
+"frases": 2
+},
+{
+"texto": "Ele disse?!.Olá",
+"frases": 1
+},
+{
+"texto": "Ele disse?!.Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Ele disse?!.Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!.Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Ele disse?!.v1.2.3",
+"frases": 1
+},
+{
+"texto": "Ele disse?!.www.olist.com",
+"frases": 1
+},
+{
+"texto": "Ele disse?!.ok",
+"frases": 1
+},
+{
+"texto": "Ele disse?!.😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Ele disse?!.Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Ele disse?!.Fim...",
+"frases": 1
+},
+{
+"texto": "Ele disse?!  Olá",
+"frases": 2
+},
+{
+"texto": "Ele disse?!  Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Ele disse?!  Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Ele disse?!  Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Ele disse?!  v1.2.3",
+"frases": 2
+},
+{
+"texto": "Ele disse?!  www.olist.com",
+"frases": 2
+},
+{
+"texto": "Ele disse?!  ok",
+"frases": 2
+},
+{
+"texto": "Ele disse?!  😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!  Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Ele disse?!  Fim...",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\tOlá",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\tDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Ele disse?!\tAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Ele disse?!\tCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\tv1.2.3",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\twww.olist.com",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\tok",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\t😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\tEle disse?!",
+"frases": 2
+},
+{
+"texto": "Ele disse?!\tFim...",
+"frases": 2
+},
+{
+"texto": "Ele disse?!, Olá",
+"frases": 1
+},
+{
+"texto": "Ele disse?!, Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Ele disse?!, Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Ele disse?!, Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Ele disse?!, v1.2.3",
+"frases": 1
+},
+{
+"texto": "Ele disse?!, www.olist.com",
+"frases": 1
+},
+{
+"texto": "Ele disse?!, ok",
+"frases": 1
+},
+{
+"texto": "Ele disse?!, 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Ele disse?!, Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Ele disse?!, Fim...",
+"frases": 1
+},
+{
+"texto": "Fim... Olá",
+"frases": 2
+},
+{
+"texto": "Fim... Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Fim... Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Fim... Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Fim... v1.2.3",
+"frases": 2
+},
+{
+"texto": "Fim... www.olist.com",
+"frases": 2
+},
+{
+"texto": "Fim... ok",
+"frases": 2
+},
+{
+"texto": "Fim... 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Fim... Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Fim... Fim...",
+"frases": 2
+},
+{
+"texto": "Fim.... Olá",
+"frases": 2
+},
+{
+"texto": "Fim.... Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Fim.... Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Fim.... Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Fim.... v1.2.3",
+"frases": 2
+},
+{
+"texto": "Fim.... www.olist.com",
+"frases": 2
+},
+{
+"texto": "Fim.... ok",
+"frases": 2
+},
+{
+"texto": "Fim.... 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Fim.... Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Fim.... Fim...",
+"frases": 2
+},
+{
+"texto": "Fim...! Olá",
+"frases": 2
+},
+{
+"texto": "Fim...! Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Fim...! Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Fim...! Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Fim...! v1.2.3",
+"frases": 2
+},
+{
+"texto": "Fim...! www.olist.com",
+"frases": 2
+},
+{
+"texto": "Fim...! ok",
+"frases": 2
+},
+{
+"texto": "Fim...! 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Fim...! Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Fim...! Fim...",
+"frases": 2
+},
+{
+"texto": "Fim...? Olá",
+"frases": 2
+},
+{
+"texto": "Fim...? Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Fim...? Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Fim...? Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Fim...? v1.2.3",
+"frases": 2
+},
+{
+"texto": "Fim...? www.olist.com",
+"frases": 2
+},
+{
+"texto": "Fim...? ok",
+"frases": 2
+},
+{
+"texto": "Fim...? 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Fim...? Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Fim...? Fim...",
+"frases": 2
+},
+{
+"texto": "Fim...… Olá",
+"frases": 2
+},
+{
+"texto": "Fim...… Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Fim...… Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Fim...… Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Fim...… v1.2.3",
+"frases": 2
+},
+{
+"texto": "Fim...… www.olist.com",
+"frases": 2
+},
+{
+"texto": "Fim...… ok",
+"frases": 2
+},
+{
+"texto": "Fim...… 😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Fim...… Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Fim...… Fim...",
+"frases": 2
+},
+{
+"texto": "Fim......Olá",
+"frases": 1
+},
+{
+"texto": "Fim......Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Fim......Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Fim......Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Fim......v1.2.3",
+"frases": 1
+},
+{
+"texto": "Fim......www.olist.com",
+"frases": 1
+},
+{
+"texto": "Fim......ok",
+"frases": 1
+},
+{
+"texto": "Fim......😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Fim......Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Fim......Fim...",
+"frases": 1
+},
+{
+"texto": "Fim...\nOlá",
+"frases": 2
+},
+{
+"texto": "Fim...\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Fim...\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Fim...\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Fim...\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Fim...\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Fim...\nok",
+"frases": 2
+},
+{
+"texto": "Fim...\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Fim...\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Fim...\nFim...",
+"frases": 2
+},
+{
+"texto": "Fim....\nOlá",
+"frases": 2
+},
+{
+"texto": "Fim....\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Fim....\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Fim....\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Fim....\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Fim....\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Fim....\nok",
+"frases": 2
+},
+{
+"texto": "Fim....\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Fim....\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Fim....\nFim...",
+"frases": 2
+},
+{
+"texto": "Fim.... \n\nOlá",
+"frases": 2
+},
+{
+"texto": "Fim.... \n\nDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Fim.... \n\nAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Fim.... \n\nCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Fim.... \n\nv1.2.3",
+"frases": 2
+},
+{
+"texto": "Fim.... \n\nwww.olist.com",
+"frases": 2
+},
+{
+"texto": "Fim.... \n\nok",
+"frases": 2
+},
+{
+"texto": "Fim.... \n\n😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Fim.... \n\nEle disse?!",
+"frases": 2
+},
+{
+"texto": "Fim.... \n\nFim...",
+"frases": 2
+},
+{
+"texto": "Fim....Olá",
+"frases": 1
+},
+{
+"texto": "Fim....Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Fim....Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Fim....Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Fim....v1.2.3",
+"frases": 1
+},
+{
+"texto": "Fim....www.olist.com",
+"frases": 1
+},
+{
+"texto": "Fim....ok",
+"frases": 1
+},
+{
+"texto": "Fim....😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Fim....Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Fim....Fim...",
+"frases": 1
+},
+{
+"texto": "Fim...  Olá",
+"frases": 2
+},
+{
+"texto": "Fim...  Dr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Fim...  Aguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Fim...  Custa R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Fim...  v1.2.3",
+"frases": 2
+},
+{
+"texto": "Fim...  www.olist.com",
+"frases": 2
+},
+{
+"texto": "Fim...  ok",
+"frases": 2
+},
+{
+"texto": "Fim...  😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Fim...  Ele disse?!",
+"frases": 2
+},
+{
+"texto": "Fim...  Fim...",
+"frases": 2
+},
+{
+"texto": "Fim...\tOlá",
+"frases": 2
+},
+{
+"texto": "Fim...\tDr. Silva chegou",
+"frases": 3
+},
+{
+"texto": "Fim...\tAguardo… e confirmo",
+"frases": 3
+},
+{
+"texto": "Fim...\tCusta R$ 1.234,50 hoje",
+"frases": 2
+},
+{
+"texto": "Fim...\tv1.2.3",
+"frases": 2
+},
+{
+"texto": "Fim...\twww.olist.com",
+"frases": 2
+},
+{
+"texto": "Fim...\tok",
+"frases": 2
+},
+{
+"texto": "Fim...\t😀 ótimo",
+"frases": 2
+},
+{
+"texto": "Fim...\tEle disse?!",
+"frases": 2
+},
+{
+"texto": "Fim...\tFim...",
+"frases": 2
+},
+{
+"texto": "Fim..., Olá",
+"frases": 1
+},
+{
+"texto": "Fim..., Dr. Silva chegou",
+"frases": 2
+},
+{
+"texto": "Fim..., Aguardo… e confirmo",
+"frases": 2
+},
+{
+"texto": "Fim..., Custa R$ 1.234,50 hoje",
+"frases": 1
+},
+{
+"texto": "Fim..., v1.2.3",
+"frases": 1
+},
+{
+"texto": "Fim..., www.olist.com",
+"frases": 1
+},
+{
+"texto": "Fim..., ok",
+"frases": 1
+},
+{
+"texto": "Fim..., 😀 ótimo",
+"frases": 1
+},
+{
+"texto": "Fim..., Ele disse?!",
+"frases": 1
+},
+{
+"texto": "Fim..., Fim...",
+"frases": 1
+},
+{
+"texto": "Um. Dois",
+"frases": 2
+},
+{
+"texto": "Um. Dois",
+"frases": 2
+},
+{
+"texto": "Um. Dois",
+"frases": 2
+},
+{
+"texto": "Um.　Dois",
+"frases": 2
+},
+{
+"texto": "Um.﻿Dois",
+"frases": 1
+},
+{
+"texto": "Um.Dois",
+"frases": 2
+},
+{
+"texto": "Um.\u001cDois",
+"frases": 2
+},
+{
+"texto": "Um.\u000bDois",
+"frases": 2
+},
+{
+"texto": "Um.\fDois",
+"frases": 2
+},
+{
+"texto": "Um.\rDois",
+"frases": 2
+},
+{
+"texto": "Um Dois.",
+"frases": 1
+},
+{
+"texto": "Um Dois.",
+"frases": 1
+},
+{
+"texto": "Um Dois.",
+"frases": 1
+},
+{
+"texto": "Um　Dois.",
+"frases": 1
+},
+{
+"texto": "Um﻿Dois.",
+"frases": 1
+},
+{
+"texto": "UmDois.",
+"frases": 1
+},
+{
+"texto": "Um\u001cDois.",
+"frases": 1
+},
+{
+"texto": "Um\u000bDois.",
+"frases": 1
+},
+{
+"texto": "Um\fDois.",
+"frases": 1
+},
+{
+"texto": "Um\rDois.",
+"frases": 1
+}
+]
