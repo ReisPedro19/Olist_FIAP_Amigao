@@ -12,7 +12,7 @@
 import { el, icone, montar } from "./lib/elemento.js";
 import { botao, definirCarregando } from "./components/botao.js";
 import { card, destaqueAgente, esqueletoDeCard, CHAVES_DE_AGENTE } from "./components/card.js";
-import { seloConfianca, seloSeveridade, seloIA, seloModoSimulado, seloTextoPadrao, seloFallback, NIVEIS } from "./components/selo.js";
+import { seloConfianca, seloSeveridade, seloIA, seloModoSimulado, seloTextoPadrao, seloFallback, seloOportunidadeMercado, camposReaproveitados, NIVEIS } from "./components/selo.js";
 import { chipFiltro, chipSugestao, ligarChipFiltro } from "./components/chip.js";
 import { campo, ligarContador, ligarSelecaoComBusca, UNIDADES } from "./components/formulario.js";
 import { lista, listaEDetalhe, ligarListaEDetalhe, paginacao, paginar } from "./components/lista.js";
@@ -145,6 +145,11 @@ function secaoSelosEChips() {
     el("div", { class: "catalogo__linha", id: "selos-severidade" }, NIVEIS.map((n) => seloSeveridade(n))),
     el("h3", {}, "informativos"),
     el("div", { class: "catalogo__linha", id: "selos-info" }, [seloIA(), seloModoSimulado(), seloTextoPadrao(), seloFallback("perfil_local")]),
+    el("h3", {}, "cadastro guiado (a partir do Mercado)"),
+    el("div", { class: "catalogo__linha", id: "selos-cadastro-guiado" }, [
+      seloOportunidadeMercado(),
+      camposReaproveitados({ categoria: "cama_mesa_banho", nome_exibicao: "Cama, mesa e banho", uf_vendedor: "SP", uf_destino_oportunidade: "RJ", referencia_faixa: { p25: 59.9, p75: 119.9, data_referencia: "2018-08-29" } }),
+    ]),
     el("h3", {}, "chips de filtro"),
     el(
       "div",

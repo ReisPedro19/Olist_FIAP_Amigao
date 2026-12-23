@@ -182,6 +182,17 @@ export const SELOS = {
   a_partir_de_oportunidade: "a partir de oportunidade do Olist Plus · Mercado",
 };
 
+// ---- Cadastro guiado no Amigão (FE Req 24.3) ----
+export const CADASTRO_GUIADO = {
+  rotulo: "campos reaproveitados da oportunidade",
+  categoria: "Categoria",
+  uf_vendedor: "UF do vendedor",
+  uf_destino: "UF de destino da oportunidade",
+  faixa: "Faixa de preço de referência",
+  faixa_valor: (de, ate, data) => `de ${de} a ${ate}, em ${data}`,
+  preco_vazio: "O preço fica vazio. Você escolhe o valor.",
+};
+
 // ---- Trilha do pipeline (FE Req 23) ----
 export const TIPOS_ETAPA = { sql: "cálculo", regra: "regra", ia: "IA" };
 export const STATUS_ETAPA = { ok: "ok", pulado: "pulado", falhou: "falhou", degradado: "degradado" };

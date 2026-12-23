@@ -252,7 +252,7 @@ Legenda:
     - Revisão: designer-ux-a11y, seguranca-lgpd
     - Depende de: 2.4, principal 9.2
     - _Requirements: 24.1, 24.2, 24.4, 24.5, 24.6, 24.7_
-  - [ ] 4.4 Selo de cadastro guiado no Amigão (Sprint 5)
+  - [x] 4.4 Selo de cadastro guiado no Amigão (Sprint 5)
     - Mostrar o selo "a partir de oportunidade do Olist Plus · Mercado" e os campos reaproveitados.
     - Arquivos: `Prototipo/components/selo.js`
     - Dono: dev-frontend
