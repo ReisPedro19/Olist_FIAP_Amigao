@@ -54,6 +54,12 @@
   color: var(--cor-marinho);
   font-variant-numeric: var(--numeros-tabulares);
 }
+/* Dado-chave em frase (fe 3.8, FE Req 8.2): escala de título de seção (20 a 24 px) no lugar da de
+ * indicador (32 a 40 px), que fica para números curtos. Mantém peso e cor, e quebra a linha. */
+.card__dado-chave--frase .card__dado-valor {
+  font-size: var(--titulo-secao);
+  overflow-wrap: anywhere;
+}
 .card__texto {
   font-size: var(--texto-corpo);
   line-height: var(--altura-linha-corpo);

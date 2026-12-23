@@ -18,7 +18,12 @@
 .tela__resumo { display: grid; grid-template-columns: max-content 1fr; gap: var(--esp-1) var(--esp-4); margin: 0; }
 .tela__resumo dt { color: var(--cor-texto-secundario); }
 .tela__resumo dd { margin: 0; }
-.tela__detalhes > summary { min-height: var(--alvo-minimo); display: flex; align-items: center; cursor: pointer; }
+/* Resumo recolhível (fe 3.8, FE Req 7.4): aparência de controle igual à do botão terciário, com
+ * seta que gira ao abrir (cor e forma, não só cor). `display: flex` remove o marcador nativo. */
+.tela__detalhes > summary { min-height: var(--alvo-minimo); display: flex; align-items: center; gap: var(--esp-2); cursor: pointer; color: var(--cor-marca); font-weight: var(--peso-forte); }
+.tela__detalhes > summary::after { content: ""; flex: none; width: 0.5em; height: 0.5em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-0.15em) rotate(45deg); transition: transform var(--duracao-curta); }
+.tela__detalhes[open] > summary::after { transform: translateY(0.1em) rotate(-135deg); }
+.tela__detalhes > summary:hover { color: var(--cor-marca-escura); text-decoration: underline; text-underline-offset: 0.2em; }
 /* ---- Tela do Amigão (Req 40) ---- */
 .tela__formulario { display: flex; flex-direction: column; gap: var(--esp-4); min-width: 0; }
 .tela__formulario > h2 { margin: 0; }

@@ -100,6 +100,14 @@ export function transparenciaDoCard(c) {
 }
 
 /**
+ * Dado-chave que é frase (FE Req 8.2, tarefa fe 3.8): acima de 20 caracteres usa a escala de título
+ * de seção, não a de indicador. "R$ 12.345,67" tem 12 caracteres e "88 concorrentes e 50% da receita
+ * nos maiores sellers." tem 52. Só escolhe o estilo; o texto sai como chegou.
+ */
+const LIMITE_DADO_CURTO = 20;
+const ehFrase = (dado) => String(dado).length > LIMITE_DADO_CURTO;
+
+/**
  * Card (Req 8.1 a 8.8).
  *
  * @param {object} o
@@ -168,7 +176,7 @@ export function card({
     dadoChave &&
       el(
         "p",
-        { class: "card__dado-chave" },
+        { class: ["card__dado-chave", ehFrase(dadoChave) && "card__dado-chave--frase"] },
         rotuloDadoChave && el("span", { class: ["card__dado-rotulo", "texto-apoio"] }, rotuloDadoChave),
         el("strong", { class: "card__dado-valor" }, dadoChave),
       ),

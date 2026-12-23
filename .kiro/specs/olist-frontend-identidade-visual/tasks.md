@@ -213,7 +213,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: principal 6.6
     - _Requirements: 7.4, 8.8, 14.6_
-  - [ ] 3.8 Revisão visual do dado-chave e dos rótulos dos resumos (A-16, adiado)
+  - [x] 3.8 Revisão visual do dado-chave e dos rótulos dos resumos (A-16, adiado)
     - Avaliar o tamanho do dado-chave quando ele é uma frase (hoje 40 px nos Cards de Mercado), a aparência de controle de "Em resumo", "Números da oportunidade" e "ver como foi calculado" e a caixa inicial desses rótulos. Registrar a decisão no catálogo e propor ao `product-owner` o diff do critério 8.2, se for preciso.
     - Arquivos: `Prototipo/catalogo.html`, `Prototipo/components/card.css`, `docs/revisoes/identidade-visual.md`
     - Dono: designer-ux-a11y
