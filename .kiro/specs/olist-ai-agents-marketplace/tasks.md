@@ -883,7 +883,7 @@ Legenda:
     - _Requirements: 10.7, 10.8, 11.3, 11.4, 11.5, 11.6, 11.7, 12.7, 12.8, 14.2, 14.3, 14.5, 14.6, 14.11, 15.1, 15.2_
 
 - [ ] 17. Sprint 4: Reviews + Alertas, API e tela
-  - [ ] 17.1 API da caixa de entrada: `GET /v1/reviews/casos` com filtros e `GET /v1/reviews/casos/{id}`
+  - [x] 17.1 API da caixa de entrada: `GET /v1/reviews/casos` com filtros e `GET /v1/reviews/casos/{id}`
     - Ocultar a resposta sugerida em caso escalado, entregar só dados mascarados e devolver a lista ordenada por escalado, severidade (alta, media, baixa) e caso aberto há mais tempo (41.14, D-R5).
     - Arquivos: `src/olist/api/rotas/reviews.py`
     - Dono: dev-backend
