@@ -375,6 +375,37 @@ def test_problemas_do_payload_nunca_repetem_o_valor() -> None:
     assert "fulano" not in json.dumps(achados)
 
 
+_FB = ["feedback_util", "feedback_nao_util"]
+#: Reviews com contato bloqueado (#331): (rascunho utilizável?, bloqueio) -> ações do Card.
+_REVIEW_BLOQUEADO = [
+    (True, None, ["aprovar", "editar", "rejeitar", "escalar", "registrar_pedido_opt_out"]),
+    (True, "sem_opt_in", ["editar", "rejeitar", "escalar", "registrar_pedido_opt_out"]),
+    (True, "opt_out", ["editar", "rejeitar", "escalar"]),
+    (False, None, ["gerar_rascunho", "escalar", "registrar_pedido_opt_out"]),
+    (False, "sem_opt_in", ["escalar", "registrar_pedido_opt_out"]),
+    (False, "opt_out", ["escalar"]),
+]
+
+
+@pytest.mark.parametrize("estado", ["aberto", "em_tratamento"])
+@pytest.mark.parametrize(("com_rascunho", "bloqueio", "esperadas"), _REVIEW_BLOQUEADO)
+def test_review_com_contato_bloqueado_oferece_so_o_que_o_servico_aceita(
+    estado: str, com_rascunho: bool, bloqueio: str | None, esperadas: list[str]
+) -> None:
+    """#331: com bloqueio saem `aprovar` e `gerar_rascunho`, e o opt-out sai só com `opt_out`."""
+    card = exemplo(REVIEW)
+    card["corpo"]["status"] = estado
+    card["corpo"]["contato"] = {"opt_in": bloqueio is None, "bloqueio": bloqueio}
+    if not com_rascunho:
+        card["corpo"].pop("rascunho")
+    assert recalcular(card)["acoes_permitidas"] == [*esperadas, *_FB]  # recalcular valida o esquema
+    # O Esquema_Card 1.1 recusa a ação que o back-end recusaria.
+    todas = ("aprovar", "gerar_rascunho", "registrar_pedido_opt_out")
+    for acao in (a for a in todas if a not in esperadas):
+        com_a_mais = {**card, "acoes_permitidas": [*esperadas, acao, *_FB]}
+        assert violacoes_do_card(com_a_mais), acao
+
+
 def test_acoes_permitidas_do_estado_batem_com_o_card_de_exemplo() -> None:
     for card in EXEMPLOS:
         assert (

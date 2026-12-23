@@ -150,12 +150,16 @@ def test_contato_liberado_mantem_aprovar_e_o_pedido_de_opt_out() -> None:
 
 @pytest.mark.parametrize("bloqueio", [ac.SEM_OPT_IN, ac.COM_OPT_OUT])
 def test_com_bloqueio_o_card_mostra_o_motivo_e_aprovar_sai(bloqueio: ac.ContatoReview) -> None:
-    """Req 15.3, 21.3: sem Opt_In válido ou com opt-out, `aprovar` não é liberado."""
+    """Req 15.3, 21.3: sem Opt_In válido ou com opt-out, `aprovar` não é liberado.
+
+    #331: o pedido de opt-out só sai quando o opt-out já está registrado.
+    """
     card = _card_com(bloqueio)
     assert card["corpo"]["contato"]["bloqueio"] == bloqueio.bloqueio
     assert "aprovar" not in card["acoes_permitidas"]
+    assert "gerar_rascunho" not in card["acoes_permitidas"]
     assert {"editar", "rejeitar", "escalar"} <= set(card["acoes_permitidas"])
-    assert ac.ACAO_OPT_OUT not in card["acoes_permitidas"]
+    assert (ac.ACAO_OPT_OUT in card["acoes_permitidas"]) is (bloqueio is ac.SEM_OPT_IN)
 
 
 def test_aprovar_com_bloqueio_e_recusado_pelo_servico() -> None:

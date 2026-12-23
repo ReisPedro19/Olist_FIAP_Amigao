@@ -76,9 +76,16 @@ def estado_do_corpo(tipo: str, corpo: Mapping[str, Any]) -> str | None:
     return valor if isinstance(valor, str) else None
 
 
-def _bloqueado(corpo: Mapping[str, Any]) -> bool:
+def _bloqueio(corpo: Mapping[str, Any]) -> str | None:
     contato = corpo.get("contato")
-    return isinstance(contato, Mapping) and isinstance(contato.get("bloqueio"), str)
+    if not isinstance(contato, Mapping):
+        return None
+    motivo = contato.get("bloqueio")
+    return motivo if isinstance(motivo, str) else None
+
+
+def _bloqueado(corpo: Mapping[str, Any]) -> bool:
+    return _bloqueio(corpo) is not None
 
 
 def _rascunho_ativo(corpo: Mapping[str, Any]) -> bool:
@@ -101,13 +108,13 @@ def _acoes_do_review(estado: str, corpo: Mapping[str, Any]) -> list[str]:
     if estado not in {"aberto", "em_tratamento"}:
         return []
     bloqueado = _bloqueado(corpo)
+    # O opt-out já registrado não se repete. Com `sem_opt_in` o pedido continua possível (#331).
+    opt_out = [] if _bloqueio(corpo) == "opt_out" else ["registrar_pedido_opt_out"]
     if _rascunho_ativo(corpo):
-        return (
-            ["editar", "rejeitar", "escalar"]
-            if bloqueado
-            else ["aprovar", "editar", "rejeitar", "escalar", "registrar_pedido_opt_out"]
-        )
-    return ["gerar_rascunho", "escalar", *([] if bloqueado else ["registrar_pedido_opt_out"])]
+        if bloqueado:
+            return ["editar", "rejeitar", "escalar", *opt_out]
+        return ["aprovar", "editar", "rejeitar", "escalar", *opt_out]
+    return ["escalar", *opt_out] if bloqueado else ["gerar_rascunho", "escalar", *opt_out]
 
 
 _ACOES_DO_MERCADO: Final[Mapping[str, tuple[str, ...]]] = {

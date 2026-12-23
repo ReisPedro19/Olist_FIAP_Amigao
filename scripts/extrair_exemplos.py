@@ -676,11 +676,13 @@ def montar_review_proativo(
                 },
             }
         )
-        if not com_opt_in:  # bloqueado: sem `aprovar` e sem opt-out (R-18, Req 21.9)
+        if not com_opt_in:
+            # Bloqueado: sem `aprovar`. O opt-out só sai se já estiver registrado (R-18, #331).
+            retiradas = ("aprovar", "registrar_pedido_opt_out")
+            if contato["bloqueio"] != "opt_out":
+                retiradas = ("aprovar",)
             modelo["acoes_permitidas"] = [
-                a
-                for a in modelo["acoes_permitidas"]
-                if a not in ("aprovar", "registrar_pedido_opt_out")
+                a for a in modelo["acoes_permitidas"] if a not in retiradas
             ]
         modelo.update(_cabecalho(persona, ref, numero, "review", "reviews_alertas"))
         modelo["sinais_contexto"] = []

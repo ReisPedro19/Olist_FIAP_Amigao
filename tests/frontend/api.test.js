@@ -113,7 +113,12 @@ test("opt-out (Req 21.9): só com contato liberado; no caso de review bloqueia o
   assert.equal(r.card.corpo.contato.bloqueio, "opt_out");
   assert.ok(!r.card.acoes_permitidas.includes("registrar_pedido_opt_out") && !r.card.acoes_permitidas.includes("aprovar"));
   const bloqueado = DADOS.cards.filter((c) => c.tipo === "review_caso" && c.corpo.contato?.bloqueio);
-  assert.ok(bloqueado.every((c) => !c.acoes_permitidas.includes("registrar_pedido_opt_out")));
+  // #331: o pedido de opt-out só sai com `opt_out` registrado; `aprovar` e `gerar_rascunho` saem com qualquer bloqueio.
+  assert.ok(bloqueado.length > 0);
+  for (const c of bloqueado) {
+    assert.equal(c.acoes_permitidas.includes("registrar_pedido_opt_out"), c.corpo.contato.bloqueio !== "opt_out", c.card_id);
+    assert.ok(!c.acoes_permitidas.includes("aprovar") && !c.acoes_permitidas.includes("gerar_rascunho"), c.card_id);
+  }
 });
 test("feedback não muda versão nem estado e entra no log", async () => {
   const api = novaApi();

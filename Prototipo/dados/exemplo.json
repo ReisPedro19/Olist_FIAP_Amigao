@@ -639,6 +639,7 @@
         "editar",
         "rejeitar",
         "escalar",
+        "registrar_pedido_opt_out",
         "feedback_util",
         "feedback_nao_util"
       ],

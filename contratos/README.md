@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.6.1 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.6.2 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -48,6 +48,8 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel 1.6.2 e `ciclo_de_vida.json` (correção do #331, item 5 do #324: arquiteto-python)
+O Esquema_Card continua `1.1`: a regra de `acoes_permitidas` do Card `review_caso` fica mais estrita, sem mudar a forma de nenhum campo. Em `aberto` e `em_tratamento`, com `contato.bloqueio` não nulo, `gerar_rascunho` sai com qualquer bloqueio (como `aprovar`), e `registrar_pedido_opt_out` sai só com `bloqueio == "opt_out"`. Com `sem_opt_in` o pedido continua. `editar`, `rejeitar` e `escalar` não mudam. O OpenAPI sobe para 1.6.2 só na descrição: `GET /v1/reviews/casos` diz que a página pode ter menos itens que `limite` (Card inválido é descartado) e que o Administrador precisa de `seller_id`. Exemplos: o inválido `card__gerar_rascunho_com_contato_bloqueado.json` e o válido `card-review-0004` (`sem_opt_in` com o pedido de opt-out presente). O `card__opt_out_com_contato_bloqueado.json` continua válido como inválido, agora só para `bloqueio: "opt_out"`.
 ### API_Painel 1.6.1 (correção de documentação do #324: arquiteto-python)
 
 Só a descrição de `Erro422Acao` e o `info.version`. `ACAO_NAO_PERMITIDA` passa a citar o motivo `contato_bloqueado`, que `aprovar`, `editar` e `gerar_rascunho` do Card `review_caso` recebem quando a política de contato do cliente bloqueia a ação. Nenhum campo, rota ou enum muda.
@@ -132,7 +134,7 @@ Versão menor e não maior, apesar das duas quebras, pela mesma regra da 1.1.0: 
 2. **`retencao_dias` e `rate_limit` com `null`.** Os valores são `<definir>`, e o contrato não inventa número. `null` quer dizer "a definir", e o Console mostra isso. O dev-backend e a seguranca-lgpd decidem o que a rotina faz enquanto o prazo é nulo (sem expurgo? bloqueia a subida?) e o que a API faz sem limite. O `config/global.yaml` traz `null`. Os números dos `examples` (365, 730, 120) só ilustram a forma.
 3. **Região do Perfil_LLM.** `regiao_processamento` é texto livre no identificador do provedor (`sa-east-1`, `br`) ou `regiao-a-definir`. `transferencia_internacional` não é gravado: o servidor compara com uma tabela de regiões do Brasil e trata região fora da tabela como transferência internacional. A tabela é da seguranca-lgpd com o engenheiro-ia.
 4. **`ripd_ausente`.** É regra do Serviço de Configuração (depende de `OLIST_AMBIENTE=piloto` e de `docs/governanca/lgpd.md`), por isso entra como motivo documentado e exemplo, não como campo de esquema.
-5. **Opt-out e bloqueio de contato.** `registrar_pedido_opt_out` só aparece com `contato.bloqueio` nulo. Se o contato já está bloqueado, a ação não faz sentido. Em `review_caso` sem rascunho, vale a mesma regra.
+5. **Opt-out e bloqueio de contato.** `registrar_pedido_opt_out` só deixa de aparecer com `contato.bloqueio == "opt_out"`, porque o pedido já está registrado. Com `sem_opt_in` a ação continua. Em `review_caso` sem rascunho, vale a mesma regra, e `gerar_rascunho` sai com qualquer bloqueio (#331).
 6. **Eliminação de Titular.** Sem corpo na requisição. Repetir o pedido devolve 200 com contagens zero, e não 404, para não revelar se o pseudônimo existia.
 7. **SSE.** Intervalo do `keepalive` de 15 s e `retry` de 3000 ms são provisórios, a calibrar pelo dev-backend.
 8. **`iminente`.** Sem regra explícita no Req 10.3, o pedido iminente tem severidade provisória `baixa` (antes era `leve`), salvo categoria crítica.
