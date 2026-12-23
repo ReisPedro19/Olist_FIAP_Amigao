@@ -570,7 +570,9 @@ def test_property_50_contato_so_com_opt_in_valido_e_sem_opt_out(
     card["corpo"]["contato"] = contato.como_corpo()
     recalcular(card)
     assert ("aprovar" in card["acoes_permitidas"]) == liberado
-    assert ("registrar_pedido_opt_out" in card["acoes_permitidas"]) == liberado
+    # Com ``sem_opt_in`` o cliente ainda pode pedir opt-out; só sai com ``opt_out`` (#331).
+    assert ("registrar_pedido_opt_out" in card["acoes_permitidas"]) == (bloqueio != "opt_out")
+    assert "gerar_rascunho" not in card["acoes_permitidas"] or liberado
 
     # A sugestão (S6) só é preparada com o contato liberado (Req 15.3).
     redator = RedatorFalso()
