@@ -958,7 +958,7 @@ Legenda:
     - Dono: engenheiro-dados
     - Revisão: product-owner, arquiteto-python, seguranca-lgpd
     - Depende de: 18.2, 18.12, 18.18, 7.8
-    - _Requirements: 16.4, 16.4a, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.15, 16.19, 48.3_
+    - _Requirements: 16.4, 16.4a, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.15, 16.19, 48.3, 16.21_
   - [ ] 18.4 Corte por categoria, exposição mínima e `baixa_concentracao` lidos da configuração
     - Ler `ranking.confianca_n_alta` (padrão 200) de `de_valores` e passá-lo ao S3 no lugar da constante provisória `N_CONFIANCA_ALTA`. Validar `limiar_invalido` quando `n_confianca_alta < amostra_minima`, no Serviço de Configuração. O schema `contratos/configuracao` passa a aceitar o campo. Acrescentar a linha da confiança do Mercado na Matriz_Decisao 3.3 (S3, REGRA, 200 e 30, N0), em `docs/governanca/decisoes-agentes.md` e no design (Req 16.8, 16.20).
     - Arquivos: `src/olist/agentes/mercado/vies.py`, `config/agentes/mercado.yaml`
