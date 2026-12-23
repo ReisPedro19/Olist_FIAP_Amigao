@@ -1037,7 +1037,7 @@ Legenda:
     - Dono: engenheiro-ia
     - Revisão: dev-backend, seguranca-lgpd
     - Depende de: 14.3, 18.5, 17.4
-    - _Requirements: 39.2, 39.3, 39.4, 39.5, 39.6, 39.8, 39.9, 46.2, 47.12_
+    - _Requirements: 39.2, 39.3, 39.4, 39.5, 39.6, 39.8, 39.9, 46.2, 47.12, 21.7_
 
 ## Sprint 6: Olist Plus · Reativação
 
@@ -1130,7 +1130,8 @@ Legenda:
     - Dono: engenheiro-ia
     - Revisão: dev-backend, seguranca-lgpd
     - Depende de: 14.3, 18.16, 20.4
-    - _Requirements: 39.2, 39.3, 39.4, 39.5, 39.6, 39.8, 39.9, 46.2, 47.12, 21.3_
+    - _Requirements: 39.2, 39.3, 39.4, 39.5, 39.6, 39.8, 39.9, 46.2, 47.12, 21.3, 22.11, 43.11_
+
 ## Sprint 7: Governança, Console_Admin e endurecimento
 
 - [ ] 21. Sprint 7: Métricas, indicadores e PDCA
@@ -1402,15 +1403,15 @@ Contagem conjunta deste arquivo e de `../olist-frontend-identidade-visual/tasks.
 | Agente | Dono (principal) | Dono (fe) | Total como dono | Participações em revisão |
 |---|---|---|---|---|
 | qa-testes | 33 | 8 | 41 | 10 (mais a revisão de todas as tarefas de código) |
-| dev-backend | 45 | 0 | 45 | 32 |
+| dev-backend | 45 | 0 | 45 | 34 |
 | dev-frontend | 15 | 25 | 40 | 22 |
 | engenheiro-dados | 29 | 0 | 29 | 14 |
-| engenheiro-ia | 23 | 0 | 23 | 8 |
+| engenheiro-ia | 24 | 0 | 24 | 8 |
 | designer-ux-a11y | 2 | 12 | 14 | 37 |
 | arquiteto-python | 13 | 0 | 13 | 34 |
 | product-owner | 10 | 2 | 12 | 29 |
 | devops | 5 | 0 | 5 | 1 |
-| seguranca-lgpd | 3 | 0 | 3 | 51 |
+| seguranca-lgpd | 3 | 0 | 3 | 53 |
 | scrum-master | 1 | 0 | 1 | 3 (mais a coordenação de todas as sprints) |
 
 Gate 6.6 (issue #37): as colunas de dono somam as 26 tarefas novas (19 neste arquivo e 7 no de front-end). O total passou de 196 para 222. As participações em revisão não foram recontadas.
@@ -1419,7 +1420,7 @@ Recontagem de 2026-12-02: a coluna de qa-testes foi conferida por busca nos dois
 
 Sprint 4 (2026-12-22): as três tarefas novas (15.8, 17.4 e 13.10) somam 2 a dev-backend (17.4 e 13.10) e 1 a engenheiro-dados (15.8) como donos. Nas participações em revisão, arquiteto-python ganha 2 (17.4 e 13.10) e dev-backend ganha 1 (15.8). É incremento sobre a tabela, sem recontagem por script: o ambiente desta entrega não tinha shell. As issues de dados, LGPD e devops da Sprint 4 (templates sintéticos, `order_id` no comentário público, CRLF nos CSVs e `package.json`) são issues avulsas, sem subtarefa no `tasks.md`, e não entram nesta tabela.
 
-Sprint 5 (gate 18.12): a tarefa nova 18.16 soma 1 a engenheiro-ia como dona (22 passa a 23, total como dono 23) e 1 participação em revisão a dev-backend e a seguranca-lgpd. É incremento sobre a tabela, sem recontagem por script: o ambiente desta entrega não tinha shell.
+Conferência da Sprint 5 (tarefas 18.16 e 20.7): o gate 18.12 fica no grupo "Sprint 4: Gate da D4" e não soma tarefa nesta tabela. As tarefas 18.16 e 20.7 vêm da conferência da Sprint 5: a 18.16 está no grupo "Sprint 5: Módulo Mercado" e foi dividida, e a parte da Reativação virou a 20.7, no grupo da Sprint 6. Cada uma soma 1 a engenheiro-ia como dona (22 passa a 24, total como dono 24, conferido por grep no campo `Dono:`: 24 neste arquivo e 0 no de front-end) e 1 participação em revisão a dev-backend e a seguranca-lgpd (32 passa a 34 e 51 passa a 53; a atualização anterior só havia somado a dona). As colunas de dono batem com o grep. As participações em revisão são incremento sobre a tabela, sem recontagem completa.
 
 O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principalmente de revisão, como define o acordo de trabalho.
 
