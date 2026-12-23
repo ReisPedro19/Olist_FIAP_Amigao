@@ -49,6 +49,7 @@ CONSULTAS_POR_AGENTE: Mapping[str, Mapping[str, str]] = {
         "mercado_perfil_volume": "mercado_perfil_volume.sql",
         "mercado_perfil_mix": "mercado_perfil_mix.sql",
         "mercado_perfil_sazonalidade": "mercado_perfil_sazonalidade.sql",
+        "mercado_concorrencia_ranking": "mercado_concorrencia_ranking.sql",
     },
     "reviews_alertas": {
         "reviews_detector_atraso": "reviews_detector_atraso.sql",
