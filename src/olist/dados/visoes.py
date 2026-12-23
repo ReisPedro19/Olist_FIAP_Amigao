@@ -36,6 +36,7 @@ SCRIPTS: Final[tuple[str, ...]] = (
 SCRIPTS_CLIENTE: Final[tuple[str, ...]] = (
     "visoes_reviews.sql",
     "visoes_reativacao.sql",
+    "visoes_mercado_assinatura.sql",  # v_mercado_assinatura, por seller, lê sinteticos_assinatura
 )
 
 #: ``v_politica_contato`` não está em nenhuma das listas acima: é uma TEMP VIEW criada por conexão
@@ -53,7 +54,7 @@ VISOES_POR_AGENTE: Final[dict[str, tuple[str, ...]]] = {
         "v_reviews_avaliacao",
         "v_politica_contato",
     ),
-    "mercado": ("v_mercado_demanda", "v_mercado_seller"),
+    "mercado": ("v_mercado_demanda", "v_mercado_seller", "v_mercado_assinatura"),
     "reativacao": ("v_reativacao_pedido", "v_reativacao_item", "v_politica_contato"),
 }
 

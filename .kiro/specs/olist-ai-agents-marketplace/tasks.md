@@ -939,7 +939,7 @@ Legenda:
     - _Requirements: 20.3, 20.6, 20.9, 20.10, 48.2_
 
 - [ ] 18. Sprint 5: Módulo Mercado
-  - [ ] 18.1 Portão de assinatura (`sinteticos_assinatura`, R-12) e S1 Atualidade
+  - [x] 18.1 Portão de assinatura (`sinteticos_assinatura`, R-12) e S1 Atualidade
     - Devolver os motivos de lista vazia `sem_data_referencia`, `sem_carga` e `amostra_insuficiente`, nessa precedência.
     - Arquivos: `src/olist/agentes/mercado/s1_atualidade.py`
     - Dono: engenheiro-dados
