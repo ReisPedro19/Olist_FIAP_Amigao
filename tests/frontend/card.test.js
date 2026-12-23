@@ -134,3 +134,8 @@ test("card.css só usa Tokens_Design: sem cor, duração nem medida de espaço l
   assert.deepEqual([...new Set([...css.matchAll(/:\s*\d+(\.\d+)?px/g)].map((m) => m[0]))], [": 1px", ": 4px", ": 767px"]); // bordas e o ponto de quebra de @media
   assert.doesNotMatch(css, /animation:|@keyframes/, "esqueleto sem animação em laço (Req 18.2)");
 });
+test("dado-chave em frase usa a classe da escala de título; número curto não (fe 3.8, FE Req 8.2)", () => {
+  assert.ok(html({ dadoChave: "88 concorrentes e 50% da receita nos maiores sellers." }).includes("card__dado-chave--frase"));
+  assert.ok(!html({ dadoChave: "R$ 12.345,67" }).includes("card__dado-chave--frase"));
+  assert.ok(html({ dadoChave: "88 concorrentes e 50% da receita nos maiores sellers." }).includes("88 concorrentes e 50% da receita nos maiores sellers."));
+});
