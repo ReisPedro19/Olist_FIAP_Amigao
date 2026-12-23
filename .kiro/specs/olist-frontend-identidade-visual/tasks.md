@@ -189,7 +189,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: principal 6.6
     - _Requirements: 11.8, 12.8, 8.9, 4.8, 4.9_
-    - Evidência: código em `main` (PRs #228 e #340): `MAX_VISIVEIS = 3` em `Prototipo/components/notificacao.js` e teste em `tests/frontend/ajustes-gate-6-6.test.js`. Conferido pelo `product-owner` por leitura do registro do usuário, sem rodar a suíte neste ambiente.
+    - Evidência: código em `main` (PRs #228 e #340): `MAX_VISIVEIS = 3` em `Prototipo/components/notificacao.js` e teste em `tests/frontend/ajustes-gate-6-6.test.js`. Rodado no worktree da branch: `npm ci && npm test` deu 406 testes, 406 passam, 0 falham. O script `ajustes-gate-navegador.mjs` deu 67 ok e 1 FALHA, e a falha é da A-12 (tarefa 3.6); as verificações de A-04, A-08, A-09 e A-15 (esta tarefa) passam, com axe sem violações (A-04 em Reviews e Reativação a 1024 px, A-08 com avisos, A-15 a 360, 768 e 1280 px).
   - [x] 3.5 Textos e tema: linguagem do seller, "modelo de reserva" e Cards sem sombra (A-10, A-11, A-13)
     - Trocar "Data_Referencia" e "Card" nos textos do seller ("…a cada dia de referência", "Ainda não há análises deste agente."), trocar o selo "fallback: <perfil>" por "modelo de reserva: <perfil>", atualizar o glossário e o verificador de microcopy, e tirar do tema o token `--sombra-leve` se ele não tiver uso.
     - Arquivos: `Prototipo/i18n/pt-BR.js`, `Prototipo/i18n/verificar-microcopy.mjs`, `Prototipo/docs/glossario.md`, `Prototipo/components/selo.js`, `Prototipo/theme/tokens.css`
@@ -197,15 +197,15 @@ Legenda:
     - Revisão: dev-frontend, product-owner
     - Depende de: principal 6.6
     - _Requirements: 14.8, 14.6, 9.4, 1.7_
-    - Evidência: código em `main` (PRs #228 e #340): "modelo de reserva" em `Prototipo/i18n/pt-BR.js` e `Prototipo/components/selo.js`, com teste em `tests/frontend/ajustes-gate-6-6.test.js`. O token `--sombra-leve` foi mantido, porque `Prototipo/components/botao.css` e `Prototipo/catalogo.html` ainda o usam, o que atende a condição "se ele não tiver uso".
-  - [x] 3.6 Foco no controle de origem depois de redesenhar o Card (A-12)
+    - Evidência: código em `main` (PRs #228 e #340): "modelo de reserva" em `Prototipo/i18n/pt-BR.js` e `Prototipo/components/selo.js`, com teste em `tests/frontend/ajustes-gate-6-6.test.js`. O token `--sombra-leve` foi mantido, porque `Prototipo/components/botao.css` e `Prototipo/catalogo.html` ainda o usam (conferido com grep), o que atende a condição "se ele não tiver uso". Rodado: `npm test` com 406 testes, 406 passam, 0 falham; `node Prototipo/i18n/verificar-microcopy.mjs` deu "398 textos e 37 rótulos verificados, 0 problema(s)"; no script de navegador, A-10 e A-11 passam (A-10: Início, Reativação e "Ainda não há análises deste agente."; A-11: selo). "modelo de reserva" está em `Prototipo/i18n/pt-BR.js` e `Prototipo/docs/glossario.md`; `verificar-microcopy.mjs` não cita o termo, pois lê os textos de `pt-BR.js`.
+  - [ ] 3.6 Foco no controle de origem depois de redesenhar o Card (A-12)
     - Depois de uma ação que redesenha o Card ou a tela (como "editar texto"), devolver o foco ao controle que a acionou ou ao equivalente mais próximo, sem perder o anúncio por `aria-live`. Cobrir com teste de exemplo.
     - Arquivos: `Prototipo/a11y.js`, `Prototipo/components/acoes.js`, `Prototipo/views/reviews.js`, `tests/frontend/foco.test.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: principal 6.6
     - _Requirements: 20.8, 20.4_
-    - Evidência: código em `main` (PRs #228 e #340), com teste em `tests/frontend/ajustes-gate-6-6.test.js`.
+    - Evidência: `tests/frontend/foco.test.js` não existe. A cobertura do A-12 está em `tests/frontend/ajustes-gate-6-6.test.js` e em `tests/frontend/axe/ajustes-gate-navegador.mjs`. `npm test`: 406 testes, 406 passam. No script de navegador, "A-12: foco continua no botão \"editar texto\"" passa, mas "A-12 Reviews depois de salvar: axe sem violações" FALHA com `color-contrast` (serious). Por isso a tarefa voltou para `[ ]`: precisa de correção de contraste (dono: dev-frontend, com designer-ux-a11y) e novo axe sem violações.
   - [ ] 3.7 Revisão de microcopy dos rótulos "útil" e "não útil" (A-14, adiado)
     - Decidir se os rótulos passam a começar por verbo (ex.: "marcar útil") ou se ficam como exceção registrada ao critério 7.4. Se o critério mudar, propor o diff ao `product-owner` antes de alterar. O `aria-label` atual ("marcar como útil") continua.
     - Arquivos: `Prototipo/docs/glossario.md`, `Prototipo/i18n/pt-BR.js`

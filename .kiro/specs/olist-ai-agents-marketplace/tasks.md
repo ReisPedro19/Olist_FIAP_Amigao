@@ -1430,7 +1430,7 @@ O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principa
 | D1 Stack do back-end | Python, FastAPI, DuckDB e Hypothesis | 1.1, 1.5 e todas as tarefas de back-end |
 | D2 Autenticação | Persona no cabeçalho e Administrador simulado | 1.4, 10.6, 22.1 |
 | D3 Framework de front-end | JS puro com ES modules | 1.2, 6.x, 14.x, 17.2, 18.9, 20.5, 22.x, 23.3 |
-| D4 Fórmula do `score_comb` | Aberta para a Olist. Padrão provisório aprovado em 2026-12-02 e aceito pelo usuário no gate 18.12 (`docs/decisoes/d4-score-comb.md`): soma ponderada de demanda, espaço e concorrência, pesos 0,5, 0,3 e 0,2, universo D-M2 com n >= 30 | 18.3, 18.12 |
+| D4 Fórmula do `score_comb` | Aberta para a Olist. Padrão provisório aceito pelo usuário no gate 18.12, sem validação registrada até 2026-12-23 (`docs/decisoes/d4-score-comb.md`). Padrão provisório aprovado em 2026-12-02: soma ponderada de demanda, espaço e concorrência, pesos 0,5, 0,3 e 0,2, universo D-M2 com n >= 30 | 18.3, 18.12 |
 | D5 Alçada e cupons | Dados_Sinteticos em `sinteticos_cupom` | 4.7, 19.5 |
 | D6 Termos e templates | Dados_Sinteticos | 4.7, 15.3, 16.2, 20.1 |
 | D7 e D8 Provedores, modelos e orçamento | Modo_Simulado como padrão e valores de exemplo `<definir>` | 8.x, 23.1, 23.2 |
