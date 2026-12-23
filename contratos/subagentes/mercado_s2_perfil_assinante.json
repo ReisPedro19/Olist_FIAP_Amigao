@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/subagentes/mercado_s2_perfil_assinante.json",
   "title": "Mercado S2 Perfil_Assinante: saída",
-  "description": "Saída do Perfil_Assinante (Subagente_SQL, Req 16.2, 16.3 e 16.17 a 16.19; esquema da R-11). Sazonalidade pela amplitude relativa mensal dos 12 meses civis completos anteriores ao mês da Data_Referencia, com a classe lida de `sazonalidade.limiar_media` (padrão 0,2) e `sazonalidade.limiar_alta` (padrão 0,4) da Configuracao_Agente (Req 16.18). Sem pedido `delivered` até a Data_Referencia ou nenhum nos 12 meses da janela, o perfil traz `dados_insuficientes` verdadeiro, motivo `perfil_insuficiente` e não estima ticket médio, ticket p75, sazonalidade nem amplitude (Req 16.19, 26.4). Os campos `n_pedidos`, `n_pedidos_janela`, `dados_insuficientes` e `motivo` entraram na tarefa 18.17 como opcionais, para não quebrar o S2 atual. A tarefa 18.18 passa a emiti-los e os torna obrigatórios.",
+  "description": "Saída do Perfil_Assinante (Subagente_SQL, Req 16.2, 16.3 e 16.17 a 16.19; esquema da R-11). Sazonalidade pela amplitude relativa mensal da janela ancorada no último mês com dados (D-M4, DA): os 12 meses civis que terminam no último mês civil com ao menos um pedido `delivered` da plataforma até o fim do dia da Data_Referencia (inclusive esse mês, que pode estar incompleto, e os 11 anteriores), com a classe lida de `sazonalidade.limiar_media` (padrão 0,2) e `sazonalidade.limiar_alta` (padrão 0,4) da Configuracao_Agente (Req 16.18). Sem pedido `delivered` até a Data_Referencia ou nenhum nos 12 meses da janela, o perfil traz `dados_insuficientes` verdadeiro, motivo `perfil_insuficiente` e não estima ticket médio, ticket p75, sazonalidade nem amplitude (Req 16.19, 26.4). Os campos `n_pedidos`, `n_pedidos_janela`, `dados_insuficientes` e `motivo` entraram na tarefa 18.17 como opcionais, para não quebrar o S2 atual. A tarefa 18.18 passa a emiti-los e os torna obrigatórios.",
   "type": "object",
   "properties": {
     "seller_id": {
@@ -65,7 +65,7 @@
         "null"
       ],
       "minimum": 0,
-      "description": "(máximo − mínimo) ÷ média mensal de pedidos `delivered` nos 12 meses civis completos anteriores ao mês da Data_Referencia. Mês sem pedido conta 0 (Req 16.17). Nulo com `dados_insuficientes` verdadeiro (Req 16.19)."
+      "description": "(máximo − mínimo) ÷ média mensal de pedidos `delivered` do assinante na janela ancorada: os 12 meses civis que terminam no último mês civil com ao menos um pedido `delivered` da plataforma até o fim do dia da Data_Referencia (inclusive esse mês, que pode estar incompleto, e os 11 anteriores). O mês-âncora é calculado sobre todos os pedidos `delivered` da plataforma e só depende dos dados e da Data_Referencia. Mês sem pedido do assinante conta 0 (Req 16.17). Nulo com `dados_insuficientes` verdadeiro (Req 16.19)."
     },
     "n_pedidos": {
       "type": "integer",
@@ -75,7 +75,7 @@
     "n_pedidos_janela": {
       "type": "integer",
       "minimum": 0,
-      "description": "Os mesmos pedidos dentro da janela de 12 meses civis completos do critério 16.17. Nunca passa de `n_pedidos`, regra que o JSON Schema não expressa e o teste do S2 confere (Req 16.2). Opcional até a tarefa 18.18."
+      "description": "Os mesmos pedidos dentro da janela ancorada de 12 meses civis do critério 16.17 (último mês com dados da plataforma e os 11 anteriores). Nunca passa de `n_pedidos`, regra que o JSON Schema não expressa e o teste do S2 confere (Req 16.2). Opcional até a tarefa 18.18."
     },
     "dados_insuficientes": {
       "type": "boolean",

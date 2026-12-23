@@ -53,8 +53,8 @@ Só acréscimos opcionais. O Esquema_Card continua `1.1` e o corpo `mercado_opor
 | Mudança | Onde | Requisitos |
 |---|---|---|
 | S2: `n_pedidos`, `n_pedidos_janela`, `dados_insuficientes` e `motivo` (`perfil_insuficiente` ou nulo), opcionais até a 18.18. `ticket_medio`, `ticket_p75`, `sazonalidade` e `amplitude_relativa` aceitam nulo, e só com `dados_insuficientes` verdadeiro. Regra de coerência por `if/then/else` | `subagentes/mercado_s2_perfil_assinante.json` | 16.2, 16.19, 26.4 |
-| S3: `perfil_insuficiente` (booleano, opcional). `motivo_vazio` mantém os três valores | `subagentes/mercado_s3_concorrencia_ranking.json` | 16.19, 42.5 |
-| `Oportunidades.perfil_insuficiente` (booleano, opcional). `motivo_lista_vazia` mantém os três valores | `openapi.yaml` | 16.19, 42.5 |
+| S3: `perfil_insuficiente` (booleano, opcional; perfil incompleto, sem desligar a exclusão "já vende"). `motivo_vazio` mantém os três valores | `subagentes/mercado_s3_concorrencia_ranking.json` | 16.19, 42.5 |
+| `Oportunidades.perfil_insuficiente` (booleano, opcional; perfil incompleto). `motivo_lista_vazia` mantém os três valores | `openapi.yaml` | 16.19, 42.5 |
 | Doze exemplos inválidos novos e três válidos | `_exemplos_invalidos/`, `examples` | 16.19 |
 Os campos novos do S2 viram obrigatórios na 18.18, quando o S2 passa a emiti-los. A rejeição `limiar_invalido` de 16.18 está em `configuracao/README.md`.
 ### API_Painel 1.6.2 e `ciclo_de_vida.json` (correção do #331, item 5 do #324: arquiteto-python)

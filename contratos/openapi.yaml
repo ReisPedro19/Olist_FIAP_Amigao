@@ -1914,7 +1914,7 @@ components:
             - {type: "null"}
         perfil_insuficiente:
           type: boolean
-          description: "Verdadeiro quando o perfil do assinante não tem pedido `delivered` suficiente (Req 16.19, D-M4): a exclusão de categoria que o assinante já vende não foi aplicada. Aviso da lista, não motivo de lista vazia: `motivo_lista_vazia` mantém os três valores do Req 42.5. Ausente vale falso."
+          description: "Verdadeiro quando o perfil do assinante está incompleto (Req 16.19, D-M4): ticket e sazonalidade não foram estimados por falta de pedido `delivered` na janela. A exclusão de categoria que o assinante já vende continua aplicada quando o mix não está vazio. Aviso da lista, não motivo de lista vazia: `motivo_lista_vazia` mantém os três valores do Req 42.5. Ausente vale falso."
         atingiram_piso:
           description: Quantidade que atingiu o piso combinado, para o texto "k oportunidades atingiram o piso" (Req 42.4). Nulo sem ranking.
           oneOf:

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/subagentes/mercado_s3_concorrencia_ranking.json",
   "title": "Mercado S3 Concorrencia_Ranking: saída",
-  "description": "Saída da Concorrencia_Ranking (SQL/REGRA, Req 16.4 a 16.14; esquema da R-11). Até 5 oportunidades, já com controle de viés de concentração. A fórmula do score é configurável (decisão em aberto). Nomes iguais aos do corpo `mercado_oportunidade` do Card; `baixa_concentracao` e `amostra_baixa` não existem no Card e não entram aqui. `perfil_insuficiente` (tarefa 18.17, Req 16.19): o S2 não achou pedido `delivered` suficiente do assinante. Sem mix, o S3 não exclui nenhum par por \"já vende\" e o ranking sai sem essa exclusão. O perfil insuficiente não é motivo de lista vazia.",
+  "description": "Saída da Concorrencia_Ranking (SQL/REGRA, Req 16.4 a 16.14; esquema da R-11). Até 5 oportunidades, já com controle de viés de concentração. A fórmula do score é configurável (decisão em aberto). Nomes iguais aos do corpo `mercado_oportunidade` do Card; `baixa_concentracao` e `amostra_baixa` não existem no Card e não entram aqui. `perfil_insuficiente` (tarefa 18.17, Req 16.19, D-M4 DB) significa perfil incompleto: ticket e sazonalidade não foram estimados. Não desliga a exclusão \"já vende\" (Req 16.4), que o S3 aplica sempre que o mix do assinante não está vazio. Só com mix vazio nada é excluído. O perfil incompleto não é motivo de lista vazia.",
   "type": "object",
   "properties": {
     "candidatos_avaliados": {
@@ -55,7 +55,7 @@
     },
     "perfil_insuficiente": {
       "type": "boolean",
-      "description": "Verdadeiro quando o S2 devolveu `dados_insuficientes` com o motivo `perfil_insuficiente` (Req 16.19). Então a exclusão de categoria que o assinante já vende (Req 16.4) não foi aplicada. Ausente vale falso. É aviso do resultado, não motivo de lista vazia: `motivo_vazio` mantém os três valores do Req 42.5 e o perfil insuficiente nunca vira `amostra_insuficiente`. Opcional até a tarefa 18.3, que passa a emiti-lo."
+      "description": "Verdadeiro quando o S2 devolveu `dados_insuficientes` com o motivo `perfil_insuficiente` (Req 16.19), isto é, perfil incompleto: ticket e sazonalidade não estimados. A exclusão de categoria que o assinante já vende (Req 16.4) continua aplicada sempre que o mix não está vazio; só com mix vazio (sem pedido `delivered`, ou itens sem categoria ou UF) nada é excluído. Ausente vale falso. É aviso do resultado, não motivo de lista vazia: `motivo_vazio` mantém os três valores do Req 42.5 e o perfil insuficiente nunca vira `amostra_insuficiente`. Opcional até a tarefa 18.3, que passa a emiti-lo."
     }
   },
   "required": [
