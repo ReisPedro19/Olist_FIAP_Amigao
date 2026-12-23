@@ -192,7 +192,9 @@ class ResultadoValidacaoTexto:
 class ValidadorTexto(Protocol):
     """Porta dos validadores do texto editado (S7 no Reviews, S6 na Reativação)."""
 
-    def __call__(self, *, tipo_card: str, texto: str) -> ResultadoValidacaoTexto: ...
+    def __call__(
+        self, *, tipo_card: str, texto: str, card: Mapping[str, Any]
+    ) -> ResultadoValidacaoTexto: ...
 
 
 class ValidadorCard(Protocol):
@@ -321,6 +323,16 @@ class RepositorioCardsEmMemoria:
             # Sai e volta ao fim do dicionário: a ordem de inserção é a ordem do último salvamento.
             self._cards.pop(str(card["card_id"]), None)
             self._cards[str(card["card_id"])] = copy.deepcopy(dict(card))
+
+    def listar(self, *, tipo: str, seller_id: str | None = None) -> list[Card]:
+        """Cópias dos Cards do ``tipo`` (e do seller, se informado), na ordem do último salvamento.
+        Leitura da caixa de entrada do Reviews (tarefa 17.4)."""
+        with self._trava:
+            return [
+                copy.deepcopy(card)
+                for card in self._cards.values()
+                if card.get("tipo") == tipo and seller_id in (None, card.get("seller_id"))
+            ]
 
     def ultimo_do_seller(self, seller_id: str, tipo: str) -> Card | None:
         with self._trava:
@@ -530,7 +542,7 @@ class ServicoAcoes:
             raise ErroAcao(
                 CodigoErroAcao.REQUISICAO_INVALIDA, "A requisição é inválida.", problemas
             )
-        self._validar_texto(tipo_card, pedido)
+        self._validar_texto(tipo_card, pedido, card)
         rascunho_cadastro, rascunho_novo, detalhes_log = self._efeito(card, pedido)
         try:
             novo = aplicar_acao(
@@ -658,13 +670,13 @@ class ServicoAcoes:
                 [{"campo": "id_acao_revertida", "motivo": motivo}],
             )
 
-    def _validar_texto(self, tipo_card: str, pedido: PedidoAcao) -> None:
+    def _validar_texto(self, tipo_card: str, pedido: PedidoAcao, card: Mapping[str, Any]) -> None:
         texto = pedido.payload.texto_editado
         if pedido.tipo not in ACOES_COM_TEXTO or texto is None:
             return
         if self._validador_texto is None:
             raise _indisponivel("Validação do texto editado")
-        resultado = self._validador_texto(tipo_card=tipo_card, texto=texto.strip())
+        resultado = self._validador_texto(tipo_card=tipo_card, texto=texto.strip(), card=card)
         if resultado.valida:
             return
         raise ErroAcao(

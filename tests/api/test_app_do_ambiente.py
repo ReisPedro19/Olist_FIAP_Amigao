@@ -78,10 +78,9 @@ def test_piloto_e_expansao_nao_sobem_sem_o_estado(
 #: Parâmetros de ``criar_app`` que a raiz ainda não liga, com o motivo. Cada um precisa de uma
 #: peça de produção que não existe: o SSE (``fonte_eventos`` e o publicador do Serviço de Ações) e
 #: a lista curada de Personas_Seller. Quando a raiz ligar um deles, o teste obriga a tirá-lo daqui.
+#: A 17.4 ligou ``servico_casos``, ``servico_rascunhos`` e ``servico_reviews``.
 AINDA_NAO_LIGADOS = {
     "fontes_contexto": "falta a fonte de Personas_Seller de produção",
-    "servico_rascunhos": "a 17.4 liga o pipeline do Reviews (S2 a S6) e o localizador de Cards",
-    "servico_casos": "a 17.4 liga o repositório de Cards review_caso e o validador de Card",
 }
 
 
@@ -110,9 +109,15 @@ def test_app_do_ambiente_liga_tudo_que_criar_app_aceita(
     """Um agente novo com ``servico_<agente>`` em ``criar_app`` e sem ligação na raiz derruba este
     teste: é a trava contra repetir o 500 do Amigão nas Sprints 4 a 6."""
     exigidos = _exigidos_por_criar_app()
-    assert {"servico_eliminacao", "servico_amigao", "servico_acoes", "configuracao"} <= set(
-        exigidos
-    )
+    assert {
+        "servico_eliminacao",
+        "servico_amigao",
+        "servico_acoes",
+        "servico_casos",
+        "servico_rascunhos",
+        "servico_reviews",
+        "configuracao",
+    } <= set(exigidos)
     sem_valor = sorted(
         n for n in exigidos if n not in AINDA_NAO_LIGADOS and argumentos_de_criar_app.get(n) is None
     )

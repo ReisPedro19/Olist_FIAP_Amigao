@@ -55,6 +55,8 @@ class ContextoRascunho:
     versao_anterior: int
     correlacao: str
     cliente_pseudo: str | None = None
+    #: ``corpo.classificacao`` do Card (motivo, sentimento, severidade). O S6 usa só esses três.
+    classificacao: Mapping[str, Any] | None = None
 
 
 class RedigirVersao(Protocol):
@@ -104,6 +106,9 @@ def contexto_do_card(card: Mapping[str, Any], *, correlacao: str) -> ContextoRas
         correlacao=correlacao,
         cliente_pseudo=corpo.get("cliente_pseudo")
         if isinstance(corpo.get("cliente_pseudo"), str)
+        else None,
+        classificacao=corpo["classificacao"]
+        if isinstance(corpo.get("classificacao"), Mapping)
         else None,
     )
 

@@ -20,7 +20,7 @@ from hypothesis import strategies as st
 from olist.agentes.reviews import acoes as ac
 from olist.agentes.reviews.rascunhos import GeradorRascunhos
 from olist.agentes.reviews.s7_validador import ConfigValidadorReview, validar_rascunho
-from olist.composicao.acoes import montar_efeito_acao
+from olist.composicao.acoes import montar_efeito_reviews
 from olist.composicao.rascunhos import montar_efeito_gerar_rascunho
 from olist.nucleo.acoes import CodigoErroAcao, EfeitoAcao, ErroAcao, PedidoAcao
 from olist.nucleo.estados_card import PayloadAcao
@@ -100,7 +100,7 @@ def _efeitos(
     politica: PoliticaEmMemoria, casos: CasosFalsos, redator: RedatorFalso
 ) -> dict[str, EfeitoAcao]:
     efeitos: dict[str, EfeitoAcao] = {
-        tipo: montar_efeito_acao(efeito)  # type: ignore[arg-type]
+        tipo: montar_efeito_reviews(efeito)
         for tipo, efeito in ac.criar_efeitos(
             gravador=politica,
             casos=casos,

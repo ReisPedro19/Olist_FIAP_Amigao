@@ -9,9 +9,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
+from typing import Any
 
 from olist.agentes.amigao.acoes import EFEITOS as EFEITOS_DO_AMIGAO
 from olist.agentes.amigao.acoes import EfeitoAmigao
+from olist.agentes.reviews.acoes import EfeitoReview
+from olist.agentes.reviews.s7_validador import ConfigValidadorReview, revalidar_texto_editado
 from olist.api.montador_card import violacoes_do_card
 from olist.api.publicador_descartado import PublicadorEventosDescartado
 from olist.api.rotas.acoes import PublicadorCardSse
@@ -22,21 +25,59 @@ from olist.nucleo.acoes import (
     RepositorioCards,
     RepositorioFeedbackEmMemoria,
     ResultadoEfeito,
+    ResultadoValidacaoTexto,
     ServicoAcoes,
+    ValidadorTexto,
 )
+from olist.nucleo.estados_card import TIPO_REVIEW
 from olist.observabilidade.log_estruturado import LogEstruturado, agora_utc
 
 
 def montar_efeito_acao(efeito: EfeitoAmigao) -> EfeitoAcao:
-    """Adapta o efeito de um agente à porta ``EfeitoAcao``. Os campos do log seguem ao Serviço."""
+    """Adapta o efeito do Amigão à porta ``EfeitoAcao``. O Amigão não recusa por efeito: só os
+    campos do log seguem ao Serviço."""
     return lambda contexto: _resultado(efeito, contexto)
 
 
 def _resultado(efeito: EfeitoAmigao, contexto: ContextoEfeito) -> ResultadoEfeito:
+    return ResultadoEfeito(detalhes_log=efeito(contexto).detalhes_log)
+
+
+def montar_efeito_reviews(efeito: EfeitoReview) -> EfeitoAcao:
+    """Adapta o efeito do Reviews à porta ``EfeitoAcao``. Copia ``recusa`` (contato bloqueado,
+    #324): com ela o Serviço responde 422 ``ACAO_NAO_PERMITIDA`` sem aplicar a ação."""
+    return lambda contexto: _resultado_reviews(efeito, contexto)
+
+
+def _resultado_reviews(efeito: EfeitoReview, contexto: ContextoEfeito) -> ResultadoEfeito:
     resultado = efeito(contexto)
-    return ResultadoEfeito(
-        detalhes_log=resultado.detalhes_log, recusa=getattr(resultado, "recusa", None)
-    )
+    return ResultadoEfeito(detalhes_log=resultado.detalhes_log, recusa=resultado.recusa)
+
+
+def montar_efeitos_reviews(efeitos: Mapping[str, EfeitoReview]) -> Mapping[str, EfeitoAcao]:
+    """Efeitos do Reviews (16.5: opt-out e tratamento) na porta do Serviço de Ações."""
+    return dict(zip(efeitos, map(montar_efeito_reviews, efeitos.values()), strict=True))
+
+
+def _order_id_do_caso(card: Mapping[str, Any]) -> str | None:
+    """``corpo.order_id`` do caso, ou ``None`` (falha fechada: qualquer id no texto vaza)."""
+    corpo = card.get("corpo")
+    valor = corpo.get("order_id") if isinstance(corpo, Mapping) else None
+    return valor if isinstance(valor, str) and valor else None
+
+
+def montar_validador_texto(config: ConfigValidadorReview) -> ValidadorTexto:
+    """Validador do texto editado por ``tipo_card`` (R-13, Req 41.13). O S7 atende o Reviews.
+    Tipo sem validador ligado levanta ``LookupError``: o Serviço responde ``ERRO_INTERNO``, e o
+    texto não passa sem validação."""
+
+    def validar(*, tipo_card: str, texto: str, card: Mapping[str, Any]) -> ResultadoValidacaoTexto:
+        if tipo_card != TIPO_REVIEW:
+            raise LookupError("sem validador de texto para este tipo de Card")
+        resultado = revalidar_texto_editado(texto, config, order_id=_order_id_do_caso(card))
+        return ResultadoValidacaoTexto(valida=resultado.aprovado, checks=resultado.checks)
+
+    return validar
 
 
 def montar_efeitos_amigao() -> Mapping[str, EfeitoAcao]:
@@ -53,11 +94,15 @@ def montar_servico_acoes(
     correlacao: Callable[[], str],
     instante: Callable[[], datetime] = agora_utc,
     janela_reversao: Callable[[], timedelta] | None = None,
+    efeitos_reviews: Mapping[str, EfeitoAcao] | None = None,
+    validador_texto: ValidadorTexto | None = None,
 ) -> ServicoAcoes:
-    """Serviço de ``POST /v1/acoes`` com os efeitos do Amigão (tarefa 13.4).
+    """Serviço de ``POST /v1/acoes`` com os efeitos do Amigão (13.4) e do Reviews (17.4).
+    ``efeitos_reviews`` entram com os do Amigão (nenhum tipo de ação se repete) e
+    ``validador_texto`` atende o ``editar`` do Reviews.
 
     Sem porta SSE de produção: o publicador registra o evento no Log_Estruturado, sem o Card, e o
-    descarta. Sem validador de texto, porque o Amigão não tem ação com texto editado.
+    descarta. Sem validador de texto, o ``editar`` com texto falha com ``ERRO_INTERNO``.
     ``janela_reversao`` é a janela do "desfazer", lida da Configuracao_Global vigente. Sem ela vale
     o padrão do contrato.
     """
@@ -69,6 +114,7 @@ def montar_servico_acoes(
         publicador=PublicadorCardSse(PublicadorEventosDescartado(log, correlacao)),
         log=log,
         instante=instante,
-        efeitos=montar_efeitos_amigao(),
+        efeitos={**montar_efeitos_amigao(), **(efeitos_reviews or {})},
+        validador_texto=validador_texto,
         janela_reversao=janela_reversao,
     )

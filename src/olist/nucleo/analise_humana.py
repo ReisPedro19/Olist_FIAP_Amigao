@@ -127,6 +127,12 @@ class FilaAnaliseHumana:
         self._registrar_log(sinal, "analise_humana_registrada", item.id)
         return ResultadoRegistro(item, duplicado=False)
 
+    def padrao_pendente(self, origem: str, dimensao: str, valor: str) -> bool:
+        """Há item pendente do padrão ``(origem, dimensao, valor)``? É a consulta que o detector
+        faz antes de emitir o sinal (R-10, Req 20.6)."""
+        chave = (origem, dimensao, valor)
+        return any(i.status == "pendente" and i.chave == chave for i in self._repositorio.listar())
+
     def listar(self, status: Status | None = None) -> list[ItemAnaliseHumana]:
         itens = [i for i in self._repositorio.listar() if status in (None, i.status)]
         return sorted(itens, key=lambda i: i.id)
