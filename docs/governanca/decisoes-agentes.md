@@ -67,6 +67,7 @@ Leitura do N3 (48.9): o nível proíbe só a execução sem ação humana. Quand
 | score_comb | S3 | REGRA | Soma ponderada, provisória (D4) | 0,5 / 0,3 / 0,2 | `mercado.ranking.pesos` | N0 |
 | Baixa concentração | S3 | REGRA | concentracao_top10pct menor que o limiar | 0,675 | `mercado.ranking.limiar_concentracao` | N0 |
 | Corte e exposição mínima | S3 | REGRA | Corte por categoria e vagas de baixa concentração | 2 e 1 | `mercado.ranking.*` | N0 |
+| Confiança da oportunidade | S3 | REGRA | n_amostra contra os limiares: alta, media ou baixa (16.8) | 200 e 30 | `mercado.ranking.confianca_n_alta` e `limites.amostra_minima` | N0 |
 | Sazonalidade do assinante | S2 | REGRA | Amplitude relativa mensal dos 12 meses da janela ancorada no último mês com dados (16.17): acima do limiar alta é alta, de media a alta (inclusive) é media | 0,2 e 0,4 | `mercado.sazonalidade` | N0 |
 | Explicação da oportunidade | S4 | IA | Título, dado-chave, próximo passo | até 3 frases | `limites.max_frases` | N2 |
 | Seguir, ignorar, registrar interesse | Assinante | humano | Ação no Painel | n/a | n/a | N3 se automático |
@@ -122,7 +123,10 @@ Origem do código: **C** = exemplo citado no contrato da tarefa 2.5 e no design.
 | Reviews + Alertas | Encaminhar ao Jurídico | `encaminhar_juridico` | P | Sim no Card escalado, e no log (N1) |
 | Reviews + Alertas | Aprovar ou reprovar o rascunho | `validacao_rascunho` | P | Sim |
 | Mercado | Universo de candidatos | `universo_candidatos` | P | Sim |
-| Mercado | score_comb | `score_comb` | C | Sim (os três fatores, Design 16.6) |
+| Mercado | score_comb: fator de demanda | `score_demanda` | P | Sim (Ex 48.3, S3 da tarefa 18.3) |
+| Mercado | score_comb: fator de espaço de entrada | `score_espaco` | P | Sim (Ex 48.3) |
+| Mercado | score_comb: fator de concorrência | `score_concorrencia` | P | Sim (Ex 48.3) |
+| Mercado | score_comb | `score_comb` | C | Reservado, sem emissão: os três fatores acima o substituem no Card |
 | Mercado | Baixa concentração | `baixa_concentracao` | P | Sim |
 | Mercado | Corte e exposição mínima | `corte_exposicao` | P | Sim |
 | Reativação | Elegibilidade e motivo de exclusão | `elegibilidade` | C | Sim |
@@ -135,6 +139,8 @@ Origem do código: **C** = exemplo citado no contrato da tarefa 2.5 e no design.
 | Orquestrador e Barramento | Encaminhar evento ao agente | `roteamento_evento` | P | Não, só no log |
 | Orquestrador e Barramento | Gerar `padrao_recorrente` | `padrao_recorrente` | P | Não, só no log (N1) e na Fila_Analise_Humana |
 | Orquestrador e Barramento | Validade do sinal | `validade_sinal` | P | Não, só no log |
+
+Semântica dos códigos do `score_comb` no Mercado (S3, 16.6): `valor` = fator normalizado de 0 a 1, `limiar` = peso do fator na Configuracao_Agente (`mercado.ranking.pesos`), `resultado` = contribuição ponderada (peso × fator), em texto com 4 casas decimais. Aqui `resultado` é numérico, diferente dos demais códigos, em que é um rótulo. `valor` e `limiar` saem arredondados a 4 casas, enquanto `resultado` vem de frações exatas e pode diferir do produto dos dois valores exibidos na quarta casa.
 
 Regras para os códigos:
 

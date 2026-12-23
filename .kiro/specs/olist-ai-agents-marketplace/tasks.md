@@ -958,14 +958,16 @@ Legenda:
     - Dono: engenheiro-dados
     - Revisão: product-owner, arquiteto-python, seguranca-lgpd
     - Depende de: 18.2, 18.12, 18.18, 7.8
-    - _Requirements: 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.15, 16.17, 16.19, 48.3_
+    - _Requirements: 16.4, 16.4a, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.15, 16.19, 48.3_
   - [ ] 18.4 Corte por categoria, exposição mínima e `baixa_concentracao` lidos da configuração
+    - Ler `ranking.confianca_n_alta` (padrão 200) de `de_valores` e passá-lo ao S3 no lugar da constante provisória `N_CONFIANCA_ALTA`. Validar `limiar_invalido` quando `n_confianca_alta < amostra_minima`, no Serviço de Configuração. O schema `contratos/configuracao` passa a aceitar o campo. Acrescentar a linha da confiança do Mercado na Matriz_Decisao 3.3 (S3, REGRA, 200 e 30, N0), em `docs/governanca/decisoes-agentes.md` e no design (Req 16.8, 16.20).
     - Arquivos: `src/olist/agentes/mercado/vies.py`, `config/agentes/mercado.yaml`
     - Dono: engenheiro-dados
     - Revisão: product-owner, seguranca-lgpd
     - Depende de: 18.3
-    - _Requirements: 16.11, 16.12, 16.13, 16.14, 23.2_
+    - _Requirements: 16.8, 16.11, 16.12, 16.13, 16.14, 16.20, 23.2_
   - [ ] 18.5 S4 Explicador_Mercado (IA)
+    - Nota: o texto do Card rotula preço e frete como "por item" (price e freight_value de cada linha de `order_items`) e prazo e ticket como "por pedido" (16.4).
     - Arquivos: `src/olist/agentes/mercado/s4_explicador.py`, `prompts/explicador_mercado/v1.md`
     - Dono: engenheiro-ia
     - Revisão: designer-ux-a11y, seguranca-lgpd
@@ -987,6 +989,7 @@ Legenda:
     - _Requirements: 17.6, 17.10, 20.11, 20.13_
   - [ ] 18.8 API do Mercado: oportunidades, quantidade que atingiu o piso, motivo de lista vazia e relatório
     - Expor `Oportunidades.perfil_insuficiente` (guardada junto do ranking, perfil incompleto, nunca motivo de lista vazia) e repeti-la no `conteudo` do relatório semanal (17.5).
+    - O motivo da lista vazia vem do S1 quando ele não está apto (`sem_data_referencia`, `sem_carga`) e do S3 quando o S1 está apto (`amostra_insuficiente`). O S3 só emite `amostra_insuficiente`. A quantidade `descartados_incompletos` (pares no piso sem preço, frete, prazo ou receita) vai ao Log_Estruturado (16.21).
     - Arquivos: `src/olist/api/rotas/mercado.py`
     - Dono: dev-backend
     - Revisão: dev-frontend
@@ -994,6 +997,7 @@ Legenda:
     - _Requirements: 16.17, 16.18, 16.19, 42.8, 42.11, 42.12_
   - [ ] 18.9 Tela do Mercado e cadastro guiado no Amigão
     - A tela do Mercado mostra o aviso quando `perfil_insuficiente` é verdadeiro (perfil incompleto: ticket e sazonalidade não estimados; a exclusão "já vende" segue aplicada).
+    - Nota: rotular preço e frete como "por item" e prazo e ticket como "por pedido" (16.4).
     - Arquivos: `Prototipo/views/mercado.js`, `Prototipo/views/amigao.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
@@ -1001,6 +1005,7 @@ Legenda:
     - _Requirements: 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 42.7, 42.11, 42.12, 17.11, 16.17, 16.18, 16.19_
   - [ ] 18.10 Testes de propriedade do Mercado: Properties 22, 23, 48, 52 e 55
     - A Property 22 cobre a fórmula do `score_comb` (min-max, pesos e universo). Ampliar o teste da Property 14 com os geradores do S4.
+    - Property 66 (decisões explicadas no Card): dona a atribuir. O teste do S3 (`test_decisoes_gravam_os_tres_fatores`) é só o Ex 48.3, parcial da Property 66. Decidir se a 18.10 acrescenta a Property 66 do Mercado ou se a 10.7 a cobre com o gerador do Mercado.
     - Arquivos: `tests/propriedades/test_mercado.py`
     - Dono: qa-testes
     - Revisão: engenheiro-dados
