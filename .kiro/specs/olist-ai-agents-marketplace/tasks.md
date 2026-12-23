@@ -1039,7 +1039,7 @@ Legenda:
     - Depende de: 14.3, 18.5, 17.4
     - _Requirements: 39.2, 39.3, 39.4, 39.5, 39.6, 39.8, 39.9, 46.2, 47.12, 21.7_
 
-  - [ ] 18.17 Contrato do S2 e do resultado do Mercado com `perfil_insuficiente`, `n_pedidos` e `n_pedidos_janela` (D-M4, D2 e D3)
+  - [x] 18.17 Contrato do S2 e do resultado do Mercado com `perfil_insuficiente`, `n_pedidos` e `n_pedidos_janela` (D-M4, D2 e D3)
     - Acrescentar ao esquema do S2 os campos `n_pedidos` e `n_pedidos_janela`, o indicador `dados_insuficientes` e o motivo `perfil_insuficiente`, com `ticket_medio`, `ticket_p75` e `sazonalidade` nulos nesse caso (em vez de o S2 devolver `None`). Descrever no esquema a janela de 12 meses civis e os limiares `limiar_media` e `limiar_alta`. Documentar a rejeição `limiar_invalido` de 16.18 em `contratos/configuracao/README.md`. Incluir exemplos válidos e inválidos. Se o OpenAPI ou o Esquema_Card citarem o motivo de lista vazia ou do perfil, acrescentar `perfil_insuficiente` e atualizar. Registrar em `docs/decisoes/d-m4-perfil-do-assinante.md` o que mudou.
     - Arquivos: `contratos/subagentes/mercado_s2_perfil_assinante.json`, `contratos/subagentes/mercado_s3_concorrencia_ranking.json`, `contratos/_exemplos_invalidos/*.json`, `contratos/configuracao/README.md`, `contratos/openapi.yaml`, `contratos/esquema_card/*.json`
     - Dono: arquiteto-python
