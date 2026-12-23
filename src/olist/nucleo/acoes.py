@@ -192,7 +192,9 @@ class ResultadoValidacaoTexto:
 class ValidadorTexto(Protocol):
     """Porta dos validadores do texto editado (S7 no Reviews, S6 na Reativação)."""
 
-    def __call__(self, *, tipo_card: str, texto: str) -> ResultadoValidacaoTexto: ...
+    def __call__(
+        self, *, tipo_card: str, texto: str, card: Mapping[str, Any]
+    ) -> ResultadoValidacaoTexto: ...
 
 
 class ValidadorCard(Protocol):
@@ -540,7 +542,7 @@ class ServicoAcoes:
             raise ErroAcao(
                 CodigoErroAcao.REQUISICAO_INVALIDA, "A requisição é inválida.", problemas
             )
-        self._validar_texto(tipo_card, pedido)
+        self._validar_texto(tipo_card, pedido, card)
         rascunho_cadastro, rascunho_novo, detalhes_log = self._efeito(card, pedido)
         try:
             novo = aplicar_acao(
@@ -668,13 +670,13 @@ class ServicoAcoes:
                 [{"campo": "id_acao_revertida", "motivo": motivo}],
             )
 
-    def _validar_texto(self, tipo_card: str, pedido: PedidoAcao) -> None:
+    def _validar_texto(self, tipo_card: str, pedido: PedidoAcao, card: Mapping[str, Any]) -> None:
         texto = pedido.payload.texto_editado
         if pedido.tipo not in ACOES_COM_TEXTO or texto is None:
             return
         if self._validador_texto is None:
             raise _indisponivel("Validação do texto editado")
-        resultado = self._validador_texto(tipo_card=tipo_card, texto=texto.strip())
+        resultado = self._validador_texto(tipo_card=tipo_card, texto=texto.strip(), card=card)
         if resultado.valida:
             return
         raise ErroAcao(

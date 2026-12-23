@@ -412,7 +412,9 @@ def test_texto_editado_aprovado_pelos_guardrails_entra_no_card() -> None:
 def test_aprovar_sem_texto_nao_chama_o_validador() -> None:
     chamadas: list[str] = []
 
-    def validador(*, tipo_card: str, texto: str) -> ResultadoValidacaoTexto:
+    def validador(
+        *, tipo_card: str, texto: str, card: Mapping[str, Any]
+    ) -> ResultadoValidacaoTexto:
         chamadas.append(texto)
         return ResultadoValidacaoTexto(True)
 
@@ -440,7 +442,9 @@ def test_texto_longo_demais_na_reativacao_e_reprovado_pelo_validador_da_mensagem
 
 
 def test_check_com_formato_inesperado_vira_texto_invalido_e_nunca_vaza_o_trecho() -> None:
-    def validador(*, tipo_card: str, texto: str) -> ResultadoValidacaoTexto:
+    def validador(
+        *, tipo_card: str, texto: str, card: Mapping[str, Any]
+    ) -> ResultadoValidacaoTexto:
         return ResultadoValidacaoTexto(False, (f"trecho: {EMAIL}", "pii_evidente"))
 
     m = montar(validador_texto=validador)
@@ -451,7 +455,7 @@ def test_check_com_formato_inesperado_vira_texto_invalido_e_nunca_vaza_o_trecho(
 
 
 def test_validador_que_reprova_sem_checks_ainda_devolve_um_detalhe() -> None:
-    m = montar(validador_texto=lambda *, tipo_card, texto: ResultadoValidacaoTexto(False))
+    m = montar(validador_texto=lambda *, tipo_card, texto, card: ResultadoValidacaoTexto(False))
     erro = recusa(m, pedido("editar", REVIEW, texto=TEXTO_BOM))
     assert [d["motivo"] for d in erro.detalhes] == ["texto_invalido"]
 

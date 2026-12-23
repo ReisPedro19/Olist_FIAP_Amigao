@@ -82,11 +82,63 @@ CONFIG = ConfigValidadorReview.de_listas(
 def test_o_validador_do_texto_editado_usa_o_s7_do_reviews(
     texto: str, valida: bool, checks: tuple[str, ...]
 ) -> None:
-    resultado = montar_validador_texto(CONFIG)(tipo_card="review_caso", texto=texto)
+    resultado = montar_validador_texto(CONFIG)(
+        tipo_card="review_caso", texto=texto, card=CARD_DO_CASO
+    )
     assert (resultado.valida, resultado.checks) == (valida, checks)
 
 
 def test_tipo_de_card_sem_validador_falha_fechado() -> None:
     validar: Any = montar_validador_texto(CONFIG)
     with pytest.raises(LookupError):
-        validar(tipo_card="reativacao_mensagem", texto="Olá, tudo bem com você hoje.")
+        validar(
+            tipo_card="reativacao_mensagem",
+            texto="Olá, tudo bem com você hoje.",
+            card={"tipo": "reativacao_mensagem", "corpo": {}},
+        )
+
+
+# ----------------------------------------------------- order_id do caso no texto editado (R-13)
+ORDER_ID_DO_CASO = "9f8e7d6c5b4a39281706f5e4d3c2b1a0"
+OUTRO_ORDER_ID = "aaaaaaaabbbbbbbbccccccccdddddddd"
+CARD_DO_CASO: dict[str, Any] = {"tipo": "review_caso", "corpo": {"order_id": ORDER_ID_DO_CASO}}
+
+
+def _texto_com_pedido(order_id: str) -> str:
+    # Texto longo o bastante para os 32 hexadecimais não passarem do limite de não alfabéticos.
+    return (
+        "Olá, sentimos muito pelo atraso na entrega. Estamos acompanhando de perto o seu pedido "
+        f"{order_id} junto com a transportadora e vamos avisar assim que houver novidade."
+    )
+
+
+def test_editar_mantendo_o_order_id_do_caso_e_aprovado() -> None:
+    resultado = montar_validador_texto(CONFIG)(
+        tipo_card="review_caso", texto=_texto_com_pedido(ORDER_ID_DO_CASO), card=CARD_DO_CASO
+    )
+    assert (resultado.valida, resultado.checks) == (True, ())
+
+
+def test_editar_com_outro_order_id_e_reprovado_por_vazamento_pii() -> None:
+    resultado = montar_validador_texto(CONFIG)(
+        tipo_card="review_caso", texto=_texto_com_pedido(OUTRO_ORDER_ID), card=CARD_DO_CASO
+    )
+    assert resultado.valida is False
+    assert "vazamento_pii" in resultado.checks
+
+
+@pytest.mark.parametrize(
+    "card",
+    [
+        {"tipo": "review_caso", "corpo": {}},
+        {"tipo": "review_caso"},
+        {"tipo": "review_caso", "corpo": {"order_id": ""}},
+        {"tipo": "review_caso", "corpo": {"order_id": 123}},
+    ],
+)
+def test_card_sem_order_id_falha_fechado_e_reprova_qualquer_id(card: dict[str, Any]) -> None:
+    resultado = montar_validador_texto(CONFIG)(
+        tipo_card="review_caso", texto=_texto_com_pedido(ORDER_ID_DO_CASO), card=card
+    )
+    assert resultado.valida is False
+    assert "vazamento_pii" in resultado.checks

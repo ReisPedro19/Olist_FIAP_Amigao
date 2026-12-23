@@ -49,11 +49,20 @@ def contexto(*, anterior: str | None = None, versao: int = 0) -> ContextoRascunh
 
 
 def test_contexto_do_card_le_caso_pedido_e_rascunho_anterior() -> None:
-    ctx = contexto_do_card(exemplo("card-review-0001"), correlacao="c-9")
+    card = exemplo("card-review-0001")
+    ctx = contexto_do_card(card, correlacao="c-9")
     assert ctx == ContextoRascunho(
-        "caso-0001", ORDER_ID, "seller_001", "rasc-0001", 1, "c-9", ctx.cliente_pseudo
+        "caso-0001",
+        ORDER_ID,
+        "seller_001",
+        "rasc-0001",
+        1,
+        "c-9",
+        ctx.cliente_pseudo,
+        card["corpo"]["classificacao"],
     )
     assert ctx.cliente_pseudo is not None
+    assert ctx.classificacao is not None
 
 
 def test_contexto_do_card_sem_rascunho_comeca_na_versao_zero() -> None:

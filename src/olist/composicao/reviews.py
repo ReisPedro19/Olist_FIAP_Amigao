@@ -26,6 +26,7 @@ from typing import Any, cast
 
 from olist.agentes.reviews.acoes import EfeitoReview, criar_efeitos
 from olist.agentes.reviews.adaptadores import (
+    ArmazemSobDemanda,
     CanalPadrao,
     FilaJuridicoNoLog,
     FonteSobDemanda,
@@ -80,12 +81,13 @@ def montar_sinteticos(caminho: Path = SINTETICOS_PADRAO) -> ConfigSinteticos:
 
 
 def montar_fabrica_fonte_reviews(
-    con: Conexao, *, ambiente: str = "demo", lgpd_md: Path | None = None
+    con: Conexao, *, ambiente: str, lgpd_md: Path | None = None
 ) -> FabricaFonte:
     """Fonte do agente ``reviews_alertas`` sobre a conexão única do processo (ADR-007).
 
     Cada uso ganha o seu cursor, porque o DuckDB não divide uma conexão entre threads, e
-    ``v_politica_contato`` (temporária, por conexão) é criada nele."""
+    ``v_politica_contato`` (temporária, por conexão) é criada nele. ``ambiente`` é obrigatório:
+    a política de contato depende dele e não há padrão seguro."""
     return lambda: _fonte_do_cursor(con, ambiente, lgpd_md)
 
 
@@ -93,6 +95,15 @@ def _fonte_do_cursor(con: Conexao, ambiente: str, lgpd_md: Path | None) -> Repos
     cursor = con.cursor()
     criar_politica_contato(cursor, ambiente, lgpd_md=lgpd_md)
     return RepositorioDuckDB(AGENTE_ID, cursor)
+
+
+def _armazem_do_cursor(con: Conexao) -> ArmazemCasos:
+    """``caso_review`` num cursor novo: o cursor do DuckDB não se divide entre threads."""
+    return cast(ArmazemCasos, ArmazemCasoReview(con.cursor()))
+
+
+def _armazem_por_operacao(con: Conexao) -> ArmazemSobDemanda:
+    return ArmazemSobDemanda(partial(_armazem_do_cursor, con))
 
 
 def _chave_id(con: Conexao) -> str:
@@ -114,6 +125,7 @@ def montar_pipeline_reviews(
     *,
     configuracao: ConfiguracaoViva,
     log: LogEstruturado,
+    ambiente: str,
     con: Conexao | None = None,
     fabrica_fonte: FabricaFonte | None = None,
     sinteticos: ConfigSinteticos | None = None,
@@ -121,7 +133,6 @@ def montar_pipeline_reviews(
     data_referencia: Callable[[], date] | None = None,
     relogio: Callable[[], datetime] = agora_utc,
     relogio_monotonico: Callable[[], float] = time.monotonic,
-    ambiente: str = "demo",
     lgpd_md: Path | None = None,
 ) -> PipelineReviews:
     """Pipeline S1 a S7 do Reviews com os padrões de produção.
@@ -177,10 +188,12 @@ def montar_efeitos_reviews_da_app(
     """Efeitos do Reviews por tipo de ação, na porta ``EfeitoAcao`` do Serviço de Ações.
 
     ``gerar_rascunho`` roda S6 e S7 (R-19). ``aprovar`` e ``editar`` conferem o contato antes de
-    registrar a ação (#324). ``registrar_pedido_opt_out`` grava em ``opt_out`` (Req 21.4)."""
+    registrar a ação (#324). ``registrar_pedido_opt_out`` grava em ``opt_out`` (Req 21.4).
+    ``caso_review`` usa um cursor novo por operação, porque os efeitos rodam em threads do
+    servidor."""
     hoje = data_referencia if data_referencia is not None else partial(montar_data_da_carga, con)
     abridor = AbridorDeCasos(
-        armazem=cast(ArmazemCasos, ArmazemCasoReview(con.cursor())),
+        armazem=_armazem_por_operacao(con),
         relogio=relogio,
         chave_id=partial(_chave_id, con),
         construtor_card=_sem_card,
@@ -208,11 +221,11 @@ def montar_servico_reviews(
     pipeline: PipelineReviews,
     servico_acoes: ServicoAcoes,
     con: Conexao,
+    ambiente: str,
     fabrica_fonte: FabricaFonte | None = None,
     sinteticos: ConfigSinteticos | None = None,
     relogio: Callable[[], datetime] = agora_utc,
     modo_simulado: Callable[[], bool] = lambda: True,
-    ambiente: str = "demo",
     lgpd_md: Path | None = None,
 ) -> ServicoReviews:
     """``ServicoReviews``: caixa de entrada (17.1), rascunhos (16.4), Fila e varredura diária."""
@@ -233,7 +246,7 @@ def montar_servico_reviews(
         fabrica_fonte=fonte,
         fabrica_abridor=partial(
             AbridorDeCasos,
-            armazem=cast(ArmazemCasos, ArmazemCasoReview(con.cursor())),
+            armazem=_armazem_por_operacao(con),
             relogio=relogio,
             chave_id=partial(_chave_id, con),
             publicar=lambda e: publicador.publicar(EventoSse(e.id, e.tipo, e.dados, e.seller_id)),

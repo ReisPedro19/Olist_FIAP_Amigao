@@ -19,6 +19,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import Final, Literal, cast
 
+from olist.agentes.reviews.casos import ArmazemCasos, LinhaCaso
 from olist.dados.repositorio import FonteConsulta, Registro
 from olist.observabilidade.log_estruturado import LogEstruturado
 
@@ -107,6 +108,26 @@ class FonteSobDemanda:
 
     def consultar(self, nome: str, parametros: Mapping[str, object]) -> list[Registro]:
         return self._fabrica().consultar(nome, parametros)
+
+
+class ArmazemSobDemanda:
+    """``ArmazemCasos`` que pede um armazém novo (cursor próprio) a cada operação.
+
+    O Serviço de Ações e a varredura rodam em threads diferentes, e o cursor do DuckDB não se
+    divide entre threads. Um armazém por operação evita o cursor compartilhado.
+    """
+
+    def __init__(self, fabrica: Callable[[], ArmazemCasos]) -> None:
+        self._fabrica = fabrica
+
+    def gravar(self, linha: LinhaCaso) -> None:
+        self._fabrica().gravar(linha)
+
+    def obter(self, id_: str) -> LinhaCaso | None:
+        return self._fabrica().obter(id_)
+
+    def registrar_primeira_resposta(self, id_: str, ts: datetime) -> bool:
+        return self._fabrica().registrar_primeira_resposta(id_, ts)
 
 
 class CanalPadrao:

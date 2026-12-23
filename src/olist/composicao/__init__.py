@@ -143,6 +143,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
     pipeline_reviews = montar_pipeline_reviews(
         configuracao=configuracao,
         log=log,
+        ambiente=ambiente,
         con=con,
         fabrica_fonte=fonte_reviews,
         sinteticos=sinteticos,
@@ -165,6 +166,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
         pipeline=pipeline_reviews,
         servico_acoes=servico_acoes,
         con=con,
+        ambiente=ambiente,
         fabrica_fonte=fonte_reviews,
         sinteticos=sinteticos,
     )

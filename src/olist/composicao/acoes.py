@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
+from typing import Any
 
 from olist.agentes.amigao.acoes import EFEITOS as EFEITOS_DO_AMIGAO
 from olist.agentes.amigao.acoes import EfeitoAmigao
@@ -58,15 +59,22 @@ def montar_efeitos_reviews(efeitos: Mapping[str, EfeitoReview]) -> Mapping[str, 
     return dict(zip(efeitos, map(montar_efeito_reviews, efeitos.values()), strict=True))
 
 
+def _order_id_do_caso(card: Mapping[str, Any]) -> str | None:
+    """``corpo.order_id`` do caso, ou ``None`` (falha fechada: qualquer id no texto vaza)."""
+    corpo = card.get("corpo")
+    valor = corpo.get("order_id") if isinstance(corpo, Mapping) else None
+    return valor if isinstance(valor, str) and valor else None
+
+
 def montar_validador_texto(config: ConfigValidadorReview) -> ValidadorTexto:
     """Validador do texto editado por ``tipo_card`` (R-13, Req 41.13). O S7 atende o Reviews.
     Tipo sem validador ligado levanta ``LookupError``: o Serviço responde ``ERRO_INTERNO``, e o
     texto não passa sem validação."""
 
-    def validar(*, tipo_card: str, texto: str) -> ResultadoValidacaoTexto:
+    def validar(*, tipo_card: str, texto: str, card: Mapping[str, Any]) -> ResultadoValidacaoTexto:
         if tipo_card != TIPO_REVIEW:
             raise LookupError("sem validador de texto para este tipo de Card")
-        resultado = revalidar_texto_editado(texto, config)
+        resultado = revalidar_texto_editado(texto, config, order_id=_order_id_do_caso(card))
         return ResultadoValidacaoTexto(valida=resultado.aprovado, checks=resultado.checks)
 
     return validar
