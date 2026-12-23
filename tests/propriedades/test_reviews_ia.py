@@ -740,15 +740,6 @@ def test_property_50_opt_out_preventivo_com_tom_agressivo_e_termo(
 # ----------------------------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Defeito de produção (dono: engenheiro-ia): a categoria atribuicao_de_culpa de "
-        "CONTEUDOS_PROIBIDOS_S6 (src/olist/agentes/reviews/s6_redator.py, a partir da linha 227) "
-        "só cobre 'seu erro' e 'o erro foi'. 'Foi um erro seu na compra.' atribui culpa ao "
-        "cliente (Req 14.4) e passa no S6 e no S7. Tirar o xfail depois da correção."
-    ),
-)
 def test_property_14_reviews_atribuicao_de_culpa_com_a_ordem_invertida() -> None:
     """Feature: olist-ai-agents-marketplace, Property 14: Guardrails de texto gerado.
 

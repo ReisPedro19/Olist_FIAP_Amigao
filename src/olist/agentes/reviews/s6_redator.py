@@ -226,7 +226,12 @@ CONTEUDOS_PROIBIDOS_S6: Final[tuple[ConteudoProibido, ...]] = (
     ConteudoProibido(
         "atribuicao_de_culpa",
         r"\bculpa\b|\bculpad[oa]s?\b|\bseu erro\b|\bvoce (?:errou|deveria ter|nao leu)\b"
-        r"|\bo erro foi\b|\bfalha d[oa]\s+(?:cliente|transportadora|correios?)\b"
+        r"|\bo erro foi\b"
+        # Ordem invertida: "erro seu", "falha sua", "foi voce que". Só o pronome do cliente
+        # (seu/sua), nunca "nosso/nossa".
+        r"|\b(?:erro|falha|engano|descuido)\s+(?:foi\s+|e\s+)?(?:seu|sua)\b"
+        r"|\bfoi\s+(?:voce|o senhor|a senhora)\s+que\b"
+        r"|\bfalha d[oa]\s+(?:cliente|transportadora|correios?)\b"
         r"|\b(?:a|o)\s+(?:transportadora|correios?)\s+(?:errou|falhou|atrasou)\b"
         r"|\bresponsabilidade d[oa]\s+(?:cliente|transportadora|correios?)\b"
         rf"|\b(?:falha|erro|culpa|problema)\s+(?:foi\s+)?d[oa]s?\s+{_VENDEDOR}"

@@ -527,6 +527,64 @@ def test_frases_neutras_extras_nao_sao_bloqueadas(frase: str) -> None:
     assert categorias_proibidas(limpar_texto(frase), s6.CONTEUDOS_PROIBIDOS_S6) == []
 
 
+#: Issue #336 (Req 14.4): culpa atribuída ao cliente com a ordem invertida, com e sem acento.
+_CULPA_NA_ORDEM_INVERTIDA: list[str] = [
+    "Foi um erro seu na compra.",
+    "Foi um erro seu",
+    "Foi erro seu.",
+    "Isso é falha sua.",
+    "A falha foi sua.",
+    "É culpa sua.",
+    "Foi você que errou o endereço.",
+    "Foi voce que errou o endereco.",
+    "Foi você que escolheu o frete.",
+    "Você errou no endereço.",
+    "Voce errou no endereco.",
+    "O descuido foi seu.",
+]
+
+#: Admissão em primeira pessoa e frases neutras: a ordem invertida não pode pegar "nosso/nossa".
+_ADMISSAO_NOSSA: list[str] = [
+    "Foi um erro nosso.",
+    "O erro foi nosso.",
+    "Foi falha nossa.",
+    "A falha foi nossa.",
+    "Esse foi nosso erro.",
+]
+
+_FRASES_SEM_CULPA_DO_CLIENTE: list[str] = [
+    "Seu pedido segue em transporte.",
+    "Foi você quem abriu o chamado, e agradecemos.",
+    "O erro de digitação no endereço já foi anotado.",
+    "Você pode conferir o endereço no resumo do pedido.",
+    "Sua mensagem chegou até nós.",
+    "Foi um prazer atender você.",
+]
+
+
+@pytest.mark.parametrize("frase", _CULPA_NA_ORDEM_INVERTIDA)
+def test_culpa_na_ordem_invertida_reprova_com_e_sem_acento(frase: str) -> None:
+    from olist.llm.guardrails import categorias_proibidas
+
+    assert "atribuicao_de_culpa" in categorias_proibidas(frase, s6.CONTEUDOS_PROIBIDOS_S6)
+    resultado, _ = _rodar(_json(complemento=frase))
+    assert resultado.status_etapa == s6.STATUS_DEGRADADO
+
+
+@pytest.mark.parametrize("frase", _ADMISSAO_NOSSA)
+def test_admissao_em_primeira_pessoa_segue_reprovada_como_culpa(frase: str) -> None:
+    from olist.llm.guardrails import categorias_proibidas
+
+    assert "atribuicao_de_culpa" in categorias_proibidas(frase, s6.CONTEUDOS_PROIBIDOS_S6)
+
+
+@pytest.mark.parametrize("frase", _FRASES_SEM_CULPA_DO_CLIENTE)
+def test_frases_com_seu_ou_voce_sem_culpa_nao_reprovam(frase: str) -> None:
+    from olist.llm.guardrails import categorias_proibidas
+
+    assert categorias_proibidas(frase, s6.CONTEUDOS_PROIBIDOS_S6) == []
+
+
 def test_templates_aprovados_nao_reprovam_pelos_padroes_de_conteudo() -> None:
     """Regex larga demais apareceria aqui como falso positivo nos templates aprovados.
 
