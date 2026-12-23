@@ -20,6 +20,25 @@ Data: 2026-12-23 · Tarefas principal 18.2 (PR #356), 18.17, 18.18 e 18.3 · Req
 | 10 | Não há amostra mínima no perfil (ver decisão em aberto) |
 | 11 | O pipeline chama `verificar_assinatura` antes do S2 (portão de D-M3, 16.16) |
 
+## Contrato da tarefa 18.17 (arquiteto-python)
+Contrato versão 1.7.0 da API_Painel. Só acréscimos opcionais. O Esquema_Card continua `1.1`.
+| Ponto | Decisão |
+|---|---|
+| Campos do S2 | `n_pedidos` e `n_pedidos_janela` (inteiros, mínimo 0), `dados_insuficientes` (booleano) e `motivo` (`perfil_insuficiente` ou nulo). Opcionais agora, para o S2 atual continuar válido. A 18.18 os emite e os torna obrigatórios no mesmo PR do código |
+| Coerência | `if/then/else` no esquema. Com `dados_insuficientes` verdadeiro: `motivo = perfil_insuficiente`, `ticket_medio`, `ticket_p75`, `sazonalidade` e `amplitude_relativa` nulos, e `n_pedidos` ou `n_pedidos_janela` igual a 0. Falso ou ausente: esses quatro preenchidos, `motivo` nulo e contadores, se presentes, com ao menos 1 |
+| Tipos | Os quatro campos passam a aceitar nulo no esquema, o que afrouxa a validação. Só o ramo `dados_insuficientes` verdadeiro os aceita nulos |
+| Volume e mix | Livres no perfil insuficiente. Com histórico fora da janela eles podem existir, e a exclusão "já vende" do S3 usa o mix |
+| `n_pedidos_janela` ≤ `n_pedidos` | Não cabe em JSON Schema. Fica para o teste do S2 na 18.18 |
+| S3 | Campo opcional `perfil_insuficiente` (booleano, ausente vale falso). Verdadeiro quando o S2 devolveu o perfil insuficiente. Quem emite é a 18.3 |
+| Lista vazia (Req 42.5) | `perfil_insuficiente` **não** entra em `motivo_vazio` nem em `motivo_lista_vazia`. É motivo do perfil, e as duas listas continuam com `sem_data_referencia`, `sem_carga` e `amostra_insuficiente`. O ranking não depende do perfil: sem mix, nada é excluído por "já vende", e a lista só esvazia por falta de amostra. Por isso o perfil insuficiente nunca vira `amostra_insuficiente` |
+| Card | `mercado_oportunidade` não muda. O aviso é da lista e não de cada Card. A API expõe `Oportunidades.perfil_insuficiente` (opcional) para o Painel dizer que o ranking não excluiu o que o seller já vende |
+| Configuração | `sazonalidade` na raiz de `mercado.yaml` é aceita por `configuracao_agente.json` só com `agente = mercado` (bloco `$defs/sazonalidade`, `exclusiveMinimum: 0`). O design (YAML da linha 1496 e tabela de parâmetros) usa a mesma estrutura, sem divergência. A ordem `limiar_media < limiar_alta` é do Serviço de Configuração (`limiar_invalido`, documentado em `contratos/configuracao/README.md`) |
+| Versão | OpenAPI 1.6.2 para 1.7.0 (campo opcional novo, regra de compatibilidade do Req 46.9) |
+
+Proposta de requisito (não aplicada): o 42.5 e o critério 16.19 já bastam para esta decisão, então o `requirements.md` não muda. Se o product-owner preferir mostrar o perfil insuficiente como quarto motivo de lista vazia, o 42.5 precisaria ganhar `perfil_insuficiente` e o S3 teria de esvaziar a lista com ele. Isso contraria o ranking independente do perfil e não é recomendado.
+
+Exemplos: três válidos no S2 (perfil completo, sem nenhum pedido, com histórico fora da janela), um válido novo no S3 e doze inválidos em `contratos/_exemplos_invalidos/` (dez do S2 e dois do S3).
+
 ## Risco: fim do dataset
 O Database_Olist tem poucos pedidos em setembro e outubro de 2018. Com Data_Referencia 2018-10-17, a janela de 12 meses civis completos vai de outubro de 2017 a setembro de 2018, e um mês de setembro quase vazio aumenta a amplitude relativa. Assinantes podem ser empurrados para `alta` por causa do dataset, não do negócio. A distribuição das classes ainda não foi medida. A tarefa 18.18 mede e registra aqui o resultado.
 

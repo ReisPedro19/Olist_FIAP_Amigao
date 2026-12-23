@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.6.2 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.7.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -48,6 +48,15 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel 1.7.0 e contrato do S2 do Mercado (tarefa 18.17, D-M4: arquiteto-python)
+Só acréscimos opcionais. O Esquema_Card continua `1.1` e o corpo `mercado_oportunidade` não muda.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| S2: `n_pedidos`, `n_pedidos_janela`, `dados_insuficientes` e `motivo` (`perfil_insuficiente` ou nulo), opcionais até a 18.18. `ticket_medio`, `ticket_p75`, `sazonalidade` e `amplitude_relativa` aceitam nulo, e só com `dados_insuficientes` verdadeiro. Regra de coerência por `if/then/else` | `subagentes/mercado_s2_perfil_assinante.json` | 16.2, 16.19, 26.4 |
+| S3: `perfil_insuficiente` (booleano, opcional). `motivo_vazio` mantém os três valores | `subagentes/mercado_s3_concorrencia_ranking.json` | 16.19, 42.5 |
+| `Oportunidades.perfil_insuficiente` (booleano, opcional). `motivo_lista_vazia` mantém os três valores | `openapi.yaml` | 16.19, 42.5 |
+| Doze exemplos inválidos novos e três válidos | `_exemplos_invalidos/`, `examples` | 16.19 |
+Os campos novos do S2 viram obrigatórios na 18.18, quando o S2 passa a emiti-los. A rejeição `limiar_invalido` de 16.18 está em `configuracao/README.md`.
 ### API_Painel 1.6.2 e `ciclo_de_vida.json` (correção do #331, item 5 do #324: arquiteto-python)
 O Esquema_Card continua `1.1`: a regra de `acoes_permitidas` do Card `review_caso` fica mais estrita, sem mudar a forma de nenhum campo. Em `aberto` e `em_tratamento`, com `contato.bloqueio` não nulo, `gerar_rascunho` sai com qualquer bloqueio (como `aprovar`), e `registrar_pedido_opt_out` sai só com `bloqueio == "opt_out"`. Com `sem_opt_in` o pedido continua. `editar`, `rejeitar` e `escalar` não mudam. O OpenAPI sobe para 1.6.2 só na descrição: `GET /v1/reviews/casos` diz que a página pode ter menos itens que `limite` (Card inválido é descartado) e que o Administrador precisa de `seller_id`. Exemplos: o inválido `card__gerar_rascunho_com_contato_bloqueado.json` e o válido `card-review-0004` (`sem_opt_in` com o pedido de opt-out presente). O `card__opt_out_com_contato_bloqueado.json` continua válido como inválido, agora só para `bloqueio: "opt_out"`.
 ### API_Painel 1.6.1 (correção de documentação do #324: arquiteto-python)

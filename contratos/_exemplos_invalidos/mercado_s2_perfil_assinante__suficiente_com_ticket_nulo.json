@@ -1,0 +1,25 @@
+{
+  "seller_id": "seller_001",
+  "volume_por_categoria": [
+    {
+      "categoria": "cama_mesa_banho",
+      "pedidos": 320
+    }
+  ],
+  "ticket_medio": null,
+  "ticket_p75": 130.0,
+  "sazonalidade": "media",
+  "amplitude_relativa": 0.31,
+  "n_pedidos": 412,
+  "n_pedidos_janela": 298,
+  "dados_insuficientes": false,
+  "motivo": null,
+  "mix": [
+    {
+      "categoria": "cama_mesa_banho",
+      "uf": "SP",
+      "participacao": 0.6
+    }
+  ],
+  "data_referencia": "2018-08-20"
+}

@@ -634,7 +634,8 @@ Esquemas de saída de S1, S2 e S4 (R-11):
 { "candidatos_avaliados": 0, "atingiram_piso": 0, "oportunidades": ["Oportunidade"],
   "motivo_vazio": "sem_data_referencia|sem_carga|amostra_insuficiente|null",
   "parametros_vies": {"limiar_concentracao": 0.675, "corte_por_categoria": 2, "exposicao_minima": 1},
-  "pesos_score": {"demanda": 0.5, "espaco": 0.3, "concorrencia": 0.2} }
+  "pesos_score": {"demanda": 0.5, "espaco": 0.3, "concorrencia": 0.2},
+  "perfil_insuficiente": false }   // aviso (16.19), não motivo de lista vazia (42.5)
 // S4 Explicador_Mercado, por oportunidade
 { "oportunidade_id": "string", "titulo": "string", "dado_chave": "string",
   "frases": ["até 3"], "bullets": ["até 3"], "proximo_passo": "string" }
@@ -2137,7 +2138,7 @@ Para qualquer conjunto de eventos de uma mesma Data_Referencia, em qualquer orde
 | Perfil não local em ambiente `piloto` sem RIPD aprovado | Serviço de Configuração | Rejeita a ativação com o motivo `ripd_ausente` | 47.10 |
 | Pesos do `score_comb` negativos ou de soma diferente de 1 | Serviço de Configuração | Rejeita a configuração com o motivo `limiar_invalido` | 16.15 |
 | `limiar_media` não positivo ou não menor que `limiar_alta` | Serviço de Configuração | Rejeita a configuração com o motivo `limiar_invalido` | 16.18 |
-| Assinante sem pedido `delivered` até a Data_Referencia ou na janela de 12 meses | S2 Perfil_Assinante | Perfil com `dados_insuficientes` e motivo `perfil_insuficiente`, sem ticket, ticket p75 nem sazonalidade | 16.19 |
+| Assinante sem pedido `delivered` até a Data_Referencia ou na janela de 12 meses | S2 Perfil_Assinante | Perfil com `dados_insuficientes` e motivo `perfil_insuficiente`, sem ticket, ticket p75 nem sazonalidade. O S3 segue sem a exclusão "já vende" e marca `perfil_insuficiente` no resultado. O motivo de lista vazia não muda (42.5) | 16.19 |
 | Rascunho com termo proibido ou tom agressivo | S7 Validador_Review | Reprova com o check `termo_proibido` ou `tom_agressivo`, sem reescrever. O seller pode pedir novo rascunho | 14.9 |
 | Lista de oportunidades vazia | Mercado S1 e S3 | Motivo `sem_data_referencia`, `sem_carga` ou `amostra_insuficiente` | 16.9, 42.5 |
 
