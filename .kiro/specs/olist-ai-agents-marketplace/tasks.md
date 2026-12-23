@@ -867,7 +867,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 16.3, 5.3
     - _Requirements: 15.3, 15.4, 21.3, 21.4, 21.8_
-  - [ ] 16.6 Testes de propriedade do Reviews com IA: Properties 19, 20, 21 e 50
+  - [x] 16.6 Testes de propriedade do Reviews com IA: Properties 19, 20, 21 e 50
     - Ampliar o teste da Property 14 com os geradores do S6.
     - Arquivos: `tests/propriedades/test_reviews_ia.py`
     - Dono: qa-testes

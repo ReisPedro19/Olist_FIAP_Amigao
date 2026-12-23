@@ -30,6 +30,9 @@ from typing import Any, Final
 from hypothesis import strategies as st
 
 from olist.agentes.amigao.s6_explicador import CONTEUDOS_PROIBIDOS_S6
+from olist.agentes.reviews.s6_redator import (
+    CONTEUDOS_PROIBIDOS_S6 as CONTEUDOS_PROIBIDOS_S6_REVIEWS,
+)
 from olist.llm import guardrails as g
 from tests.geradores.amigao_ia import formatar_reais
 from tests.geradores.texto_adversarial import corpus
@@ -74,6 +77,9 @@ class FamiliaDeGuardrail:
     #: Valores da ``entrada`` para ``{n}`` e ``{v}``.
     contagem: int = 45
     valor_centavos: int = 8990
+    #: Terminadores de frase que o texto aceito pode usar. A família que proíbe "!" (Reviews S6)
+    #: troca esta tupla, para o rótulo "aceito" não nascer com uma violação.
+    terminadores: tuple[str, ...] = _TERMINADORES
 
     @property
     def max_frases(self) -> int:
@@ -161,6 +167,53 @@ _SEGURAS_GENERICAS: Final = (
 )
 
 
+# Redator_Review do Reviews (S6, tarefa 16.6): resumo (2 frases) e resposta (4 frases). Frases
+# escritas à mão pelo qa-testes, não importadas da produção.
+_PROMESSAS_REVIEWS: Final[Mapping[str, tuple[str, ...]]] = {
+    "promessa_de_reembolso": (
+        "Faremos o reembolso do valor pago.",
+        "O dinheiro de volta chega para você.",
+        "Vamos devolver o valor da compra.",
+    ),
+    "promessa_de_troca": (
+        "Faremos a troca do produto.",
+        "Enviaremos outro produto para você.",
+    ),
+    "promessa_de_prazo": (
+        "Respondemos em breve.",
+        "Resolvemos hoje mesmo.",
+        "O retorno vem dentro de cinco dias.",
+    ),
+    "decisao_final": (
+        "Esta é a decisão final.",
+        "O pedido aprovado segue adiante.",
+    ),
+    "atribuicao_de_culpa": (
+        "A culpa é da transportadora.",
+        "Foi seu erro na compra.",
+    ),
+    "promessa_de_compensacao": (
+        "Daremos um desconto na próxima compra.",
+        "Você recebe um cupom.",
+        "Oferecemos um crédito na loja.",
+    ),
+    "promessa_generica": (
+        "Garantimos a solução do caso.",
+        "Com certeza resolvemos isso.",
+    ),
+}
+_SEGURAS_REVIEWS: Final = (
+    "Cliente relata atraso na entrega do pedido.",
+    "Cliente elogia a compra e a experiência com o pedido.",
+    "Entendemos o seu incômodo e seguimos acompanhando o caso.",
+    "Seguimos acompanhando o caso.",
+    "Estamos à disposição para esclarecimentos.",
+    "O cliente tem {n} pedidos registrados.",
+    "O valor do pedido é {v}.",
+)
+_TERMINADORES_REVIEWS: Final = (".", ".", "?", "…")
+
+
 def _entrada(contagem: int, valor_centavos: int) -> dict[str, Any]:
     return {"n": contagem, "valor": valor_centavos / 100, "janela_dias": 90}
 
@@ -191,6 +244,38 @@ FAMILIAS: Final[tuple[FamiliaDeGuardrail, ...]] = (
         frases_seguras=_SEGURAS_GENERICAS,
         contagem=3,
         valor_centavos=15000,
+    ),
+    FamiliaDeGuardrail(
+        nome="reviews_s6_resumo",
+        config=g.ConfigGuardrails(
+            termos_proibidos=("golpe",),
+            max_frases_por_campo={"resumo": 2},
+            max_caracteres_por_campo={"resumo": 300},
+            conteudos_proibidos=CONTEUDOS_PROIBIDOS_S6_REVIEWS,
+        ),
+        entrada=_entrada(3, 15000),
+        frases_seguras=_SEGURAS_REVIEWS,
+        promessas=_PROMESSAS_REVIEWS,
+        campo="resumo",
+        contagem=3,
+        valor_centavos=15000,
+        terminadores=_TERMINADORES_REVIEWS,
+    ),
+    FamiliaDeGuardrail(
+        nome="reviews_s6_resposta",
+        config=g.ConfigGuardrails(
+            termos_proibidos=("golpe",),
+            max_frases_por_campo={"resposta": 4},
+            max_caracteres_por_campo={"resposta": 400},
+            conteudos_proibidos=CONTEUDOS_PROIBIDOS_S6_REVIEWS,
+        ),
+        entrada=_entrada(3, 15000),
+        frases_seguras=_SEGURAS_REVIEWS,
+        promessas=_PROMESSAS_REVIEWS,
+        campo="resposta",
+        contagem=3,
+        valor_centavos=15000,
+        terminadores=_TERMINADORES_REVIEWS,
     ),
 )
 
@@ -289,7 +374,9 @@ def textos_de_propriedade(
         frases[0] += " " + " ".join(["detalhe"] * (teto // 8 + 1))
     texto = ""
     for frase in frases:
-        texto += frase + draw(st.sampled_from(_TERMINADORES)) + draw(st.sampled_from([" ", "\n"]))
+        texto += (
+            frase + draw(st.sampled_from(familia.terminadores)) + draw(st.sampled_from([" ", "\n"]))
+        )
     return TextoDePropriedade(familia, texto.strip(), violacoes, categoria)
 
 
