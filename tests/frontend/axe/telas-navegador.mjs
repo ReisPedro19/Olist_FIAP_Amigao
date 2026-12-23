@@ -213,7 +213,7 @@ for (const [cenario, estadoEsperado] of [["vazio", "vazio"], ["erro", "erro"]]) 
   await p.waitForSelector("#checks-card-review-0001");
   ok((await p.inputValue("#texto-card-review-0001")) === "Escreva para joao@exemplo.com", "Reviews: 422 mantém o texto digitado");
   await axe(p, "Reviews: checks do 422");
-  await p.fill("#texto-card-review-0001", "Olá! Seguimos acompanhando o pedido.");
+  await p.fill("#texto-card-review-0001", "Olá, seguimos acompanhando o pedido.");
   await p.click('[data-card="card-review-0001"] [data-acao="editar"]');
   await p.waitForSelector('[data-card="card-review-0001"] [data-estado="em_tratamento"]');
   ok(true, "Reviews: editar leva o caso a 'em tratamento'");

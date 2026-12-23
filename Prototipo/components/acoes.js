@@ -32,7 +32,7 @@
  *    `versao_card` exibida. O Card devolvido entra pelo estado, que só aceita versão maior (Req 25.7).
  *    Recusas (`janela_vencida`, `acao_ja_revertida`, `card_mudou_depois`) viram mensagem pt-BR.
  */
-import { ACAO_CONCLUIDA, ACOES, CARD, CHECKS_VALIDACAO, CONTROLES, ERROS, ESTADOS_CARD, ESTADO_DO_CARD, NOTIFICACAO, mensagemDeErro } from "../i18n/pt-BR.js";
+import { ACAO_CONCLUIDA, ACAO_RECUSADA, ACOES, CARD, CHECKS_VALIDACAO, CONTROLES, ERROS, ESTADOS_CARD, ESTADO_DO_CARD, NOTIFICACAO, mensagemDeErro } from "../i18n/pt-BR.js";
 import { el } from "../lib/elemento.js";
 import { botao, definirCarregando } from "./botao.js";
 import { opcoesDaConfirmacao, requerConfirmacao } from "./modal.js";
@@ -285,9 +285,10 @@ export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ato
           return { resultado: "validacao", motivos, textoEditado: texto };
         }
         if (erro.codigo === "ACAO_NAO_PERMITIDA") {
+          const motivo = erro.detalhes?.find?.((d) => d.motivo)?.motivo ?? null;
           const atual = await recarregar(card.card_id, erro);
-          notificar({ texto: ERROS.ACAO_NAO_PERMITIDA, tipo: "erro" });
-          return { resultado: "nao_permitida", card: atual };
+          notificar({ texto: (Object.hasOwn(ACAO_RECUSADA, motivo) ? ACAO_RECUSADA[motivo] : null) ?? ERROS.ACAO_NAO_PERMITIDA, tipo: "erro" });
+          return { resultado: "nao_permitida", card: atual, motivo };
         }
         notificar({ texto: mensagemDeErro(erro.codigo, { correlacao: erro.correlacao }), tipo: "erro" });
         return { resultado: "erro", codigo: erro.codigo };

@@ -890,7 +890,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 16.4
     - _Requirements: 41.10, 41.11, 41.12, 41.14, 38.9, 48.4_
-  - [ ] 17.2 Tela do Reviews + Alertas
+  - [x] 17.2 Tela do Reviews + Alertas
     - Montar a caixa de entrada, os filtros, o detalhe, as ações, o contador de frases, o estado escalado e a mensagem mascarada.
     - Arquivos: `Prototipo/views/reviews.js`
     - Dono: dev-frontend

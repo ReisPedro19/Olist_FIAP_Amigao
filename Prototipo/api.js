@@ -24,6 +24,8 @@ export { ErroDaApi } from "./api-simulada.js";
 // `conversarComAgente` (POST + SSE) na API real: `criarChatReal({base, fetchImpl, cabecalhos})` em `api-chat-real.js`
 // devolve a função com o mesmo contrato da simulada. As demais operações reais entram com o Painel final.
 export { criarChatReal } from "./api-chat-real.js";
+// `listarCasosReviews` (segue `proximo_cursor`) e `obterCaso` na API real: `criarReviewsReal({base, fetchImpl, cabecalhos})` em `api-reviews-real.js`.
+export { criarReviewsReal } from "./api-reviews-real.js";
 
 /** Operações que toda implementação precisa ter. */
 export const OPERACOES = Object.freeze([
@@ -38,6 +40,7 @@ export const OPERACOES = Object.freeze([
   "enviarAcao",
   "reverterAcao",
   "listarCasosReviews",
+  "obterCaso",
   "listarOportunidadesMercado",
   "obterRelatorioSemanal",
   "listarFilaReativacao",
