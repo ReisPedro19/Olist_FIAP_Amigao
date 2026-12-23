@@ -1030,14 +1030,14 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: 18.7, 13.8
     - _Requirements: 46.15, 17.6_
-  - [ ] 18.16 Perfis de chat de Mercado, Reviews e Reativação no back-end (Chat_Agente das áreas além do Amigão)
-    - Achado da conferência da Sprint 5: a 14.3 entregou o Chat_Agente só com o `PerfilChat` e o `montar_servico_chat` do Amigão. As outras três áreas respondem 404 em `/v1/agentes/{agente}/chat`, embora o componente do Painel (14.4) ative o chat nas 4 áreas. Criar um `PerfilChat` por agente, no molde do Amigão: ferramentas de leitura (só consulta, sem ação), intenções, texto de fora de escopo, `max_contexto_tokens` e o Card citado junto à resposta. Reviews e Reativação tratam texto de seller e de cliente como dado delimitado (47.2), com o Mascarador_PII antes do LLM, e o Reviews só usa dado mascarado e fluxo `dado_sensivel` (11.12). O chat não aprova, não envia, não muda preço nem abre caso: pedido nesse sentido cai no tratamento de fora de escopo e a decisão fica no Card (Req 2). Os números do chat vêm das ferramentas de leitura (SQL ou REGRA), e a validação por frase (R-14) vale para os três perfis. Sem literal de limiar, termo ou prompt na raiz de composição (Req 48.2, ADR-008).
-    - Ordem: o perfil do Mercado vem depois da 18.5 (usa o S4 Explicador_Mercado e o ranking). O do Reviews usa a 17.1 e a 17.4. O da Reativação só fecha depois da 20.4 (fila e excluídos). O `engenheiro-ia` pode entregar Mercado e Reviews na Sprint 5 e a Reativação na Sprint 6, no mesmo PR ou em PR seguinte, sem mudar o escopo.
-    - Arquivos: `src/olist/agentes/comum/chat.py` (só para o que for comum), `src/olist/agentes/mercado/chat.py`, `src/olist/agentes/reviews/chat.py`, `src/olist/agentes/reativacao/chat.py`, `src/olist/composicao/chat.py` (`montar_servico_chat` por agente), `prompts/chat_mercado/v1.md`, `prompts/chat_reviews/v1.md`, `prompts/chat_reativacao/v1.md`, `config/agentes/mercado.yaml`, `config/agentes/reviews_alertas.yaml`, `config/agentes/reativacao.yaml` (bloco `chat`, só se faltar), `tests/integracao/test_chat.py`
+  - [ ] 18.16 Perfis de chat de Mercado e Reviews no back-end (Chat_Agente das áreas além do Amigão; Reativação na 20.7)
+    - Achado da conferência da Sprint 5: a 14.3 entregou o Chat_Agente só com o `PerfilChat` e o `montar_servico_chat` do Amigão. As outras três áreas respondem 404 em `/v1/agentes/{agente}/chat`, embora o componente do Painel (14.4) ative o chat nas 4 áreas. Criar um `PerfilChat` por agente (Mercado e Reviews; o da Reativação é a 20.7), no molde do Amigão: ferramentas de leitura (só consulta, sem ação), intenções, texto de fora de escopo, `max_contexto_tokens` e o Card citado junto à resposta. O Reviews trata texto de seller e de cliente como dado delimitado (47.2), com o Mascarador_PII antes do LLM, e só usa dado mascarado e fluxo `dado_sensivel` (11.12). O chat não aprova, não envia, não muda preço nem abre caso: pedido nesse sentido cai no tratamento de fora de escopo e a decisão fica no Card (Req 2). Os números do chat vêm das ferramentas de leitura (SQL ou REGRA), e a validação por frase (R-14) vale para os dois perfis. Sem literal de limiar, termo ou prompt na raiz de composição (Req 48.2, ADR-008).
+    - Ordem: o perfil do Mercado vem depois da 18.5 (usa o S4 Explicador_Mercado e o ranking). O do Reviews usa a 17.1 e a 17.4. A Reativação foi separada na 20.7 (Sprint 6), porque depende da 20.4.
+    - Arquivos: `src/olist/agentes/comum/chat.py` (só para o que for comum), `src/olist/agentes/mercado/chat.py`, `src/olist/agentes/reviews/chat.py`, `src/olist/composicao/chat.py` (`montar_servico_chat` por agente), `prompts/chat_mercado/v1.md`, `prompts/chat_reviews/v1.md`, `config/agentes/mercado.yaml`, `config/agentes/reviews_alertas.yaml` (bloco `chat`, só se faltar), `tests/integracao/test_chat.py`
     - Dono: engenheiro-ia
     - Revisão: dev-backend, seguranca-lgpd
-    - Depende de: 14.3, 18.5, 17.4, 20.4
-    - _Requirements: 39.2, 39.3, 39.4, 39.5, 39.6, 39.8, 39.9, 46.2, 47.12_
+    - Depende de: 14.3, 18.5, 17.4
+    - _Requirements: 39.2, 39.3, 39.4, 39.5, 39.6, 39.8, 39.9, 46.2, 47.12, 21.7_
 
 ## Sprint 6: Olist Plus · Reativação
 
@@ -1123,6 +1123,14 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 20.5
     - _Requirements: 19.6, 19.7, 19.8, 19.9, 19.12, 43.4, 18.1, 18.9, 18.14, 19.10, 19.13, 19.14, 19.15, 22.6_
+
+  - [ ] 20.7 Perfil de chat da Reativação no back-end (Chat_Agente, continuação da 18.16)
+    - Criar o `PerfilChat` e o `montar_servico_chat` da Reativação, no molde do Amigão e dos perfis da 18.16: ferramentas de leitura (fila, excluídos e resumo da 20.4, só consulta), intenções, texto de fora de escopo, `max_contexto_tokens` e o Card citado. Texto de seller e de cliente é dado delimitado (47.2), com o Mascarador_PII antes do LLM. O chat não aprova, não edita, não envia, não registra opt-out nem confirma reativação: pedido nesse sentido cai no fora de escopo. Clientes do Grupo_Controle e excluídos por política de contato nunca aparecem na resposta como alvo de contato. Números vêm das ferramentas de leitura, e a validação por frase (R-14) vale. Sem literal de limiar, termo ou prompt na raiz de composição (Req 48.2, ADR-008).
+    - Arquivos: `src/olist/agentes/reativacao/chat.py`, `src/olist/composicao/chat.py` (só o perfil da Reativação), `prompts/chat_reativacao/v1.md`, `config/agentes/reativacao.yaml` (bloco `chat`, só se faltar), `tests/integracao/test_chat.py`
+    - Dono: engenheiro-ia
+    - Revisão: dev-backend, seguranca-lgpd
+    - Depende de: 14.3, 18.16, 20.4
+    - _Requirements: 39.2, 39.3, 39.4, 39.5, 39.6, 39.8, 39.9, 46.2, 47.12, 21.3, 22.11, 43.11_
 
 ## Sprint 7: Governança, Console_Admin e endurecimento
 
@@ -1341,15 +1349,15 @@ Estas tarefas são as entregas da Fase 3 do curso. Elas não incluem os itens de
 | 36 Modo_Simulado | 3.1, 3.4, 3.5, 3.14, 8.3, 10.2, 10.7, 14.1, 22.1, 22.4 |
 | 37 Estrutura e acessibilidade do Painel | 1.2, 1.4, 6.2, 6.4, 10.3, 10.6, 14.6, 23.7, 23.10 |
 | 38 Transparência e estados | 6.1, 6.4, 10.5, 10.7, 14.1, 17.1, 23.7, 23.10, 24.3 |
-| 39 Chat_Agente | 11.3, 14.3, 14.4, 14.5, 18.16 |
+| 39 Chat_Agente | 11.3, 14.3, 14.4, 14.5, 18.16, 20.7 |
 | 40 Tela do Amigão | 13.3, 13.4, 13.5, 14.1, 14.2, 14.5, 14.6, 14.7 |
 | 41 Tela do Reviews | 16.3, 16.4, 17.1, 17.2, 17.3 |
 | 42 Tela do Mercado | 14.7, 18.8, 18.9, 18.10, 18.13, 18.14 |
 | 43 Tela da Reativação | 17.3, 20.2, 20.4, 20.5, 20.6 |
 | 44 Console_Admin | 1.4, 10.6, 22.1, 22.2, 22.4, 22.5 |
 | 45 Protótipo navegável | 1.2, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 22.5, 23.3, 23.10, 24.2, 24.3 |
-| 46 Contrato de API | 1.6, 2.1, 2.4, 2.5, 3.6, 6.3, 10.1, 10.2, 10.4, 10.7, 10.8, 12.8, 13.7, 13.8, 13.9, 14.3, 14.7, 18.15, 18.16, 23.3, 23.6 |
-| 47 Governança, segurança e LGPD | 2.5, 3.8, 3.9, 3.11, 3.12, 3.13, 7.8, 8.9, 8.10, 9.7, 10.9, 11.2, 11.3, 14.3, 18.16, 23.4 |
+| 46 Contrato de API | 1.6, 2.1, 2.4, 2.5, 3.6, 6.3, 10.1, 10.2, 10.4, 10.7, 10.8, 12.8, 13.7, 13.8, 13.9, 14.3, 14.7, 18.15, 18.16, 20.7, 23.3, 23.6 |
+| 47 Governança, segurança e LGPD | 2.5, 3.8, 3.9, 3.11, 3.12, 3.13, 7.8, 8.9, 8.10, 9.7, 10.9, 11.2, 11.3, 14.3, 18.16, 20.7, 23.4 |
 | 48 Critérios de decisão, priorização e explicação | 2.5, 3.7, 3.10, 7.8, 9.5, 9.6, 10.2, 10.7, 13.10, 15.3, 15.7, 17.1, 17.4, 18.3, 18.12, 19.5, 20.4, 21.3, 21.6 |
 
 ### Property → tarefa
@@ -1395,15 +1403,15 @@ Contagem conjunta deste arquivo e de `../olist-frontend-identidade-visual/tasks.
 | Agente | Dono (principal) | Dono (fe) | Total como dono | Participações em revisão |
 |---|---|---|---|---|
 | qa-testes | 33 | 8 | 41 | 10 (mais a revisão de todas as tarefas de código) |
-| dev-backend | 45 | 0 | 45 | 32 |
+| dev-backend | 45 | 0 | 45 | 34 |
 | dev-frontend | 15 | 25 | 40 | 22 |
 | engenheiro-dados | 29 | 0 | 29 | 14 |
-| engenheiro-ia | 23 | 0 | 23 | 8 |
+| engenheiro-ia | 24 | 0 | 24 | 8 |
 | designer-ux-a11y | 2 | 12 | 14 | 37 |
 | arquiteto-python | 13 | 0 | 13 | 34 |
 | product-owner | 10 | 2 | 12 | 29 |
 | devops | 5 | 0 | 5 | 1 |
-| seguranca-lgpd | 3 | 0 | 3 | 51 |
+| seguranca-lgpd | 3 | 0 | 3 | 53 |
 | scrum-master | 1 | 0 | 1 | 3 (mais a coordenação de todas as sprints) |
 
 Gate 6.6 (issue #37): as colunas de dono somam as 26 tarefas novas (19 neste arquivo e 7 no de front-end). O total passou de 196 para 222. As participações em revisão não foram recontadas.
@@ -1412,7 +1420,7 @@ Recontagem de 2026-12-02: a coluna de qa-testes foi conferida por busca nos dois
 
 Sprint 4 (2026-12-22): as três tarefas novas (15.8, 17.4 e 13.10) somam 2 a dev-backend (17.4 e 13.10) e 1 a engenheiro-dados (15.8) como donos. Nas participações em revisão, arquiteto-python ganha 2 (17.4 e 13.10) e dev-backend ganha 1 (15.8). É incremento sobre a tabela, sem recontagem por script: o ambiente desta entrega não tinha shell. As issues de dados, LGPD e devops da Sprint 4 (templates sintéticos, `order_id` no comentário público, CRLF nos CSVs e `package.json`) são issues avulsas, sem subtarefa no `tasks.md`, e não entram nesta tabela.
 
-Sprint 5 (gate 18.12): a tarefa nova 18.16 soma 1 a engenheiro-ia como dona (22 passa a 23, total como dono 23) e 1 participação em revisão a dev-backend e a seguranca-lgpd. É incremento sobre a tabela, sem recontagem por script: o ambiente desta entrega não tinha shell.
+Conferência da Sprint 5 (tarefas 18.16 e 20.7): o gate 18.12 fica no grupo "Sprint 4: Gate da D4" e não soma tarefa nesta tabela. As tarefas 18.16 e 20.7 vêm da conferência da Sprint 5: a 18.16 está no grupo "Sprint 5: Módulo Mercado" e foi dividida, e a parte da Reativação virou a 20.7, no grupo da Sprint 6. Cada uma soma 1 a engenheiro-ia como dona (22 passa a 24, total como dono 24, conferido por grep no campo `Dono:`: 24 neste arquivo e 0 no de front-end) e 1 participação em revisão a dev-backend e a seguranca-lgpd (32 passa a 34 e 51 passa a 53; a atualização anterior só havia somado a dona). As colunas de dono batem com o grep. As participações em revisão são incremento sobre a tabela, sem recontagem completa.
 
 O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principalmente de revisão, como define o acordo de trabalho.
 
