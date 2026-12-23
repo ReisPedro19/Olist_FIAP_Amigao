@@ -146,6 +146,55 @@ def trechos_de_email(draw: st.DrawFn) -> Trecho:
     return Trecho(texto.format(e=forma), (forma, "example.com"))
 
 
+_ARROBAS_DISFARCADAS: Final = (
+    "@",
+    " @ ",
+    "(arroba)",
+    " (arroba) ",
+    " arroba ",
+    " {at} ",
+    " [at] ",
+    " (at) ",
+    "\n@\n",
+    "\u00a0@\u00a0",
+    "-at-",
+)
+_PONTOS_DISFARCADOS: Final = (
+    ".",
+    " . ",
+    "(ponto)",
+    " (ponto) ",
+    " ponto ",
+    " {dot} ",
+    " [dot] ",
+    " [.] ",
+    " (.) ",
+    "\n.\n",
+    "-dot-",
+)
+
+
+@st.composite
+def trechos_de_email_disfarcado(draw: st.DrawFn) -> Trecho:
+    """E-mail com ``@`` e ``.`` escritos por extenso, entre chaves, com quebra de linha ou NBSP.
+
+    "dot" solto só entra com ``@`` ou "arroba" (senão é texto comum). Issues #314 e #325.
+    """
+    usuario = draw(st.from_regex(r"[a-z]{3,8}", fullmatch=True))
+    sobrenome = draw(st.from_regex(r"[a-z]{2,6}", fullmatch=True))
+    arroba = draw(st.sampled_from(_ARROBAS_DISFARCADAS))
+    pontos = _PONTOS_DISFARCADOS
+    if arroba.strip() in ("@", "arroba"):
+        pontos = (*pontos, " dot ")
+    ponto = draw(st.sampled_from(pontos))
+    ponto_do_usuario = draw(st.sampled_from(pontos))
+    forma = f"{usuario}{ponto_do_usuario}{sobrenome}{arroba}example{ponto}com"
+    if draw(st.booleans()):
+        forma = forma.upper()
+    texto = draw(st.sampled_from(("Escreva para {e} hoje.", "Contato: {e}", "{e}")))
+    return Trecho(texto.format(e=forma), (usuario, sobrenome, "example"))
+
+
 @st.composite
 def trechos_de_telefone(draw: st.DrawFn) -> Trecho:
     n = draw(st.integers(min_value=0, max_value=9999))
@@ -157,6 +206,9 @@ def trechos_de_telefone(draw: st.DrawFn) -> Trecho:
                 f"11 99999 {n:04d}",
                 f"1199999{n:04d}",
                 f"99999-{n:04d}",
+                f"9  9999  {n:04d}",
+                f"11\u00a099999\u00a0{n:04d}",
+                f"99999\u00a0{n:04d}",
             )
         )
     )
@@ -178,6 +230,7 @@ trechos_de_pii_solta = st.one_of(
     trechos_de_nome(),
     trechos_de_endereco(),
     trechos_de_email(),
+    trechos_de_email_disfarcado(),
     trechos_de_telefone(),
     trechos_de_cpf(),
 )
