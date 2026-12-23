@@ -364,7 +364,7 @@ Legenda:
     - Dono: dev-backend
     - Revisão: product-owner, seguranca-lgpd
     - Depende de: 7.3, 3.10, 2.5
-    - _Requirements: 48.2, 22.12, 16.14, 16.15, 19.14, 10.3, 13.9, 20.14, 47.3, 47.6, 47.7_
+    - _Requirements: 48.2, 22.12, 16.14, 16.15, 16.18, 19.14, 10.3, 13.9, 20.14, 47.3, 47.6, 47.7_
 
 - [ ] 8. Sprint 2: Gateway_LLM em Modo_Simulado
   - [x] 8.1 Interface `AdaptadorLLM`, `RespostaNormalizada` e restrição às 4 tarefas de linguagem
@@ -951,14 +951,14 @@ Legenda:
     - Dono: engenheiro-dados
     - Revisão: product-owner
     - Depende de: 18.1
-    - _Requirements: 16.2, 16.3_
+    - _Requirements: 16.2, 16.3, 16.17, 16.18, 16.19_
   - [ ] 18.3 S3 Concorrencia_Ranking
     - Calcular as métricas por par categoria e UF, formar o universo de candidatos (n >= 30, sem a categoria que o assinante já vende na mesma UF), aplicar o `score_comb` provisório (soma ponderada de demanda min-max, `1 − concentracao_top10pct` e `1 − concorrentes` min-max, pesos 0,5, 0,3 e 0,2 lidos da configuração, D4 aberta), a ordenação, o desempate e a confiança, e gravar os três fatores em `decisoes`.
     - Arquivos: `src/olist/agentes/mercado/s3_concorrencia_ranking.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner, arquiteto-python, seguranca-lgpd
-    - Depende de: 18.2, 18.12, 7.8
-    - _Requirements: 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.15, 48.3_
+    - Depende de: 18.2, 18.12, 18.18, 7.8
+    - _Requirements: 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.15, 16.17, 16.19, 48.3_
   - [ ] 18.4 Corte por categoria, exposição mínima e `baixa_concentracao` lidos da configuração
     - Arquivos: `src/olist/agentes/mercado/vies.py`, `config/agentes/mercado.yaml`
     - Dono: engenheiro-dados
@@ -1039,6 +1039,20 @@ Legenda:
     - Depende de: 14.3, 18.5, 17.4
     - _Requirements: 39.2, 39.3, 39.4, 39.5, 39.6, 39.8, 39.9, 46.2, 47.12, 21.7_
 
+  - [ ] 18.17 Contrato do S2 e do resultado do Mercado com `perfil_insuficiente`, `n_pedidos` e `n_pedidos_janela` (D-M4, D2 e D3)
+    - Acrescentar ao esquema do S2 os campos `n_pedidos` e `n_pedidos_janela`, o indicador `dados_insuficientes` e o motivo `perfil_insuficiente`, com `ticket_medio`, `ticket_p75` e `sazonalidade` nulos nesse caso (em vez de o S2 devolver `None`). Descrever no esquema a janela de 12 meses civis e os limiares `limiar_media` e `limiar_alta`. Documentar a rejeição `limiar_invalido` de 16.18 em `contratos/configuracao/README.md`. Incluir exemplos válidos e inválidos. Se o OpenAPI ou o Esquema_Card citarem o motivo de lista vazia ou do perfil, acrescentar `perfil_insuficiente` e atualizar. Registrar em `docs/decisoes/d-m4-perfil-do-assinante.md` o que mudou.
+    - Arquivos: `contratos/subagentes/mercado_s2_perfil_assinante.json`, `contratos/subagentes/mercado_s3_concorrencia_ranking.json`, `contratos/_exemplos_invalidos/*.json`, `contratos/configuracao/README.md`, `contratos/openapi.yaml`, `contratos/esquema_card/*.json`
+    - Dono: arquiteto-python
+    - Revisão: dev-backend, engenheiro-dados
+    - Depende de: 18.2
+    - _Requirements: 16.2, 16.18, 16.19, 46.2_
+  - [ ] 18.18 Adaptar o S2 ao contrato da 18.17 e medir a distribuição das classes de sazonalidade (D-M4)
+    - Devolver o perfil com `dados_insuficientes` e `perfil_insuficiente` em vez de `None`, expor `n_pedidos` e `n_pedidos_janela` e ajustar os testes de `tests/agentes/test_mercado_s2_perfil_assinante.py`. Medir no `Database_Olist`, com Data_Referencia 2018-10-17, quantos assinantes caem em `baixa`, `media`, `alta` e `perfil_insuficiente`, e registrar o resultado e o risco do fim do dataset (poucos pedidos em setembro e outubro de 2018) em `docs/decisoes/d-m4-perfil-do-assinante.md`. Sem piso de pedidos: se a medição mostrar distorção, abrir a decisão ao `product-owner`.
+    - Arquivos: `src/olist/agentes/mercado/s2_perfil_assinante.py`, `tests/agentes/test_mercado_s2_perfil_assinante.py`, `docs/decisoes/d-m4-perfil-do-assinante.md`
+    - Dono: engenheiro-dados
+    - Revisão: product-owner
+    - Depende de: 18.17
+    - _Requirements: 16.2, 16.3, 16.17, 16.18, 16.19_
 ## Sprint 6: Olist Plus · Reativação
 
 - [ ] 19. Sprint 6: Reativação, subagentes determinísticos
@@ -1326,7 +1340,7 @@ Estas tarefas são as entregas da Fase 3 do curso. Elas não incluem os itens de
 | 13 Roteador e Decisor (S4, S5) | 4.7, 7.2, 7.8, 15.3, 15.6, 15.7 |
 | 14 Redator e Validador (S6, S7) | 4.7, 16.2, 16.3, 16.6, 16.7, 17.4 |
 | 15 Avaliações baixas e consentimento | 15.4, 16.5, 16.7, 17.2, 23.6 |
-| 16 Mercado: ranking (S1 a S3) | 7.8, 12.6, 18.1, 18.2, 18.3, 18.4, 18.10, 18.11, 18.12 |
+| 16 Mercado: ranking (S1 a S3) | 7.8, 12.6, 18.1, 18.2, 18.3, 18.4, 18.10, 18.11, 18.12, 18.17, 18.18 |
 | 17 Mercado: explicação e relatório (S4) | 18.5, 18.6, 18.7, 18.9, 18.10, 18.11, 18.13, 18.15 |
 | 18 Reativação: elegibilidade (S1 a S3) | 5.3, 9.3, 19.1, 19.2, 19.4, 19.6, 20.6, 23.6 |
 | 19 Reativação: oferta e aprovação (S4 a S6) | 4.7, 19.5, 19.6, 20.1, 20.2, 20.3, 20.5, 20.6 |
@@ -1402,14 +1416,14 @@ Contagem conjunta deste arquivo e de `../olist-frontend-identidade-visual/tasks.
 
 | Agente | Dono (principal) | Dono (fe) | Total como dono | Participações em revisão |
 |---|---|---|---|---|
-| qa-testes | 33 | 8 | 41 | 10 (mais a revisão de todas as tarefas de código) |
-| dev-backend | 45 | 0 | 45 | 34 |
-| dev-frontend | 15 | 25 | 40 | 22 |
-| engenheiro-dados | 29 | 0 | 29 | 14 |
+| qa-testes | 33 | 9 | 42 | 10 (mais a revisão de todas as tarefas de código) |
+| dev-backend | 45 | 0 | 45 | 35 |
+| dev-frontend | 15 | 26 | 41 | 22 |
+| engenheiro-dados | 30 | 0 | 30 | 15 |
 | engenheiro-ia | 24 | 0 | 24 | 8 |
-| designer-ux-a11y | 2 | 12 | 14 | 37 |
-| arquiteto-python | 13 | 0 | 13 | 34 |
-| product-owner | 10 | 2 | 12 | 29 |
+| designer-ux-a11y | 2 | 12 | 14 | 39 |
+| arquiteto-python | 14 | 0 | 14 | 34 |
+| product-owner | 10 | 2 | 12 | 30 |
 | devops | 5 | 0 | 5 | 1 |
 | seguranca-lgpd | 3 | 0 | 3 | 53 |
 | scrum-master | 1 | 0 | 1 | 3 (mais a coordenação de todas as sprints) |
@@ -1422,6 +1436,7 @@ Sprint 4 (2026-12-22): as três tarefas novas (15.8, 17.4 e 13.10) somam 2 a dev
 
 Conferência da Sprint 5 (tarefas 18.16 e 20.7): o gate 18.12 fica no grupo "Sprint 4: Gate da D4" e não soma tarefa nesta tabela. As tarefas 18.16 e 20.7 vêm da conferência da Sprint 5: a 18.16 está no grupo "Sprint 5: Módulo Mercado" e foi dividida, e a parte da Reativação virou a 20.7, no grupo da Sprint 6. Cada uma soma 1 a engenheiro-ia como dona (22 passa a 24, total como dono 24, conferido por grep no campo `Dono:`: 24 neste arquivo e 0 no de front-end) e 1 participação em revisão a dev-backend e a seguranca-lgpd (32 passa a 34 e 51 passa a 53; a atualização anterior só havia somado a dona). As colunas de dono batem com o grep. As participações em revisão são incremento sobre a tabela, sem recontagem completa.
 
+Decisão D-M4 (2026-12-23): as quatro tarefas novas são a 18.17 e a 18.18 neste arquivo e a 3.10 e a 3.11 no de front-end. Donos: arquiteto-python 13 passa a 14 (18.17), engenheiro-dados 29 passa a 30 (18.18), dev-frontend fe 25 passa a 26 (3.10) e qa-testes fe 8 passa a 9 (3.11). Revisões: dev-backend 34 passa a 35 e engenheiro-dados 14 passa a 15 (18.17), product-owner 29 passa a 30 (18.18) e designer-ux-a11y 37 passa a 39 (3.10 e 3.11). Incremento sobre a tabela, sem recontagem por script. As quatro colunas de dono conferem com o grep do campo `Dono:` nos dois arquivos (14, 30, 41 e 42).
 O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principalmente de revisão, como define o acordo de trabalho.
 
 ## Decisões em aberto que afetam o backlog

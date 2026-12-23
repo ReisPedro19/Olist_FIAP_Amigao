@@ -170,6 +170,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 7. THE Painel SHALL garantir área de toque mínima de 44 × 44 px em botões, links isolados e controles interativos.
 8. THE Painel SHALL exibir o foco do teclado com contorno de no mínimo 2 px e contraste mínimo de 3:1 em relação ao fundo adjacente.
 9. WHEN um link abre um destino externo ao Painel, THE Painel SHALL indicar a abertura externa por ícone e por texto acessível.
+10. THE Painel SHALL redigir o nome de uma seção recolhível (elemento de resumo) como substantivo em caixa de frase, com inicial maiúscula, como "Números da oportunidade", em exceção ao critério 7.4. THE Painel SHALL exibir esse nome com texto na Cor_Marca, um indicador de seta que muda de direção quando a seção abre ou fecha, e área de toque mínima de 44 × 44 px (critério 7.7).
 
 ### Requirement 8: Cards e Destaque_Agente
 
@@ -186,6 +187,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 7. WHILE o conteúdo de um Card está carregando, THE Painel SHALL exibir um esqueleto com as mesmas dimensões do Card final.
 8. THE Painel SHALL exibir os controles "útil" e "não útil" do Requirement 38 da spec principal como botões terciários com ícone e rótulo acessível.
 9. WHILE um ou mais esqueletos de Card estão na tela, THE Painel SHALL anunciar o carregamento uma única vez, por uma única região com role="status", e marcar os esqueletos como ocultos para tecnologias assistivas (gate 6.6, ajuste A-09).
+10. WHEN o dado-chave do Card tem mais de 20 caracteres, THE Painel SHALL exibi-lo no tamanho de título de seção do critério 3.5 (20 px a 24 px). WHEN o dado-chave tem até 20 caracteres, THE Painel SHALL exibi-lo com 32 px a 40 px. THE Painel SHALL manter o peso e a cor do dado-chave nos dois casos, sem alterar o texto recebido.
 
 ### Requirement 9: Selos, chips e indicadores de estado
 
@@ -439,4 +441,4 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 - O suporte a tema escuro não foi solicitado e fica fora do escopo desta versão.
 - As metas de desempenho do Requirement 19 dependem da infraestrutura de hospedagem, que ainda não foi definida.
 - A conformidade de acessibilidade exige validação manual com leitores de tela, que testes automatizados não cobrem. No gate 6.6 o leitor de tela não foi testado. O teste fica para o aceite da Sprint 7 (principal 23.10).
-- Gate 6.6 (issue #37, critério 21.5): as decisões A-01 a A-16 estão em `docs/decisoes/gate-6-6-prototipo.md`. Nesta spec mudaram os critérios 1.7 (A-13 recusado: Cards sem sombra) e 9.4 (A-11), e entraram os critérios 4.8, 4.9, 8.9, 10.10, 11.8, 12.8, 12.9, 12.10, 14.8, 14.9 e 20.8. A-14 (rótulos "útil" e "não útil") e A-16 (tamanho do dado-chave e aparência dos resumos) foram adiados para a revisão do `designer-ux-a11y` na Sprint 2 e podem mudar os critérios 7.4 e 8.2.
+- Gate 6.6 (issue #37, critério 21.5): as decisões A-01 a A-16 estão em `docs/decisoes/gate-6-6-prototipo.md`. Nesta spec mudaram os critérios 1.7 (A-13 recusado: Cards sem sombra) e 9.4 (A-11), e entraram os critérios 4.8, 4.9, 8.9, 10.10, 11.8, 12.8, 12.9, 12.10, 14.8, 14.9 e 20.8. A-14 (rótulos "útil" e "não útil") e A-16 (tamanho do dado-chave e aparência dos resumos) foram adiados para a revisão do `designer-ux-a11y` na Sprint 2 e resultaram nos critérios novos 7.10 e 8.10 (aprovados pelo usuário em 2026-12-23, `docs/revisoes/identidade-visual.md`), sem alterar os critérios 7.4 e 8.2.

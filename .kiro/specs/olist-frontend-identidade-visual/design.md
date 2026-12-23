@@ -841,7 +841,7 @@ Decisões do usuário sobre o roteiro de aceite. Tabela completa em `docs/deciso
 | A-13 | Recusado | 1.7 | Cards e listas sem sombra. O token `--sombra-leve` sai do tema | fe 3.5 |
 | A-14 | Adiado, Sprint 2 | 7.4 | Revisão dos rótulos "útil" e "não útil" pelo `designer-ux-a11y` | fe 3.7 |
 | A-15 | Aceito agora | 4.8, 4.9 | Indicador de Modo_Simulado fixo também em 360 px e ao rolar. "dados de exemplo" continua fechável | fe 3.4 |
-| A-16 | Adiado, Sprint 2 | 8.2 | Revisão visual do dado-chave e dos rótulos dos resumos pelo `designer-ux-a11y` | fe 3.8 |
+| A-16 | Adiado, Sprint 2. Resolvido em 2026-12-23: critérios novos 8.10 e 7.10 | 8.2, 8.10, 7.10 | Revisão visual do dado-chave e dos rótulos dos resumos pelo `designer-ux-a11y`. Dado-chave com mais de 20 caracteres usa a escala de título de seção; nome de seção recolhível em caixa de frase, com aparência de controle | fe 3.8, 3.10, 3.11 |
 
 A-05 e A-06 não mudam esta spec: A-05 só corrige o roteiro, e A-06 está na spec principal (17.12, 42.9 e 42.10). As Properties F9 a F15 (formatação, já testadas em `tests/frontend/formatacao.property.test.js`) ainda não estão nesta seção "Correctness Properties". O registro fica na tarefa fe 3.9.
 
