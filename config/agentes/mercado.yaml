@@ -17,6 +17,9 @@ ranking:
   exposicao_minima: 1
   pesos: {demanda: 0.5, espaco: 0.3, concorrencia: 0.2}
 
+# Sazonalidade do S2 (Req 16.3): amplitude relativa acima de 0,4 é alta, de 0,2 a 0,4 (inclusive) é
+# media e abaixo de 0,2 é baixa. Parametros_Calibraveis, com limiar_media menor que limiar_alta.
+sazonalidade: {limiar_media: 0.2, limiar_alta: 0.4}
 # Subagentes (S1 a S4) e o tipo de cada um (contratos/subagentes). Só o S4 usa LLM (Req 29.4).
 subagentes:
   atualidade: {tipo: subagente_sql}

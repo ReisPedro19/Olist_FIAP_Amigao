@@ -92,6 +92,8 @@ PARAMETROS_CALIBRAVEIS: Final[tuple[ParametroCalibravel, ...]] = (
         "ranking.pesos.demanda",
         "ranking.pesos.espaco",
         "ranking.pesos.concorrencia",
+        "sazonalidade.limiar_media",
+        "sazonalidade.limiar_alta",
     ),
     *_p(
         "reativacao",

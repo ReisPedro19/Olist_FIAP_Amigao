@@ -79,12 +79,14 @@ CHAVES_DE_LLM: Final = (
     "subagentes",
 )
 # Pares (bloco, limiar menor, limiar maior) que precisam estar em ordem estrita, nos blocos do
-# agente: severidade (10.3), risco logístico (6.3) e confiança do agente e da rota (7.3, 6.4).
+# agente: severidade (10.3), risco logístico (6.3), confiança do agente e da rota (7.3, 6.4) e
+# sazonalidade do Mercado (16.3).
 LIMIARES_EM_ORDEM: Final = (
     ("severidade", "limite_baixa_dias", "limite_media_dias"),
     ("risco", "prob_atraso_media", "prob_atraso_alta"),
     ("confianca", "n_media", "n_alta"),
     ("confianca", "rota_media", "rota_alta"),
+    ("sazonalidade", "limiar_media", "limiar_alta"),
 )
 SUBAGENTE_DO_ORCAMENTO: Final = "explicador_amigao"  # S6 do Amigão (Req 33.4)
 AGENTE_DO_ORCAMENTO: Final = "amigao"
