@@ -235,7 +235,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 3.8
     - _Requirements: 7.10, 7.4_
-  - [ ] 3.11 Atualizar o roteiro e o resultado do aceite com a tela real do Amigão (A-16, achado da 3.8)
+  - [x] 3.11 Atualizar o roteiro e o resultado do aceite com a tela real do Amigão (A-16, achado da 3.8)
     - Ajustar o passo "Abra em resumo" (linha 53 de `docs/aceite/roteiro-prototipo.md`) e a menção em `docs/aceite/resultado-roteiro-aceite.md` ao que a tela mostra de fato (seção "Números da análise" sem título visível), sem alterar o resultado já registrado do aceite.
     - Arquivos: `docs/aceite/roteiro-prototipo.md`, `docs/aceite/resultado-roteiro-aceite.md`
     - Dono: qa-testes

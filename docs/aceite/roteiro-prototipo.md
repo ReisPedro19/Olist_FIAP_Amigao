@@ -50,7 +50,7 @@ Use `http://localhost:8000/`, com o vendedor "Seller de exemplo 001", salvo quan
 | # | O que fazer | Resultado esperado | Resultado |
 |---|---|---|---|
 | 1 | No menu lateral, abra **Amigão**. | A tela mostra "Suas análises" com um Card "Análise do preço", com o preço sugerido em destaque. | |
-| 2 | Abra "em resumo". | Aparecem faixa de preço, frete estimado, risco de entrega e confiança. | |
+| 2 | Role o Card até a lista de números abaixo do texto, sem título visível (não há botão a abrir). | A lista já está à vista e mostra "Faixa de preço", "Frete médio", "Risco de atraso na entrega" e "Confiança", além de categoria, base do preço sugerido, metade das vendas, posição do seu preço e frete sobre o preço. | |
 | 3 | Abra "ver como foi calculado". | A trilha lista as etapas com o tipo (cálculo, regra ou IA) e o resultado de cada uma. | |
 | 4 | Clique em **aplicar preço sugerido**. | Abre uma janela "Aplicar o preço sugerido?" com os botões **cancelar** e **aplicar preço sugerido**. O botão de confirmação repete o nome da ação, em vez de dizer "confirmar" (A-01). | |
 | 5 | Na janela, clique em **aplicar preço sugerido**. | A janela fecha. Aparece o aviso "Preço sugerido aplicado." e o Card passa a mostrar "Decisão registrada". | |

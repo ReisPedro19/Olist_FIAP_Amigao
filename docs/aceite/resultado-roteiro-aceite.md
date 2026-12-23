@@ -22,7 +22,7 @@ Resumo: 7 fluxos percorridos, 6 estados vistos, teclado nas 7 telas sem armadilh
 | # | Esperado | Observado | Resultado |
 |---|---|---|---|
 | 1 | "Suas análises", Card "Análise do preço", preço em destaque | h2 "Suas análises"; Card "Análise do preço"; "R$ 110,65" em destaque | OK |
-| 2 | "em resumo" mostra faixa, frete, risco, confiança | O rótulo é "Em resumo" (maiúscula). Mostra faixa R$ 55,00 a R$ 169,90, frete R$ 16,62, risco média, confiança alta | OK |
+| 2 | "em resumo" mostra faixa, frete, risco, confiança (texto do roteiro de 2026-12; ver nota de correção de 2026-12-23 abaixo) | O rótulo é "Em resumo" (maiúscula). Mostra faixa R$ 55,00 a R$ 169,90, frete R$ 16,62, risco média, confiança alta | OK |
 | 3 | Trilha com etapas, tipo e resultado | 6 etapas "S1 · normalizador · regra · ok" até "S6 · explicador_amigao · IA · ok" | OK |
 | 4 | Janela "Aplicar o preço sugerido?" com confirmar e cancelar | Janela com o título certo e botões "cancelar" e "aplicar preço sugerido". Não existe botão "confirmar" | DIVERGÊNCIA (A-01) |
 | 5 | Janela fecha, aviso "Preço sugerido aplicado.", Card "Decisão registrada" | Confirmado: janela fecha, toast correto, "Decisão registrada: Preço sugerido aplicado (R$ 110,65)", estado "decidido" | OK |
@@ -239,6 +239,8 @@ Contagem: Importante 7 (A-02, A-03, A-04, A-06, A-08, A-12, A-15) · Detalhe 9 (
 
 Itens que dependem de você: F6.4, Fallback 3, visual geral (7.18), toda a seção 8 (leitor de tela) e a decisão sobre as divergências marcadas como "decidir".
 
+## Nota de correção de 2026-12-23 (FE tarefa 3.11, FE Req 21.5)
+O passo F1.2 do roteiro dizia "Abra em resumo". Na tela real do Amigão (`Prototipo/views/_cards.js`, função `numerosDaAnalise`) não existe controle nem rótulo "Em resumo". Os números ficam sempre à vista, numa lista logo abaixo do texto do Card, e a seção "Números da análise" só tem esse nome como `aria-label`, sem título visível. Os rótulos exibidos (`Prototipo/i18n/pt-BR.js`, `AMIGAO.card`) são: Categoria, Base do preço sugerido, Faixa de preço, Metade das vendas, Posição do seu preço, Frete médio, Frete sobre o preço, Risco de atraso na entrega, Confiança e Por que essa confiança. O roteiro foi ajustado para pedir essa lista. O resultado do passo F1.2 acima (OK) e as linhas assinadas não foram reescritos. A observação de A-16(b) sobre "Em resumo" também se refere ao texto da época. Esta correção foi deduzida do código e **não foi conferida no navegador**.
 ## Caminho dos prints
 
 `/tmp/qa-rot/prints/` (68 arquivos). Scripts em `/tmp/qa-rot/` (`f1.mjs`, `f2.mjs`, `f37.mjs`, `f7.mjs`, `s4.mjs`, `s5.mjs`, `s5b.mjs`, `s6.mjs`, `s7.mjs`, `s7b.mjs`, `s7c.mjs`, `ax.mjs`). Os prints `fullPage` mostram a barra lateral cortada acima do conteúdo: é efeito da captura de página inteira com a barra fixa, não defeito do protótipo.
