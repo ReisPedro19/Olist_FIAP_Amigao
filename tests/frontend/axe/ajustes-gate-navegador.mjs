@@ -107,7 +107,7 @@ for (const [tela, seletor] of [["reviews", "#lista-casos"], ["reativacao", "#lis
   await pronta(p);
   await p.click('.lista__linha[data-item="card-review-0001"]');
   await p.waitForSelector('[data-card="card-review-0001"] textarea');
-  await p.fill("#texto-card-review-0001", "Olá! Seguimos acompanhando o pedido.");
+  await p.fill("#texto-card-review-0001", "Olá, seguimos acompanhando o pedido.");
   const botao = '[data-card="card-review-0001"] [data-acao="editar"]';
   await p.focus(botao);
   await p.keyboard.press("Enter");
