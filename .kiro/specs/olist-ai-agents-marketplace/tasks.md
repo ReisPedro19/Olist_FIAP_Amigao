@@ -874,7 +874,7 @@ Legenda:
     - Revisão: engenheiro-ia, seguranca-lgpd
     - Depende de: 16.5
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 14.1, 14.4, 14.7, 14.8, 14.9, 14.10, 15.3, 21.3, 21.4, 23.1_
-  - [ ] 16.7 Testes de exemplo do Reviews
+  - [x] 16.7 Testes de exemplo do Reviews
     - Cobrir texto contraditório, tom por canal, comentário positivo, template, rascunho sem envio, `card_ilegivel`, histórico, canal sintético e o evento `caso.novo`.
     - Arquivos: `tests/exemplos/test_reviews.py`
     - Dono: qa-testes
