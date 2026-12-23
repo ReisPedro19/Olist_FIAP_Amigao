@@ -945,7 +945,7 @@ Legenda:
     - Dono: engenheiro-dados
     - Revisão: product-owner
     - Depende de: 4.7, 9.3
-    - _Requirements: 16.1, 16.9, 42.5_
+    - _Requirements: 16.1, 16.4a, 16.9, 16.16, 42.5_
   - [ ] 18.2 S2 Perfil_Assinante: volume, ticket médio e p75, sazonalidade e mix
     - Arquivos: `src/olist/agentes/mercado/s2_perfil_assinante.py`
     - Dono: engenheiro-dados
@@ -988,13 +988,13 @@ Legenda:
     - Dono: dev-backend
     - Revisão: dev-frontend
     - Depende de: 18.6, 18.7
-    - _Requirements: 42.8_
+    - _Requirements: 42.8, 42.11, 42.12_
   - [ ] 18.9 Tela do Mercado e cadastro guiado no Amigão
     - Arquivos: `Prototipo/views/mercado.js`, `Prototipo/views/amigao.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 18.8, fe 4.4
-    - _Requirements: 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 42.7, 17.11_
+    - _Requirements: 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 42.7, 42.11, 42.12, 17.11_
   - [ ] 18.10 Testes de propriedade do Mercado: Properties 22, 23, 48, 52 e 55
     - A Property 22 cobre a fórmula do `score_comb` (min-max, pesos e universo). Ampliar o teste da Property 14 com os geradores do S4.
     - Arquivos: `tests/propriedades/test_mercado.py`
