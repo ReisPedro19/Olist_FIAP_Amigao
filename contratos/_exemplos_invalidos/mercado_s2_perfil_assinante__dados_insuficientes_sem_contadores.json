@@ -1,0 +1,12 @@
+{
+  "seller_id": "seller_001",
+  "volume_por_categoria": [],
+  "ticket_medio": null,
+  "ticket_p75": null,
+  "sazonalidade": null,
+  "amplitude_relativa": null,
+  "dados_insuficientes": true,
+  "motivo": "perfil_insuficiente",
+  "mix": [],
+  "data_referencia": "2018-08-20"
+}

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/subagentes/mercado_s2_perfil_assinante.json",
   "title": "Mercado S2 Perfil_Assinante: saída",
-  "description": "Saída do Perfil_Assinante (Subagente_SQL, Req 16.2 e 16.3; esquema da R-11). Sazonalidade pela amplitude relativa mensal dos 12 meses antes da Data_Referencia.",
+  "description": "Saída do Perfil_Assinante (Subagente_SQL, Req 16.2, 16.3 e 16.17 a 16.19; esquema da R-11). Sazonalidade pela amplitude relativa mensal da janela ancorada no último mês com dados (D-M4, DA): os 12 meses civis que terminam no último mês civil com ao menos um pedido `delivered` da plataforma até o fim do dia da Data_Referencia (inclusive esse mês, que pode estar incompleto, e os 11 anteriores), com a classe lida de `sazonalidade.limiar_media` (padrão 0,2) e `sazonalidade.limiar_alta` (padrão 0,4) da Configuracao_Agente (Req 16.18). Sem pedido `delivered` até a Data_Referencia ou nenhum nos 12 meses da janela, o perfil traz `dados_insuficientes` verdadeiro, motivo `perfil_insuficiente` e não estima ticket médio, ticket p75, sazonalidade nem amplitude (Req 16.19, 26.4). Os campos `n_pedidos`, `n_pedidos_janela`, `dados_insuficientes` e `motivo` entraram na tarefa 18.17 como opcionais, para não quebrar o S2 atual. A tarefa 18.18 passa a emiti-los e os torna obrigatórios.",
   "type": "object",
   "properties": {
     "seller_id": {
@@ -33,23 +33,60 @@
       "description": "Volume histórico por categoria."
     },
     "ticket_medio": {
-      "type": "number",
-      "description": "Ticket médio.",
-      "minimum": 0
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Ticket médio por pedido, soma de `price` sem frete. Nulo com `dados_insuficientes` verdadeiro (Req 16.19)."
     },
     "ticket_p75": {
-      "type": "number",
-      "description": "Ticket p75.",
-      "minimum": 0
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Ticket p75 por pedido. Nulo com `dados_insuficientes` verdadeiro (Req 16.19)."
     },
     "sazonalidade": {
-      "$ref": "../comum.json#/$defs/nivel",
-      "description": "Sazonalidade: alta (> 0,4), media (0,2 a 0,4) ou baixa (< 0,2)."
+      "oneOf": [
+        {
+          "$ref": "../comum.json#/$defs/nivel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Classe da sazonalidade: `alta` para amplitude acima de `limiar_alta` (0,4), `media` de `limiar_media` (0,2) a `limiar_alta`, com os dois limites inclusivos, e `baixa` abaixo de `limiar_media` (Req 16.3). Os consumidores usam esta classe e não reclassificam a partir de `amplitude_relativa`. Nulo com `dados_insuficientes` verdadeiro (Req 16.19)."
     },
     "amplitude_relativa": {
-      "type": "number",
-      "description": "(máximo − mínimo) ÷ média mensal dos 12 meses.",
-      "minimum": 0
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "(máximo − mínimo) ÷ média mensal de pedidos `delivered` do assinante na janela ancorada: os 12 meses civis que terminam no último mês civil com ao menos um pedido `delivered` da plataforma até o fim do dia da Data_Referencia (inclusive esse mês, que pode estar incompleto, e os 11 anteriores). O mês-âncora é calculado sobre todos os pedidos `delivered` da plataforma e só depende dos dados e da Data_Referencia. Mês sem pedido do assinante conta 0 (Req 16.17). Nulo com `dados_insuficientes` verdadeiro (Req 16.19)."
+    },
+    "n_pedidos": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Pedidos distintos com `order_status` 'delivered' do assinante até o fim do dia da Data_Referencia (Req 16.2). Opcional até a tarefa 18.18."
+    },
+    "n_pedidos_janela": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Os mesmos pedidos dentro da janela ancorada de 12 meses civis do critério 16.17 (último mês com dados da plataforma e os 11 anteriores). Nunca passa de `n_pedidos`, regra que o JSON Schema não expressa e o teste do S2 confere (Req 16.2). Opcional até a tarefa 18.18."
+    },
+    "dados_insuficientes": {
+      "type": "boolean",
+      "description": "Verdadeiro quando `n_pedidos` ou `n_pedidos_janela` é 0 (Req 16.19, 26.4). Sem piso de pedidos além disso (D-M4). Ausente vale falso. Opcional até a tarefa 18.18."
+    },
+    "motivo": {
+      "enum": [
+        "perfil_insuficiente",
+        null
+      ],
+      "description": "`perfil_insuficiente` quando `dados_insuficientes` é verdadeiro, nulo nos demais casos (Req 16.19). É motivo do perfil e não de lista vazia: não entra em `motivo_vazio` do S3 nem no `motivo_lista_vazia` da API_Painel (Req 42.5). Opcional até a tarefa 18.18."
     },
     "mix": {
       "type": "array",
@@ -115,7 +152,130 @@
           "participacao": 0.6
         }
       ],
+      "data_referencia": "2018-08-20",
+      "n_pedidos": 412,
+      "n_pedidos_janela": 298,
+      "dados_insuficientes": false,
+      "motivo": null
+    },
+    {
+      "seller_id": "seller_002",
+      "volume_por_categoria": [],
+      "ticket_medio": null,
+      "ticket_p75": null,
+      "sazonalidade": null,
+      "amplitude_relativa": null,
+      "n_pedidos": 0,
+      "n_pedidos_janela": 0,
+      "dados_insuficientes": true,
+      "motivo": "perfil_insuficiente",
+      "mix": [],
       "data_referencia": "2018-08-20"
+    },
+    {
+      "seller_id": "seller_003",
+      "volume_por_categoria": [
+        {
+          "categoria": "cama_mesa_banho",
+          "pedidos": 12
+        }
+      ],
+      "ticket_medio": null,
+      "ticket_p75": null,
+      "sazonalidade": null,
+      "amplitude_relativa": null,
+      "n_pedidos": 12,
+      "n_pedidos_janela": 0,
+      "dados_insuficientes": true,
+      "motivo": "perfil_insuficiente",
+      "mix": [
+        {
+          "categoria": "cama_mesa_banho",
+          "uf": "SP",
+          "participacao": 1.0
+        }
+      ],
+      "data_referencia": "2018-08-20"
+    }
+  ],
+  "allOf": [
+    {
+      "description": "Coerência de dados_insuficientes (Req 16.19, 26.4). Verdadeiro: motivo `perfil_insuficiente`, ticket, p75, sazonalidade e amplitude nulos, e algum dos dois contadores em 0. Falso ou ausente: números e classe preenchidos, motivo nulo ou ausente e contadores, se presentes, com ao menos 1 pedido.",
+      "if": {
+        "properties": {
+          "dados_insuficientes": {
+            "const": true
+          }
+        },
+        "required": [
+          "dados_insuficientes"
+        ]
+      },
+      "then": {
+        "properties": {
+          "motivo": {
+            "const": "perfil_insuficiente"
+          },
+          "ticket_medio": {
+            "type": "null"
+          },
+          "ticket_p75": {
+            "type": "null"
+          },
+          "sazonalidade": {
+            "type": "null"
+          },
+          "amplitude_relativa": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "motivo",
+          "n_pedidos",
+          "n_pedidos_janela"
+        ],
+        "anyOf": [
+          {
+            "properties": {
+              "n_pedidos": {
+                "const": 0
+              }
+            }
+          },
+          {
+            "properties": {
+              "n_pedidos_janela": {
+                "const": 0
+              }
+            }
+          }
+        ]
+      },
+      "else": {
+        "properties": {
+          "motivo": {
+            "type": "null"
+          },
+          "ticket_medio": {
+            "type": "number"
+          },
+          "ticket_p75": {
+            "type": "number"
+          },
+          "sazonalidade": {
+            "type": "string"
+          },
+          "amplitude_relativa": {
+            "type": "number"
+          },
+          "n_pedidos": {
+            "minimum": 1
+          },
+          "n_pedidos_janela": {
+            "minimum": 1
+          }
+        }
+      }
     }
   ]
 }

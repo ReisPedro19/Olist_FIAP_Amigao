@@ -634,7 +634,8 @@ Esquemas de saída de S1, S2 e S4 (R-11):
 { "candidatos_avaliados": 0, "atingiram_piso": 0, "oportunidades": ["Oportunidade"],
   "motivo_vazio": "sem_data_referencia|sem_carga|amostra_insuficiente|null",
   "parametros_vies": {"limiar_concentracao": 0.675, "corte_por_categoria": 2, "exposicao_minima": 1},
-  "pesos_score": {"demanda": 0.5, "espaco": 0.3, "concorrencia": 0.2} }
+  "pesos_score": {"demanda": 0.5, "espaco": 0.3, "concorrencia": 0.2},
+  "perfil_insuficiente": false }   // aviso (16.19), não motivo de lista vazia (42.5)
 // S4 Explicador_Mercado, por oportunidade
 { "oportunidade_id": "string", "titulo": "string", "dado_chave": "string",
   "frases": ["até 3"], "bullets": ["até 3"], "proximo_passo": "string" }
@@ -661,7 +662,7 @@ O cálculo é determinístico e usa só os candidatos elegíveis da Data_Referen
 Regras do Modulo_Mercado:
 
 - S1 Atualidade verifica antes da análise se a Data_Referencia existe, se a carga mais recente está registrada e se há pelo menos uma oportunidade com n >= amostra mínima. Falha devolve `dados_insuficientes` com motivo (16.1).
-- S2 calcula, por seller assinante, volume por categoria, ticket médio, ticket p75, mix de categoria e UF e sazonalidade. Sazonalidade usa amplitude relativa mensal `(max − min) / média` dos 12 meses antes da Data_Referencia: acima de 0,4 alta, de 0,2 a 0,4 média, abaixo de 0,2 baixa (16.2, 16.3). Sazonalidade: média mensal de pedidos `delivered` por mês de `order_purchase_timestamp`, 12 meses civis completos antes do mês da Data_Referencia, mês sem pedido conta 0 (16.17). Limiares lidos de `sazonalidade` na configuração (16.18). Sem pedido `delivered` até a Data_Referencia ou na janela, o S2 devolve `dados_insuficientes` com o motivo `perfil_insuficiente` e não estima ticket, ticket p75 nem sazonalidade (16.19). O perfil expõe `n_pedidos` e `n_pedidos_janela` (16.2).
+- S2 calcula, por seller assinante, volume por categoria, ticket médio, ticket p75, mix de categoria e UF e sazonalidade. Sazonalidade usa amplitude relativa mensal `(max − min) / média` dos 12 meses da janela ancorada: acima de 0,4 alta, de 0,2 a 0,4 média, abaixo de 0,2 baixa (16.2, 16.3). Sazonalidade: média mensal de pedidos `delivered` por mês de `order_purchase_timestamp`, janela ancorada no último mês com dados (D-M4, DA): os 12 meses civis que terminam no último mês civil com ao menos um pedido `delivered` da plataforma até o fim do dia da Data_Referencia, inclusive esse mês (pode estar incompleto) e os 11 anteriores. O mês-âncora vem de todos os pedidos `delivered` da plataforma, depende só dos dados e da Data_Referencia, e mês sem pedido do assinante conta 0 (16.17). Limiares lidos de `sazonalidade` na configuração (16.18). Sem pedido `delivered` até a Data_Referencia ou na janela, o S2 devolve `dados_insuficientes` com o motivo `perfil_insuficiente` e não estima ticket, ticket p75 nem sazonalidade (16.19). O perfil expõe `n_pedidos` e `n_pedidos_janela` (16.2).
 - S3 calcula por (Categoria_Canonica, customer_state), nos 90 dias antes da Data_Referencia: concorrentes ativos (seller_id distintos), concentração da receita do top 10% de sellers, preço p25 e p75, frete médio e prazo médio (16.4). O universo de candidatos exclui os pares cuja categoria o assinante já vende na mesma UF de destino (D-M2).
 - Lista vazia devolve um de três motivos (42.5): `sem_data_referencia` (Data_Referencia não configurada), `sem_carga` (Carga_CSV não concluída) ou `amostra_insuficiente` (16.9). S1 Atualidade os produz nessa ordem de precedência. Todas as métricas vêm das visões `v_mercado_*`, sem fonte externa (16.10).
 - S4 gera por oportunidade título curto, dado-chave em uma linha, confiança, origem e próximo passo (17.1).
@@ -2137,7 +2138,7 @@ Para qualquer conjunto de eventos de uma mesma Data_Referencia, em qualquer orde
 | Perfil não local em ambiente `piloto` sem RIPD aprovado | Serviço de Configuração | Rejeita a ativação com o motivo `ripd_ausente` | 47.10 |
 | Pesos do `score_comb` negativos ou de soma diferente de 1 | Serviço de Configuração | Rejeita a configuração com o motivo `limiar_invalido` | 16.15 |
 | `limiar_media` não positivo ou não menor que `limiar_alta` | Serviço de Configuração | Rejeita a configuração com o motivo `limiar_invalido` | 16.18 |
-| Assinante sem pedido `delivered` até a Data_Referencia ou na janela de 12 meses | S2 Perfil_Assinante | Perfil com `dados_insuficientes` e motivo `perfil_insuficiente`, sem ticket, ticket p75 nem sazonalidade | 16.19 |
+| Assinante sem pedido `delivered` até a Data_Referencia ou na janela de 12 meses | S2 Perfil_Assinante | Perfil com `dados_insuficientes` e motivo `perfil_insuficiente`, sem ticket, ticket p75 nem sazonalidade. O S3 aplica a exclusão "já vende" (16.4) sempre que o mix não está vazio e marca `perfil_insuficiente` (perfil incompleto, ticket e sazonalidade não estimados) no resultado. Com mix vazio por itens sem categoria ou UF nada é excluído (premissa conhecida). O motivo de lista vazia não muda (42.5) | 16.19 |
 | Rascunho com termo proibido ou tom agressivo | S7 Validador_Review | Reprova com o check `termo_proibido` ou `tom_agressivo`, sem reescrever. O seller pode pedir novo rascunho | 14.9 |
 | Lista de oportunidades vazia | Mercado S1 e S3 | Motivo `sem_data_referencia`, `sem_carga` ou `amostra_insuficiente` | 16.9, 42.5 |
 

@@ -972,29 +972,33 @@ Legenda:
     - Depende de: 18.4, 8.5
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.7, 17.8, 17.9_
   - [ ] 18.6 Relatório semanal às quintas-feiras e tabela `relatorio_semanal`
+    - A flag `perfil_insuficiente` (perfil incompleto, D-M4) é guardada junto do ranking, e o relatório semanal a repete em `conteudo` (17.5).
     - Arquivos: `src/olist/agentes/mercado/relatorio_semanal.py`
     - Dono: dev-backend
     - Revisão: engenheiro-dados
     - Depende de: 18.5, 9.3
-    - _Requirements: 17.5_
+    - _Requirements: 16.19, 17.5_
   - [ ] 18.7 Ações seguir, ignorar e registrar interesse, tabela `interesse_mercado` e cadastro guiado em `rascunho_cadastro`
+    - A flag `perfil_insuficiente` do S3 é guardada junto do ranking que as ações consultam, sem alterar o `mercado_oportunidade` (D-M4).
     - Arquivos: `src/olist/agentes/mercado/acoes.py`
     - Dono: dev-backend
     - Revisão: arquiteto-python
     - Depende de: 18.5, 10.5
     - _Requirements: 17.6, 17.10, 20.11, 20.13_
   - [ ] 18.8 API do Mercado: oportunidades, quantidade que atingiu o piso, motivo de lista vazia e relatório
+    - Expor `Oportunidades.perfil_insuficiente` (guardada junto do ranking, perfil incompleto, nunca motivo de lista vazia) e repeti-la no `conteudo` do relatório semanal (17.5).
     - Arquivos: `src/olist/api/rotas/mercado.py`
     - Dono: dev-backend
     - Revisão: dev-frontend
     - Depende de: 18.6, 18.7
-    - _Requirements: 42.8, 42.11, 42.12_
+    - _Requirements: 16.17, 16.18, 16.19, 42.8, 42.11, 42.12_
   - [ ] 18.9 Tela do Mercado e cadastro guiado no Amigão
+    - A tela do Mercado mostra o aviso quando `perfil_insuficiente` é verdadeiro (perfil incompleto: ticket e sazonalidade não estimados; a exclusão "já vende" segue aplicada).
     - Arquivos: `Prototipo/views/mercado.js`, `Prototipo/views/amigao.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 18.8, fe 4.4
-    - _Requirements: 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 42.7, 42.11, 42.12, 17.11_
+    - _Requirements: 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 42.7, 42.11, 42.12, 17.11, 16.17, 16.18, 16.19_
   - [ ] 18.10 Testes de propriedade do Mercado: Properties 22, 23, 48, 52 e 55
     - A Property 22 cobre a fórmula do `score_comb` (min-max, pesos e universo). Ampliar o teste da Property 14 com os geradores do S4.
     - Arquivos: `tests/propriedades/test_mercado.py`
@@ -1039,7 +1043,7 @@ Legenda:
     - Depende de: 14.3, 18.5, 17.4
     - _Requirements: 39.2, 39.3, 39.4, 39.5, 39.6, 39.8, 39.9, 46.2, 47.12, 21.7_
 
-  - [ ] 18.17 Contrato do S2 e do resultado do Mercado com `perfil_insuficiente`, `n_pedidos` e `n_pedidos_janela` (D-M4, D2 e D3)
+  - [x] 18.17 Contrato do S2 e do resultado do Mercado com `perfil_insuficiente`, `n_pedidos` e `n_pedidos_janela` (D-M4, D2 e D3)
     - Acrescentar ao esquema do S2 os campos `n_pedidos` e `n_pedidos_janela`, o indicador `dados_insuficientes` e o motivo `perfil_insuficiente`, com `ticket_medio`, `ticket_p75` e `sazonalidade` nulos nesse caso (em vez de o S2 devolver `None`). Descrever no esquema a janela de 12 meses civis e os limiares `limiar_media` e `limiar_alta`. Documentar a rejeição `limiar_invalido` de 16.18 em `contratos/configuracao/README.md`. Incluir exemplos válidos e inválidos. Se o OpenAPI ou o Esquema_Card citarem o motivo de lista vazia ou do perfil, acrescentar `perfil_insuficiente` e atualizar. Registrar em `docs/decisoes/d-m4-perfil-do-assinante.md` o que mudou.
     - Arquivos: `contratos/subagentes/mercado_s2_perfil_assinante.json`, `contratos/subagentes/mercado_s3_concorrencia_ranking.json`, `contratos/_exemplos_invalidos/*.json`, `contratos/configuracao/README.md`, `contratos/openapi.yaml`, `contratos/esquema_card/*.json`
     - Dono: arquiteto-python
@@ -1047,7 +1051,8 @@ Legenda:
     - Depende de: 18.2
     - _Requirements: 16.2, 16.18, 16.19, 46.2_
   - [ ] 18.18 Adaptar o S2 ao contrato da 18.17 e medir a distribuição das classes de sazonalidade (D-M4)
-    - Devolver o perfil com `dados_insuficientes` e `perfil_insuficiente` em vez de `None`, expor `n_pedidos` e `n_pedidos_janela` e ajustar os testes de `tests/agentes/test_mercado_s2_perfil_assinante.py`. Medir no `Database_Olist`, com Data_Referencia 2018-10-17, quantos assinantes caem em `baixa`, `media`, `alta` e `perfil_insuficiente`, e registrar o resultado e o risco do fim do dataset (poucos pedidos em setembro e outubro de 2018) em `docs/decisoes/d-m4-perfil-do-assinante.md`. Sem piso de pedidos: se a medição mostrar distorção, abrir a decisão ao `product-owner`.
+    - Usar a janela ancorada no último mês com dados (D-M4, DA): 12 meses civis que terminam no último mês com ao menos um pedido `delivered` da plataforma até o fim do dia da Data_Referencia, inclusive esse mês. Consultar volume e mix ANTES de devolver o perfil insuficiente (o S3 usa o mix). Os dois contadores `n_pedidos` e `n_pedidos_janela` devem vir da mesma fonte: `n_pedidos` sem o filtro `price IS NOT NULL`, ou alinhar ambos. Testar a regra `n_pedidos_janela <= n_pedidos`, de preferência como propriedade Hypothesis com no mínimo 100 iterações.
+    - Devolver o perfil com `dados_insuficientes` e `perfil_insuficiente` em vez de `None`, expor `n_pedidos` e `n_pedidos_janela` e ajustar os testes de `tests/agentes/test_mercado_s2_perfil_assinante.py`. Repetir a medição das classes pelo S2 real, no `Database_Olist`, com Data_Referencia 2018-10-17 e a janela ancorada, e registrar no D-M4. Medir quantos assinantes caem em `baixa`, `media`, `alta` e `perfil_insuficiente`, e registrar o resultado e o risco do fim do dataset (poucos pedidos em setembro e outubro de 2018) em `docs/decisoes/d-m4-perfil-do-assinante.md`. Sem piso de pedidos: se a medição mostrar distorção, abrir a decisão ao `product-owner`.
     - Arquivos: `src/olist/agentes/mercado/s2_perfil_assinante.py`, `tests/agentes/test_mercado_s2_perfil_assinante.py`, `docs/decisoes/d-m4-perfil-do-assinante.md`
     - Dono: engenheiro-dados
     - Revisão: product-owner

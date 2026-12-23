@@ -23,7 +23,7 @@ Extensão aditiva do `configuracao_agente.json`, proposta pelo `dev-backend` e c
 | amigao | `confianca` | `n_alta` (30), `n_media` (10), `rota_alta` (200), `rota_media` (30) | 7.3, 6.4 |
 | amigao | `sinais` | `validade_risco_logistico_alto_dias` (90), `validade_atendimento_recentemente_aberto_dias` (30) | 20.14 |
 | reviews_alertas | `roteamento` | `score_limiar` (2), `confianca_zera_score` (0,4), `limiar_duvida_confianca` (0,6) | 13.2, 13.3, 13.9 |
-| mercado | `sazonalidade` | `limiar_media` (0,2), `limiar_alta` (0,4) | 16.3 |
+| mercado | `sazonalidade` | `limiar_media` (0,2), `limiar_alta` (0,4) | 16.3, 16.18 |
 | reativacao | `oferta` | `coocorrencia_minima` (30), `cupom` (`piso_da_alcada`) | 19.1, 19.2 |
 
 ```yaml
@@ -65,6 +65,7 @@ O Serviço de Configuração (`src/olist/nucleo/configuracao`, tarefas 7.x) apli
 | Segredo referenciado ausente no Cofre_Segredos | perfil `indisponivel` | 32.6 |
 | Teste de conexão falho | ativação impedida | 34.6 |
 | `ranking.pesos` do Mercado com soma diferente de 1 (o esquema só limita cada peso a 0 a 1) | `limiar_invalido` | 16.15 |
+| `sazonalidade.limiar_media` menor ou igual a 0, ou maior ou igual a `sazonalidade.limiar_alta` (o esquema só exige número maior que 0 em cada um; a ordem entre os dois é do Serviço de Configuração). O bloco fica na raiz do `mercado.yaml`, ao lado de `ranking`, e o esquema o aceita só com `agente = mercado` | `limiar_invalido` | 16.18 |
 | `severidade.limite_baixa_dias` maior ou igual a `limite_media_dias` | `limiar_invalido` | 10.3 |
 | `risco.prob_atraso_media` maior ou igual a `prob_atraso_alta`, `confianca.n_media` maior ou igual a `n_alta`, `confianca.rota_media` maior ou igual a `rota_alta` | `limiar_invalido` (tarefa 7.8) | 6.3, 6.4, 7.3 |
 | Ativação de Perfil_LLM não local em ambiente `piloto` sem RIPD aprovado em `docs/governanca/lgpd.md` | `ripd_ausente` | 47.10 |

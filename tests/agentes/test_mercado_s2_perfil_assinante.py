@@ -358,6 +358,10 @@ def test_saida_nao_tem_pii() -> None:
         "ticket_p75",
         "sazonalidade",
         "amplitude_relativa",
+        "n_pedidos",
+        "n_pedidos_janela",
+        "dados_insuficientes",
+        "motivo",
         "mix",
         "data_referencia",
     }
