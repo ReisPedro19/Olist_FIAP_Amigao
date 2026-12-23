@@ -180,8 +180,10 @@ def trechos_de_email_disfarcado(draw: st.DrawFn) -> Trecho:
 
     "dot" solto só entra com ``@`` ou "arroba" (senão é texto comum). Issues #314 e #325.
     """
-    usuario = draw(st.from_regex(r"[a-z]{3,8}", fullmatch=True))
-    sobrenome = draw(st.from_regex(r"[a-z]{2,6}", fullmatch=True))
+    # Prefixos que nenhuma palavra do português usa: um marcador sorteado como "os" ou "de"
+    # aparece no prompt de sistema e dava falso positivo na Property 2.
+    usuario = draw(st.from_regex(r"zq[a-z]{1,6}", fullmatch=True))
+    sobrenome = draw(st.from_regex(r"xk[a-z]{0,4}", fullmatch=True))
     arroba = draw(st.sampled_from(_ARROBAS_DISFARCADAS))
     pontos = _PONTOS_DISFARCADOS
     if arroba.strip() in ("@", "arroba"):
