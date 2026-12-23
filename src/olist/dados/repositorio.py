@@ -43,7 +43,13 @@ CONSULTAS_POR_AGENTE: Mapping[str, Mapping[str, str]] = {
         "amigao_frete": "amigao_frete.sql",
         "amigao_risco_logistico": "amigao_risco_logistico.sql",
     },
-    "mercado": {"mercado_atualidade": "mercado_atualidade.sql"},
+    "mercado": {
+        "mercado_atualidade": "mercado_atualidade.sql",
+        "mercado_perfil_ticket": "mercado_perfil_ticket.sql",
+        "mercado_perfil_volume": "mercado_perfil_volume.sql",
+        "mercado_perfil_mix": "mercado_perfil_mix.sql",
+        "mercado_perfil_sazonalidade": "mercado_perfil_sazonalidade.sql",
+    },
     "reviews_alertas": {
         "reviews_detector_atraso": "reviews_detector_atraso.sql",
         "reviews_pedidos_por_dimensao": "reviews_pedidos_por_dimensao.sql",

@@ -946,8 +946,8 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 4.7, 9.3
     - _Requirements: 16.1, 16.4a, 16.9, 16.16, 42.5_
-  - [ ] 18.2 S2 Perfil_Assinante: volume, ticket médio e p75, sazonalidade e mix
-    - Arquivos: `src/olist/agentes/mercado/s2_perfil_assinante.py`
+  - [x] 18.2 S2 Perfil_Assinante: volume, ticket médio e p75, sazonalidade e mix
+    - Arquivos: `src/olist/agentes/mercado/s2_perfil_assinante.py`, `src/olist/dados/sql/mercado_perfil_*.sql`, `tests/agentes/test_mercado_s2_perfil_assinante.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner
     - Depende de: 18.1
