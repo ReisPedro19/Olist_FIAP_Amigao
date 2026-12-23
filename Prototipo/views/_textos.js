@@ -39,8 +39,6 @@ export const TEXTOS = {
     rotulo_preco: "Preço sugerido",
     campo_preco: "Preço que você vai usar",
     dica_preco: "Digite com vírgula, por exemplo 92,50.",
-    resumo: "Em resumo",
-    resumo_rotulos: { preco_alvo: "Preço sugerido", faixa: "Faixa de preço", frete: "Frete estimado", risco: "Risco de entrega", confianca: "Confiança" },
     decisao: "Decisão registrada",
     vazio: "Nenhuma análise de preço por enquanto. Quando você cadastrar um produto, a análise aparece aqui.",
   },
