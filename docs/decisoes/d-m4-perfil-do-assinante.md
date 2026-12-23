@@ -45,6 +45,7 @@ O Database_Olist tem poucos pedidos em setembro e outubro de 2018. Com a janela 
 ## O que a tarefa 18.3 herda
 - A exclusão "categoria que o assinante já vende" (D-M2) usa a mesma base do mix: pares categoria e UF de pedidos `delivered`, com itens sem categoria ou UF fora.
 - Unidade do ticket: o ticket do S2 é por pedido, e o preço do S3 é por item (faixa p25 e p75 de `price`). Comparar os dois exige conversão explícita ou rótulo claro no Card.
+- Confirmado na 18.3 (engenheiro-dados): o preço p25 e p75 do S3 é por item, `quantile_cont` sobre o `price` de cada linha de `order_items` do par (como `amigao_benchmark.sql`, que lê `v_amigao_vendas`, uma linha por item), enquanto o ticket do S2 é por pedido.
 - Os consumidores usam a classe `sazonalidade` do S2 e nunca reclassificam a partir de `amplitude_relativa`.
 - A soma dos volumes por categoria pode passar do total de pedidos, porque um pedido de 2 categorias conta em cada uma.
 - O S3 aplica a exclusão "já vende" sempre que o mix não está vazio, inclusive com perfil `perfil_insuficiente` (DB). O resultado não pode virar `amostra_insuficiente` por causa do perfil.

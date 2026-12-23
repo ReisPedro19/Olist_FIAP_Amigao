@@ -952,9 +952,9 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 18.1
     - _Requirements: 16.2, 16.3, 16.17, 16.18, 16.19_
-  - [ ] 18.3 S3 Concorrencia_Ranking
+  - [x] 18.3 S3 Concorrencia_Ranking
     - Calcular as métricas por par categoria e UF, formar o universo de candidatos (n >= 30, sem a categoria que o assinante já vende na mesma UF), aplicar o `score_comb` provisório (soma ponderada de demanda min-max, `1 − concentracao_top10pct` e `1 − concorrentes` min-max, pesos 0,5, 0,3 e 0,2 lidos da configuração, D4 aberta), a ordenação, o desempate e a confiança, e gravar os três fatores em `decisoes`.
-    - Arquivos: `src/olist/agentes/mercado/s3_concorrencia_ranking.py`
+    - Arquivos: `src/olist/agentes/mercado/s3_concorrencia_ranking.py`, `src/olist/dados/sql/mercado_concorrencia_ranking.sql`, `tests/agentes/test_mercado_s3_concorrencia_ranking.py`, `tests/agentes/test_mercado_s3_medicao_dataset.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner, arquiteto-python, seguranca-lgpd
     - Depende de: 18.2, 18.12, 18.18, 7.8
