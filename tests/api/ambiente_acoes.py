@@ -268,7 +268,9 @@ class ValidadorGravador:
 
     chamadas: list[tuple[str, str, bool]] = field(default_factory=list)
 
-    def __call__(self, *, tipo_card: str, texto: str) -> ResultadoValidacaoTexto:
+    def __call__(
+        self, *, tipo_card: str, texto: str, card: Mapping[str, Any]
+    ) -> ResultadoValidacaoTexto:
         resultado = validador_guardrails(tipo_card=tipo_card, texto=texto)
         self.chamadas.append((tipo_card, texto, resultado.valida))
         return resultado

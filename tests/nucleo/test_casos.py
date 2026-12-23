@@ -68,6 +68,26 @@ def test_filtros_tipo_severidade_e_status_se_combinam() -> None:
     assert s.listar(seller_id="seller_001", filtros=FiltrosCasos(status="escalado")).total == 0
 
 
+def test_filtro_escalado_considera_escalonamento_escalado_como_a_ordenacao() -> None:
+    """#17.4, achado de revisão: o caso com ``escalonamento.escalado`` vale como escalado no filtro,
+    do mesmo modo que a ordem (``_escalado``) o põe primeiro."""
+    escalado_so_no_escalonamento = card_do_caso(1, status="aberto", severidade="baixa")
+    escalado_so_no_escalonamento["corpo"]["escalonamento"] = {
+        "escalado": True,
+        "motivo": "risco_alto",
+        "juridico": False,
+    }
+    comum = card_do_caso(2, status="aberto", severidade="alta")
+    escalado_pelo_status = card_do_caso(3, status="escalado")
+    s = aceita_tudo([escalado_so_no_escalonamento, comum, escalado_pelo_status])
+    escalados = s.listar(seller_id="seller_001", filtros=FiltrosCasos(status="escalado"))
+    assert sorted(ids(escalados)) == ["caso-0001", "caso-0003"]
+    abertos = s.listar(seller_id="seller_001", filtros=FiltrosCasos(status="aberto"))
+    assert ids(abertos) == ["caso-0002"]
+    ordem = s.listar(seller_id="seller_001")
+    assert set(ids(ordem)[:2]) == {"caso-0001", "caso-0003"}  # a ordem já os pôs primeiro
+
+
 def test_caso_escalado_sai_sem_rascunho_mesmo_que_o_repositorio_o_traga() -> None:
     cards = [card_do_caso(1, status="escalado", com_rascunho_indevido=True)]
     s = ServicoCasos(repositorio=RepositorioDeCasos(cards), card_valido=lambda _c: True)

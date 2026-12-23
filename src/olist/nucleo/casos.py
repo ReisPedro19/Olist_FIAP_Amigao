@@ -173,8 +173,15 @@ def _passa_nos_filtros(card: Mapping[str, Any], filtros: FiltrosCasos) -> bool:
         and (
             filtros.severidade is None or corpo["classificacao"]["severidade"] == filtros.severidade
         )
-        and (filtros.status is None or corpo["status"] == filtros.status)
+        and (filtros.status is None or _status_para_filtro(card) == filtros.status)
     )
+
+
+def _status_para_filtro(card: Mapping[str, Any]) -> str:
+    """Status que o filtro enxerga. Caso com ``escalonamento.escalado`` conta como ``escalado``,
+    como na ordenação (``_escalado``), mesmo que o ``status`` do corpo ainda não o diga."""
+    corpo = card["corpo"]
+    return _STATUS_ESCALADO if _escalado(card) else str(corpo["status"])
 
 
 class ServicoCasos:

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -92,7 +92,9 @@ def recalcular(card: dict[str, Any]) -> dict[str, Any]:
     return card
 
 
-def validador_guardrails(*, tipo_card: str, texto: str) -> ResultadoValidacaoTexto:
+def validador_guardrails(
+    *, tipo_card: str, texto: str, card: Mapping[str, Any] | None = None
+) -> ResultadoValidacaoTexto:
     """Validador de texto do teste: os guardrails reais, com o limite de cada Validador."""
     reativacao = tipo_card == "reativacao_mensagem"
     config = ConfigGuardrails(
