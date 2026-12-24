@@ -961,11 +961,12 @@ Legenda:
     - _Requirements: 16.4, 16.4a, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.15, 16.19, 48.3, 16.21_
   - [x] 18.4 Corte por categoria, exposição mínima e `baixa_concentracao` lidos da configuração
     - Ler `ranking.confianca_n_alta` (padrão 200) de `de_valores` e passá-lo ao S3 no lugar da constante provisória `N_CONFIANCA_ALTA`. Validar `limiar_invalido` quando `n_confianca_alta < amostra_minima`, no Serviço de Configuração. O schema `contratos/configuracao` passa a aceitar o campo. Acrescentar a linha da confiança do Mercado na Matriz_Decisao 3.3 (S3, REGRA, 200 e 30, N0), em `docs/governanca/decisoes-agentes.md` e no design (Req 16.8, 16.20).
+    - Decisão D-M5 (aberta, opção (a)): `limiar_concentracao` 0,675 fica como provisório e a distribuição de `concentracao_top10pct` vai ao PDCA mensal (Req 22.12, 23.2). Ver `docs/decisoes/d-m5-limiar-de-concentracao.md`.
     - Arquivos: `src/olist/agentes/mercado/vies.py`, `config/agentes/mercado.yaml`
     - Dono: engenheiro-dados
     - Revisão: product-owner, seguranca-lgpd
     - Depende de: 18.3
-    - _Requirements: 16.8, 16.11, 16.12, 16.13, 16.14, 16.20, 23.2_
+    - _Requirements: 16.8, 16.11, 16.12, 16.13, 16.14, 16.20, 22.12, 23.2_
   - [ ] 18.5 S4 Explicador_Mercado (IA)
     - Nota: o texto do Card rotula preço e frete como "por item" (price e freight_value de cada linha de `order_items`) e prazo e ticket como "por pedido" (16.4).
     - Arquivos: `src/olist/agentes/mercado/s4_explicador.py`, `prompts/explicador_mercado/v1.md`
@@ -990,11 +991,12 @@ Legenda:
   - [ ] 18.8 API do Mercado: oportunidades, quantidade que atingiu o piso, motivo de lista vazia e relatório
     - Expor `Oportunidades.perfil_insuficiente` (guardada junto do ranking, perfil incompleto, nunca motivo de lista vazia) e repeti-la no `conteudo` do relatório semanal (17.5).
     - O motivo da lista vazia vem do S1 quando ele não está apto (`sem_data_referencia`, `sem_carga`) e do S3 quando o S1 está apto (`amostra_insuficiente`). O S3 só emite `amostra_insuficiente`. A quantidade `descartados_incompletos` (pares no piso sem preço, frete, prazo ou receita) vai ao Log_Estruturado (16.21).
+    - Gravar no Log_Estruturado, a cada execução do S3, o que `ResultadoRanking.para_log()` já reúne (16.22): `limiar_concentracao`, `corte_por_categoria` e `exposicao_minima` efetivos, `total_baixas_universo`, `total_baixas_top5`, `substituicoes`, `omitidas_por_corte` (16.12), `exposicao_atendida` e o `motivo_inclusao` (`ranking` ou `exposicao`) de cada item. Os dois últimos campos internos (`motivo_inclusao` e `omitidas_por_corte`) não vão ao contrato do S3 nem ao Card.
     - Arquivos: `src/olist/api/rotas/mercado.py`
     - Dono: dev-backend
     - Revisão: dev-frontend
     - Depende de: 18.6, 18.7
-    - _Requirements: 16.17, 16.18, 16.19, 42.8, 42.11, 42.12_
+    - _Requirements: 16.12, 16.13, 16.17, 16.18, 16.19, 16.22, 42.8, 42.11, 42.12_
   - [ ] 18.9 Tela do Mercado e cadastro guiado no Amigão
     - A tela do Mercado mostra o aviso quando `perfil_insuficiente` é verdadeiro (perfil incompleto: ticket e sazonalidade não estimados; a exclusão "já vende" segue aplicada).
     - Nota: rotular preço e frete como "por item" e prazo e ticket como "por pedido" (16.4).
