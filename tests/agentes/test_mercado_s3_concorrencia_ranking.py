@@ -48,8 +48,13 @@ VALIDADOR_DECISOES = Draft202012Validator(ESQUEMA_DECISOES, registry=REGISTRO)
 REF = date(2018, 8, 20)
 CHAVE = b"k" * 32
 PESOS = s3.PesosScore(Fraction(1, 2), Fraction(3, 10), Fraction(1, 5))
+LIMIAR = Fraction(27, 40)
 PARAMETROS = s3.ParametrosRanking(
-    amostra_minima=2, pesos=PESOS, corte_por_categoria=2, exposicao_minima=1
+    amostra_minima=2,
+    pesos=PESOS,
+    corte_por_categoria=2,
+    exposicao_minima=1,
+    limiar_concentracao=LIMIAR,
 )
 PARAMETROS_S2 = s2.ParametrosPerfil(Fraction(1, 5), Fraction(2, 5))
 
@@ -294,7 +299,7 @@ def test_sazonalidade_do_s2_nao_muda_o_ranking(banco: Path) -> None:
 
 def test_lista_vazia_por_amostra_insuficiente(banco: Path) -> None:
     """Req 16.9: piso acima de todo par, ou todo par excluído, dá ``amostra_insuficiente``."""
-    alto = s3.ParametrosRanking(100, PESOS, 2, 1)
+    alto = s3.ParametrosRanking(100, PESOS, 2, 1, LIMIAR)
     r = _rodar(banco, parametros=alto)
     assert r.como_dict()["oportunidades"] == []
     assert r.motivo_vazio == "amostra_insuficiente"
@@ -321,7 +326,7 @@ def test_amostra_insuficiente_depois_da_exclusao_com_s1_apto(tmp_path: Path) -> 
             parametros=s1.ParametrosAtualidade(amostra_minima=3),
         )
     assert atual.apto and atual.candidatos_com_amostra == 1
-    r = _rodar(banco, parametros=s3.ParametrosRanking(3, PESOS, 2, 1))
+    r = _rodar(banco, parametros=s3.ParametrosRanking(3, PESOS, 2, 1, LIMIAR))
     assert r.atingiram_piso == atual.candidatos_com_amostra == 1
     assert r.motivo_vazio == "amostra_insuficiente"
     assert r.perfil_insuficiente is False
@@ -339,14 +344,16 @@ def test_mesma_contagem_do_s1(banco: Path) -> None:
                 ultima_carga_id="c1",
                 parametros=s1.ParametrosAtualidade(amostra_minima=piso),
             )
-            r = _rodar(banco, parametros=s3.ParametrosRanking(piso, PESOS, 2, 1))
+            r = _rodar(banco, parametros=s3.ParametrosRanking(piso, PESOS, 2, 1, LIMIAR))
             assert r.atingiram_piso == atual.candidatos_com_amostra
 
 
 def test_ref_anterior_muda_o_resultado(banco: Path) -> None:
     """Nada usa a data atual: outra Data_Referencia dá outro universo e outra origem."""
-    antes = _rodar(banco, ref=date(2018, 7, 8), parametros=s3.ParametrosRanking(1, PESOS, 2, 1))
-    depois = _rodar(banco, parametros=s3.ParametrosRanking(1, PESOS, 2, 1))
+    antes = _rodar(
+        banco, ref=date(2018, 7, 8), parametros=s3.ParametrosRanking(1, PESOS, 2, 1, LIMIAR)
+    )
+    depois = _rodar(banco, parametros=s3.ParametrosRanking(1, PESOS, 2, 1, LIMIAR))
     assert antes.como_dict() != depois.como_dict()
     assert {o.como_dict()["origem"]["data_referencia"] for o in antes.oportunidades} == {
         "2018-07-08"
@@ -407,7 +414,7 @@ def test_limite_de_cinco_oportunidades(tmp_path: Path) -> None:
             start=1,
         )
     ]
-    r = _rodar(_banco(tmp_path, vendas), parametros=s3.ParametrosRanking(2, PESOS, 2, 1))
+    r = _rodar(_banco(tmp_path, vendas), parametros=s3.ParametrosRanking(2, PESOS, 2, 1, LIMIAR))
     assert len(r.ranking_completo) == 6
     assert len(r.oportunidades) == 5
     assert r.oportunidades == r.ranking_completo[:5]
@@ -433,6 +440,7 @@ VALORES: dict[str, Any] = {
         "limiar_concentracao": 0.675,
         "corte_por_categoria": 2,
         "exposicao_minima": 1,
+        "confianca_n_alta": 200,
         "pesos": {"demanda": 0.5, "espaco": 0.3, "concorrencia": 0.2},
     },
 }
@@ -485,6 +493,102 @@ def test_pesos_zero_sao_validos() -> None:
     s3.PesosScore(Fraction(1), Fraction(0), Fraction(0))
 
 
+def test_confianca_n_alta_padrao_e_configurado() -> None:
+    """Req 16.8, 16.20: ``ranking.confianca_n_alta`` vem de ``de_valores``. Sem a chave vale 200."""
+    assert s3.ParametrosRanking.de_valores(VALORES).n_confianca_alta == 200
+    sem_chave = {
+        **VALORES,
+        "ranking": {k: v for k, v in VALORES["ranking"].items() if k != "confianca_n_alta"},
+    }
+    assert s3.ParametrosRanking.de_valores(sem_chave).n_confianca_alta == s3.PADRAO_N_CONFIANCA_ALTA
+    configurado = {**VALORES, "ranking": {**VALORES["ranking"], "confianca_n_alta": 120}}
+    p = s3.ParametrosRanking.de_valores(configurado)
+    assert p.n_confianca_alta == 120
+    assert s3.classificar_confianca(119, p) == "media"
+    assert s3.classificar_confianca(120, p) == "alta"
+
+
+def test_padrao_do_codigo_coincide_com_o_default_do_esquema_e_com_o_yaml() -> None:
+    esquema = json.loads(
+        (RAIZ / "contratos/configuracao/configuracao_agente.json").read_text("utf-8")
+    )
+    propriedades = esquema["$defs"]["ranking"]["properties"]
+    assert propriedades["confianca_n_alta"]["default"] == s3.PADRAO_N_CONFIANCA_ALTA
+    assert not hasattr(s3, "N_CONFIANCA_ALTA")
+    from olist.nucleo.configuracao.carregador import carregar_conjunto
+    from olist.nucleo.configuracao.heranca import resolver
+
+    efetiva = resolver(carregar_conjunto(RAIZ / "config", RAIZ / "contratos"), "mercado")
+    ranking = efetiva.valores["ranking"]
+    assert ranking["confianca_n_alta"] == s3.PADRAO_N_CONFIANCA_ALTA
+    p = s3.ParametrosRanking.de_valores(efetiva.valores)
+    assert (p.limiar_concentracao, p.corte_por_categoria, p.exposicao_minima) == (
+        Fraction(27, 40),
+        2,
+        1,
+    )
+
+
+@pytest.mark.parametrize(("n_alta", "amostra"), [(29, 30), (1, 2), (0, 30)])
+def test_confianca_n_alta_menor_que_a_amostra_minima_e_limiar_invalido(
+    n_alta: int, amostra: int
+) -> None:
+    """Req 16.20. A regra completa fica no Serviço de Configuração (``regras.py``)."""
+    valores = {
+        "limites": {"amostra_minima": amostra},
+        "ranking": {**VALORES["ranking"], "confianca_n_alta": n_alta},
+    }
+    with pytest.raises((s3.LimiarInvalido, ValueError)):
+        s3.ParametrosRanking.de_valores(valores)
+
+
+def test_limiar_de_concentracao_fora_de_0_a_1_e_limiar_invalido() -> None:
+    valores = {**VALORES, "ranking": {**VALORES["ranking"], "limiar_concentracao": 1.5}}
+    with pytest.raises(s3.LimiarInvalido):
+        s3.ParametrosRanking.de_valores(valores)
+
+
+def test_ranking_aplica_corte_por_categoria_da_configuracao(banco: Path) -> None:
+    """Req 16.12, 16.14: com corte 1, a segunda cama_mesa_banho (RJ) sai e a beleza_saude entra."""
+    um = s3.ParametrosRanking(2, PESOS, 1, 1, LIMIAR)
+    r = _rodar(banco, parametros=um)
+    assert [(o.pontuado.candidato.categoria, o.pontuado.candidato.uf) for o in r.oportunidades] == [
+        ("cama_mesa_banho", "SP"),
+        ("beleza_saude", "RJ"),
+    ]
+    assert [o.pontuado.candidato.categoria for o in r.ranking_completo].count(
+        "cama_mesa_banho"
+    ) == 2
+    assert r.como_dict()["parametros_vies"] == {"corte_por_categoria": 1, "exposicao_minima": 1}
+
+
+def test_ranking_marca_baixa_concentracao_pelo_limiar_da_configuracao(banco: Path) -> None:
+    """Req 16.11: o par beleza_saude x RJ tem concentração exata 1/2. Com limiar 1/2 ele não é
+    baixa_concentracao (estrito). Com um pouco acima, é."""
+
+    def baixas(limiar: Fraction) -> list[str]:
+        p = s3.ParametrosRanking(2, PESOS, 2, 1, limiar)
+        return [
+            o.pontuado.candidato.categoria
+            for o in _rodar(banco, parametros=p).ranking_completo
+            if o.baixa_concentracao
+        ]
+
+    assert baixas(Fraction(1, 2)) == []
+    assert baixas(Fraction(51, 100)) == ["beleza_saude"]
+    r = _rodar(banco, parametros=s3.ParametrosRanking(2, PESOS, 2, 1, Fraction(1, 2)))
+    assert r.exposicao_atendida is False
+
+
+def test_ranking_final_tem_no_maximo_cinco_e_a_ordem_do_ranking_completo(tmp_path: Path) -> None:
+    r = _rodar(
+        _banco(tmp_path, _cenario()), parametros=s3.ParametrosRanking(2, PESOS, 5, 5, LIMIAR)
+    )
+    posicoes = [r.ranking_completo.index(o) for o in r.oportunidades]
+    assert posicoes == sorted(posicoes)
+    assert len(r.oportunidades) <= s3.TAMANHO_RANKING
+
+
 # --------------------------------------------------------------------- fronteiras da regra
 
 
@@ -494,7 +598,7 @@ def test_pesos_zero_sao_validos() -> None:
 )
 def test_confianca_nas_fronteiras(n: int, nivel: str) -> None:
     """Req 16.8: 200 ou mais é alta, de 30 a 199 é media, abaixo de 30 é baixa."""
-    padrao = s3.ParametrosRanking(30, PESOS, 2, 1)
+    padrao = s3.ParametrosRanking(30, PESOS, 2, 1, LIMIAR)
     assert s3.classificar_confianca(n, padrao) == nivel
 
 
@@ -699,7 +803,7 @@ def test_propriedade_pesos_so_validos_com_soma_um_e_sem_negativos(pesos: list[Fr
 @given(n=st.integers(0, 2000), piso=st.integers(1, 100), extra=st.integers(0, 300))
 def test_propriedade_confianca_monotona(n: int, piso: int, extra: int) -> None:
     """Feature: olist-ai-agents-marketplace, Property 22: a confiança nunca cai quando n sobe."""
-    p = s3.ParametrosRanking(piso, PESOS, 2, 1, n_confianca_alta=piso + extra)
+    p = s3.ParametrosRanking(piso, PESOS, 2, 1, LIMIAR, n_confianca_alta=piso + extra)
     ordem = {"baixa": 0, "media": 1, "alta": 2}
     assert ordem[s3.classificar_confianca(n, p)] <= ordem[s3.classificar_confianca(n + 1, p)]
     assert s3.classificar_confianca(n, p) == (

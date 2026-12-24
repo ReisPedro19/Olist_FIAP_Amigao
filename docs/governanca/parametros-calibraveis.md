@@ -49,6 +49,7 @@ Fora desta lista, por serem premissas técnicas e não limiares de decisão: tem
 | mercado | `ranking.limiar_concentracao` | `0.675` | 16.11, 16.14 | requisito |
 | mercado | `ranking.corte_por_categoria` | `2` | 16.12, 16.14 | requisito |
 | mercado | `ranking.exposicao_minima` | `1` | 16.13, 16.14 | requisito |
+| mercado | `ranking.confianca_n_alta` | `200` | 16.8, 16.20 | requisito |
 | mercado | `ranking.pesos.demanda` | `0.5` | 16.6, 16.15, D-M1 | provisório (D4) |
 | mercado | `ranking.pesos.espaco` | `0.3` | 16.6, 16.15, D-M1 | provisório (D4) |
 | mercado | `ranking.pesos.concorrencia` | `0.2` | 16.6, 16.15, D-M1 | provisório (D4) |
@@ -65,7 +66,7 @@ O Serviço de Configuração rejeita com `limiar_invalido` (`regras.py`): `limit
 
 ## Pendências desta tarefa
 
-- Resolvido pelo `arquiteto-python`: `ParametroCalibravelRevisao.nome` do OpenAPI (`/v1/admin/pdca`) deixou de ser enum de seis nomes. É o caminho completo `<id da configuração>.<caminho>` (por exemplo `mercado.ranking.limiar_concentracao`, `global.limites.amostra_minima`), conferido por padrão de texto. `valor_efetivo` e `novo_valor` aceitam número, booleano, texto, lista de textos e nulo. O servidor (tarefa 21.4) responde 422 `CONFIG_INVALIDA` para nome fora de `PARAMETROS_CALIBRAVEIS`. Os 44 itens do catálogo casam com o padrão. Os nomes curtos antigos deixam de valer, e nenhum consumidor os usava.
+- Resolvido pelo `arquiteto-python`: `ParametroCalibravelRevisao.nome` do OpenAPI (`/v1/admin/pdca`) deixou de ser enum de seis nomes. É o caminho completo `<id da configuração>.<caminho>` (por exemplo `mercado.ranking.limiar_concentracao`, `global.limites.amostra_minima`), conferido por padrão de texto. `valor_efetivo` e `novo_valor` aceitam número, booleano, texto, lista de textos e nulo. O servidor (tarefa 21.4) responde 422 `CONFIG_INVALIDA` para nome fora de `PARAMETROS_CALIBRAVEIS`. Os 45 itens do catálogo casam com o padrão. Os nomes curtos antigos deixam de valer, e nenhum consumidor os usava.
 - O resumo de até 2 frases do Redator_Review (14.1) e o limite de 300 caracteres da mensagem de reativação (19.6) ainda não têm campo próprio no esquema. `limites.max_frases` do Reviews vale 4, o da resposta sugerida.
 - Os pontos do score de risco (2, 1 e 1, Req 13.1) são regra fixa do requisito, e não parâmetro.
 - `<definir>` para o `product-owner` (achado 35): `limites_requisicao.max_texto_editado` (padrão provisório 2000 caracteres) e `limites_requisicao.max_corpo_bytes` (padrão provisório 16384 bytes) limitam `POST /v1/acoes`. Ficam em `config/global.yaml` e no contrato `comum.json`, fora do catálogo `PARAMETROS_CALIBRAVEIS` até a confirmação. O `arquiteto-python` precisa registrar no OpenAPI a resposta 422 `REQUISICAO_INVALIDA` de `/v1/acoes` (hoje o contrato reserva 400 para erro de forma).

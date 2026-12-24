@@ -8,13 +8,15 @@ versao_esquema: 1
 agente: mercado
 tipo: agente
 
-# Ranking do S3 (Req 16.6, 16.11 a 16.15): limiar de baixa concentração 0,675, no máximo 2
+# Ranking do S3 (Req 16.6, 16.8, 16.11 a 16.15, 16.20): limiar de baixa concentração 0,675, no máximo 2
 # oportunidades por categoria, ao menos 1 par de baixa concentração e pesos do score_comb
-# 0,5 / 0,3 / 0,2 (soma igual a 1, D-M1).
+# 0,5 / 0,3 / 0,2 (soma igual a 1, D-M1). confianca_n_alta (200) é o n_amostra da confiança alta e
+# não pode ficar abaixo de limites.amostra_minima (limiar_invalido).
 ranking:
   limiar_concentracao: 0.675
   corte_por_categoria: 2
   exposicao_minima: 1
+  confianca_n_alta: 200
   pesos: {demanda: 0.5, espaco: 0.3, concorrencia: 0.2}
 
 # Sazonalidade do S2 (Req 16.3): amplitude relativa acima de 0,4 é alta, de 0,2 a 0,4 (inclusive) é

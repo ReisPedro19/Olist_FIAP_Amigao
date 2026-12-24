@@ -21,8 +21,8 @@ max = min (convenção provisória). O score publicado é arredondado a 2 casas 
 ordenação usa esse valor, como pede o critério 16.6.
 **Ordem (Req 16.7).** Score publicado decrescente, depois maior ``n_amostra`` (volume), depois menor
 concentração, e por fim categoria e UF em ordem alfabética (só para a saída ser determinística).
-**Confiança (Req 16.8).** ``alta`` com ``n_amostra`` a partir de ``N_CONFIANCA_ALTA``, ``media`` a
-partir de ``limites.amostra_minima`` e ``baixa`` abaixo disso.
+**Confiança (Req 16.8).** ``alta`` com ``n_amostra`` a partir de ``ranking.confianca_n_alta``,
+``media`` a partir de ``limites.amostra_minima`` e ``baixa`` abaixo disso.
 **Lista vazia (Req 16.9).** Sem candidato depois do piso e da exclusão, ``motivo_vazio`` é
 ``amostra_insuficiente``. O S1 conta os pares antes da exclusão, então o S1 pode estar ``apto`` e o
 S3 devolver este motivo. ``sem_data_referencia`` e ``sem_carga`` são do S1: o pipeline não chama o
@@ -30,10 +30,12 @@ S3 quando o S1 os devolve.
 **Perfil (Req 16.19; D-M4).** ``perfil_insuficiente`` repete ``dados_insuficientes`` do S2 e
 significa perfil incompleto. Não esvazia a lista nem liga a exclusão. A classe ``sazonalidade``
 do S2 é só informativa: nenhuma regra daqui a usa e o contrato do S3 não tem campo para ela.
-**Fora desta tarefa (18.4).** Corte por categoria, exposição mínima e ``baixa_concentracao``. Os
-valores de ``corte_por_categoria`` e ``exposicao_minima`` são só lidos e repetidos em
-``parametros_vies``. ``ranking_completo`` expõe todos os candidatos já ordenados, para o ``vies`` da
-18.4 escolher o top 5. Aqui ``oportunidades`` é o top ``TAMANHO_RANKING`` do score puro.
+**Viés de concentração (tarefa 18.4; Req 16.11 a 16.14, 23.2).** ``oportunidades`` é a lista final
+de até ``TAMANHO_RANKING``: o corte por categoria e a exposição mínima de
+``vies.aplicar_vies`` sobre
+``ranking_completo`` (o ranking puro, já ordenado). Limiar, corte e exposição vêm da
+Configuracao_Agente e são repetidos em ``parametros_vies``. ``Oportunidade.baixa_concentracao`` é
+só interno: o contrato do S3 e o Card não têm esse campo.
 **Decisões do Card (Req 48.3).** ``Oportunidade.decisoes()`` devolve os três fatores com a regra, o
 valor medido e o peso (limiar) da Configuracao_Agente, no formato de
 ``contratos/esquema_card/decisoes.json``.
@@ -46,8 +48,8 @@ Premissas aprovadas (2026-12-23, Req 45.8): ``docs/decisoes/mercado-s3-ranking.m
 - Par sem preço, sem frete, sem prazo ou sem receita não tem métrica a publicar (Req 16.21, 26.4).
   Ele conta em ``candidatos_avaliados`` e ``atingiram_piso``, mas sai do universo e do ``min-max``.
   O número fica em ``descartados_incompletos``.
-- ``N_CONFIANCA_ALTA`` (200, Req 16.8) é provisório no código até a tarefa 18.4 ler
-  ``ranking.confianca_n_alta`` da Configuracao_Agente (Req 16.20).
+- ``ranking.confianca_n_alta`` (Req 16.8, 16.20) vem da Configuracao_Agente. Só se a chave faltar
+  vale ``PADRAO_N_CONFIANCA_ALTA``, o ``default`` do esquema ``configuracao_agente.json``.
 """
 
 from __future__ import annotations
@@ -62,6 +64,7 @@ from typing import Any, Final, Literal
 
 from olist.agentes.mercado.s1_atualidade import JANELA_DIAS
 from olist.agentes.mercado.s2_perfil_assinante import ResultadoPerfil
+from olist.agentes.mercado.vies import ParametrosVies, aplicar_vies, eh_baixa_concentracao
 from olist.dados.repositorio import FonteConsulta
 
 CONSULTA: Final = "mercado_concorrencia_ranking"
@@ -77,8 +80,9 @@ CASAS_SCORE: Final = 2
 CASAS_METRICA: Final = 2
 #: Casas decimais da concentração e dos fatores publicados.
 CASAS_FRACAO: Final = 4
-#: Req 16.8: ``n_amostra`` a partir do qual a confiança é ``alta`` (fora do catálogo, ver módulo).
-N_CONFIANCA_ALTA: Final = 200
+#: Req 16.8, 16.20: valor de ``ranking.confianca_n_alta`` quando a configuração não traz a chave. É
+#: o ``default`` do esquema ``configuracao_agente.json``, e um teste confere que os dois coincidem.
+PADRAO_N_CONFIANCA_ALTA: Final = 200
 
 Nivel = Literal["baixa", "media", "alta"]
 MotivoVazio = Literal["amostra_insuficiente"]
@@ -120,14 +124,16 @@ class PesosScore:
 
 @dataclass(frozen=True)
 class ParametrosRanking:
-    """Parametros_Calibraveis do S3: ``limites.amostra_minima``, ``ranking.pesos`` e, só para o
-    ``parametros_vies`` do contrato, ``ranking.corte_por_categoria`` e ``exposicao_minima``."""
+    """Parametros_Calibraveis do S3 (Req 16.8, 16.11 a 16.15, 16.20): ``limites.amostra_minima``,
+    ``ranking.pesos``, ``confianca_n_alta`` e os três do viés (``limiar_concentracao``,
+    ``corte_por_categoria`` e ``exposicao_minima``)."""
 
     amostra_minima: int
     pesos: PesosScore
     corte_por_categoria: int
     exposicao_minima: int
-    n_confianca_alta: int = N_CONFIANCA_ALTA
+    limiar_concentracao: Fraction
+    n_confianca_alta: int = PADRAO_N_CONFIANCA_ALTA
 
     def __post_init__(self) -> None:
         for nome in ("amostra_minima", "corte_por_categoria", "n_confianca_alta"):
@@ -137,12 +143,21 @@ class ParametrosRanking:
         if isinstance(self.exposicao_minima, bool) or self.exposicao_minima < 0:
             raise ValueError("exposicao_minima deve ser inteiro maior ou igual a 0")
         if self.n_confianca_alta < self.amostra_minima:
-            raise ValueError("n_confianca_alta não pode ser menor que amostra_minima")
+            raise LimiarInvalido("confianca_n_alta não pode ser menor que amostra_minima")
+        if not 0 <= self.limiar_concentracao <= 1:
+            raise LimiarInvalido("limiar_concentracao deve ficar de 0 a 1")
+
+    @property
+    def vies(self) -> ParametrosVies:
+        return ParametrosVies(
+            self.limiar_concentracao, self.corte_por_categoria, self.exposicao_minima
+        )
 
     @classmethod
     def de_valores(cls, valores: Mapping[str, Any]) -> ParametrosRanking:
-        """Valores efetivos do Mercado (``ConfiguracaoEfetiva.valores``). Pesos inválidos levantam
-        ``LimiarInvalido``. Configuração incompleta levanta ``ErroRanking``."""
+        """Valores efetivos do Mercado (``ConfiguracaoEfetiva.valores``). Pesos, limiar de
+        concentração ou ``confianca_n_alta`` inválidos levantam ``LimiarInvalido``. Configuração
+        incompleta levanta ``ErroRanking``."""
         try:
             ranking = valores["ranking"]
             pesos = ranking["pesos"]
@@ -153,10 +168,19 @@ class ParametrosRanking:
                 _fracao(pesos["demanda"], "pesos.demanda"),
                 _fracao(pesos["espaco"], "pesos.espaco"),
                 _fracao(pesos["concorrencia"], "pesos.concorrencia"),
+                _fracao(ranking["limiar_concentracao"], "limiar_concentracao"),
+                int(ranking.get("confianca_n_alta", PADRAO_N_CONFIANCA_ALTA)),
             )
         except (KeyError, TypeError, ValueError) as erro:
             raise ErroRanking("A configuração efetiva do Mercado está incompleta.") from erro
-        return cls(leitura[0], PesosScore(*leitura[3:]), leitura[1], leitura[2])
+        return cls(
+            leitura[0],
+            PesosScore(*leitura[3:6]),
+            leitura[1],
+            leitura[2],
+            leitura[6],
+            n_confianca_alta=leitura[7],
+        )
 
 
 # ------------------------------------------------------------------------------ regra pura
@@ -279,6 +303,7 @@ class Oportunidade:
     confianca: Nivel
     data_referencia: date
     pesos: PesosScore
+    baixa_concentracao: bool = False
 
     def decisoes(self) -> list[dict[str, Any]]:
         """Os três fatores do score_comb como itens ``{regra, valor, limiar, resultado}`` do Card
@@ -334,6 +359,8 @@ class ResultadoRanking:
     oportunidades: tuple[Oportunidade, ...]
     parametros_vies: tuple[int, int]
     perfil_insuficiente: bool
+    exposicao_atendida: bool = True
+    substituicoes_vies: int = 0
 
     @property
     def motivo_vazio(self) -> MotivoVazio | None:
@@ -416,8 +443,15 @@ def ranking(
             classificar_confianca(p.candidato.n_amostra, parametros),
             data_referencia,
             parametros.pesos,
+            eh_baixa_concentracao(p.candidato.concentracao, parametros.limiar_concentracao),
         )
         for p in pontuados
+    )
+    final = aplicar_vies(
+        completo,
+        chave=lambda o: (o.pontuado.candidato.categoria, o.pontuado.candidato.concentracao),
+        parametros=parametros.vies,
+        tamanho=TAMANHO_RANKING,
     )
     return ResultadoRanking(
         seller_id=perfil.seller_id,
@@ -426,7 +460,9 @@ def ranking(
         atingiram_piso=len(no_piso),
         descartados_incompletos=len(no_piso) - len(completos),
         ranking_completo=completo,
-        oportunidades=completo[:TAMANHO_RANKING],
+        oportunidades=final.selecionadas,
         parametros_vies=(parametros.corte_por_categoria, parametros.exposicao_minima),
         perfil_insuficiente=perfil.dados_insuficientes,
+        exposicao_atendida=final.exposicao_atendida,
+        substituicoes_vies=final.substituicoes,
     )

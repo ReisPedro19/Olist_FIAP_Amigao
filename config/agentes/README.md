@@ -16,6 +16,7 @@ ranking:
   limiar_concentracao: 0.675
   corte_por_categoria: 2
   exposicao_minima: 1
+  confianca_n_alta: 200                                    # Req 16.8, 16.20; não menor que limites.amostra_minima
   pesos: {demanda: 0.5, espaco: 0.3, concorrencia: 0.2}   # cada peso de 0 a 1, soma igual a 1
 ```
 

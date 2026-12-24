@@ -405,8 +405,34 @@ def _regra_limiares(conjunto: ConjuntoConfiguracao, pasta_contratos: Path) -> li
                 sum(v for v in valores if v is not None), 1.0, abs_tol=TOLERANCIA_SOMA_PESOS
             ):
                 achados.append(_v("ranking.pesos", "limiar_invalido", rotulo))
+        achados += _confianca_n_alta(doc, conjunto.global_, rotulo, pasta_contratos)
     achados += _limites_de_amostra(conjunto.global_, ROTULO_GLOBAL)
     return achados
+
+
+def _confianca_n_alta(
+    doc: Mapping[str, Any], global_: Mapping[str, Any], arquivo: str, pasta_contratos: Path
+) -> list[Violacao]:
+    """``ranking.confianca_n_alta`` menor que ``limites.amostra_minima`` efetiva do agente (16.20).
+    Chave ausente vale o padrão do esquema. A amostra mínima é a do agente ou, sem ela, a da
+    Global."""
+    ranking = doc.get("ranking")
+    if not isinstance(ranking, Mapping):
+        return []
+    n_alta = _numero(
+        ranking["confianca_n_alta"]
+        if "confianca_n_alta" in ranking
+        else _padrao_do_esquema(pasta_contratos, "ranking", "confianca_n_alta")
+    )
+    minimo = None
+    for no in (doc, global_):
+        limites = no.get("limites")
+        if isinstance(limites, Mapping) and "amostra_minima" in limites:
+            minimo = _numero(limites["amostra_minima"])
+            break
+    if n_alta is None or minimo is None or n_alta >= minimo:
+        return []
+    return [_v("ranking.confianca_n_alta", "limiar_invalido", arquivo)]
 
 
 def _limiares_em_ordem(
