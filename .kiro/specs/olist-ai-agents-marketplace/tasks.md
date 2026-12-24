@@ -967,7 +967,7 @@ Legenda:
     - Revisão: product-owner, seguranca-lgpd
     - Depende de: 18.3
     - _Requirements: 16.8, 16.11, 16.12, 16.13, 16.14, 16.20, 22.12, 23.2_
-  - [ ] 18.5 S4 Explicador_Mercado (IA)
+  - [x] 18.5 S4 Explicador_Mercado (IA)
     - Nota: o texto do Card rotula preço e frete como "por item" (price e freight_value de cada linha de `order_items`) e prazo e ticket como "por pedido" (16.4).
     - Arquivos: `src/olist/agentes/mercado/s4_explicador.py`, `prompts/explicador_mercado/v1.md`
     - Dono: engenheiro-ia
