@@ -20,7 +20,9 @@ const abrir = async (largura, opcoes = {}) => {
   await p.goto(`${origem}/catalogo.html`, { waitUntil: "load" });
   return { p, erros };
 };
-const axe = (p, regras) => {
+const axe = async (p, regras) => {
+  // O axe mede a cor final: espera o fim das entradas com esmaecimento (mov-esmaecer), senão lê a cor misturada.
+  await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
   const b = new AxeBuilder({ page: p });
   return (regras ? b.withRules(regras) : b.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])).analyze();
 };
