@@ -809,3 +809,215 @@ def test_propriedade_confianca_monotona(n: int, piso: int, extra: int) -> None:
     assert s3.classificar_confianca(n, p) == (
         "alta" if n >= piso + extra else "media" if n >= piso else "baixa"
     )
+
+
+# ------------------------------------------------- validação dos parâmetros do viés (Req 16.14)
+def _com_ranking(**mudancas: Any) -> dict[str, Any]:
+    return {**VALORES, "ranking": {**VALORES["ranking"], **mudancas}}
+
+
+@pytest.mark.parametrize(
+    ("chave", "valor"),
+    [
+        ("corte_por_categoria", 0),
+        ("corte_por_categoria", -1),
+        ("corte_por_categoria", 2.7),
+        ("corte_por_categoria", True),
+        ("corte_por_categoria", "2"),
+        ("corte_por_categoria", None),
+        ("exposicao_minima", -1),
+        ("exposicao_minima", 1.5),
+        ("exposicao_minima", False),
+        ("exposicao_minima", True),
+        ("exposicao_minima", "1"),
+        ("confianca_n_alta", 0),
+        ("confianca_n_alta", 200.5),
+        ("confianca_n_alta", True),
+        ("limiar_concentracao", -0.1),
+        ("limiar_concentracao", 1.01),
+        ("limiar_concentracao", True),
+        ("limiar_concentracao", float("nan")),
+        ("limiar_concentracao", "abc"),
+    ],
+)
+def test_parametro_invalido_vira_limiar_invalido_sem_truncar(chave: str, valor: Any) -> None:
+    """Req 16.14, 16.20: nenhum ValueError genérico escapa. 2.7 não vira 2 e bool não vira 1."""
+    with pytest.raises(s3.LimiarInvalido) as erro:
+        s3.ParametrosRanking.de_valores(_com_ranking(**{chave: valor}))
+    assert erro.value.motivo == "limiar_invalido"
+
+
+def test_amostra_minima_invalida_tambem_vira_limiar_invalido() -> None:
+    for valor in (0, 29.5, True):
+        valores = {**VALORES, "limites": {"amostra_minima": valor}}
+        with pytest.raises(s3.LimiarInvalido):
+            s3.ParametrosRanking.de_valores(valores)
+
+
+@pytest.mark.parametrize(
+    ("chave", "valor", "esperado"),
+    [("corte_por_categoria", 3.0, 3), ("exposicao_minima", 0, 0), ("exposicao_minima", 5.0, 5)],
+)
+def test_inteiros_validos_incluindo_float_de_valor_inteiro(
+    chave: str, valor: Any, esperado: int
+) -> None:
+    p = s3.ParametrosRanking.de_valores(_com_ranking(**{chave: valor}))
+    atual = p.corte_por_categoria if chave == "corte_por_categoria" else p.exposicao_minima
+    assert atual == esperado and isinstance(atual, int)
+
+
+@pytest.mark.parametrize(
+    "construir",
+    [
+        lambda: s3.ParametrosRanking(2, PESOS, 0, 1, LIMIAR),
+        lambda: s3.ParametrosRanking(2, PESOS, 2, -1, LIMIAR),
+        lambda: s3.ParametrosRanking(2, PESOS, 2, True, LIMIAR),
+        lambda: s3.ParametrosRanking(2, PESOS, 2, 1, Fraction(3, 2)),
+        lambda: s3.ParametrosRanking(0, PESOS, 2, 1, LIMIAR),
+    ],
+)
+def test_construtor_direto_tambem_levanta_limiar_invalido(construir: Any) -> None:
+    with pytest.raises(s3.LimiarInvalido):
+        construir()
+
+
+# ------------------------------------------- linhas Decimal e a fronteira exata 27/40 (Req 16.11)
+class FonteFalsa:
+    """FonteConsulta com linhas prontas do SQL (``receita_*`` em ``Decimal``, como o DuckDB)."""
+
+    def __init__(self, linhas: list[dict[str, Any]]) -> None:
+        self.linhas = linhas
+
+    def consultar(self, nome: str, parametros: Mapping[str, object]) -> list[Any]:
+        assert nome == s3.CONSULTA
+        return self.linhas
+
+
+def _linha(
+    categoria: str, topo: Any, total: Any, n: int = 50, concorrentes: int = 5
+) -> dict[str, Any]:
+    return {
+        "categoria": categoria,
+        "uf": "SP",
+        "n_amostra": n,
+        "concorrentes": concorrentes,
+        "preco_p25": Decimal("10.000000"),
+        "preco_p75": Decimal("20.000000"),
+        "frete_total": Decimal("30.000000"),
+        "frete_n": 3,
+        "prazo_medio": 7.5,
+        "receita_topo": topo,
+        "receita_total": total,
+    }
+
+
+def _perfil_vazio() -> s2.ResultadoPerfil:
+    return s2.ResultadoPerfil("s1", REF, (), None, None, None, None, (), 0, 0)
+
+
+def _rodar_falso(
+    linhas: list[dict[str, Any]], parametros: s3.ParametrosRanking = PARAMETROS
+) -> s3.ResultadoRanking:
+    fonte: Any = FonteFalsa(linhas)
+    return s3.ranking(fonte, perfil=_perfil_vazio(), data_referencia=REF, parametros=parametros)
+
+
+@pytest.mark.parametrize(
+    ("topo", "total", "baixa"),
+    [
+        (Decimal("27.000000"), Decimal("40.000000"), False),  # 0,675 exato
+        (Decimal("26.999999"), Decimal("40.000000"), True),
+        (Decimal("2700.00"), Decimal("4000.00"), False),
+        (Decimal("6749.00"), Decimal("10000.00"), True),  # 0,6749
+        (27, 40, False),
+        (27.0, 40.0, False),
+        (Decimal("0.027000"), Decimal("0.040000"), False),
+    ],
+)
+def test_fronteira_exata_27_40_com_linhas_decimal(topo: Any, total: Any, baixa: bool) -> None:
+    """Req 16.11: 0,675 exato não é baixa_concentracao e 0,6749 é, sem arredondar."""
+    r = _rodar_falso([_linha("beleza_saude", topo, total)])
+    [o] = r.ranking_completo
+    assert o.baixa_concentracao is baixa
+    assert o.pontuado.candidato.concentracao == Fraction(str(topo)) / Fraction(str(total))
+    assert r.total_baixas_universo == int(baixa)
+
+
+def test_concentracao_nao_e_arredondada_para_comparar() -> None:
+    """0,67499 publica como 0,675 (4 casas), mas é baixa_concentracao pela fração exata."""
+    r = _rodar_falso([_linha("beleza_saude", Decimal("67499"), Decimal("100000"))])
+    [o] = r.ranking_completo
+    assert o.como_dict()["concentracao_top10"] == 0.675
+    assert o.baixa_concentracao is True
+
+
+# -------------------------------------------------------- motivo_inclusao e registro de log
+def _linhas_de_exposicao() -> list[dict[str, Any]]:
+    """Cinco pares de concentração alta, com score decrescente, e um baixo que fica de fora."""
+    altas = [
+        _linha(f"c{k}", Decimal("90"), Decimal("100"), n=100 - k, concorrentes=5) for k in range(5)
+    ]
+    return [*altas, _linha("z_baixa", Decimal("10"), Decimal("100"), n=40, concorrentes=5)]
+
+
+def test_motivo_inclusao_e_registro_do_log_na_troca_por_exposicao() -> None:
+    r = _rodar_falso(_linhas_de_exposicao())
+    assert len(r.ranking_completo) == 6
+    assert [o.motivo_inclusao for o in r.oportunidades] == ["ranking"] * 4 + ["exposicao"]
+    assert r.oportunidades[-1].pontuado.candidato.categoria == "z_baixa"
+    assert all(o.motivo_inclusao == "ranking" for o in r.ranking_completo)
+    log = r.para_log()
+    assert {k: v for k, v in log.items() if k != "itens"} == {
+        "limiar_concentracao": 0.675,
+        "corte_por_categoria": 2,
+        "exposicao_minima": 1,
+        "total_baixas_universo": 1,
+        "total_baixas_top5": 1,
+        "substituicoes": 1,
+        "omitidas_por_corte": 0,
+        "exposicao_atendida": True,
+    }
+    assert [i["motivo_inclusao"] for i in log["itens"]] == ["ranking"] * 4 + ["exposicao"]
+    # interno: o contrato do S3 não ganha campo novo
+    saida = r.como_dict()
+    assert "motivo_inclusao" not in json.dumps(saida) and "baixa_concentracao" not in saida
+
+
+def test_sem_troca_todos_os_itens_sao_ranking() -> None:
+    parametros = s3.ParametrosRanking(2, PESOS, 2, 0, LIMIAR)
+    r = _rodar_falso(_linhas_de_exposicao(), parametros)
+    assert [o.motivo_inclusao for o in r.oportunidades] == ["ranking"] * 5
+    assert r.substituicoes_vies == 0 and r.para_log()["total_baixas_top5"] == 0
+
+
+def test_omitidas_por_corte_e_lista_menor_sem_completar() -> None:
+    """Req 16.12: três pares da mesma categoria com corte 2 deixam a lista com 2 e omitidas 1."""
+    linhas = [
+        {**_linha("a", Decimal("90"), Decimal("100"), n=100 - k), "uf": uf}
+        for k, uf in enumerate(("SP", "RJ", "MG"))
+    ]
+    r = _rodar_falso(linhas, s3.ParametrosRanking(2, PESOS, 2, 0, LIMIAR))
+    assert len(r.ranking_completo) == 3 and len(r.oportunidades) == 2
+    assert r.omitidas_por_corte == 1 and r.para_log()["omitidas_por_corte"] == 1
+
+
+def test_exposicao_nao_atendida_fica_registrada_no_log() -> None:
+    linhas = [_linha(f"c{k}", Decimal("90"), Decimal("100"), n=100 - k) for k in range(6)]
+    r = _rodar_falso(linhas)
+    log = r.para_log()
+    assert log["exposicao_atendida"] is False
+    assert log["total_baixas_universo"] == 0 and log["total_baixas_top5"] == 0
+
+
+def test_tipo_das_receitas_do_sql_e_decimal(banco: Path) -> None:
+    """O SQL devolve ``receita_topo`` e ``receita_total`` como ``Decimal`` (DECIMAL do DuckDB), e a
+    conversão para fração é exata. Premissa 15 de ``docs/decisoes/mercado-s3-ranking.md``."""
+    with RepositorioDuckDB("mercado", banco) as fonte:
+        linhas = fonte.consultar(
+            s3.CONSULTA,
+            {"data_referencia": REF, "janela_dias": 90, "fracao_topo_pct": s3.FRACAO_TOPO_PCT},
+        )
+    assert linhas
+    for linha in linhas:
+        assert isinstance(linha["receita_topo"], Decimal)
+        assert isinstance(linha["receita_total"], Decimal)
