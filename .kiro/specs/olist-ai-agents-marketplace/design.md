@@ -1994,7 +1994,7 @@ Para qualquer Janela_Tipica com `abre_em_dias <= encerra_em_dias`, qualquer k >=
 
 Para qualquer conjunto de candidatos do Modulo_Mercado e quaisquer valores de `limiar_concentracao`, `corte_por_categoria` e `exposicao_minima` (incluindo os padrões 0,675, 2 e 1), um candidato é `baixa_concentracao` exatamente quando `concentracao_top10pct < limiar_concentracao`, em fração exata e comparação estrita, o top 5 não tem mais que `corte_por_categoria` oportunidades da mesma categoria, contém pelo menos `min(exposicao_minima, candidatos baixa_concentracao elegíveis que cabem no corte)` oportunidades `baixa_concentracao`, e continua ordenado por score com o desempate definido. Os itens que entram além do ranking com corte são todos `baixa_concentracao`, os que saem são todos não `baixa_concentracao`, e o número de substituições é igual ao de itens que saem. Com a lista menor que 5, o corte não é completado com par que o viole.
 
-**Validates: Requirements 16.11, 16.12, 16.13, 16.14, 23.2**
+**Validates: Requirements 16.11, 16.12, 16.13, 23.2**
 
 ### Property 53: Cálculo dos indicadores de negócio
 
