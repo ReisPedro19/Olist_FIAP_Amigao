@@ -40,7 +40,8 @@
     "score": {
       "type": "number",
       "minimum": 0,
-      "description": "Score da oportunidade, duas casas decimais. A fórmula do score_comb está em aberto no design."
+      "maximum": 1,
+      "description": "Score da oportunidade (score_comb), de 0 a 1, com duas casas decimais: a soma ponderada dos fatores de demanda, espaço e concorrência, cada um de 0 a 1, com pesos que somam 1 (Req 16.6, 16.15)."
     },
     "metricas": {
       "type": "object",
@@ -170,7 +171,7 @@
       "status": "nova",
       "categoria": "cama_mesa_banho",
       "uf": "RJ",
-      "score": 7.42,
+      "score": 0.74,
       "metricas": {
         "concorrentes": 35,
         "concentracao_top10": 0.52,

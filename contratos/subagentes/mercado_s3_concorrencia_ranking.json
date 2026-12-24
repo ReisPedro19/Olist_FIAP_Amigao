@@ -121,8 +121,9 @@
         },
         "score": {
           "type": "number",
-          "description": "Score da oportunidade, duas casas decimais.",
-          "minimum": 0
+          "description": "Score da oportunidade, duas casas decimais, de 0 a 1 (soma ponderada de fatores de 0 a 1 com pesos que somam 1, Req 16.6).",
+          "minimum": 0,
+          "maximum": 1
         },
         "concorrentes": {
           "type": "integer",
@@ -206,7 +207,7 @@
           "oportunidade_id": "op_fe42301c694ee769",
           "categoria": "cama_mesa_banho",
           "uf": "RJ",
-          "score": 7.42,
+          "score": 0.74,
           "concorrentes": 35,
           "concentracao_top10": 0.52,
           "preco_p25": 60.0,
@@ -244,7 +245,7 @@
           "oportunidade_id": "op_fe42301c694ee769",
           "categoria": "cama_mesa_banho",
           "uf": "RJ",
-          "score": 7.42,
+          "score": 0.74,
           "concorrentes": 35,
           "concentracao_top10": 0.52,
           "preco_p25": 60.0,

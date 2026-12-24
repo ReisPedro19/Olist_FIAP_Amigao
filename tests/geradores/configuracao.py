@@ -96,7 +96,9 @@ provedores_nao_suportados = st.from_regex(r"[a-z][a-z0-9_-]{0,15}", fullmatch=Tr
 )
 
 amostras_minimas_invalidas = st.integers(min_value=-1000, max_value=0)
-amostras_minimas_validas = st.integers(min_value=1, max_value=10_000)
+# Até 200: acima disso o Mercado rejeitaria ranking.confianca_n_alta (padrão 200) com
+# limiar_invalido (Req 16.20), e este gerador é de configuração válida.
+amostras_minimas_validas = st.integers(min_value=1, max_value=200)
 
 temperaturas_invalidas = st.one_of(
     st.floats(min_value=2.0001, max_value=1e6),

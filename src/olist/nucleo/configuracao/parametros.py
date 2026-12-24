@@ -89,6 +89,7 @@ PARAMETROS_CALIBRAVEIS: Final[tuple[ParametroCalibravel, ...]] = (
         "ranking.limiar_concentracao",
         "ranking.corte_por_categoria",
         "ranking.exposicao_minima",
+        "ranking.confianca_n_alta",
         "ranking.pesos.demanda",
         "ranking.pesos.espaco",
         "ranking.pesos.concorrencia",

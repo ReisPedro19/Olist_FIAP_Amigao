@@ -195,6 +195,82 @@ def test_pesos_padrao_do_design_somam_um() -> None:
 
 
 @pytest.mark.parametrize(
+    ("n_alta", "amostra", "invalido"),
+    [(29, 30, True), (30, 30, False), (200, 30, False), (1, 1, False), (99, 100, True)],
+)
+def test_confianca_n_alta_nao_pode_ficar_abaixo_da_amostra_minima(
+    n_alta: int, amostra: int, invalido: bool
+) -> None:
+    """Req 16.20: ``ranking.confianca_n_alta`` menor que ``limites.amostra_minima`` é rejeitado."""
+    mercado = _agente(
+        "mercado", limites={"amostra_minima": amostra}, ranking={"confianca_n_alta": n_alta}
+    )
+    achados = _pares(validar_regras(conjunto_basico(mercado=mercado)))
+    assert (("ranking.confianca_n_alta", "limiar_invalido") in achados) is invalido
+
+
+def test_confianca_n_alta_compara_com_a_amostra_minima_herdada_da_global() -> None:
+    """Sem ``limites`` no agente vale a Global. Chave ausente vale o padrão 200 do esquema."""
+    conjunto = conjunto_basico(mercado=_agente("mercado", ranking={"confianca_n_alta": 50}))
+    conjunto.global_["limites"]["amostra_minima"] = 60
+    assert ("ranking.confianca_n_alta", "limiar_invalido") in _pares(validar_regras(conjunto))
+    ausente = conjunto_basico(mercado=_agente("mercado", ranking={"corte_por_categoria": 2}))
+    ausente.global_["limites"]["amostra_minima"] = 250
+    assert ("ranking.confianca_n_alta", "limiar_invalido") in _pares(validar_regras(ausente))
+    ausente.global_["limites"]["amostra_minima"] = 200
+    assert validar_regras(ausente) == []
+
+
+def test_confianca_n_alta_compara_com_a_amostra_minima_do_subagente() -> None:
+    """Req 16.20: vale a configuração efetiva do S3. Subagente com amostra_minima 300 e
+    confianca_n_alta 200 (agente) é rejeitado, e o detalhe cita o nível de origem."""
+    mercado = _agente(
+        "mercado",
+        ranking={"confianca_n_alta": 200},
+        subagentes={
+            "concorrencia_ranking": {"tipo": "subagente_sql", "limites": {"amostra_minima": 300}}
+        },
+    )
+    violacoes = validar_regras(conjunto_basico(mercado=mercado))
+    achada = [v for v in violacoes if v.motivo == "limiar_invalido"]
+    assert [v.campo for v in achada] == ["ranking.confianca_n_alta"]
+    assert "ranking.confianca_n_alta" in achada[0].mensagem
+    assert "do nível agente" in achada[0].mensagem
+    assert "300" in achada[0].mensagem and "do nível subagente" in achada[0].mensagem
+    ok = _agente(
+        "mercado",
+        ranking={"confianca_n_alta": 200},
+        subagentes={
+            "concorrencia_ranking": {"tipo": "subagente_sql", "limites": {"amostra_minima": 200}}
+        },
+    )
+    assert validar_regras(conjunto_basico(mercado=ok)) == []
+
+
+def test_confianca_n_alta_do_subagente_vence_a_do_agente() -> None:
+    mercado = _agente(
+        "mercado",
+        ranking={"confianca_n_alta": 500},
+        limites={"amostra_minima": 100},
+        subagentes={
+            "concorrencia_ranking": {"tipo": "subagente_sql", "ranking": {"confianca_n_alta": 50}}
+        },
+    )
+    violacoes = validar_regras(conjunto_basico(mercado=mercado))
+    assert _pares(violacoes) == {
+        ("subagentes.concorrencia_ranking.ranking.confianca_n_alta", "limiar_invalido")
+    }
+
+
+def test_confianca_n_alta_com_amostra_minima_so_na_global_diz_o_nivel() -> None:
+    mercado = _agente("mercado", ranking={"confianca_n_alta": 40})
+    conjunto = conjunto_basico(mercado=mercado)
+    conjunto.global_["limites"]["amostra_minima"] = 90
+    [v] = [x for x in validar_regras(conjunto) if x.motivo == "limiar_invalido"]
+    assert "do nível global" in v.mensagem and "definir ranking.confianca_n_alta" in v.mensagem
+
+
+@pytest.mark.parametrize(
     ("severidade", "invalido"),
     [
         ({"limite_baixa_dias": 7, "limite_media_dias": 7}, True),

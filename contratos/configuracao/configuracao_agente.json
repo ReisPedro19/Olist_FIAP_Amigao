@@ -253,6 +253,12 @@
           "minimum": 0,
           "maximum": 5,
           "default": 1
+        },
+        "confianca_n_alta": {
+          "description": "n_amostra a partir do qual a confiança da oportunidade é alta (Req 16.8, 16.20). Padrão 200. Abaixo disso e a partir de limites.amostra_minima a confiança é media. O esquema só exige inteiro maior ou igual a 1: o Serviço de Configuração rejeita valor menor que limites.amostra_minima com o motivo `limiar_invalido`. Só vale para agente=mercado.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 200
         }
       }
     },
@@ -572,6 +578,7 @@
         "limiar_concentracao": 0.675,
         "corte_por_categoria": 2,
         "exposicao_minima": 1,
+        "confianca_n_alta": 200,
         "pesos": { "demanda": 0.5, "espaco": 0.3, "concorrencia": 0.2 }
       },
       "sazonalidade": { "limiar_media": 0.2, "limiar_alta": 0.4 }

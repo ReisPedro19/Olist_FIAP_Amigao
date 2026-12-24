@@ -103,11 +103,31 @@ def test_s3_real_com_dois_sellers(banco_real: Path) -> None:
                 for o in r.ranking_completo
             ]
             assert ordem == sorted(ordem)
+            # tarefa 18.4: corte, exposição e baixa_concentracao sobre o ranking real
+            final = list(r.oportunidades)
+            assert len(final) <= s3.TAMANHO_RANKING
+            assert set(final) <= set(r.ranking_completo)
+            posicoes = [r.ranking_completo.index(o) for o in final]
+            assert posicoes == sorted(posicoes)
+            por_categoria: dict[str, int] = {}
+            for o in final:
+                c = o.pontuado.candidato.categoria
+                por_categoria[c] = por_categoria.get(c, 0) + 1
+            assert all(v <= parametros.corte_por_categoria for v in por_categoria.values())
+            assert all(
+                o.baixa_concentracao == (o.pontuado.candidato.concentracao < Fraction(27, 40))
+                for o in r.ranking_completo
+            )
+            baixas_elegiveis = [o for o in r.ranking_completo if o.baixa_concentracao]
+            if baixas_elegiveis and len(por_categoria) > 0:
+                assert any(o.baixa_concentracao for o in final) or not r.exposicao_atendida
             print(
                 f"\nMEDICAO_S3 ref={REF} seller={seller} perfil_insuficiente={insuficiente} "
                 f"mix={len(perfil.mix)} avaliados={r.candidatos_avaliados} "
                 f"piso={r.atingiram_piso} universo={len(r.ranking_completo)} "
-                f"descartados={r.descartados_incompletos} motivo_vazio={r.motivo_vazio} "
+                f"descartados={r.descartados_incompletos} baixas={len(baixas_elegiveis)} "
+                f"final={len(final)} vies_trocas={r.substituicoes_vies} "
+                f"exposicao_ok={r.exposicao_atendida} motivo_vazio={r.motivo_vazio} "
                 f"s2_ms={(t1 - t0) * 1000:.0f} s3_ms={(t2 - t1) * 1000:.0f} "
                 f"top={[(o['categoria'], o['uf'], o['score']) for o in saida['oportunidades']]}"
             )

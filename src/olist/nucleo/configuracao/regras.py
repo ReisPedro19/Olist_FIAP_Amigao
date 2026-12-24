@@ -405,8 +405,43 @@ def _regra_limiares(conjunto: ConjuntoConfiguracao, pasta_contratos: Path) -> li
                 sum(v for v in valores if v is not None), 1.0, abs_tol=TOLERANCIA_SOMA_PESOS
             ):
                 achados.append(_v("ranking.pesos", "limiar_invalido", rotulo))
+        achados += _confianca_n_alta(agente_id, conjunto, rotulo, pasta_contratos)
     achados += _limites_de_amostra(conjunto.global_, ROTULO_GLOBAL)
     return achados
+
+
+SUBAGENTE_DO_RANKING: Final = "concorrencia_ranking"
+
+
+def _confianca_n_alta(
+    agente_id: str, conjunto: ConjuntoConfiguracao, arquivo: str, pasta_contratos: Path
+) -> list[Violacao]:
+    """``ranking.confianca_n_alta`` menor que ``limites.amostra_minima`` (16.20), na configuração
+    efetiva do S3: Global, agente e subagente ``concorrencia_ranking``, o mais específico vence.
+    Chave ausente vale o padrão do esquema. O ``detalhe`` diz de que nível veio a amostra mínima."""
+    doc = conjunto.agentes[agente_id]
+    alvo = SUBAGENTE_DO_RANKING if SUBAGENTE_DO_RANKING in subagentes_de(doc) else None
+    niveis = niveis_do_agente(conjunto, agente_id, alvo)
+    if not any(isinstance(n.get("ranking"), Mapping) for o, n in niveis if o != "global"):
+        return []
+    bruto, origem_n = buscar(niveis, "ranking.confianca_n_alta")
+    if bruto is AUSENTE:
+        bruto = _padrao_do_esquema(pasta_contratos, "ranking", "confianca_n_alta")
+        origem_n = None
+    n_alta = _numero(bruto)
+    minimo_bruto, origem_min = buscar(niveis, "limites.amostra_minima")
+    minimo = _numero(minimo_bruto)
+    if n_alta is None or minimo is None or n_alta >= minimo:
+        return []
+    de_n = f"do nível {origem_n}" if origem_n else "do padrão do esquema"
+    campo = "ranking.confianca_n_alta"
+    if alvo is not None and origem_n == "subagente":
+        campo = f"subagentes.{alvo}.{campo}"
+    detalhe = (
+        f"É preciso definir ranking.confianca_n_alta ({n_alta:g}, {de_n}) maior ou igual a "
+        f"limites.amostra_minima ({minimo:g}, do nível {origem_min})."
+    )
+    return [_v(campo, "limiar_invalido", arquivo, detalhe)]
 
 
 def _limiares_em_ordem(
