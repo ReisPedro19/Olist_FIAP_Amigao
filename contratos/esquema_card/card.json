@@ -925,7 +925,7 @@
         "status": "nova",
         "categoria": "cama_mesa_banho",
         "uf": "RJ",
-        "score": 7.42,
+        "score": 0.74,
         "metricas": {
           "concorrentes": 35,
           "concentracao_top10": 0.52,
