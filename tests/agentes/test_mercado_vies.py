@@ -12,11 +12,15 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from olist.agentes.mercado.vies import ParametrosVies, aplicar_vies, eh_baixa_concentracao
+from olist.agentes.mercado.vies import (
+    ParametrosVies,
+    ResultadoVies,
+    aplicar_vies,
+    eh_baixa_concentracao,
+)
 
-LIMIAR = Fraction(
-    27, 40
-)  # 0,675, o padrão da Configuracao_Agente (lido do arquivo nos outros testes)
+# 0,675, o padrão da Configuracao_Agente (lido do arquivo nos outros testes)
+LIMIAR = Fraction(27, 40)
 TAMANHO = 5
 ITERACOES = 200
 
@@ -31,14 +35,16 @@ def _chave(item: Item) -> tuple[str, Fraction]:
     return item.categoria, item.concentracao
 
 
-def _aplicar(itens: list[Item], corte: int = 2, exposicao: int = 1, limiar: Fraction = LIMIAR):  # type: ignore[no-untyped-def]
+def _aplicar(
+    itens: list[Item], corte: int = 2, exposicao: int = 1, limiar: Fraction = LIMIAR
+) -> ResultadoVies[Item]:
     return aplicar_vies(
         itens, chave=_chave, parametros=ParametrosVies(limiar, corte, exposicao), tamanho=TAMANHO
     )
 
 
-def _nomes(itens: list[Item], **kw: object) -> list[str]:
-    return [i.nome for i in _aplicar(itens, **kw).selecionadas]  # type: ignore[arg-type]
+def _nomes(itens: list[Item], corte: int = 2, exposicao: int = 1) -> list[str]:
+    return [i.nome for i in _aplicar(itens, corte, exposicao).selecionadas]
 
 
 ALTA = Fraction(9, 10)
@@ -245,9 +251,34 @@ def test_propriedade_corte_por_categoria_e_exposicao_minima(
     cabem = min(TAMANHO, sum(min(p.corte_por_categoria, v) for v in por_cat_baixa.values()))
     assert r.baixa_concentracao >= min(p.exposicao_minima, cabem)
     assert r.exposicao_atendida == (r.baixa_concentracao >= min(p.exposicao_minima, TAMANHO))
+    # quem entra além do ranking puro é baixa; quem sai é não baixo; trocas = saídas
+    entraram = set(r.indices) - set(puro)
+    sairam = set(puro) - set(r.indices)
+    assert all(i in baixa for i in entraram)
+    assert all(i not in baixa for i in sairam)
+    assert r.substituicoes == len(sairam)
+    assert set(r.por_exposicao) == entraram
     # exposição já atendida pelo ranking com corte: nada é trocado
     if sum(i in baixa for i in puro) >= min(p.exposicao_minima, TAMANHO):
         assert list(r.indices) == puro
         assert r.substituicoes == 0
     # determinismo
     assert r == aplicar_vies(itens, chave=_chave, parametros=p, tamanho=TAMANHO)
+
+
+def test_omitidas_por_corte_conta_os_itens_pulados() -> None:
+    """Req 16.12: o percurso pula o que passa do corte. Lista curta não completa com violador."""
+    itens = [Item("a1", "a", ALTA), Item("a2", "a", ALTA), Item("a3", "a", ALTA)]
+    r = _aplicar(itens, exposicao=0)
+    assert [i.nome for i in r.selecionadas] == ["a1", "a2"]
+    assert r.omitidas_por_corte == 1
+    cheio = [Item(f"i{k}", f"c{k}", ALTA) for k in range(5)] + [Item("a1", "c0", ALTA)]
+    assert _aplicar(cheio, corte=1, exposicao=0).omitidas_por_corte == 0
+    assert _aplicar([], exposicao=0).omitidas_por_corte == 0
+
+
+def test_por_exposicao_aponta_so_quem_entrou_pela_exposicao() -> None:
+    itens = [Item(f"i{k}", f"c{k}", ALTA) for k in range(5)] + [Item("b1", "c9", BAIXA)]
+    r = _aplicar(itens)
+    assert r.por_exposicao == (5,)
+    assert _aplicar(itens, exposicao=0).por_exposicao == ()

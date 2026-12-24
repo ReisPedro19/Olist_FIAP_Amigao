@@ -3,18 +3,21 @@ Requisitos: 16.11 a 16.14 e 23.2. Regra pura (REGRA): não abre banco, não usa 
 **baixa_concentracao (Req 16.11).** Um par é ``baixa_concentracao`` quando
 ``concentracao_top10pct < limiar_concentracao``, em frações exatas e com comparação estrita. O par
 com concentração exatamente igual ao limiar (0,675 = 27/40) não é ``baixa_concentracao``. O teste
-usa
-a fração do SQL (receita do topo ÷ receita total), e não o valor publicado com 4 casas.
+usa a fração do SQL (receita do topo ÷ receita total), e não o valor publicado com 4 casas.
 **Corte por categoria (Req 16.12).** Percorre o ``ranking_completo`` (já ordenado pelo S3) e aceita
 cada oportunidade enquanto a categoria tem menos de ``corte_por_categoria`` e a lista tem menos de
-``tamanho`` itens.
+``tamanho`` itens. ``omitidas_por_corte`` conta os itens que esse percurso pulou por causa do corte
+(Req 16.12). Com a lista menor que ``tamanho``, o percurso leu o ranking inteiro, e a lista fica
+menor, sem completar com par que viole o corte.
 **Exposição mínima (Req 16.13).** Se o top com corte tem menos de ``min(exposicao_minima, tamanho)``
 pares ``baixa_concentracao``, entra o melhor ``baixa_concentracao`` que ficou de fora (na ordem do
 ranking) no lugar do pior par que não é ``baixa_concentracao``, desde que o corte da categoria
 continue valendo. Com lista ainda sem lotação, o par entra sem tirar ninguém. Quando nenhum par
 elegível cabe no corte (ou não há par ``baixa_concentracao``), a exposição fica abaixo do mínimo
 e ``exposicao_atendida`` vale falso: o ranking não inventa pares.
-Depois da troca, a lista volta à ordem do ranking (score, volume, concentração, categoria e UF).
+``por_exposicao`` guarda os índices que entraram por esta etapa (``motivo_inclusao`` igual a
+``exposicao``). Depois da troca, a lista volta à ordem do ranking (score, volume, concentração,
+categoria e UF).
 Os três valores vêm da Configuracao_Agente (Req 16.14, 48.2). Este módulo não tem valor padrão.
 """
 
@@ -54,6 +57,10 @@ class ResultadoVies(Generic[T]):
     baixa_concentracao: int
     exposicao_atendida: bool
     substituicoes: int
+    #: Índices (no ``ranking_completo``) que entraram pela exposição mínima e continuam na lista.
+    por_exposicao: tuple[int, ...] = ()
+    #: Itens que o percurso do corte por categoria pulou (Req 16.12).
+    omitidas_por_corte: int = 0
 
 
 def eh_baixa_concentracao(concentracao: Fraction, limiar: Fraction) -> bool:
@@ -80,12 +87,16 @@ def aplicar_vies(
     corte = parametros.corte_por_categoria
     escolhidos: list[int] = []
     contagem: dict[str, int] = {}
+    omitidas = 0
     for i, categoria in enumerate(categorias):
         if len(escolhidos) == tamanho:
             break
         if contagem.get(categoria, 0) < corte:
             escolhidos.append(i)
             contagem[categoria] = contagem.get(categoria, 0) + 1
+        else:
+            omitidas += 1
+    por_corte = frozenset(escolhidos)
     meta = min(parametros.exposicao_minima, tamanho)
     substituicoes = 0
     for candidato in (i for i in range(len(categorias)) if baixa[i]):
@@ -115,4 +126,6 @@ def aplicar_vies(
         baixa_concentracao=total_baixa,
         exposicao_atendida=total_baixa >= meta,
         substituicoes=substituicoes,
+        por_exposicao=tuple(i for i in escolhidos if i not in por_corte),
+        omitidas_por_corte=omitidas,
     )
