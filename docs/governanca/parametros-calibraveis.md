@@ -62,7 +62,7 @@ Fora desta lista, por serem premissas técnicas e não limiares de decisão: tem
 
 ## Regras de coerência aplicadas na validação
 
-O Serviço de Configuração rejeita com `limiar_invalido` (`regras.py`): `limite_baixa_dias` maior ou igual a `limite_media_dias` (10.3), `prob_atraso_media` maior ou igual a `prob_atraso_alta` (6.3), `n_media` maior ou igual a `n_alta` (7.3), `rota_media` maior ou igual a `rota_alta` (6.4), `limiar_media` maior ou igual a `limiar_alta` da sazonalidade (16.3), pesos do `score_comb` negativos ou de soma diferente de 1 (16.15) e `amostra_minima` menor que 1 (29.6).
+O Serviço de Configuração rejeita com `limiar_invalido` (`regras.py`): `limite_baixa_dias` maior ou igual a `limite_media_dias` (10.3), `prob_atraso_media` maior ou igual a `prob_atraso_alta` (6.3), `n_media` maior ou igual a `n_alta` (7.3), `rota_media` maior ou igual a `rota_alta` (6.4), `limiar_media` maior ou igual a `limiar_alta` da sazonalidade (16.3), pesos do `score_comb` negativos ou de soma diferente de 1 (16.15) `amostra_minima` menor que 1 (29.6) e `confianca_n_alta` menor que a `amostra_minima` efetiva, incluindo a da Global e a do subagente (16.20).
 
 ## Pendências desta tarefa
 
