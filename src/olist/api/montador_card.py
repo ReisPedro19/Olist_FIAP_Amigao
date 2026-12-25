@@ -229,6 +229,9 @@ REGRAS_AMIGAO: Final[tuple[RegraDecisao, ...]] = (
     ),
 )
 REGRAS_POR_TIPO: Final[Mapping[str, tuple[RegraDecisao, ...]]] = {"amigao": REGRAS_AMIGAO}
+#: Tipos cujo pipeline entrega ``decisoes`` já calculadas por Subagente_REGRA (o Mercado: os três
+#: fatores do ``score_comb``, Req 48.3). Só valem se o tipo não tem ``regras_por_tipo``.
+TIPOS_COM_DECISOES_PRONTAS: Final = frozenset({"mercado_oportunidade"})
 
 
 class _FalhaNoCard(Exception):
@@ -355,11 +358,12 @@ class MontadorCard:
     def montar(self, entrada: EntradaCard) -> dict[str, Any]:
         """Card validado, ou ``ErroApi`` ``CARD_INVALIDO`` (Req 46.6) e ``ERRO_INTERNO`` (R-21)."""
         tipo = entrada.tipo
+        prontas = self._decisoes_prontas(entrada)
         try:
             trilha = montar_trilha(entrada.etapas)
             decisoes = (
-                [dict(d) for d in entrada.decisoes]
-                if entrada.decisoes is not None
+                prontas
+                if prontas is not None
                 else montar_decisoes(self._regras.get(tipo, ()), entrada.etapas, entrada.parametros)
             )
         except _FalhaNoCard as falha:
@@ -409,6 +413,18 @@ class MontadorCard:
         if detalhes:
             self._descartar(entrada, detalhes)
         return card
+
+    def _decisoes_prontas(self, entrada: EntradaCard) -> list[dict[str, Any]] | None:
+        """``decisoes`` prontas só valem para tipo de ``TIPOS_COM_DECISOES_PRONTAS`` sem
+        ``regras_por_tipo`` registradas: quem tem regra recebe as decisões do Montador. Fora
+        disso, ou com item que não é objeto, o Card é descartado com ``CARD_INVALIDO``."""
+        if entrada.decisoes is None:
+            return None
+        if entrada.tipo not in TIPOS_COM_DECISOES_PRONTAS or self._regras.get(entrada.tipo):
+            self._descartar(entrada, [{"campo": "decisoes", "motivo": "decisoes_nao_permitidas"}])
+        if not all(isinstance(d, Mapping) for d in entrada.decisoes):
+            self._descartar(entrada, [{"campo": "decisoes", "motivo": "item_nao_e_objeto"}])
+        return [dict(d) for d in entrada.decisoes]
 
     def _descartar(self, entrada: EntradaCard, detalhes: list[Detalhe]) -> NoReturn:
         self._registrar(entrada, EVENTO_CARD_DESCARTADO, CodigoErro.CARD_INVALIDO.value, detalhes)
