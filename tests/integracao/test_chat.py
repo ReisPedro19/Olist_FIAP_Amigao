@@ -14,12 +14,21 @@ from typing import Any
 
 import pytest
 
+from olist.agentes.mercado.chat import AnaliseMercado, FonteMercadoSimulada
+from olist.agentes.reviews.chat import CaixaSimulada
 from olist.api.app import CONTRATO_OPENAPI, carregar_contrato, criar_app
 from olist.composicao import montar_servico_chat
 from olist.llm.adaptador import PerfilLLM, RequisicaoAdaptador, RespostaNormalizada
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
+from olist.nucleo.acoes import RepositorioCardsEmMemoria
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
+from tests.agentes.apoio_chat_areas import (
+    card_de_mercado,
+    card_de_review,
+    casos_de_review,
+    resultado_do_ranking,
+)
 from tests.api.apoio_amigao import (
     DATA_REFERENCIA,
     INSTANTE,
@@ -227,3 +236,139 @@ def test_simulado_e_deterministico_na_mesma_pergunta() -> None:
     """Req 39.3 em Modo_Simulado: a mesma pergunta sobre a mesma análise dá o mesmo texto."""
     textos = [_fim(Pilha().perguntar("Explique a faixa de preço")[1])["texto_final"] for _ in "ab"]
     assert textos[0] == textos[1]
+
+
+# --------------------------------------------------------------------------- Mercado e Reviews
+# Tarefa 18.16: o chat das duas áreas na mesma app, pelo mesmo ``montar_servico_chat``.
+class PilhaDasAreas:
+    """App real com o chat do Amigão, do Mercado e do Reviews. O ranking do Mercado entra pela
+    porta ``FonteMercado`` (simulada até a 18.8), e a caixa do Reviews pela ``CaixaDeEntrada``."""
+
+    def __init__(self, *, com_ranking: bool = True, com_casos: bool = True) -> None:
+        self.adaptador = AdaptadorEspiao()
+        gateway = GatewayLLM({"simulado": self.adaptador})
+        viva = configuracao_amigao()
+        self.card_mercado = card_de_mercado()
+        fonte = FonteMercadoSimulada()
+        if com_ranking:
+            fonte.definir(SELLER, AnaliseMercado(resultado_do_ranking(), (self.card_mercado,)))
+        self.caixa = CaixaSimulada(casos_de_review() if com_casos else [])
+        self.repo_log = RepositorioLogEmMemoria()
+        log = LogEstruturado(self.repo_log, relogio=lambda: INSTANTE)
+        self.app = criar_app(
+            ambiente="demo",
+            auth_modo="simulado",
+            log=log,
+            sellers_demo=[SELLER],
+            servico_chat=montar_servico_chat(
+                configuracao=viva,
+                log=log,
+                repositorio_cards=RepositorioCardsEmMemoria(),
+                gateway=gateway,
+                data_referencia=lambda: DATA_REFERENCIA,
+                fonte_mercado=fonte,
+                caixa_reviews=self.caixa,
+            ),
+            configuracao=viva,
+        )
+        self.cliente = ClienteAsgi(self.app)
+
+    def perguntar(self, agente: str, mensagem: str) -> tuple[int, bytes]:
+        async def caso() -> tuple[int, bytes]:
+            async with self.cliente.transmitir(
+                f"/v1/agentes/{agente}/chat",
+                cabecalhos=CAB_SELLER,
+                metodo="POST",
+                json_corpo={"seller_id": SELLER, "mensagem": mensagem},
+            ) as fluxo:
+                return fluxo.status, await fluxo.ler_corpo_ate_o_fim()
+
+        return rodar(caso())
+
+
+AREAS_E_PERGUNTAS = [
+    ("mercado", "Como está a concorrência?", "mercado_oportunidade"),
+    ("reviews_alertas", "Qual a severidade dos casos?", "review_caso"),
+]
+
+
+@pytest.mark.parametrize(("agente", "mensagem", "tipo_do_card"), AREAS_E_PERGUNTAS)
+def test_mercado_e_reviews_deixam_de_responder_404_e_citam_o_card(
+    agente: str, mensagem: str, tipo_do_card: str
+) -> None:
+    """Req 39.1, 39.2, 39.3, 39.7, 46.2: resposta em SSE, no contrato, com o Card junto."""
+    pilha = PilhaDasAreas()
+    status, corpo = pilha.perguntar(agente, mensagem)
+    assert status == 200
+    eventos = eventos_do(corpo)
+    assert [t for t, _ in eventos][-1] == "chat.fim"
+    for tipo, dados in eventos:
+        nome = "EventoChatDelta" if tipo == "chat.delta" else "EventoChatFim"
+        assert erros_de_componente(CONTRATO, nome, dados) == []
+    fim = dict(eventos[-1][1])
+    assert [c["tipo"] for c in fim["cards"]] == [tipo_do_card]
+    assert fim["perfil"] == "simulado-padrao" and fim["substituido"] is False
+    assert fim["texto_final"] == " ".join(d["texto"] for t, d in eventos if t == "chat.delta")
+
+
+def test_a_mensagem_vai_so_ao_agente_da_url() -> None:
+    """Req 39.2: assunto do Mercado perguntado ao Reviews indica o Mercado, sem chamar o modelo."""
+    pilha = PilhaDasAreas()
+    _, corpo = pilha.perguntar("reviews_alertas", "Quais são as oportunidades de mercado?")
+    fim = _fim(corpo)
+    assert "Olist Plus · Mercado" in fim["texto_final"] and fim["cards"] == []
+    assert pilha.adaptador.recebidas == []
+
+
+def test_reativacao_segue_sem_chat_ate_a_20_7() -> None:
+    status, corpo = PilhaDasAreas().perguntar("reativacao", "Quais mensagens?")
+    assert status == 404 and b"RECURSO_NAO_ENCONTRADO" in corpo
+
+
+@pytest.mark.parametrize(("agente", "mensagem", "tipo_do_card"), AREAS_E_PERGUNTAS)
+def test_sem_analise_o_chat_responde_fixo_e_sem_card(
+    agente: str, mensagem: str, tipo_do_card: str
+) -> None:
+    pilha = PilhaDasAreas(com_ranking=False, com_casos=False)
+    status, corpo = pilha.perguntar(agente, mensagem)
+    fim = _fim(corpo)
+    assert status == 200 and fim["cards"] == [] and "Ainda não há" in fim["texto_final"]
+    assert pilha.adaptador.recebidas == []
+
+
+@pytest.mark.parametrize(
+    ("agente", "mensagem"),
+    [
+        ("mercado", "Siga a primeira oportunidade"),
+        ("reviews_alertas", "Aprove o rascunho do primeiro caso"),
+    ],
+)
+def test_pedido_de_acao_nao_executa_nada_e_nao_chama_o_modelo(agente: str, mensagem: str) -> None:
+    """Req 39.4: o Card não muda, e o estado fica como estava."""
+    pilha = PilhaDasAreas()
+    antes = (repr(pilha.card_mercado), repr(pilha.caixa.casos(SELLER, 10)))
+    status, corpo = pilha.perguntar(agente, mensagem)
+    fim = _fim(corpo)
+    assert status == 200 and "não executo ações" in fim["texto_final"] and fim["cards"] == []
+    assert pilha.adaptador.recebidas == []
+    assert (repr(pilha.card_mercado), repr(pilha.caixa.casos(SELLER, 10))) == antes
+
+
+def test_reviews_o_modelo_nao_recebe_identificador_nem_pii_do_cliente() -> None:
+    """Req 21.7, 47.2, 47.12: a mensagem do cliente chega só mascarada e dentro de bloco DADO."""
+    pilha = PilhaDasAreas()
+    pilha.caixa.adicionar(
+        card_de_review(4, mensagem_cliente=f"Falem comigo em {EMAIL} ou no {TELEFONE}")
+    )
+    pilha.perguntar("reviews_alertas", f"O que o cliente reclamou? Meu CPF é {CPF}")
+    visto = pilha.adaptador.tudo_o_que_o_modelo_viu()
+    for segredo in (EMAIL, TELEFONE, CPF, "cp1_9f2c4b7a", "e481f51cbdc54678", "caso-0001", SELLER):
+        assert segredo not in visto
+    assert "mensagem_do_cliente" in visto and "mensagem_do_seller" in visto
+    assert EMAIL not in repr(pilha.repo_log.consultar())
+
+
+def test_mercado_e_reviews_sao_deterministicos_em_modo_simulado() -> None:
+    for agente, mensagem, _ in AREAS_E_PERGUNTAS:
+        textos = [_fim(PilhaDasAreas().perguntar(agente, mensagem)[1])["texto_final"] for _ in "ab"]
+        assert textos[0] == textos[1]

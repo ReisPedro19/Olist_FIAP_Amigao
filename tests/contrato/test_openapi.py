@@ -1065,7 +1065,8 @@ CASOS: Final[tuple[Caso, ...]] = (
         "conversar_com_agente",
         404,
         "agente-sem-chat",
-        Pedido("POST", "/v1/agentes/mercado/chat", corpo=PERGUNTA),
+        # Mercado e Reviews ganharam chat na 18.16. A Reativação o ganha na 20.7.
+        Pedido("POST", "/v1/agentes/reativacao/chat", corpo=PERGUNTA),
         CodigoErro.RECURSO_NAO_ENCONTRADO,
     ),
     Caso(
