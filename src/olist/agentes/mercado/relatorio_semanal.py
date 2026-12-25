@@ -24,8 +24,12 @@ contrato e a rota troca ``oportunidades`` pelos Cards montados a partir de ``ran
 monta o texto dos Cards com ela. Ela sai da visão de leitura e do esquema público: o mesmo texto já
 está no corpo de cada Card.
 **Resumo (REGRA, sem LLM; Req 17.12).** Até 3 frases: quantas oportunidades a lista mostra, a
-primeira da lista (título do S4, com o nome legível da categoria e a UF, e o número de vendedores)
-e um aviso, o de perfil incompleto ou, sem ele, o de lista curta. Lista vazia usa o texto do motivo.
+primeira da lista (título do S4, com o nome legível da categoria e a UF, e o número de
+concorrentes) e um aviso, o de perfil incompleto ou, sem ele, o de lista curta. Lista vazia usa o
+texto do motivo. Se o S3 tinha itens e o S4 não explicou nenhum, são duas frases ("não há
+oportunidades para mostrar" e "o próximo relatório sai na quinta-feira"), e o total continua até 3.
+Com a lista vazia, o aviso de perfil incompleto não diz que as oportunidades continuam disponíveis.
+Os textos são os finais do ``designer-ux-a11y`` (revisão do #379).
 Só entram números do ranking. Cada frase passa pelos guardrails do S4 (``CONTEUDOS_PROIBIDOS_S4``,
 emojis, PII, número fora da entrada, uma frase por item) e por "sem exclamação". A frase da primeira
 da lista reprovada (por exemplo, nome de categoria com data comemorativa) cai na versão sem o nome.
@@ -71,21 +75,31 @@ EVENTO_RELATORIO_GRAVADO: Final = "relatorio_semanal_gravado"
 EVENTO_RELATORIO_IGNORADO: Final = "relatorio_semanal_ignorado"
 EVENTO_RANKING_S3: Final = "mercado_s3_ranking"
 SUBAGENTE_S3: Final = "concorrencia_ranking"
-#: Textos do resumo (REGRA, pt-BR, sem número calculado por modelo). A confirmar com o
-#: ``designer-ux-a11y`` (``docs/decisoes/mercado-relatorio-semanal.md``, R9 e R16).
-TEXTO_SEM_CARGA: Final = "Ainda não há dados carregados para sugerir oportunidades."
-TEXTO_SEM_DATA: Final = "Ainda não há uma data de análise definida para sugerir oportunidades."
-TEXTO_SEM_OPORTUNIDADES_MOSTRADAS: Final = "Nesta semana não há oportunidades para mostrar."
-TEXTO_PERFIL_INCOMPLETO: Final = (
-    "Seu histórico de vendas ainda está incompleto, e as oportunidades continuam disponíveis."
+#: Textos do resumo (REGRA, pt-BR, sem número calculado por modelo). Textos finais do
+#: ``designer-ux-a11y`` na revisão do #379 (``docs/decisoes/mercado-relatorio-semanal.md``, R16).
+TEXTO_SEM_CARGA: Final = (
+    "Os dados de vendas ainda não foram carregados, por isso não há oportunidades para sugerir."
 )
-#: Lista curta (Req 17.4), em uma frase. A do corte por categoria é a do S4 (M2 do S4).
+TEXTO_SEM_DATA: Final = (
+    "A data de referência ainda não foi definida, por isso não há oportunidades para sugerir."
+)
+#: S3 com itens e S4 sem nenhum explicado. São duas frases, e cada uma é um item do resumo.
+TEXTO_SEM_OPORTUNIDADES_MOSTRADAS: Final = "Nesta semana não há oportunidades para mostrar."
+TEXTO_PROXIMO_RELATORIO: Final = "O próximo relatório sai na quinta-feira."
+#: Perfil incompleto com oportunidades na lista.
+TEXTO_PERFIL_INCOMPLETO: Final = (
+    "Seu histórico de vendas ainda está incompleto, mas as oportunidades continuam disponíveis."
+)
+#: Perfil incompleto com a lista vazia: não promete oportunidades que a lista não tem.
+TEXTO_PERFIL_INCOMPLETO_SEM_LISTA: Final = "Seu histórico de vendas ainda está incompleto."
+#: Lista curta (Req 17.4), em uma frase. A do corte por categoria é a mesma do aviso do S4.
 TEXTO_LISTA_CURTA_POR_CORTE: Final = (
-    "Outros pares atingiram o mínimo, mas ficaram de fora para mostrar categorias variadas."
+    "Outras oportunidades também tinham vendas comparáveis suficientes, "
+    "mas ficaram de fora para variar as categorias."
 )
 TEXTO_LISTA_CURTA_SEM_OUTROS: Final = (
-    "Nenhum outro par de categoria e UF atingiu o mínimo de vendas comparáveis, "
-    "e não preenchemos a lista com estimativas."
+    "Não há outras oportunidades com vendas comparáveis suficientes, "
+    "e não completamos a lista com estimativas."
 )
 #: Motivos do S1 com que o S3 nunca roda. ``amostra_insuficiente`` pode vir do S1 ou do S3.
 MOTIVOS_SEM_S3: Final = frozenset({"sem_carga", "sem_data_referencia"})
@@ -191,12 +205,14 @@ def frase_aprovada(frase: str, entrada: Mapping[str, Any]) -> bool:
 def _frase_da_primeira(
     oportunidade: Mapping[str, Any], explicacao: Mapping[str, Any], entrada: Mapping[str, Any]
 ) -> str:
-    vendedores = _plural(int(oportunidade["concorrentes"]), "vendedor", "vendedores")
+    """ "A primeira da lista é <Categoria legível> em <UF>, com N concorrente(s)." O título do S4
+    já é "<Categoria legível> em <UF>". Reprovada pelos guardrails, cai na versão sem o nome."""
+    concorrentes = _plural(int(oportunidade["concorrentes"]), "concorrente", "concorrentes")
     titulo = str(explicacao["titulo"]).strip().rstrip(".")
-    com_nome = f"A primeira da lista é {titulo}, com {vendedores}."
+    com_nome = f"A primeira da lista é {titulo}, com {concorrentes}."
     if titulo and frase_aprovada(com_nome, entrada):
         return com_nome
-    return f"A primeira da lista tem {vendedores}."
+    return f"A primeira da lista tem {concorrentes}."
 
 
 class ResumoDaSemana(NamedTuple):
@@ -223,21 +239,21 @@ def frases_do_resumo(
     entrada: dict[str, Any] = {"mostradas": n}
     if not lista:
         motivo = motivo_lista_vazia or "amostra_insuficiente"
-        frases = [
-            TEXTO_SEM_OPORTUNIDADES_MOSTRADAS
+        frases = (
+            [TEXTO_SEM_OPORTUNIDADES_MOSTRADAS, TEXTO_PROXIMO_RELATORIO]
             if oportunidades
-            else _TEXTO_POR_MOTIVO.get(motivo, TEXTO_LISTA_VAZIA)
-        ]
+            else [_TEXTO_POR_MOTIVO.get(motivo, TEXTO_LISTA_VAZIA)]
+        )
     else:
         primeira, explicacao = lista[0]
-        entrada["vendedores"] = int(primeira["concorrentes"])
+        entrada["concorrentes"] = int(primeira["concorrentes"])
         quantas = _plural(n, "oportunidade", "oportunidades")
         frases = [
             f"Nesta semana encontramos {quantas} com vendas comparáveis suficientes.",
             _frase_da_primeira(primeira, explicacao, entrada),
         ]
     if perfil_insuficiente:
-        frases.append(TEXTO_PERFIL_INCOMPLETO)
+        frases.append(TEXTO_PERFIL_INCOMPLETO if lista else TEXTO_PERFIL_INCOMPLETO_SEM_LISTA)
     elif 0 < n < TAMANHO_RANKING:
         frases.append(
             TEXTO_LISTA_CURTA_POR_CORTE

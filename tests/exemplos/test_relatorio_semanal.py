@@ -100,8 +100,16 @@ def _sem_jargao(frases: list[str]) -> None:
     ("motivo", "texto"),
     [
         ("amostra_insuficiente", TEXTO_LISTA_VAZIA),
-        ("sem_carga", rs.TEXTO_SEM_CARGA),
-        ("sem_data_referencia", rs.TEXTO_SEM_DATA),
+        (
+            "sem_carga",
+            "Os dados de vendas ainda não foram carregados, "
+            "por isso não há oportunidades para sugerir.",
+        ),
+        (
+            "sem_data_referencia",
+            "A data de referência ainda não foi definida, "
+            "por isso não há oportunidades para sugerir.",
+        ),
         (None, TEXTO_LISTA_VAZIA),
     ],
 )
@@ -113,8 +121,10 @@ def test_resumo_com_zero_oportunidades_traz_o_motivo(motivo: str | None, texto: 
 
 
 def test_resumo_com_zero_oportunidades_e_perfil_incompleto() -> None:
+    """Microcopy do #379: com a lista vazia, o aviso de perfil não promete oportunidades."""
     frases = _resumo(0, motivo="amostra_insuficiente", perfil=True)
-    assert frases == [TEXTO_LISTA_VAZIA, rs.TEXTO_PERFIL_INCOMPLETO]
+    assert frases == [TEXTO_LISTA_VAZIA, "Seu histórico de vendas ainda está incompleto."]
+    assert "continuam disponíveis" not in " ".join(frases)
 
 
 def test_resumo_com_uma_oportunidade_usa_o_singular_e_o_aviso_de_lista_curta() -> None:
@@ -122,8 +132,9 @@ def test_resumo_com_uma_oportunidade_usa_o_singular_e_o_aviso_de_lista_curta() -
     frases = _resumo(1)
     assert frases == [
         "Nesta semana encontramos 1 oportunidade com vendas comparáveis suficientes.",
-        "A primeira da lista é Cama, mesa e banho em RJ, com 11 vendedores.",
-        rs.TEXTO_LISTA_CURTA_SEM_OUTROS,
+        "A primeira da lista é Cama, mesa e banho em RJ, com 11 concorrentes.",
+        "Não há outras oportunidades com vendas comparáveis suficientes, "
+        "e não completamos a lista com estimativas.",
     ]
     _sem_jargao(frases)
 
@@ -133,8 +144,9 @@ def test_resumo_com_tres_oportunidades_e_corte_por_categoria() -> None:
     frases = _resumo(3, piso=7)
     assert frases == [
         "Nesta semana encontramos 3 oportunidades com vendas comparáveis suficientes.",
-        "A primeira da lista é Cama, mesa e banho em RJ, com 11 vendedores.",
-        rs.TEXTO_LISTA_CURTA_POR_CORTE,
+        "A primeira da lista é Cama, mesa e banho em RJ, com 11 concorrentes.",
+        "Outras oportunidades também tinham vendas comparáveis suficientes, "
+        "mas ficaram de fora para variar as categorias.",
     ]
 
 
@@ -142,7 +154,7 @@ def test_resumo_com_cinco_oportunidades_nao_tem_aviso_de_lista() -> None:
     frases = _resumo(5, piso=12)
     assert frases == [
         "Nesta semana encontramos 5 oportunidades com vendas comparáveis suficientes.",
-        "A primeira da lista é Cama, mesa e banho em RJ, com 11 vendedores.",
+        "A primeira da lista é Cama, mesa e banho em RJ, com 11 concorrentes.",
     ]
 
 
@@ -150,7 +162,10 @@ def test_perfil_incompleto_vence_o_aviso_de_lista_curta() -> None:
     """R16: com as duas condições, o resumo mostra o perfil incompleto. O aviso da lista continua
     em ``conteudo.aviso_lista``."""
     frases = _resumo(2, perfil=True)
-    assert len(frases) == 3 and frases[-1] == rs.TEXTO_PERFIL_INCOMPLETO
+    assert len(frases) == 3
+    assert frases[-1] == (
+        "Seu histórico de vendas ainda está incompleto, mas as oportunidades continuam disponíveis."
+    )
     assert rs.TEXTO_LISTA_CURTA_SEM_OUTROS not in frases
 
 
@@ -158,7 +173,7 @@ def test_categoria_sem_nome_legivel_usa_o_nome_derivado_do_s4() -> None:
     """Sem nome em ``config/categorias_nome.yaml``, o S4 deriva o nome do código (A1 do S4)."""
     titulo = f"{categoria_legivel('cama_mesa_banho', {})} em RJ"
     frases = _resumo(1, titulo=titulo)
-    assert frases[1] == "A primeira da lista é Cama mesa banho em RJ, com 11 vendedores."
+    assert frases[1] == "A primeira da lista é Cama mesa banho em RJ, com 11 concorrentes."
 
 
 @pytest.mark.parametrize(
@@ -169,7 +184,7 @@ def test_categoria_sem_nome_legivel_usa_o_nome_derivado_do_s4() -> None:
 def test_nome_reprovado_pelos_guardrails_cai_na_frase_sem_o_nome(titulo: str) -> None:
     """Req 17.7: a frase da REGRA passa pelos guardrails do S4. Reprovada, sai sem o nome."""
     frases = _resumo(1, titulo=titulo)
-    assert frases[1] == "A primeira da lista tem 11 vendedores."
+    assert frases[1] == "A primeira da lista tem 11 concorrentes."
     _sem_jargao(frases)
 
 
@@ -183,7 +198,15 @@ def test_oportunidade_que_o_s4_descartou_nao_conta() -> None:
     vazias = rs.frases_do_resumo(
         ops, [], atingiram_piso=2, motivo_lista_vazia=None, perfil_insuficiente=False
     ).frases
-    assert vazias == [rs.TEXTO_SEM_OPORTUNIDADES_MOSTRADAS]
+    assert vazias == [
+        "Nesta semana não há oportunidades para mostrar.",
+        "O próximo relatório sai na quinta-feira.",
+    ]
+    com_perfil = rs.frases_do_resumo(
+        ops, [], atingiram_piso=2, motivo_lista_vazia=None, perfil_insuficiente=True
+    ).frases
+    assert com_perfil == [*vazias, rs.TEXTO_PERFIL_INCOMPLETO_SEM_LISTA]
+    assert len(com_perfil) == rs.MAX_FRASES_DO_RESUMO
 
 
 def test_frase_reprovada_sai_e_e_contada(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -207,7 +230,9 @@ def test_textos_fixos_passam_pelos_guardrails() -> None:
         rs.TEXTO_SEM_CARGA,
         rs.TEXTO_SEM_DATA,
         rs.TEXTO_SEM_OPORTUNIDADES_MOSTRADAS,
+        rs.TEXTO_PROXIMO_RELATORIO,
         rs.TEXTO_PERFIL_INCOMPLETO,
+        rs.TEXTO_PERFIL_INCOMPLETO_SEM_LISTA,
         rs.TEXTO_LISTA_CURTA_POR_CORTE,
         rs.TEXTO_LISTA_CURTA_SEM_OUTROS,
         TEXTO_LISTA_VAZIA,

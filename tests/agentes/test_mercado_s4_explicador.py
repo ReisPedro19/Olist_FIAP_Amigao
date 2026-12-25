@@ -560,8 +560,8 @@ def test_pares_que_atingiram_o_piso_e_ficaram_de_fora_do_corte_sao_explicados() 
     ops = (_oportunidade(), _oportunidade(uf="SP"))
     r = _ranking(_resultado(ops, atingiram_piso=7))
     assert r.aviso_lista == (
-        "Mostramos 2 de 5 oportunidades. Outros pares atingiram o mínimo, "
-        "mas ficaram de fora para mostrar categorias variadas."
+        "Mostramos 2 de 5 oportunidades. Outras oportunidades também tinham vendas comparáveis "
+        "suficientes, mas ficaram de fora para variar as categorias."
     )
 
 

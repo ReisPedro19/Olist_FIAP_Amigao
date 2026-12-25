@@ -197,7 +197,7 @@ def test_mercado_piso_vem_do_resultado_e_o_aviso_da_lista_e_regra() -> None:
     assert contexto["candidatos_avaliados"] == 40
     assert contexto["oportunidades_mostradas"] == 2
     assert contexto["intencao"] == "explicar_piso"
-    assert "Outros pares atingiram o mínimo" in contexto["aviso_da_lista"]
+    assert "ficaram de fora para variar as categorias" in contexto["aviso_da_lista"]
 
 
 def test_mercado_contexto_nao_leva_identificador_nem_seller() -> None:

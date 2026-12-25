@@ -254,7 +254,8 @@ def _frases(e: dict[str, Any], explicacoes: Any = None) -> list[str]:
 def test_resumo_tem_ate_tres_frases_so_com_numeros_do_ranking(e: dict[str, Any]) -> None:
     """Req 17.12, 17.7: o resumo tem de 1 a 3 frases, cada uma aprovada pelos guardrails do S4,
     sem exclamação, emoji nem jargão, e todo número dele está no ranking (a contagem da lista ou
-    os vendedores de uma oportunidade)."""
+    os concorrentes de uma oportunidade). Com a lista vazia, nenhuma frase diz que as
+    oportunidades continuam disponíveis (microcopy do #379)."""
     frases = _frases(e)
     assert 1 <= len(frases) <= rs.MAX_FRASES_DO_RESUMO
     texto = " ".join(frases)
@@ -265,6 +266,8 @@ def test_resumo_tem_ate_tres_frases_so_com_numeros_do_ranking(e: dict[str, Any])
     assert {int(n) for n in re.findall(r"\d+", texto)} <= permitidos, texto
     for frase in frases:
         assert contar_frases(frase) == 1, frase
+    if not mostradas:
+        assert "continuam disponíveis" not in texto, texto
 
 
 # Feature: olist-ai-agents-marketplace, Property 48: Relatório semanal às quintas
