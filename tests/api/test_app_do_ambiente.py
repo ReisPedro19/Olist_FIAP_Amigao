@@ -311,16 +311,18 @@ def test_desfaz_o_preco_sugerido_na_app_real_e_o_card_volta_a_analisado(
 CHAT = "/v1/agentes/amigao/chat"
 
 
-def _conversar(app: Any, mensagem: str) -> tuple[int, dict[str, str], bytes]:
+def _conversar(
+    app: Any, mensagem: str, *, agente: str = "amigao", seller: str = SELLER_DEMO
+) -> tuple[int, dict[str, str], bytes]:
     """Abre o SSE do chat, lê até ``chat.fim`` e fecha. ``post`` não serve: ele desconecta o
     cliente logo depois do corpo, e a resposta SSE para quando o cliente sai."""
 
     async def caso() -> tuple[int, dict[str, str], bytes]:
         async with ClienteAsgi(app).transmitir(
-            CHAT,
-            cabecalhos=CAB_SELLER,
+            f"/v1/agentes/{agente}/chat",
+            cabecalhos={"X-Demo-Usuario": f"seller:{seller}"},
             metodo="POST",
-            json_corpo={"seller_id": SELLER_DEMO, "mensagem": mensagem},
+            json_corpo={"seller_id": seller, "mensagem": mensagem},
         ) as fluxo:
             return fluxo.status, dict(fluxo.cabecalhos), await fluxo.ler_corpo_ate_o_fim()
 
@@ -365,3 +367,92 @@ def test_o_chat_explica_a_analise_que_o_seller_acabou_de_gerar_na_app_real(
     registro = repr(app.state.log.consultar())
     assert "Por que o frete pesa" not in registro
     assert {"chat_mensagem", "chat_resposta"} <= {e.evento for e in app.state.log.consultar()}
+
+
+# ------------------------------------------------------------------ Mercado ligado (tarefa 18.8)
+SELLER_ASSINANTE = "s2"
+CAB_ASSINANTE = {"X-Demo-Usuario": f"seller:{SELLER_ASSINANTE}"}
+OPORTUNIDADES = "/v1/mercado/oportunidades"
+CHAT_MERCADO = "/v1/agentes/mercado/chat"
+
+
+@pytest.fixture
+def ambiente_mercado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Carga com as visões do Mercado (CSVs mínimos do S3) e um assinante, e o Estado novo."""
+    from tests.agentes.test_mercado_relatorio_semanal import _assinatura
+    from tests.agentes.test_mercado_s3_concorrencia_ranking import _banco, _cenario, _venda
+    from tests.api.apoio_mercado import ASSINATURAS
+
+    # O piso real é 30 pedidos por par: s3 vende 40 em cama x RJ, e s2 (assinante) não vende lá.
+    vendas = _cenario() + [
+        _venda(100 + n, "s3", "cRJ", "p2", "20.00", "3.00", "2018-07-20 10:00:00")
+        for n in range(40)
+    ]
+    banco = _banco(tmp_path, vendas)
+    _assinatura(banco, *ASSINATURAS)
+    # A Vitrine publicada guarda ``carga_meta``: sem ela o S1 responde ``sem_carga``.
+    con = duckdb.connect(str(banco))
+    con.execute(
+        "CREATE TABLE carga_meta (carga_id VARCHAR, data_referencia DATE, chave_id VARCHAR)"
+    )
+    con.execute("INSERT INTO carga_meta VALUES ('carga-1', ?, '0123456789ab')", [date(2018, 8, 21)])
+    con.close()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("OLIST_BANCO", str(banco))
+    monkeypatch.setenv("OLIST_ESTADO_DIR", str(tmp_path / "estado"))
+    monkeypatch.setenv("OLIST_AMBIENTE", "demo")
+    monkeypatch.setenv("OLIST_AUTH_MODO", "simulado")
+    return tmp_path
+
+
+def test_a_rota_do_mercado_responde_na_app_real(ambiente_mercado: Path) -> None:
+    """Antes da 18.8 a rota respondia 500 ``ERRO_INTERNO`` em ``app_do_ambiente``. O seller
+    assinante recebe o ranking, e o não assinante, o estado "disponível para assinantes"."""
+    app = app_do_ambiente([SELLER_ASSINANTE, "s3"])
+    cliente = ClienteAsgi(app)
+    r = cliente.get(OPORTUNIDADES, cabecalhos=CAB_ASSINANTE)
+    assert r.status == 200, r.corpo
+    corpo = r.json()
+    assert corpo["assinante"] is True and corpo["data_referencia"] is not None
+    nao = cliente.get(OPORTUNIDADES, cabecalhos={"X-Demo-Usuario": "seller:s3"}).json()
+    assert nao["assinante"] is False and nao["itens"] == []
+
+
+def test_seguir_na_app_real_grava_o_interesse_e_o_rascunho_na_mesma_transacao(
+    ambiente_mercado: Path,
+) -> None:
+    """Req 17.6, 20.11: ``seguir`` grava ``interesse_mercado`` e ``rascunho_cadastro`` juntos, e a
+    próxima leitura mostra o Card como ``seguida``."""
+    app = app_do_ambiente([SELLER_ASSINANTE])
+    cliente = ClienteAsgi(app)
+    card = cliente.get(OPORTUNIDADES, cabecalhos=CAB_ASSINANTE).json()["itens"][0]
+    corpo = {
+        "id_acao": "0b6c4c3e-1d2a-4f8b-9c3d-5e6f7a8b9c0d",
+        "tipo": "seguir",
+        "card_id": card["card_id"],
+        "versao_card": card["versao_card"],
+        "payload": {},
+        "ator": {"usuario_id": f"seller:{SELLER_ASSINANTE}", "papel": "seller"},
+    }
+    r = cliente.post("/v1/acoes", json_corpo=corpo, cabecalhos=CAB_ASSINANTE)
+    assert r.status == 200, r.corpo
+    assert (
+        r.json()["rascunho_cadastro"]["origem"]["oportunidade_id"]
+        == card["corpo"]["oportunidade_id"]
+    )
+    [linha] = app.state.servico_mercado.ler_interesses(SELLER_ASSINANTE)
+    assert linha["acao"] == "seguir" and linha["categoria"] == card["corpo"]["categoria"]
+    depois = cliente.get(OPORTUNIDADES, cabecalhos=CAB_ASSINANTE).json()["itens"][0]
+    assert depois["estado"] == "seguida" and depois["versao_card"] == card["versao_card"] + 1
+
+
+def test_o_chat_do_mercado_explica_o_ranking_na_app_real(ambiente_mercado: Path) -> None:
+    """A fábrica real da ``FonteMercado`` (18.16) lê o ranking que a API guarda."""
+    app = app_do_ambiente([SELLER_ASSINANTE])
+    status, _, corpo = _conversar(
+        app, "Quais são as oportunidades?", agente="mercado", seller=SELLER_ASSINANTE
+    )
+    assert status == 200
+    fim = _eventos(corpo)[-1]
+    assert fim[0] == "chat.fim"
+    assert fim[1]["cards"] and fim[1]["cards"][0]["tipo"] == "mercado_oportunidade"
