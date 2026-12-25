@@ -184,10 +184,12 @@ def proximo_estado(tipo: str, estado: str, acao: str) -> str | None:
 
 
 #: Ações que o "desfazer" reverte, por tipo de Card (gate 6.6, A-02; Req 46.15). Fora da tabela de
-#: transições: a reversão restaura o estado que o Serviço guardou. O Mercado (``ignorar``) entra
-#: aqui na Sprint 5, e ``restaurar_estado`` já serve a ele.
+#: transições: a reversão restaura o estado que o Serviço guardou. No Mercado só ``ignorar`` reverte
+#: (18.15, A-02): ``seguir`` gera o ``rascunho_cadastro`` e ``registrar_interesse`` guarda o
+#: interesse, e nenhum dos dois é "desfazer" do gate 6.6.
 REVERSIVEIS: Final[Mapping[str, frozenset[str]]] = {
     TIPO_AMIGAO: frozenset({"aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"}),
+    TIPO_MERCADO: frozenset({"ignorar"}),
 }
 ACOES_REVERSIVEIS: Final = frozenset().union(*REVERSIVEIS.values())
 
