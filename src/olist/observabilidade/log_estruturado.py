@@ -306,12 +306,14 @@ class LogEstruturado:
         resultado: Any = None,
         detalhes: Mapping[str, Any] | None = None,
         chaves_isentas: frozenset[str] = frozenset(),
+        chaves_isentas_resultado: frozenset[str] = frozenset(),
     ) -> EntradaLog:
         """Anexa uma entrada. ``entrada`` vira só o ``entrada_hash``, sem o dado bruto.
 
         ``chaves_isentas`` vale só para ``detalhes`` e poupa, por nome de chave, os campos de
-        identificador (``caso_id``, ``order_id``). Texto livre sob qualquer outra chave continua
-        passando pela omissão de 32 hexadecimais."""
+        identificador (``caso_id``, ``order_id``). ``chaves_isentas_resultado`` faz o mesmo em
+        ``resultado``. Quem isenta valida antes o formato do identificador. Texto livre sob
+        qualquer outra chave continua passando pela omissão de 32 hexadecimais."""
         ts = self._relogio()
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=UTC)
@@ -330,7 +332,7 @@ class LogEstruturado:
                 modelo=modelo,
                 decisao_humana=omitir_segredos(decisao_humana),
                 acao=omitir_segredos(acao),
-                resultado=omitir_segredos(resultado),
+                resultado=omitir_segredos(resultado, chaves_isentas=chaves_isentas_resultado),
                 detalhes=omitir_segredos(dict(detalhes or {}), chaves_isentas=chaves_isentas),
             )
             self._repositorio.anexar(registro)
