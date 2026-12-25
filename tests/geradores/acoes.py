@@ -68,6 +68,7 @@ from tests.nucleo.apoio_acoes import (
     exemplo,
     recalcular,
 )
+from tests.nucleo.apoio_mercado import EfeitosDoMercadoEmMemoria
 
 SELLER_DE_TESTE: Final = "seller_001"
 PayloadValido = Callable[[str, Mapping[str, Any]], st.SearchStrategy[dict[str, str]]]
@@ -186,8 +187,15 @@ CENARIO_CICLO_DE_VIDA: Final = CenarioDeAcoes(
     efeitos={"gerar_rascunho": _efeito_do_rascunho},
 )
 
+#: Mercado (18.7): os dois Cards (``nova`` e ``interesse``) com os efeitos reais de ``seguir``,
+#: ``ignorar`` e ``registrar_interesse`` sobre gravadores em memória e UF do vendedor fixa.
+CENARIO_MERCADO: Final = CenarioDeAcoes(
+    nome="mercado",
+    cards=(exemplo(MERCADO), variante(MERCADO, "card-mercado-0002", _interesse)),
+    efeitos=EfeitosDoMercadoEmMemoria(datetime(2018, 8, 20, 12, tzinfo=UTC)).efeitos,
+)
 #: Cenários cobertos pelas Properties 56 e F2 a F5. Cada sprint acrescenta o do seu agente.
-CENARIOS_DE_ACOES: Final[list[CenarioDeAcoes]] = [CENARIO_CICLO_DE_VIDA]
+CENARIOS_DE_ACOES: Final[list[CenarioDeAcoes]] = [CENARIO_CICLO_DE_VIDA, CENARIO_MERCADO]
 
 
 @st.composite

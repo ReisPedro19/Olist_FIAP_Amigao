@@ -981,7 +981,7 @@ Legenda:
     - Revisão: engenheiro-dados
     - Depende de: 18.5, 9.3
     - _Requirements: 16.19, 17.5_
-  - [ ] 18.7 Ações seguir, ignorar e registrar interesse, tabela `interesse_mercado` e cadastro guiado em `rascunho_cadastro`
+  - [x] 18.7 Ações seguir, ignorar e registrar interesse, tabela `interesse_mercado` e cadastro guiado em `rascunho_cadastro`
     - A flag `perfil_insuficiente` do S3 é guardada junto do ranking que as ações consultam, sem alterar o `mercado_oportunidade` (D-M4).
     - Arquivos: `src/olist/agentes/mercado/acoes.py`
     - Dono: dev-backend

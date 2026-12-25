@@ -13,6 +13,7 @@ from typing import Any
 
 from olist.agentes.amigao.acoes import EFEITOS as EFEITOS_DO_AMIGAO
 from olist.agentes.amigao.acoes import EfeitoAmigao
+from olist.agentes.mercado.acoes import EfeitoMercado
 from olist.agentes.reviews.acoes import EfeitoReview
 from olist.agentes.reviews.s7_validador import ConfigValidadorReview, revalidar_texto_editado
 from olist.api.montador_card import violacoes_do_card
@@ -59,6 +60,24 @@ def montar_efeitos_reviews(efeitos: Mapping[str, EfeitoReview]) -> Mapping[str, 
     return dict(zip(efeitos, map(montar_efeito_reviews, efeitos.values()), strict=True))
 
 
+def montar_efeito_mercado(efeito: EfeitoMercado) -> EfeitoAcao:
+    """Adapta o efeito do Mercado à porta ``EfeitoAcao``: leva o log e, em ``seguir``, o
+    ``rascunho_cadastro`` (Req 20.11)."""
+    return lambda contexto: _resultado_mercado(efeito, contexto)
+
+
+def _resultado_mercado(efeito: EfeitoMercado, contexto: ContextoEfeito) -> ResultadoEfeito:
+    resultado = efeito(contexto)
+    return ResultadoEfeito(
+        detalhes_log=resultado.detalhes_log, rascunho_cadastro=resultado.rascunho_cadastro
+    )
+
+
+def montar_efeitos_mercado(efeitos: Mapping[str, EfeitoMercado]) -> Mapping[str, EfeitoAcao]:
+    """Efeitos do Mercado (17.6: seguir, ignorar e registrar interesse) na porta do Serviço."""
+    return dict(zip(efeitos, map(montar_efeito_mercado, efeitos.values()), strict=True))
+
+
 def _order_id_do_caso(card: Mapping[str, Any]) -> str | None:
     """``corpo.order_id`` do caso, ou ``None`` (falha fechada: qualquer id no texto vaza)."""
     corpo = card.get("corpo")
@@ -95,11 +114,12 @@ def montar_servico_acoes(
     instante: Callable[[], datetime] = agora_utc,
     janela_reversao: Callable[[], timedelta] | None = None,
     efeitos_reviews: Mapping[str, EfeitoAcao] | None = None,
+    efeitos_mercado: Mapping[str, EfeitoAcao] | None = None,
     validador_texto: ValidadorTexto | None = None,
 ) -> ServicoAcoes:
-    """Serviço de ``POST /v1/acoes`` com os efeitos do Amigão (13.4) e do Reviews (17.4).
-    ``efeitos_reviews`` entram com os do Amigão (nenhum tipo de ação se repete) e
-    ``validador_texto`` atende o ``editar`` do Reviews.
+    """Serviço de ``POST /v1/acoes`` com os efeitos do Amigão (13.4), do Reviews (17.4) e do
+    Mercado (18.7). ``efeitos_reviews`` e ``efeitos_mercado`` entram com os do Amigão (nenhum tipo
+    de ação se repete) e ``validador_texto`` atende o ``editar`` do Reviews.
 
     Sem porta SSE de produção: o publicador registra o evento no Log_Estruturado, sem o Card, e o
     descarta. Sem validador de texto, o ``editar`` com texto falha com ``ERRO_INTERNO``.
@@ -114,7 +134,11 @@ def montar_servico_acoes(
         publicador=PublicadorCardSse(PublicadorEventosDescartado(log, correlacao)),
         log=log,
         instante=instante,
-        efeitos={**montar_efeitos_amigao(), **(efeitos_reviews or {})},
+        efeitos={
+            **montar_efeitos_amigao(),
+            **(efeitos_reviews or {}),
+            **(efeitos_mercado or {}),
+        },
         validador_texto=validador_texto,
         janela_reversao=janela_reversao,
     )
