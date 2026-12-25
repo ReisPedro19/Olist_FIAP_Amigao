@@ -34,3 +34,37 @@ Requirement 8, critério 10 (novo):
 > 10. WHEN o dado-chave do Card tem mais de 20 caracteres, THE Painel SHALL exibi-lo no tamanho de título de seção do critério 3.5 (20 px a 24 px). WHEN o dado-chave tem até 20 caracteres, THE Painel SHALL exibi-lo com 32 px a 40 px. THE Painel SHALL manter o peso e a cor do dado-chave nos dois casos, sem alterar o texto recebido.
 Requirement 7, critério 10 (novo):
 > 10. THE Painel SHALL redigir o nome de uma seção recolhível (elemento de resumo) como substantivo em caixa de frase, com inicial maiúscula, como "Números da oportunidade", em exceção ao critério 7.4. THE Painel SHALL exibir esse nome com texto na Cor_Marca, um indicador de seta que muda de direção quando a seção abre ou fecha, e área de toque mínima de 44 × 44 px (critério 7.7).
+
+## Fe 3.7: rótulos "útil" e "não útil" (A-14)
+Requisitos: FE Req 7.4, 8.8, 14.6 e 2.8. Origem: `docs/decisoes/gate-6-6-prototipo.md` (A-14). Decisão tomada pelo `designer-ux-a11y` com autonomia delegada pelo responsável da sprint. Revisão pendente: `product-owner`.
+
+### Decisão
+Manter os rótulos visíveis "útil" e "não útil" como exceção registrada ao critério 7.4. O `aria-label` continua "marcar como útil" e "marcar como não útil".
+
+### Motivos
+| # | Motivo | Evidência |
+|---|---|---|
+| 1 | Label in Name (WCAG 2.5.3): o nome acessível precisa conter o texto visível. "marcar útil" não é trecho de "marcar como útil". Rótulo com verbo exigiria trocar também o `aria-label`, contra o pedido de mantê-lo | `Prototipo/components/botao.js` rejeita rótulo visível fora do nome acessível (`tests/frontend/botao.test.js`, RangeError) |
+| 2 | Contexto para leitor de tela: o grupo (`role="group"`) tem o nome "Esta análise foi útil?". Leitura esperada: "Esta análise foi útil?, grupo, marcar como útil, botão" | `Prototipo/components/card.js` (`controlesDeFeedback`), `tests/frontend/card.test.js` |
+| 3 | Contexto visual: ícone de polegar (`thumbs-up`, `thumbs-down`) ao lado do texto, então o significado não depende só de cor (FE Req 2.8) | `Prototipo/components/card.js` |
+| 4 | Um verbo no rótulo visível repetiria em todo Card uma ação que o polegar já comunica | |
+
+### Mudança de microcopy ligada ao critério 14.6
+O nome do grupo era "Este resultado ajudou?". O glossário e o critério 14.8 usam "análise" para o Card. Passou a "Esta análise foi útil?" em `Prototipo/i18n/pt-BR.js` (`CARD.feedback`). O nome só é lido por tecnologia assistiva, sem efeito visual.
+
+### Diff proposto para o `product-owner` (não aplicado; `requirements.md` não foi alterado)
+Hoje o critério 7.4 não cita a exceção e o 8.8 não dá o texto dos rótulos.
+```diff
+ Requirement 7, critério 4:
+-4. THE Painel SHALL redigir os rótulos de botões e links em letras minúsculas, exceto nomes próprios e siglas, iniciados por verbo e com até 4 palavras, como "aplicar preço sugerido", "aprovar resposta" e "ver detalhes".
++4. THE Painel SHALL redigir os rótulos de botões e links em letras minúsculas, exceto nomes próprios e siglas, iniciados por verbo e com até 4 palavras, como "aplicar preço sugerido", "aprovar resposta" e "ver detalhes", com as exceções dos critérios 7.10 e 8.8.
+
+ Requirement 8, critério 8:
+-8. THE Painel SHALL exibir os controles "útil" e "não útil" do Requirement 38 da spec principal como botões terciários com ícone e rótulo acessível.
++8. THE Painel SHALL exibir os controles "útil" e "não útil" do Requirement 38 da spec principal como botões terciários com ícone, com os rótulos visíveis "útil" e "não útil" (sem verbo, em exceção ao critério 7.4), o rótulo acessível "marcar como útil" e "marcar como não útil" contendo o texto visível, e agrupados sob o nome acessível "Esta análise foi útil?".
+```
+O critério 14.6 não muda.
+
+### Verificação
+Ver "Evidência" da fe 3.7 em `.kiro/specs/olist-frontend-identidade-visual/tasks.md`. Não verificado: leitura em NVDA, que o usuário executa. Roteiro: com o foco no grupo de feedback de um Card, confirmar que o NVDA anuncia o nome do grupo e, em cada botão, "marcar como útil" e "marcar como não útil".
+
