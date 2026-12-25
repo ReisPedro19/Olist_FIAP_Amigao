@@ -166,7 +166,7 @@ def test_reversao_vem_so_da_tabela_de_reversiveis_e_nao_entra_nas_transicoes() -
     } == ACOES_REVERSIVEIS
     assert set(REVERSIVEIS) == {"amigao", "mercado_oportunidade"}
     assert REVERSIVEIS["mercado_oportunidade"] == {"ignorar"}
-    # ``seguir`` e ``registrar_interesse`` não revertem, e o estado precisa ser o destino de ignorar.
+    # ``seguir`` e ``registrar_interesse`` não revertem, e o estado tem de ser o de destino.
     for acao_desfeita in ("seguir", "registrar_interesse"):
         with pytest.raises(TransicaoInvalida):
             restaurar_estado(exemplo(MERCADO), acao_desfeita=acao_desfeita, estado_anterior="nova")
