@@ -23,13 +23,16 @@ ordem e sob a trava do ``card_id``:
    a resposta para a idempotência e publica ``card.atualizado``.
 
 **Reversão** (``reverter``, gate 6.6, A-02; Req 46.15, 2.5, 22.2). ``POST
-/v1/acoes/{id_acao_revertida}/reversao`` desfaz uma ação reversível do Amigão (``REVERSIVEIS``)
+/v1/acoes/{id_acao_revertida}/reversao`` desfaz uma ação reversível (``REVERSIVEIS``: as três do
+Amigão e o ``ignorar`` do Mercado)
 dentro da janela, lida da Configuracao_Global e medida no relógio injetado. Verifica, nesta
 ordem: idempotência (o mesmo espaço ``(usuario_id, id_acao)``), dono, versão e reversibilidade
 (``acao_nao_reversivel``, ``acao_ja_revertida``, ``card_mudou_depois``, ``janela_vencida``).
 Restaura o estado que ``acao_registrada`` guardou, sobe a ``versao_card`` em 1, grava
 ``reversao_registrada`` antes do Card (Req 2.9) e publica ``card.atualizado``. A reversão não se
-desfaz e não tem efeito fora do Card.
+desfaz e não tem efeito fora do Card, salvo o ``EfeitoReversao`` do agente para a ação desfeita
+(18.15: o ``ignorar`` do Mercado remove a linha de ``interesse_mercado``). Esse efeito roda depois
+de todas as validações e do esquema do Card novo, e antes do log e da gravação.
 
 Nenhuma ação envia nada ao cliente, aplica preço no cadastro ou aprova em lote (Req 2.5, 23.5,
 48.9): o Serviço só registra a decisão do seller. Os efeitos de cada agente (gerar o rascunho do
@@ -245,6 +248,33 @@ class EfeitoAcao(Protocol):
 
 
 @dataclass(frozen=True)
+class ContextoReversao:
+    """O que o efeito da reversão enxerga: o Card como está (antes de voltar) e a ação desfeita."""
+
+    card: Mapping[str, Any]
+    acao_desfeita: str
+    id_acao_revertida: str
+    usuario_id: str
+    seller_id: str
+    correlacao: str
+
+
+@dataclass(frozen=True)
+class ResultadoReversao:
+    """``detalhes_log``: campos de ``reversao_registrada``, só valores sem texto livre. Nenhum
+    campo sobrescreve os do Serviço."""
+
+    detalhes_log: Mapping[str, Any] | None = None
+
+
+class EfeitoReversao(Protocol):
+    """Efeito de desfazer um tipo de ação (dono do agente). Se levantar erro, a reversão não vale:
+    o Card não muda e nada é guardado."""
+
+    def __call__(self, contexto: ContextoReversao) -> ResultadoReversao: ...
+
+
+@dataclass(frozen=True)
 class AcaoRegistrada:
     """Linha de ``acao_registrada``: a resposta aceita, guardada para o reenvio do ``id_acao``."""
 
@@ -456,6 +486,7 @@ class ServicoAcoes:
         validador_texto: ValidadorTexto | None = None,
         efeitos: Mapping[str, EfeitoAcao] | None = None,
         janela_reversao: Callable[[], timedelta] | None = None,
+        efeitos_reversao: Mapping[str, EfeitoReversao] | None = None,
     ) -> None:
         self._cards = cards
         self._acoes = acoes
@@ -466,6 +497,7 @@ class ServicoAcoes:
         self._instante = instante
         self._validador_texto = validador_texto
         self._efeitos = dict(efeitos or {})
+        self._efeitos_reversao = dict(efeitos_reversao or {})
         self._janela_reversao = janela_reversao or _janela_padrao
         self._travas = _TravasPorChave()
 
@@ -607,6 +639,7 @@ class ServicoAcoes:
         except TransicaoInvalida:
             raise ErroAcao(CodigoErroAcao.ERRO_INTERNO, MENSAGEM_ERRO_INTERNO) from None
         self._conferir_esquema(pedido, novo)
+        detalhes_efeito = self._efeito_reversao(card, pedido, desfeita)
         resposta: dict[str, Any] = {
             "aceita": True,
             "id_acao": pedido.id_acao,
@@ -620,6 +653,7 @@ class ServicoAcoes:
             versao_config=card.get("versao_config"),
             decisao_humana={"usuario_id": pedido.usuario_id, "papel": PAPEL_SELLER},
             acao={
+                **copy.deepcopy(dict(detalhes_efeito)),
                 "tipo": TIPO_REVERSAO,
                 "id_acao": pedido.id_acao,
                 "id_acao_revertida": pedido.id_acao_revertida,
@@ -649,6 +683,25 @@ class ServicoAcoes:
         )
         self._publicar(pedido, novo)
         return copy.deepcopy(resposta)
+
+    def _efeito_reversao(
+        self, card: Card, pedido: PedidoReversao, desfeita: AcaoRegistrada
+    ) -> Mapping[str, Any]:
+        """Efeito do agente para a ação desfeita, se houver. Devolve os campos extras do log."""
+        efeito = self._efeitos_reversao.get(desfeita.tipo)
+        if efeito is None:
+            return {}
+        resultado = efeito(
+            ContextoReversao(
+                card=copy.deepcopy(card),
+                acao_desfeita=desfeita.tipo,
+                id_acao_revertida=pedido.id_acao_revertida,
+                usuario_id=pedido.usuario_id,
+                seller_id=pedido.seller_id,
+                correlacao=pedido.correlacao,
+            )
+        )
+        return resultado.detalhes_log or {}
 
     def _conferir_reversibilidade(
         self, pedido: PedidoReversao, desfeita: AcaoRegistrada, card: Card
@@ -829,7 +882,9 @@ __all__ = [
     "AcaoRegistrada",
     "CodigoErroAcao",
     "ContextoEfeito",
+    "ContextoReversao",
     "EfeitoAcao",
+    "EfeitoReversao",
     "ErroAcao",
     "FeedbackRegistrado",
     "PedidoAcao",
@@ -842,6 +897,7 @@ __all__ = [
     "RepositorioFeedback",
     "RepositorioFeedbackEmMemoria",
     "ResultadoEfeito",
+    "ResultadoReversao",
     "ResultadoValidacaoTexto",
     "ServicoAcoes",
     "ValidadorCard",

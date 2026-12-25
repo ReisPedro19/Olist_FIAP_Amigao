@@ -30,6 +30,7 @@ from olist.api.montador_card import violacoes_do_card
 from olist.api.rotas.acoes import PublicadorCardSse
 from olist.nucleo.acoes import (
     EfeitoAcao,
+    EfeitoReversao,
     RepositorioAcoesEmMemoria,
     RepositorioCardsEmMemoria,
     RepositorioFeedbackEmMemoria,
@@ -60,11 +61,11 @@ EVENTO_REVERSAO: Final = "reversao_registrada"
 #: Janela do "desfazer" do ambiente, a padrão do contrato (``openapi.yaml`` 1.3.0, 15 minutos).
 JANELA_REVERSAO: Final = timedelta(minutes=15)
 #: Ações que o "desfazer" reverte, por tipo de Card, como o contrato publica (``openapi.yaml``
-#: 1.3.0, gate 6.6 A-02). Oráculo da reversão, escrito do contrato e não de ``REVERSIVEIS``. Hoje
-#: só o Amigão: o ``ignorar`` do Mercado entra com a tarefa 18.15 (Sprint 5), e quando entrar basta
-#: acrescentar aqui ``("mercado_oportunidade", {"ignorar"})`` e o estado anterior que ele restaura.
+#: 1.3.0, gate 6.6 A-02). Oráculo da reversão, escrito do contrato e não de ``REVERSIVEIS``: as três
+#: do Amigão e o ``ignorar`` do Mercado (18.15). ``seguir`` e ``registrar_interesse`` não revertem.
 REVERSIVEIS_DO_DESIGN: Final[Mapping[str, frozenset[str]]] = {
     "amigao": frozenset({"aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"}),
+    "mercado_oportunidade": frozenset({"ignorar"}),
 }
 CAMINHO_REVERSAO: Final = "/v1/acoes/{}/reversao"
 
@@ -372,6 +373,7 @@ class AmbienteDeAcoes:
         *,
         instante: datetime,
         efeitos: Mapping[str, EfeitoAcao] | None = None,
+        efeitos_reversao: Mapping[str, EfeitoReversao] | None = None,
         validar_card: Callable[[Mapping[str, Any]], Sequence[Mapping[str, str]]] | None = None,
     ) -> None:
         compartilhado = _app_compartilhado()
@@ -395,6 +397,7 @@ class AmbienteDeAcoes:
             validador_texto=self.validador,
             efeitos=dict(efeitos or {}),
             janela_reversao=lambda: JANELA_REVERSAO,
+            efeitos_reversao=dict(efeitos_reversao or {}),
         )
         compartilhado.app.state.servico_acoes = self.servico
         self._cliente = compartilhado.cliente

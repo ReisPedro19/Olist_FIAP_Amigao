@@ -1,5 +1,6 @@
-"""Mercado: ações ``seguir``, ``ignorar`` e ``registrar_interesse`` e o cadastro guiado (18.7).
-Requisitos: 17.6, 17.10, 20.11 e 20.13 (Property 55). Este módulo é REGRA: não chama LLM, não abre
+"""Mercado: ações ``seguir``, ``ignorar`` e ``registrar_interesse``, o cadastro guiado (18.7) e a
+reversão de ``ignorar`` (18.15). Requisitos: 46.15, 17.6, 17.10, 20.11 e 20.13 (Property 55).
+Este módulo é REGRA: não chama LLM, não abre
 DuckDB e não lê o relógio do sistema. O instante chega por argumento e a Data_Referencia vem do
 Card.
 O Serviço de Ações (``nucleo.acoes``) recebe ``POST /v1/acoes`` e garante ator humano,
@@ -14,6 +15,14 @@ validações e antes de o Card ser gravado.
   contrato 2.5). O ``id`` da linha é ``<card_id>|<acao>``: repetir a ação não duplica a linha.
 - ``seguir`` grava também o ``rascunho_cadastro`` e o devolve ao Serviço, que o põe na resposta
   (``AcaoResposta.rascunho_cadastro``). O Amigão reaproveita o rascunho no cadastro guiado (20.11).
+**Reversão de ``ignorar`` (18.15, gate 6.6, A-02; Req 46.15, 17.6).** O Serviço restaura o Card ao
+estado anterior (``nova`` ou ``interesse``) e chama ``criar_efeito_reversao_ignorar``, que apaga
+a linha ``<card_id>|ignorar`` de ``interesse_mercado`` (do seller dono). Só ``ignorar`` reverte:
+``seguir`` e ``registrar_interesse`` não são "desfazer" do gate 6.6. A remoção roda depois de todas
+as validações da reversão e antes do log e da gravação do Card, então quem lê a tabela nunca vê um
+interesse que o seller desfez. Apagar basta: o histórico fica no Log_Estruturado
+(``acao_registrada`` e ``reversao_registrada``). Ignorar de novo grava a linha outra vez. A linha de
+``registrar_interesse`` do mesmo Card, se houver, não é tocada.
 **Cadastro guiado (20.11, 20.13; Property 55).** O rascunho reaproveita só o que a oportunidade já
 traz: ``categoria`` e ``uf_destino_oportunidade`` (``uf``) do Card, a faixa de referência
 (``preco_p25``, ``preco_p75`` e a Data_Referencia de ``origem``), e ``uf_vendedor``, que é o
@@ -127,6 +136,13 @@ class GravadorInteresse(Protocol):
     ) -> None: ...
 
 
+class RemovedorInteresse(Protocol):
+    """Apaga uma linha de ``interesse_mercado`` (reversão de ``ignorar``, 18.15). Só apaga a linha
+    do seller informado, e id inexistente não é erro (repetir não muda nada)."""
+
+    def remover(self, *, id_: str, seller_id: str) -> None: ...
+
+
 class GravadorRascunho(Protocol):
     """Grava uma linha em ``rascunho_cadastro``. ``campos`` é o JSON do rascunho."""
 
@@ -139,6 +155,28 @@ class GravadorRascunho(Protocol):
         campos: str,
         criado_em: datetime,
     ) -> None: ...
+
+
+class ContextoDaReversao(Protocol):
+    """O que o efeito da reversão enxerga. O ``ContextoReversao`` do Serviço satisfaz este
+    formato."""
+
+    @property
+    def card(self) -> Mapping[str, Any]: ...
+    @property
+    def acao_desfeita(self) -> str: ...
+    @property
+    def seller_id(self) -> str: ...
+
+
+@dataclass(frozen=True)
+class ReversaoDoMercado:
+    """``detalhes_log``: campos de ``reversao_registrada``, só ids, categoria e UF."""
+
+    detalhes_log: Mapping[str, Any]
+
+
+EfeitoReversaoMercado = Callable[[ContextoDaReversao], ReversaoDoMercado]
 
 
 @dataclass(frozen=True)
@@ -271,6 +309,28 @@ def criar_efeito_interesse(
     return registrar_na_tabela_de_interesse
 
 
+def criar_efeito_reversao_ignorar(*, removedor: RemovedorInteresse) -> EfeitoReversaoMercado:
+    """Efeito de desfazer ``ignorar`` (Req 46.15, 17.6): remove a linha de ``interesse_mercado``
+    que o ``ignorar`` gravou. Outra ação desfeita é defeito de quem chamou e sobe como
+    ``ERRO_INTERNO``."""
+
+    def remover_o_interesse_ignorado(contexto: ContextoDaReversao) -> ReversaoDoMercado:
+        if contexto.acao_desfeita != ACAO_IGNORAR:
+            raise ErroAcaoMercado("só ignorar é desfeito no Mercado")
+        oportunidade = oportunidade_do_card(contexto.card)
+        removedor.remover(
+            id_=f"{oportunidade.card_id}|{ACAO_IGNORAR}", seller_id=contexto.seller_id
+        )
+        return ReversaoDoMercado(detalhes_log=_detalhes(oportunidade))
+
+    return remover_o_interesse_ignorado
+
+
+def criar_efeitos_reversao(*, removedor: RemovedorInteresse) -> dict[str, EfeitoReversaoMercado]:
+    """Efeitos de reversão do Mercado por tipo de ação desfeita (só ``ignorar``)."""
+    return {ACAO_IGNORAR: criar_efeito_reversao_ignorar(removedor=removedor)}
+
+
 def criar_efeito_seguir(
     *,
     gravador: GravadorInteresse,
@@ -329,16 +389,22 @@ __all__ = [
     "ACAO_REGISTRAR_INTERESSE",
     "ACAO_SEGUIR",
     "ACOES_DO_MERCADO",
+    "ContextoDaReversao",
     "ContextoDoEfeito",
     "EfeitoDoMercado",
     "EfeitoMercado",
+    "EfeitoReversaoMercado",
     "ErroAcaoMercado",
     "GravadorInteresse",
     "GravadorRascunho",
     "Oportunidade",
+    "RemovedorInteresse",
+    "ReversaoDoMercado",
     "criar_efeito_interesse",
+    "criar_efeito_reversao_ignorar",
     "criar_efeito_seguir",
     "criar_efeitos",
+    "criar_efeitos_reversao",
     "montar_rascunho_cadastro",
     "oportunidade_do_card",
     "uf_do_vendedor",

@@ -56,6 +56,7 @@ from tests.api.ambiente_acoes import (
 )
 from tests.api.contratos import erros_de_componente, erros_de_esquema
 from tests.geradores.acoes import (
+    CENARIO_MERCADO,
     ROTULOS_COM_REVERSAO,
     CenarioDeAcoes,
     cenarios_de_acoes,
@@ -194,6 +195,8 @@ def conferir_passo(seq: Sequencia, rotulo: str, passo: PassoDeAcao) -> bool:
         assert novo == card_antes
     outros = {i: c for i, c in cards_antes.items() if i != passo.card_id}
     assert {i: c for i, c in seq.cards().items() if i != passo.card_id} == outros
+    if passo.tipo == "ignorar" and seq.cenario.interesse is not None:
+        assert f"{passo.card_id}|ignorar" in seq.cenario.interesse  # 18.7: o efeito grava a linha
     # Uma entrada no log, um evento no SSE (só quando o Card muda) e um feedback quando é o caso.
     log, eventos, feedbacks, reversoes = contadores_antes
     assert seq.contadores() == (
@@ -264,9 +267,13 @@ def conferir_reversao(seq: Sequencia, rotulo: str, passo: PassoDeReversao) -> bo
     resposta = ambiente.reverter(passo)
     event(f"desfecho={desfecho}")
 
+    interesse_antes = dict(seq.cenario.interesse or {})
+
     def nada_mudou() -> None:
         assert seq.cards() == cards_antes, (rotulo, desfecho)
         assert seq.contadores() == contadores_antes, (rotulo, desfecho)
+        # Reversão recusada ou repetida não mexe em ``interesse_mercado`` (18.15).
+        assert dict(seq.cenario.interesse or {}) == interesse_antes, (rotulo, desfecho)
 
     if desfecho == "borda":
         codigo, status = dado
@@ -311,7 +318,14 @@ def conferir_reversao(seq: Sequencia, rotulo: str, passo: PassoDeReversao) -> bo
     assert erros_de_esquema(ESQUEMA_CARD, novo) == []
     assert novo["versao_card"] == registro.card_depois["versao_card"] + 1
     assert novo == {**registro.card_antes, "versao_card": novo["versao_card"]}
-    assert novo["corpo"]["decisao"] == {"acao": None, "preco_final": None}
+    if novo["tipo"] == "amigao":
+        assert novo["corpo"]["decisao"] == {"acao": None, "preco_final": None}
+    if registro.tipo == "ignorar":
+        # Mercado (18.15): o Card volta ao estado anterior com ``acoes_permitidas`` dele (já
+        # conferido acima) e, no cenário com a tabela, o interesse do ``ignorar`` some.
+        assert novo["estado"] == registro.card_antes["estado"]
+    if registro.tipo == "ignorar" and seq.cenario.interesse is not None:
+        assert f"{registro.card_id}|ignorar" not in seq.cenario.interesse
     outros = {i: c for i, c in cards_antes.items() if i != registro.card_id}
     assert {i: c for i, c in seq.cards().items() if i != registro.card_id} == outros
     log, eventos, feedbacks, reversoes = contadores_antes
@@ -366,7 +380,12 @@ def executar_sequencia(
 
 
 def novo_ambiente(cenario: CenarioDeAcoes, instante: datetime) -> AmbienteDeAcoes:
-    return AmbienteDeAcoes(cenario.copias(), instante=instante, efeitos=cenario.efeitos)
+    return AmbienteDeAcoes(
+        cenario.copias(),
+        instante=instante,
+        efeitos=cenario.efeitos,
+        efeitos_reversao=cenario.efeitos_reversao,
+    )
 
 
 def passo_permitido(
@@ -436,6 +455,32 @@ def test_property_56_toda_acao_e_registrada_e_nenhuma_envia(
         texto = passo.payload.get("texto_editado")
         assert texto is None or texto.strip() not in texto_do_log
     assert len(ambiente.feedback.itens) == sum(1 for p in seq.aceitos if p.tipo in FEEDBACK)
+
+
+@settings(max_examples=100, suppress_health_check=SEM_LENTIDAO)
+@given(instante=instantes, data=st.data())
+def test_property_56_reversao_do_ignorar_do_mercado(
+    instante: datetime, data: st.DataObject
+) -> None:
+    """Feature: olist-ai-agents-marketplace, Property 56: Toda ação é registrada e nenhuma envia.
+    Mesmas sequências da Property 56, só no cenário do Mercado (18.15, Req 46.15 e 17.6). Só
+    ``ignorar`` reverte (``seguir`` e ``registrar_interesse`` são recusados como não reversíveis).
+    A reversão aceita devolve o Card ao estado anterior, com a ``versao_card`` nova, e apaga a linha
+    ``<card_id>|ignorar`` de ``interesse_mercado``. A recusada, a repetida e o reenvio não mexem na
+    tabela, no Card nem no log, e nada é enviado ao cliente.
+    """
+    ambiente = novo_ambiente(CENARIO_MERCADO, instante)
+    seq = Sequencia(ambiente, CENARIO_MERCADO)
+    espiao = EspiaoDeEnvio()
+    with espiao.ativo():
+        historico = executar_sequencia(data, seq, ROTULOS_COM_REVERSAO)
+    for rotulo, _ in historico:
+        event(f"rotulo={rotulo}")
+    desfeitos = [r for r in seq.registros.values() if r.revertida and r.tipo == "ignorar"]
+    event(f"ignorar_desfeito={bool(desfeitos)}")
+    assert espiao.chamadas == []
+    assert len(ambiente.entradas()) == len(seq.aceitos)
+    assert len(ambiente.entradas_de_reversao()) == len(seq.reversoes)
 
 
 # --------------------------------------------------------------------------- Property F2
