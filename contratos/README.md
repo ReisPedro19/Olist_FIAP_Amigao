@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.7.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.8.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -48,6 +48,12 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel 1.8.0 (tarefa 18.8, API do Mercado: dev-backend, para revisão do arquiteto-python)
+Só acréscimos compatíveis. O Esquema_Card continua `1.1`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `Oportunidades.data_referencia` aceita nulo, só com `motivo_lista_vazia = sem_data_referencia` (a Data_Referencia não está configurada) | `openapi.yaml` | 42.5, 42.8 |
+| `RelatorioSemanal.conteudo.perfil_insuficiente` (booleano, opcional) repete a flag guardada com o ranking | `openapi.yaml` | 17.5, 16.19 |
 ### API_Painel 1.7.0 e contrato do S2 do Mercado (tarefa 18.17, D-M4: arquiteto-python)
 Só acréscimos opcionais. O Esquema_Card continua `1.1` e o corpo `mercado_oportunidade` não muda.
 | Mudança | Onde | Requisitos |

@@ -4,8 +4,9 @@ Sem regra de negócio: constrói e liga por construtor, com os padrões de produ
 nomeados para o teste trocar qualquer peça. Têm perfil de chat o Amigão (14.3), o Mercado e o
 Reviews + Alertas (18.16). A Reativação entra com o seu ``PerfilChat`` na 20.7: o agente fora do
 mapa responde 404.
-**Mercado.** O ranking vem da porta ``FonteMercado``. Até a tarefa 18.8 ligar o pipeline do Mercado,
-o padrão é ``FonteMercadoSemAnalise`` e o chat responde que ainda não há análise.
+**Mercado.** O ranking vem da porta ``FonteMercado``. A raiz da aplicação a liga ao ranking que a
+API do Mercado guarda (``montar_fonte_mercado``, tarefa 18.8). Sem ela, o padrão é
+``FonteMercadoSemAnalise`` e o chat responde que ainda não há análise.
 **Reviews.** A caixa de entrada vem da porta ``CaixaDeEntrada``. A raiz da aplicação a liga ao
 ``ServicoCasos`` (``nucleo.caixa_do_chat.CaixaDoServicoCasos``); sem ela, a caixa é vazia.
 
