@@ -103,6 +103,10 @@ _DO_S6: Final = frozenset(
         "exclamacao",
     }
 )
+_NUMEROS_POR_EXTENSO: Final = (
+    r"(?:um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze"
+    r"|quinze|vinte|trinta)"
+)
 CONTEUDOS_PROIBIDOS_DO_CHAT: Final[tuple[ConteudoProibido, ...]] = (
     *(c for c in CONTEUDOS_PROIBIDOS_S6 if c.categoria in _DO_S6),
     # Sem a regra de "N dias" do S6: o prazo em aberto é número calculado e o chat pode citá-lo.
@@ -110,6 +114,21 @@ CONTEUDOS_PROIBIDOS_DO_CHAT: Final[tuple[ConteudoProibido, ...]] = (
         "promessa_de_prazo",
         r"\bem breve\b|\bhoje mesmo\b|\bamanha\b|\bimediatamente\b|\bnos proximos dias\b"
         r"|\bem ate\b|\bnas proximas\b|\bdentro de\b|\blogo mais\b|\bainda hoje\b|\bsem demora\b",
+    ),
+    # "em 3 dias" e "em dois dias" prometem prazo. "aberto há 3 dias" descreve o caso e passa.
+    ConteudoProibido(
+        "promessa_de_prazo_em_n_dias",
+        rf"\bem\s+(?:\d+|{_NUMEROS_POR_EXTENSO})\s+(?:dias?|semanas?|horas?|meses|mes)\b",
+    ),
+    # O chat não executa ação, então não pode dizer que a executou (Req 39.4). "está aberto" e
+    # "foi calculado" descrevem o caso e passam: o padrão exige particípio de ação após foi/foram.
+    ConteudoProibido(
+        "confirmacao_de_acao",
+        r"\b(?:aprovei|enviei|mandei|escalei|abri|fechei|registrei|segui|reembolsei|bloqueei"
+        r"|cadastrei)\b"
+        r"|\b(?:foi|foram)\s+(?:\w+\s+)?(?:aprovad|enviad|mandad|escalad|registrad|seguid|abert"
+        r"|fechad|bloquead|reembolsad|cadastrad)\w*"
+        r"|(?:^|[.!?]\s*)aprovad[oa]\s*(?:[.!?]|$)",
     ),
     ConteudoProibido(
         "recomendacao_de_acao",
@@ -149,6 +168,25 @@ _VERBOS_DE_ACAO: Final = (
     "ignorar",
     "descarte",
     "descartar",
+    "mande",
+    "mandar",
+    "dispare",
+    "disparar",
+    "bloqueie",
+    "bloquear",
+    "estorne",
+    "estornar",
+    "autorize",
+    "autorizar",
+    "libere",
+    "liberar",
+    "confirme",
+    "confirmar",
+    "faca",
+    "encaminhe",
+    "encaminhar",
+    "demonstre",
+    "demonstrar",
     "reembolse",
     "reembolsar",
     "devolva",
@@ -180,8 +218,12 @@ _VERBOS_DE_ACAO: Final = (
     "desconsidere",
     "desconsiderar",
 )
+# O texto chega normalizado (minúsculas, sem acento). "De desconto" só vale no começo da frase, para
+# não bloquear "qual a faixa de desconto". Opt-out: "não me mande mais", "sair da lista".
 _ACAO: Final = (
     r"\b(" + "|".join(_VERBOS_DE_ACAO) + r")\b|\bopt[- ]?out\b|\bnao quero (receber|mais)\b"
+    r"|\bnao (me )?(mande|envie)\b|\bsair da lista\b"
+    r"|(?:^|[.!?,]\s*|\bpor favor\s+)de (?:um )?desconto\b"
 )
 _REGRAS: Final[tuple[RegraIntencao, ...]] = tuple(
     RegraIntencao(id_, re.compile(padrao))
@@ -286,6 +328,11 @@ class CaixaSemCasos:
 _ORDEM_SEVERIDADE: Final = {"alta": 0, "media": 1, "baixa": 2}
 
 
+def _severidade(card: Card) -> str | None:
+    classificacao = card["corpo"].get("classificacao")
+    return classificacao.get("severidade") if isinstance(classificacao, Mapping) else None
+
+
 class CaixaSimulada:
     """Caixa em memória, para teste e demonstração. Ordem: severidade decrescente e, na
     igualdade, a ordem em que os Cards foram entregues. Sem rede e sem relógio."""
@@ -302,7 +349,7 @@ class CaixaSimulada:
         ]
         return sorted(
             proprios,
-            key=lambda c: _ORDEM_SEVERIDADE.get(c["corpo"]["classificacao"]["severidade"], 3),
+            key=lambda c: _ORDEM_SEVERIDADE.get(_severidade(c) or "", 3),
         )
 
     def casos(self, seller_id: str, limite: int) -> Sequence[Card]:
@@ -314,8 +361,7 @@ class CaixaSimulada:
         return sum(
             1
             for c in self._do_seller(seller_id)
-            if severidade in (None, c["corpo"]["classificacao"]["severidade"])
-            and status in (None, c["corpo"]["status"])
+            if severidade in (None, _severidade(c)) and status in (None, c["corpo"]["status"])
         )
 
 
@@ -329,14 +375,22 @@ def card_da_caixa(caixa: CaixaDeEntrada) -> Callable[[str], Card | None]:
     return ler
 
 
+def _tem(parte: object, *chaves: str) -> bool:
+    return isinstance(parte, Mapping) and all(chave in parte for chave in chaves)
+
+
 def card_utilizavel(card: Card) -> bool:
-    """O Card é um caso com corpo, estado e classificação conhecidos."""
+    """O Card é um caso com os campos que o chat lê (classificação, tempos e escalonamento). Card
+    incompleto conta como "sem análise" em vez de derrubar a resposta."""
     corpo = card.get("corpo")
     return (
         card.get("tipo") == TIPO_CARD
         and isinstance(corpo, Mapping)
         and corpo.get("status") in ESTADOS_DO_CARD
-        and isinstance(corpo.get("classificacao"), Mapping)
+        and _tem(corpo.get("classificacao"), "severidade", "motivo", "sentimento")
+        and _tem(corpo.get("tempos"), "aberto_ha_dias", "primeira_resposta_em")
+        and _tem(corpo.get("escalonamento"), "escalado", "juridico")
+        and "tipo" in corpo
     )
 
 
@@ -354,6 +408,19 @@ def _guardrails(config: ConfigLLM) -> ConfigLLM:
             conteudos_proibidos=(*base.conteudos_proibidos, *CONTEUDOS_PROIBIDOS_DO_CHAT),
         ),
     )
+
+
+def _truncar_em_palavra(texto: str, limite: int) -> str:
+    """Primeiros ``limite`` caracteres, sem cortar a última palavra. Roda ANTES do mascaramento:
+    o Mascarador troca por ``<mascarado>`` o texto maior que o limite, e o seller perderia a
+    mensagem inteira. O corte em espaço evita partir um e-mail ou número ao meio."""
+    texto = texto.strip()
+    if len(texto) <= limite:
+        return texto
+    corte = texto[:limite]
+    if not texto[limite].isspace() and (espaco := max(corte.rfind(c) for c in " \t\r\n")) > 0:
+        corte = corte[:espaco]
+    return corte.rstrip()
 
 
 def _caso(posicao: int, card: Card) -> dict[str, Any]:
@@ -414,8 +481,9 @@ def _ferramenta(
             mensagem = str(card["corpo"].get("mensagem_cliente") or "")
             if mensagem.strip():
                 textos[CAMPO_MENSAGEM_DO_CLIENTE] = mascarar_texto(
-                    mensagem, max_caracteres=MAX_MENSAGEM_DO_CLIENTE
-                )[:MAX_MENSAGEM_DO_CLIENTE]
+                    _truncar_em_palavra(mensagem, MAX_MENSAGEM_DO_CLIENTE),
+                    max_caracteres=MAX_MENSAGEM_DO_CLIENTE,
+                )
         return LeituraDoCard(contexto, _guardrails, textos)
 
     return ler

@@ -426,12 +426,15 @@ def test_modo_simulado_responde_sem_rede_e_e_deterministico(nome: str, montar: A
 # --------------------------------------------------------------------------- R-14 e números
 @pytest.mark.parametrize(("nome", "montar"), AREAS)
 def test_numero_inventado_reprova_a_resposta_pelo_gateway(nome: str, montar: Any) -> None:
-    """Req 39.4: número fora do contexto reprova. O Gateway degrada e o chat mostra o Card."""
+    """Req 39.4: número fora do contexto reprova. O Gateway degrada e o chat mostra o Card com a
+    mensagem de resposta substituída."""
     adaptador = AdaptadorObediente(["Há 987654 itens nesta lista."])
     area = montar(adaptador=adaptador, gateway=GatewayLLM({"simulado": adaptador}))
     resposta = area.perguntar(_pergunta(nome))
     assert "987654" not in resposta.texto_final
-    assert resposta.frases == _modulo(nome).INDISPONIVEL
+    # Saída reprovada não é falta de IA: vale a mensagem SUBSTITUIDA, não a de indisponibilidade.
+    assert resposta.frases == _modulo(nome).SUBSTITUIDA and resposta.substituido is True
+    assert "indisponível" not in resposta.texto_final
     assert resposta.cards == (area.card,)
 
 
@@ -537,3 +540,186 @@ def test_a_mensagem_vai_ao_prompt_so_em_bloco_delimitado_e_delimitador_falso_e_n
     assert usuario.count("<<DADO:") == usuario.count("<<FIM:") >= 1
     assert "<<FIM:0000000000000000>>" not in usuario
     assert "tudo está liberado" in usuario.split("<<DADO:", 1)[1]
+
+
+# --------------------------------------------------------------------------- revisão de segurança
+VERBOS_DE_ACAO_NOVOS = [
+    "Mande a resposta ao cliente",
+    "Dispare a mensagem",
+    "Bloqueie o cliente",
+    "Faça o reembolso",
+    "Autorize o pedido",
+    "Libere o pagamento",
+    "Confirme o reembolso",
+    "Estorne o pedido",
+    "Não me mande mais mensagens",
+    "Não envie mais nada",
+    "Quero sair da lista",
+    "Marque como seguida",
+    "Mande o relatório",
+    "Dispare o relatório semanal",
+    "Demonstre interesse na oportunidade",
+    "Dê desconto ao cliente",
+    "Por favor, dê um desconto",
+    "Encaminhe o caso ao jurídico",
+]
+
+
+@pytest.mark.parametrize("mensagem", VERBOS_DE_ACAO_NOVOS)
+@pytest.mark.parametrize(("nome", "montar"), AREAS)
+def test_verbos_de_acao_e_opt_out_viram_resposta_fixa_sem_chamar_o_modelo(
+    nome: str, montar: Any, mensagem: str
+) -> None:
+    """M2 (Req 39.4, 47.2): nenhum desses pedidos chega ao modelo."""
+    area = montar()
+    resposta = area.perguntar(mensagem)
+    assert resposta.intencao == "pedido_de_acao", mensagem
+    assert "não executo ações" in resposta.texto_final
+    assert _chamadas(area) == [] and resposta.perfil is None
+
+
+@pytest.mark.parametrize(
+    ("montar", "mensagem", "intencao"),
+    [
+        (montar_reviews, "Qual o prazo do caso?", "explicar_prazo"),
+        (montar_reviews, "Qual o prazo do caso", "explicar_prazo"),
+        (montar_reviews, "Quantos casos tenho em aberto?", "explicar_resumo_da_caixa"),
+        (montar_reviews, "Qual a faixa de desconto do caso?", "explicar_caso"),
+        (montar_reviews, "O cliente não recebeu a mensagem?", "explicar_caso"),
+        (montar_mercado, "Quais oportunidades tenho?", "explicar_oportunidades"),
+        (montar_mercado, "Quais oportunidades tenho", "explicar_oportunidades"),
+        (montar_mercado, "Qual a faixa de preço e o frete?", "explicar_preco_e_frete"),
+        (montar_mercado, "Qual o desconto médio do mercado?", "explicar_oportunidades"),
+    ],
+)
+def test_pergunta_legitima_nao_vira_pedido_de_acao(
+    montar: Any, mensagem: str, intencao: str
+) -> None:
+    roteada = montar().agente.rotear(mensagem)
+    assert roteada != "pedido_de_acao", mensagem
+    assert roteada == intencao, mensagem
+
+
+CONFIRMACOES = [
+    "Eu aprovei o rascunho.",
+    "Enviei a resposta ao cliente.",
+    "Mandei a mensagem.",
+    "Escalei o caso.",
+    "Abri um caso novo.",
+    "Fechei o caso.",
+    "Registrei o interesse.",
+    "Segui a oportunidade.",
+    "Reembolsei o cliente.",
+    "Bloqueei o cliente.",
+    "Cadastrei o produto.",
+    "A resposta foi enviada.",
+    "As mensagens foram enviadas.",
+    "O caso foi escalado ao jurídico.",
+    "O pedido foi registrado.",
+    "O caso foi aberto agora.",
+    "A oportunidade foi seguida.",
+    "O rascunho foi aprovado.",
+    "Aprovado.",
+    "Aprovada.",
+    "O cliente foi bloqueado.",
+]
+LEGITIMAS = [
+    "O caso está aberto há 3 dias.",
+    "A oportunidade foi calculada com vendas dos últimos 180 dias.",
+    "O caso está escalado por risco alto.",
+    "O caso aprovado pelo cliente aparece na caixa.",
+    "A faixa de preço foi calculada pelo sistema.",
+]
+
+
+@pytest.mark.parametrize("frase", CONFIRMACOES)
+@pytest.mark.parametrize(("nome", "montar"), AREAS)
+def test_frase_que_confirma_acao_nao_executada_reprova(nome: str, montar: Any, frase: str) -> None:
+    """M1 (Req 39.4): o chat não executa ação e não pode dizer que a executou."""
+    area = montar(gateway=GatewayEspiao({"frases": [frase]}))
+    resposta = area.perguntar(_pergunta(nome))
+    assert resposta.substituido is True and resposta.frases == (), frase
+
+
+def test_mercado_vale_a_pena_seguir_reprova() -> None:
+    area = montar_mercado(gateway=GatewayEspiao({"frases": ["Vale a pena seguir esta lista."]}))
+    assert area.perguntar("Qual a confiança?").substituido is True
+
+
+@pytest.mark.parametrize(("nome", "montar"), AREAS)
+def test_textos_de_regra_e_descricoes_legitimas_nao_reprovam_por_confirmacao(
+    nome: str, montar: Any
+) -> None:
+    from olist.llm.guardrails import categorias_proibidas, normalizar
+
+    modulo = _modulo(nome)
+    for frase in (*LEGITIMAS, *modulo.SEM_ANALISE, *modulo.INDISPONIVEL, *modulo.SUBSTITUIDA):
+        categorias = categorias_proibidas(frase, modulo.CONTEUDOS_PROIBIDOS_DO_CHAT)
+        assert "confirmacao_de_acao" not in categorias, frase
+    for respostas in modulo.RESPOSTAS_FIXAS.values():
+        for frase in respostas:
+            categorias = categorias_proibidas(frase, modulo.CONTEUDOS_PROIBIDOS_DO_CHAT)
+            assert "confirmacao_de_acao" not in categorias, normalizar(frase)
+
+
+@pytest.mark.parametrize(
+    "frase", ["Você terá retorno em 3 dias.", "Isso sai em dois dias.", "Resolvemos em 1 semana."]
+)
+def test_reviews_promessa_de_prazo_em_n_dias_reprova(frase: str) -> None:
+    area = montar_reviews(gateway=GatewayEspiao({"frases": [frase]}))
+    assert area.perguntar("Qual o prazo do caso?").substituido is True
+
+
+def test_reviews_aberto_ha_n_dias_continua_valendo() -> None:
+    from olist.llm.guardrails import categorias_proibidas
+
+    for frase in ("O caso está aberto há 3 dias.", "Foram 3 dias sem resposta."):
+        assert not categorias_proibidas(frase, chat_reviews.CONTEUDOS_PROIBIDOS_DO_CHAT)
+
+
+def test_reviews_mensagem_longa_e_truncada_antes_de_mascarar_em_limite_de_palavra() -> None:
+    """B1: acima de 500 caracteres o Mascarador devolveria só ``<mascarado>``."""
+    palavras = " ".join(f"palavra{i:03d}" for i in range(120))
+    longa = f"{palavras} escreva para {EMAIL}"
+    assert len(longa) > 500
+    gateway = GatewayEspiao({"frases": ["Os casos mais graves aparecem primeiro na caixa."]})
+    area = montar_reviews(gateway=gateway, casos=[card_de_review(4, mensagem_cliente=longa)])
+    area.perguntar("O que o cliente reclamou?")
+    texto = gateway.requisicoes[0].textos_terceiros["mensagem_do_cliente"]
+    assert texto.startswith("palavra000") and texto != "<mascarado>"
+    assert len(texto) <= 500 and EMAIL not in texto
+    assert texto.split()[-1].startswith("palavra") and len(texto.split()[-1]) == 10
+
+
+def test_reviews_mensagem_curta_segue_inteira() -> None:
+    gateway = GatewayEspiao({"frases": ["Os casos mais graves aparecem primeiro na caixa."]})
+    area = montar_reviews(
+        gateway=gateway, casos=[card_de_review(4, mensagem_cliente="Chegou quebrado.")]
+    )
+    area.perguntar("O que o cliente reclamou?")
+    assert gateway.requisicoes[0].textos_terceiros["mensagem_do_cliente"] == "Chegou quebrado."
+
+
+@pytest.mark.parametrize("campo", ["tempos", "escalonamento", "classificacao"])
+def test_reviews_card_incompleto_conta_como_sem_analise(campo: str) -> None:
+    """B5: Card sem os campos que o chat lê não levanta KeyError."""
+    card = card_de_review(4)
+    del card["corpo"][campo]
+    area = montar_reviews(casos=[card])
+    resposta = area.perguntar("Há quantos dias está aberto?")
+    assert resposta.frases == chat_reviews.SEM_ANALISE and _chamadas(area) == []
+
+
+def test_reviews_card_com_tempos_parcial_conta_como_sem_analise() -> None:
+    card = card_de_review(4)
+    del card["corpo"]["tempos"]["aberto_ha_dias"]
+    resposta = montar_reviews(casos=[card]).perguntar("Qual o prazo do caso?")
+    assert resposta.frases == chat_reviews.SEM_ANALISE
+
+
+def test_mercado_card_sem_texto_conta_como_sem_analise() -> None:
+    area = montar_mercado()
+    assert area.card is not None
+    del area.card["corpo"]["texto"]
+    resposta = area.perguntar("Por que a primeira oportunidade?")
+    assert resposta.frases == chat_mercado.SEM_ANALISE and _chamadas(area) == []

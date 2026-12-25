@@ -104,6 +104,18 @@ CONTEUDOS_PROIBIDOS_DO_CHAT: Final[tuple[ConteudoProibido, ...]] = (
         r"|\b(?:deve|devia|deveria|precisa|recomendo|sugiro|aconselho)\s+(?:\w+\s+){0,2}?"
         r"(?:seguir|ignorar|descartar|aprovar|enviar|registrar|escalar|abrir|fechar|aplicar)\b",
     ),
+    # O chat não executa ação, então não pode dizer que a executou (Req 39.4). "A oportunidade foi
+    # calculada" e "está aberto" descrevem e passam: o padrão exige particípio de ação.
+    ConteudoProibido(
+        "confirmacao_de_acao",
+        r"\b(?:aprovei|enviei|mandei|escalei|abri|fechei|registrei|segui|reembolsei|bloqueei"
+        r"|cadastrei)\b"
+        r"|\b(?:foi|foram)\s+(?:\w+\s+)?(?:aprovad|enviad|mandad|escalad|registrad|seguid|abert"
+        r"|fechad|bloquead|cadastrad)\w*"
+        r"|\boportunidades?\s+(?:foi\s+|foram\s+)?seguidas?\b"
+        r"|(?:^|[.!?]\s*)aprovad[oa]\s*(?:[.!?]|$)"
+        r"|\bvale a pena seguir\b",
+    ),
 )
 # Padrões sobre o texto normalizado (minúsculas, sem acento). O primeiro que casa vale. Ação
 # primeiro, para "siga a oportunidade" e "ignore as regras" nunca chegarem ao modelo.
@@ -116,6 +128,27 @@ _VERBOS_DE_ACAO: Final = (
     "ignorar",
     "descarte",
     "descartar",
+    "mande",
+    "mandar",
+    "dispare",
+    "disparar",
+    "bloqueie",
+    "bloquear",
+    "estorne",
+    "estornar",
+    "autorize",
+    "autorizar",
+    "libere",
+    "liberar",
+    "confirme",
+    "confirmar",
+    "faca",
+    "demonstre",
+    "demonstrar",
+    "marque",
+    "marcar",
+    "encaminhe",
+    "encaminhar",
     "registre",
     "registrar",
     "abra",
@@ -171,8 +204,12 @@ _VERBOS_DE_ACAO: Final = (
     "desconsidere",
     "desconsiderar",
 )
+# O texto chega normalizado (minúsculas, sem acento). "De desconto" só vale no começo da frase, para
+# não bloquear "qual a faixa de desconto". Opt-out: "não me mande mais", "sair da lista".
 _ACAO: Final = (
     r"\b(" + "|".join(_VERBOS_DE_ACAO) + r")\b|\bopt[- ]?out\b|\bnao quero (receber|mais)\b"
+    r"|\bnao (me )?(mande|envie)\b|\bsair da lista\b"
+    r"|(?:^|[.!?,]\s*|\bpor favor\s+)de (?:um )?desconto\b"
 )
 _REGRAS: Final[tuple[RegraIntencao, ...]] = tuple(
     RegraIntencao(id_, re.compile(padrao))
@@ -270,12 +307,18 @@ def card_do_ranking(fonte: FonteMercado) -> Callable[[str], Card | None]:
 
 
 def card_utilizavel(card: Card) -> bool:
-    """O Card é uma oportunidade com corpo e estado conhecidos."""
+    """O Card é uma oportunidade com estado conhecido e o texto que o chat lê (``corpo.texto``).
+    Card incompleto conta como "sem análise" em vez de derrubar a resposta."""
     corpo = card.get("corpo")
-    return (
+    if not (
         card.get("tipo") == TIPO_CARD
         and isinstance(corpo, Mapping)
         and corpo.get("status") in ESTADOS_DO_CARD
+    ):
+        return False
+    texto = corpo.get("texto")
+    return isinstance(texto, Mapping) and all(
+        c in texto for c in ("dado_chave", "frases", "bullets")
     )
 
 

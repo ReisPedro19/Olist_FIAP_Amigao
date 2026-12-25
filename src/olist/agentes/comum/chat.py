@@ -51,6 +51,7 @@ from typing import Any, Final, Protocol
 from olist.agentes.comum.mascarador_pii import MASCARA, mascarar_texto
 from olist.llm.gateway import (
     CLASSIFICACAO_SENSIVEL,
+    MOTIVO_SAIDA_INVALIDA,
     ConfigLLM,
     RequisicaoLLM,
     RespostaLLM,
@@ -313,6 +314,13 @@ class ChatAgente:
             instrucoes=perfil.prompt_texto,
         )
         gateway = self._gateway.completar(requisicao, configurada)
+        if gateway.degradado and gateway.motivo_degradacao == MOTIVO_SAIDA_INVALIDA:
+            # A saída do modelo reprovou na validação do Gateway: não é falta de IA (Req 39.4).
+            return replace(
+                self._fixa(correlacao, intencao, perfil.substituida, cards=(card,)),
+                substituido=True,
+                fallbacks=_fallbacks_de(gateway),
+            )
         if gateway.degradado:
             return replace(
                 self._fixa(correlacao, intencao, perfil.indisponivel, cards=(card,)),
