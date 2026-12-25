@@ -280,8 +280,9 @@ def test_resumo_e_conteudo_sao_deterministicos(e: dict[str, Any]) -> None:
         "motivo_vazio": e["motivo_lista_vazia"],
     }
     dia = date(2018, 8, 23)
-    gravado = rs.conteudo_de_leitura(
+    leitura = rs.conteudo_de_leitura(
         {"explicacoes": e["explicacoes"]}, ranking, dia, e["perfil_insuficiente"]
     )
-    assert gravado["resumo"] == _frases(e)
-    assert rs.conteudo_de_leitura(gravado, ranking, dia, e["perfil_insuficiente"]) == gravado
+    assert leitura["resumo"] == _frases(e)
+    gravado = {**leitura, "explicacoes": e["explicacoes"]}
+    assert rs.conteudo_de_leitura(gravado, ranking, dia, e["perfil_insuficiente"]) == leitura

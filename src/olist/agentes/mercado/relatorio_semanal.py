@@ -20,6 +20,9 @@ e fica fora da comparação de conteúdo.
 ``conteudo`` gravado não repete a lista do S3: ele guarda o texto da semana (resumo, avisos,
 explicações do S4, origem e janela). Na leitura, ``conteudo_de_leitura`` devolve a visão do
 contrato e a rota troca ``oportunidades`` pelos Cards montados a partir de ``ranking``.
+**Explicações (R20, M2 do #379).** ``explicacoes`` continua gravada no ``conteudo``, porque a rota
+monta o texto dos Cards com ela. Ela sai da visão de leitura e do esquema público: o mesmo texto já
+está no corpo de cada Card.
 **Resumo (REGRA, sem LLM; Req 17.12).** Até 3 frases: quantas oportunidades a lista mostra, a
 primeira da lista (título do S4, com o nome legível da categoria e a UF, e o número de vendedores)
 e um aviso, o de perfil incompleto ou, sem ele, o de lista curta. Lista vazia usa o texto do motivo.
@@ -94,7 +97,7 @@ _GUARDRAILS_DO_RESUMO: Final = ConfigGuardrails(
     max_frases=1, conteudos_proibidos=CONTEUDOS_PROIBIDOS_S4
 )
 #: Chaves do ``conteudo`` na leitura, na ordem do contrato (``RelatorioSemanal.conteudo``).
-#: ``oportunidades`` (Cards) é acrescentada pela rota.
+#: ``oportunidades`` (Cards) é acrescentada pela rota. ``explicacoes`` fica só no gravado (M2).
 CHAVES_DO_CONTEUDO: Final = (
     "data_referencia",
     "janela",
@@ -104,8 +107,10 @@ CHAVES_DO_CONTEUDO: Final = (
     "motivo_lista_vazia",
     "aviso_lista",
     "origem",
-    "explicacoes",
 )
+#: Chaves do ``conteudo`` gravado: as da leitura e as explicações do S4, de que a rota monta o
+#: texto dos Cards.
+CHAVES_GRAVADAS: Final = (*CHAVES_DO_CONTEUDO, "explicacoes")
 
 
 def e_quinta_feira(data_referencia: date) -> bool:
@@ -356,10 +361,11 @@ def conteudo_de_leitura(
     perfil_insuficiente: bool,
 ) -> dict[str, Any]:
     """Visão de ``RelatorioSemanal.conteudo`` (sem ``oportunidades``, que a rota preenche com os
-    Cards montados de ``ranking``). O texto gravado na quinta-feira vale como está. Linha antiga,
-    da 18.6, sem algum campo (``origem``) ou com ``resumo`` em texto, ganha o campo calculado aqui
-    pela mesma REGRA, a partir de ``ranking`` e das explicações gravadas. Chave fora do contrato
-    (a lista ``oportunidades`` do S3 das linhas antigas) não sai. A flag vem da coluna."""
+    Cards montados de ``ranking``, e sem ``explicacoes``, que ficam só no gravado). O texto
+    gravado na quinta-feira vale como está. Linha antiga, da 18.6, sem algum campo (``origem``) ou
+    com ``resumo`` em texto, ganha o campo calculado aqui pela mesma REGRA, a partir de
+    ``ranking`` e das explicações gravadas. Chave fora do contrato (a lista ``oportunidades`` do
+    S3 das linhas antigas, ``explicacoes``) não sai. A flag vem da coluna."""
     explicacoes = gravado.get("explicacoes")
     motivo = ranking.get("motivo_vazio")
     calculado = _conteudo(

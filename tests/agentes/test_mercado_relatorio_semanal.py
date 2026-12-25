@@ -295,6 +295,7 @@ def test_conteudo_minimo_com_resumo_ranking_e_janela(
     assert conteudo["perfil_insuficiente"] is False
     assert conteudo["motivo_lista_vazia"] is None
     assert 1 <= len(conteudo["resumo"]) <= 3
+    assert set(conteudo) == set(rs.CHAVES_GRAVADAS)  # explicações gravadas, para os Cards (M2)
     assert len(conteudo["explicacoes"]) == len(oportunidades)
     assert conteudo["origem"] == {
         "data_referencia": "2018-08-23",

@@ -31,8 +31,9 @@ ação do Serviço de Ações que chega no meio não é sobrescrita.
 **Relatório (18.13, Req 17.12, 42.8).** Devolve o relatório mais recente do seller assinante. A
 coluna ``ranking`` é a fonte das oportunidades: ``conteudo.oportunidades`` traz os Cards montados na
 leitura a partir dela (R8 e R15 de ``mercado-relatorio-semanal``). O resto do ``conteudo`` (resumo,
-janela, origem, ``atingiram_piso``, ``aviso_lista``, explicações) vem de ``conteudo_do_relatorio``,
-injetada pela composição, que preenche os campos que uma linha antiga não tem.
+janela, origem, ``atingiram_piso``, ``aviso_lista``) vem de ``conteudo_do_relatorio``, injetada
+pela composição, que preenche os campos que uma linha antiga não tem. As explicações do S4 ficam
+gravadas no ``conteudo`` e só servem para montar os Cards: não saem na resposta (M2 do #379).
 ``conteudo.perfil_insuficiente`` repete a flag (Req 17.5). Sem relatório, ou sem assinatura
 vigente, a resposta é 404 ``RECURSO_NAO_ENCONTRADO``.
 **Erros.** Falha de etapa SQL ou REGRA responde 500 ``ERRO_INTERNO`` sem estimativa (R-21). Card
@@ -462,13 +463,14 @@ class ServicoMercado:
         if linha is None or not self.analisador.assinante(seller_id, self.data_referencia()):
             raise ErroApi(CodigoErro.RECURSO_NAO_ENCONTRADO, MENSAGEM_SEM_RELATORIO)
         ranking: dict[str, Any] = json.loads(linha.ranking)
+        gravado: dict[str, Any] = json.loads(linha.conteudo)
         conteudo = self.conteudo_do_relatorio(
-            json.loads(linha.conteudo),
-            ranking,
-            linha.data_referencia,
-            bool(linha.perfil_insuficiente),
+            gravado, ranking, linha.data_referencia, bool(linha.perfil_insuficiente)
         )
-        itens = self._campos(ranking, conteudo["explicacoes"], seller_id)
+        explicacoes = gravado.get("explicacoes")
+        itens = self._campos(
+            ranking, explicacoes if isinstance(explicacoes, list) else [], seller_id
+        )
         conteudo["oportunidades"] = [
             self._montar(
                 item,

@@ -231,7 +231,7 @@ def test_linha_antiga_e_preenchida_na_leitura() -> None:
     assert visao["perfil_insuficiente"] is True
     assert visao["origem"] == {"data_referencia": REF.isoformat(), "n_amostra": 42}
     assert visao["aviso_lista"] == "Mostramos 2 de 5 oportunidades."
-    assert visao["explicacoes"] == exs
+    assert "explicacoes" not in visao  # M2: ficam só no gravado, para os Cards
 
 
 def test_linha_mais_antiga_sem_campos_ganha_todos_na_leitura() -> None:
@@ -239,7 +239,7 @@ def test_linha_mais_antiga_sem_campos_ganha_todos_na_leitura() -> None:
     assert visao["resumo"] == [TEXTO_LISTA_VAZIA]
     assert visao["janela"] == {"inicio": "2018-08-17", "fim": REF.isoformat()}
     assert visao["origem"] == {"data_referencia": REF.isoformat(), "n_amostra": 0}
-    assert visao["aviso_lista"] is None and visao["explicacoes"] == []
+    assert visao["aviso_lista"] is None and "explicacoes" not in visao
 
 
 @pytest.mark.parametrize("motivo", sorted(rs.MOTIVOS_SEM_S3))
@@ -323,18 +323,24 @@ def test_endpoint_entrega_o_conteudo_completo_no_contrato(
     estado: duckdb.DuckDBPyConnection,
 ) -> None:
     """Req 17.12, 42.8: resumo, Cards com título e dado-chave do S4, ``atingiram_piso``, aviso,
-    janela, origem e explicações, no ``RelatorioSemanal`` 1.9.0."""
+    janela e origem, no ``RelatorioSemanal`` 1.9.0. As explicações do S4 ficam gravadas e só
+    chegam pelos Cards (M2 do #379)."""
     m = montar(estado)
     assert m.servico.gerar_relatorio_semanal(QUINTA, correlacao="c-1813").saida.gerado
     conteudo = _relatorio(m)["conteudo"]
     assert set(conteudo) == {*rs.CHAVES_DO_CONTEUDO, "oportunidades"}
+    assert "explicacoes" not in conteudo
+    linha = ArmazemRelatorioSemanal(estado).mais_recente(ASSINANTE)
+    assert linha is not None
+    gravado = json.loads(linha.conteudo)
+    assert set(gravado) == set(rs.CHAVES_GRAVADAS)
     cards = conteudo["oportunidades"]
     assert 1 <= len(cards) < 5
     assert [c["corpo"]["texto"]["titulo"] for c in cards] == [
-        e["titulo"] for e in conteudo["explicacoes"]
+        e["titulo"] for e in gravado["explicacoes"]
     ]
     assert [c["corpo"]["texto"]["dado_chave"] for c in cards] == [
-        e["dado_chave"] for e in conteudo["explicacoes"]
+        e["dado_chave"] for e in gravado["explicacoes"]
     ]
     assert conteudo["origem"] == {
         "data_referencia": QUINTA.isoformat(),
@@ -384,6 +390,7 @@ def test_schema_reprova_chave_fora_do_contrato_e_resumo_longo(
     schema = CONTRATO["components"]["schemas"]["RelatorioSemanal"]
     for troca in (
         {"ranking": {}},
+        {"explicacoes": []},
         {"resumo": ["Uma.", "Duas.", "Três.", "Quatro."]},
         {"resumo": "texto solto"},
         {"origem": {"data_referencia": QUINTA.isoformat()}},

@@ -55,7 +55,7 @@ Acréscimos opcionais e um estreitamento em `RelatorioSemanal.conteudo`. O Esque
 | `resumo`: lista de até 3 frases pt-BR, por REGRA a partir do ranking (sem LLM), com os guardrails do S4 aplicados como verificação. Linha antiga com `resumo` em texto ganha a lista calculada na leitura | `openapi.yaml` | 17.12, 17.7 |
 | `janela {inicio, fim}`, `data_referencia`, `atingiram_piso` (contagem, nulo quando o S3 não rodou, como em `Oportunidades`), `motivo_lista_vazia` (mesmos três valores de `Oportunidades`) e `aviso_lista` (texto do S4 ou nulo) | `openapi.yaml` | 17.4, 17.5, 42.4, 42.5 |
 | `origem {data_referencia, n_amostra}`: `n_amostra` soma as vendas comparáveis das oportunidades da lista. A de cada oportunidade está na `origem` do Card | `openapi.yaml` | 17.3, 42.8 |
-| `explicacoes`: itens no contrato `subagentes/mercado_s4_explicador_mercado.json` (título, dado-chave, frases, bullets e próximo passo) | `openapi.yaml` | 17.2, 17.3 |
+| `explicacoes` (S4) não sai na resposta: fica gravada no `conteudo` para montar o texto dos Cards, que já trazem título, dado-chave, frases, bullets e próximo passo. A 1.8.0 a enviava sem declarar, e nenhum cliente a lê | `openapi.yaml` | 17.2, 17.3 |
 | `conteudo` passa a `additionalProperties: false` | `openapi.yaml` | 46.9 |
 ### API_Painel 1.8.0 (tarefa 18.8, API do Mercado: dev-backend, para revisão do arquiteto-python)
 Um afrouxamento e três acréscimos. O Esquema_Card continua `1.1`. O afrouxamento (`data_referencia` nula) não é só acréscimo: vale como menor pela mesma exceção das versões 1.1.0, 1.2.0 e 1.5.0, porque nenhum cliente consome `Oportunidades` ainda (o Painel é a tarefa 18.9).
