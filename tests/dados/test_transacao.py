@@ -16,7 +16,7 @@ from olist.dados.estado import (
     ArmazemRascunhoCadastro,
     preparar_estado,
 )
-from olist.dados.transacao import em_transacao
+from olist.dados.transacao import com_cursor, em_transacao
 
 TS = datetime(2018, 8, 20, 12, tzinfo=UTC)
 
@@ -75,3 +75,80 @@ def test_a_transacao_nao_aparece_para_outro_cursor_antes_de_confirmar(
 
     em_transacao(estado, gravar_e_olhar)
     assert visto == [0] and _contar(estado, "interesse_mercado") == 1
+
+
+class _CursorEspiao:
+    """Cursor falso que registra as chamadas. ``rollback_falha`` simula o ``rollback`` quebrado."""
+
+    def __init__(self, *, rollback_falha: bool = False) -> None:
+        self.chamadas: list[str] = []
+        self._rollback_falha = rollback_falha
+
+    def begin(self) -> None:
+        self.chamadas.append("begin")
+
+    def commit(self) -> None:
+        self.chamadas.append("commit")
+
+    def rollback(self) -> None:
+        self.chamadas.append("rollback")
+        if self._rollback_falha:
+            raise OSError("conexão perdida")
+
+    def close(self) -> None:
+        self.chamadas.append("close")
+
+
+class _ConexaoEspia:
+    def __init__(self, cursor: _CursorEspiao) -> None:
+        self._cursor = cursor
+
+    def cursor(self) -> _CursorEspiao:
+        return self._cursor
+
+
+def test_fecha_o_cursor_ao_confirmar() -> None:
+    cursor = _CursorEspiao()
+    assert em_transacao(_ConexaoEspia(cursor), lambda _c: 7) == 7
+    assert cursor.chamadas == ["begin", "commit", "close"]
+
+
+def test_fecha_o_cursor_ao_desfazer() -> None:
+    cursor = _CursorEspiao()
+
+    def falha(_c: Any) -> None:
+        raise RuntimeError("trabalho falhou")
+
+    with pytest.raises(RuntimeError, match="trabalho falhou"):
+        em_transacao(_ConexaoEspia(cursor), falha)
+    assert cursor.chamadas == ["begin", "rollback", "close"]
+
+
+def test_rollback_quebrado_nao_mascara_a_excecao_do_trabalho() -> None:
+    cursor = _CursorEspiao(rollback_falha=True)
+
+    def falha(_c: Any) -> None:
+        raise RuntimeError("trabalho falhou")
+
+    with pytest.raises(RuntimeError, match="trabalho falhou") as info:
+        em_transacao(_ConexaoEspia(cursor), falha)
+    assert info.value.__notes__ == ["rollback falhou: OSError"]
+    assert cursor.chamadas == ["begin", "rollback", "close"]
+
+
+def test_com_cursor_fecha_o_cursor_com_e_sem_erro() -> None:
+    cursor = _CursorEspiao()
+    assert com_cursor(_ConexaoEspia(cursor), lambda _c: "lido") == "lido"
+    assert cursor.chamadas == ["close"]
+
+    def falha(_c: Any) -> None:
+        raise ValueError("leitura falhou")
+
+    with pytest.raises(ValueError, match="leitura falhou"):
+        com_cursor(_ConexaoEspia(cursor), falha)
+    assert cursor.chamadas == ["close", "close"]
+
+
+def test_com_cursor_le_o_estado_real(estado: duckdb.DuckDBPyConnection) -> None:
+    em_transacao(estado, _gravar_os_dois)
+    assert com_cursor(estado, lambda c: _contar(c, "interesse_mercado")) == 1
