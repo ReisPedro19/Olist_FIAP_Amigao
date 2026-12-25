@@ -22,7 +22,9 @@
  * Cadastro guiado (tarefa 18.9; Req 42.7, 20.11, 20.13; FE Req 24.3): aberta pelo "seguir" do Mercado, a
  * tela consome o `rascunho_cadastro` escolhido no estado, mostra o selo "a partir de oportunidade do Olist
  * Plus · Mercado" e os campos reaproveitados, pré-seleciona a categoria e a UF do vendedor e envia
- * `rascunho_cadastro_id` em cada análise desta montagem. Preço, peso e medidas ficam vazios (Req 9.2).
+ * `rascunho_cadastro_id` em cada análise desta montagem. Preço, peso e medidas ficam vazios (Req 9.2). A
+ * coluna de análises começa vazia: as análises anteriores, de outros produtos, não aparecem até o seller
+ * analisar o produto do cadastro guiado.
  *
  * Estados: carregando, vazio, erro, fallback e Texto_Padrao (selos do `card`), dados insuficientes e
  * agente desabilitado.
@@ -156,7 +158,10 @@ export function aoMontar(raiz, ctx) {
     agente: "amigao",
     async carregar() {
       const [{ itens: categorias }, { itens }] = await Promise.all([ctx.api.listarCategorias(), ctx.api.listarCards({ sellerId: ctx.estado.sellerId, agente: "amigao" })]);
-      dadosAtuais = { categorias, ids: guardarCards(ctx.estado, itens.filter((c) => c.corpo.estado !== "invalido")) };
+      // Cadastro guiado: a coluna de análises começa vazia, sem análises de outros produtos, até o seller
+      // analisar este (revisão do designer-ux-a11y, item 13; docs/decisoes/mercado-tela.md, T16).
+      const validos = itens.filter((c) => c.corpo.estado !== "invalido");
+      dadosAtuais = { categorias, ids: rascunho ? [] : guardarCards(ctx.estado, validos) };
       return dadosAtuais;
     },
     desenhar(dados) {

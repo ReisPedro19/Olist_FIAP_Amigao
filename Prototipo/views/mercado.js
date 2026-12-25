@@ -15,7 +15,8 @@
  * Ações (Req 42.2, 42.3, 17.11): só as de `acoes_permitidas`, pelo componente `acoes`. A oportunidade
  * ignorada continua na tela, como `ignorada`, até a próxima leitura, para o "desfazer" da notificação
  * devolver o foco ao botão (fe 4.12). `seguir` guarda o `rascunho_cadastro` no estado e abre o Amigão com
- * o cadastro guiado (Req 42.7, 20.11; FE Req 24.3). O Card seguido mantém o link "abrir cadastro guiado".
+ * o cadastro guiado (Req 42.7, 20.11; FE Req 24.3), com a notificação "o cadastro guiado abriu no Amigão" e o
+ * foco no `h1` da tela nova. O Card seguido mantém o link "abrir cadastro guiado".
  *
  * Relatório semanal (Req 42.6): a seção continua como na 6.4 (data de geração ou texto de ausência); o
  * conteúdo é a tarefa 18.14. Os Cards do relatório são só leitura: não entram no `state.js` nem ganham
@@ -99,6 +100,11 @@ export function conteudoMercado(dados, { estado, contexto } = {}) {
   ];
 }
 
+/**
+ * Notificação de sucesso (Req 42.7): o `seguir` que devolve `rascunho_cadastro` avisa que o cadastro guiado
+ * abriu no Amigão; sem rascunho, vale o texto padrão (`ACAO_CONCLUIDA.seguir`).
+ */
+export const textoDoSucessoMercado = ({ acao, resposta }) => (acao === "seguir" && resposta?.rascunho_cadastro ? MERCADO.seguir_abriu_cadastro : undefined);
 export function aoMontar(raiz, ctx) {
   const { estado } = ctx;
   const doc = raiz.ownerDocument;
@@ -106,6 +112,7 @@ export function aoMontar(raiz, ctx) {
     agente: "mercado",
     carregar: () => carregarMercado(ctx),
     desenhar: (dados) => conteudoMercado(dados, { estado, contexto: ctx.contexto }),
+    textoDoSucesso: textoDoSucessoMercado,
     aoResultado(resultado, { card }) {
       // Cadastro guiado (Req 42.7): guarda o rascunho e abre o Amigão com ele.
       const r = resultado.resposta?.rascunho_cadastro;

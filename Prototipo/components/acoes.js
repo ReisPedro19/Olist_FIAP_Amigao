@@ -183,7 +183,7 @@ export const PAYLOAD_VAZIO = Object.freeze({ texto_editado: null, preco: null })
  * @param {(e:{card:object,acao:string})=>string|undefined} [o.textoDaConfirmacao] troca o texto do modal (ex.: com o preço do Card)
  * @param {(resultado:object)=>void} [o.aoReverter] depois de cada tentativa de desfazer (a tela cuida do foco)
  */
-export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ator, gerarId = () => globalThis.crypto.randomUUID(), textoDaConfirmacao, aoReverter }) {
+export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ator, gerarId = () => globalThis.crypto.randomUUID(), textoDaConfirmacao, textoDoSucesso, aoReverter }) {
   const registro = criarRegistroDeIdAcao(gerarId);
   const emVoo = new Set();
   async function recarregar(cardId, erro) {
@@ -264,7 +264,8 @@ export function criarControladorDeAcoes({ api, estado, confirmar, notificar, ato
         estado.limparTextoEditado(card.card_id);
         // Oferta de "desfazer" vinda do servidor (Req 12.6): só nas ações reversíveis.
         const desfazer = resposta.reversao?.reversivel_ate ? { aoDesfazer: () => reverter({ idAcaoRevertida: resposta.id_acao ?? idAcao, cardId: card.card_id, acao }) } : {};
-        notificar({ texto: ACAO_CONCLUIDA[acao], tipo: "sucesso", ...desfazer });
+        // A tela pode trocar o texto de sucesso conforme a resposta (ex.: `seguir` que abre o cadastro guiado).
+        notificar({ texto: textoDoSucesso?.({ card, acao, resposta }) ?? ACAO_CONCLUIDA[acao], tipo: "sucesso", ...desfazer });
         return { resultado: "concluida", idAcao, card: estado.card(card.card_id) ?? resposta.card, resposta };
       } catch (erro) {
         if (erroTransitorio(erro)) {

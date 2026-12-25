@@ -10,13 +10,13 @@ import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { criarApiSimulada } from "../../Prototipo/api-simulada.js";
 import { criarControladorDeAcoes } from "../../Prototipo/components/acoes.js";
-import { ACAO_CONCLUIDA, CADASTRO_GUIADO, CONTROLES, DECISOES, ERROS, ESTADOS_TELA, MERCADO, NOTIFICACAO, SELOS } from "../../Prototipo/i18n/pt-BR.js";
+import { ACAO_CONCLUIDA, CADASTRO_GUIADO, CONTROLES, DECISOES, ERROS, ESTADOS_TELA, MERCADO, NOTIFICACAO, SELOS, TERMOS } from "../../Prototipo/i18n/pt-BR.js";
 import { paraHtml } from "../../Prototipo/lib/elemento.js";
 import { criarEstado } from "../../Prototipo/state.js";
 import { cardOportunidade } from "../../Prototipo/views/_cards.js";
 import { TEXTOS } from "../../Prototipo/views/_textos.js";
 import { formularioAmigao, montarFormulario, valoresDoRascunho } from "../../Prototipo/views/amigao.js";
-import { carregarMercado, conteudoMercado } from "../../Prototipo/views/mercado.js";
+import { carregarMercado, conteudoMercado, textoDoSucessoMercado } from "../../Prototipo/views/mercado.js";
 
 const DADOS = JSON.parse(readFileSync(new URL("../../Prototipo/dados/exemplo.json", import.meta.url), "utf8"));
 const SELLER = "seller_001";
@@ -75,10 +75,20 @@ for (const [motivo, origem] of [["sem_data_referencia", "S1"], ["sem_carga", "S1
     assert.ok(!html.includes('data-aviso="perfil-insuficiente"'));
   });
 }
-test("os três motivos têm textos diferentes; amostra insuficiente mantém o texto anterior da tela", () => {
+test("os três motivos têm textos diferentes; amostra insuficiente parte do texto anterior e diz quando volta", () => {
   const t = MERCADO.motivos_lista_vazia;
   assert.equal(new Set([t.sem_data_referencia, t.sem_carga, t.amostra_insuficiente]).size, 3);
-  assert.equal(t.amostra_insuficiente, ESTADOS_TELA.vazio_mercado);
+  assert.equal(t.amostra_insuficiente, `${ESTADOS_TELA.vazio_mercado} Novas oportunidades aparecem quando houver mais vendas na base.`);
+  assert.equal(t.sem_data_referencia, "A data de referência ainda não foi definida. Peça a quem administra a Plataforma para configurá-la.");
+});
+test("termo único 'data de referência' nos textos do Mercado (revisão 18.9; FE Req 14.8)", () => {
+  const textos = JSON.stringify(MERCADO) + MERCADO.ocultas(1) + MERCADO.ocultas(2) + JSON.stringify(TEXTOS);
+  assert.doesNotMatch(textos, /dia de referência/);
+  assert.equal(MERCADO.todas_ignoradas, "Você ignorou todas as oportunidades desta data de referência. Novas oportunidades aparecem na próxima data de referência.");
+  assert.equal(MERCADO.sem_oportunidades, "Não há oportunidades para mostrar nesta data de referência. Novas oportunidades aparecem na próxima data de referência.");
+  assert.equal(TEXTOS.mercado.nao_assinante, "Disponível para assinantes do Olist Plus. Com a assinatura, você vê as oportunidades do seu perfil.");
+  assert.equal(MERCADO.cadastro_aviso, "Estes campos vão para o cadastro no Amigão. Você preenche o preço, o peso e as medidas.");
+  assert.equal(MERCADO.metricas.concentracao, "Receita nos 10% maiores vendedores");
 });
 test("`data_referencia: null` não quebra a leitura nem o desenho (contrato 1.8.0)", async () => {
   const api = novaApi({ cenarioMercado: "sem_data_referencia" });
@@ -100,8 +110,8 @@ test("parte ignorada: os demais Cards e a quantidade oculta", async () => {
   const { html } = await tela({ api });
   assert.equal((html.match(/<article class="card/g) ?? []).length, 4);
   assert.ok(html.includes(MERCADO.ocultas(1)));
-  assert.equal(MERCADO.ocultas(1), "1 oportunidade ignorada está oculta até o próximo dia de referência.");
-  assert.equal(MERCADO.ocultas(3), "3 oportunidades ignoradas estão ocultas até o próximo dia de referência.");
+  assert.equal(MERCADO.ocultas(1), "1 oportunidade ignorada está oculta até a próxima data de referência.");
+  assert.equal(MERCADO.ocultas(3), "3 oportunidades ignoradas estão ocultas até a próxima data de referência.");
 });
 test("lista vazia sem motivo e sem ignoradas (A26 da 18.8): texto neutro", () => {
   const h = htmlDe(conteudoMercado({ ids: [], assinante: true, motivo: null, perfilInsuficiente: false, ocultas: 0, avisoLista: null, relatorio: null }, { estado: estadoDe() }));
@@ -143,18 +153,27 @@ test("relatório 404 vira 'ainda não gerado'; outro erro chega à tela", async 
 });
 
 // ---- Card da oportunidade ----
-test("Card: título, dado-chave, confiança, origem (data e n_amostra) e próximo passo (Req 42.1, 17.3)", () => {
+test("Card: título, dado-chave, confiança, origem (data e n_amostra) só no rodapé e próximo passo (Req 42.1, 17.3)", () => {
   const c = structuredClone(OPORTUNIDADES[0]);
   const h = paraHtml(cardOportunidade(c));
   assert.ok(h.includes(c.corpo.texto.titulo) && h.includes(c.corpo.texto.dado_chave) && h.includes(c.corpo.texto.proximo_passo));
   assert.ok(h.includes("confiança alta"));
-  assert.ok(h.includes(`data-origem="oportunidade">Origem: ${c.corpo.origem.n_amostra} vendas comparáveis até 17/10/2018</p>`));
+  const rodape = h.match(/<footer class="card__rodape">[\s\S]*?<\/footer>/)[0];
+  assert.ok(rodape.includes('Data de referência: <time datetime="2018-10-17">17/10/2018</time>'), "data de referência no rodapé");
+  assert.ok(rodape.includes(`<span class="card__meta" data-meta="n">${c.n} vendas comparáveis</span>`), "vendas comparáveis no rodapé");
+  assert.equal(c.n, c.corpo.origem.n_amostra);
+  assert.ok(!h.includes('data-origem="oportunidade"') && !h.includes("Origem:"), "sem linha de origem duplicada fora do Card");
+  assert.equal((h.match(/vendas comparáveis<\/span>/g) ?? []).length, 1);
 });
 test("Card: preço e frete 'por item', prazo 'por pedido' (Req 16.4)", () => {
   const c = structuredClone(OPORTUNIDADES[0]);
   c.corpo.metricas = { ...c.corpo.metricas, preco_p25: 43.99, preco_p75: 1099.9, frete_medio: 17.9, prazo_medio: 6.5 };
   const h = paraHtml(cardOportunidade(c));
-  assert.match(h, /<dt data-metrica="faixa">Faixa de preço por item<\/dt><dd data-metrica="faixa">R\$\s43,99 a R\$\s1\.099,90<\/dd>/);
+  assert.match(h, /<dt data-metrica="faixa">Faixa de preço por item<\/dt><dd data-metrica="faixa">R\$\s43,99 a R\$\s1\.099,90<p class="texto-apoio" data-dica="faixa">/);
+  // Dica do glossário (FE Req 14.3): o termo técnico fica na descrição, ao lado do valor.
+  assert.ok(h.includes(`<p class="texto-apoio" data-dica="faixa">${TERMOS.faixa_de_preco.dica}</p></dd>`));
+  assert.equal(TERMOS.faixa_de_preco.dica, "Metade das vendas comparáveis aconteceu dentro desta faixa (percentis 25 a 75).");
+  assert.ok(h.includes('<dt>Receita nos 10% maiores vendedores</dt>'));
   assert.match(h, /<dt data-metrica="frete">Frete médio por item<\/dt><dd data-metrica="frete">R\$\s17,90<\/dd>/);
   assert.ok(h.includes('<dt data-metrica="prazo">Prazo médio por pedido (dias)</dt><dd data-metrica="prazo">6,5</dd>'));
 });
@@ -168,8 +187,13 @@ test("Card seguido: só feedback e o estado em texto (Req 25.2, 25.3)", async ()
 test("decisões do Mercado: os três fatores traduzidos e o resultado com vírgula (Req 48.3)", () => {
   const h = paraHtml(cardOportunidade(structuredClone(OPORTUNIDADES[0])));
   for (const r of ["score_demanda", "score_espaco", "score_concorrencia"]) assert.ok(h.includes(`<span class="decisoes__regra">${DECISOES.regras[r]}</span>`), r);
-  assert.ok(!/resultado: \d+\.\d/.test(h), "sem ponto decimal no resultado");
-  assert.match(h, /resultado: 0,\d{4}/);
+  assert.equal(DECISOES.regras.score_concorrencia, "poucos concorrentes");
+  assert.ok(!/(nota \(0 a 1\)|peso|contribuição): \d+\.\d/.test(h), "sem ponto decimal");
+  assert.ok(!h.includes("valor medido") && !h.includes("limiar:") && !h.includes("resultado:"), "rótulos do fator, não os genéricos");
+  // Valores do exemplo: [1, 0.5, "0.5000"], [0.4981, 0.3, "0.1494"], [0.473, 0.2, "0.0946"].
+  assert.ok(h.includes("nota (0 a 1): 1,0000</span>") && h.includes(" · peso: 0,5000</span>") && h.includes(" · contribuição: 0,5000</span>"));
+  assert.ok(h.includes("nota (0 a 1): 0,4981</span>") && h.includes(" · peso: 0,3000</span>") && h.includes(" · contribuição: 0,1494</span>"));
+  assert.ok(h.includes("nota (0 a 1): 0,4730</span>") && h.includes(" · peso: 0,2000</span>") && h.includes(" · contribuição: 0,0946</span>"));
   assert.equal(OPORTUNIDADES[0].trilha.find((e) => e.etapa === "S3").tipo, "regra");
   assert.equal(OPORTUNIDADES[0].dado_sensivel, false);
 });
@@ -187,10 +211,10 @@ test("Property F8: o Card do Mercado mostra exatamente as ações de `acoes_perm
 });
 
 // ---- Ações e "desfazer" de ignorar ----
-function controlador(api, estado) {
+function controlador(api, estado, { textoDoSucesso } = {}) {
   const avisos = [];
   let seq = 0;
-  const ctl = criarControladorDeAcoes({ api, estado, confirmar: async () => true, notificar: (n) => avisos.push(n), ator: () => ATOR, gerarId: () => `id-${++seq}` });
+  const ctl = criarControladorDeAcoes({ api, estado, confirmar: async () => true, notificar: (n) => avisos.push(n), ator: () => ATOR, gerarId: () => `id-${++seq}`, textoDoSucesso });
   return { ctl, avisos };
 }
 test("ações do Mercado vão ao log; `ignorar` oferece desfazer e a oportunidade volta como `nova` (Req 42.3, 17.10, 46.15)", async () => {
@@ -234,6 +258,24 @@ test("seguir devolve o rascunho; guardado no estado, o Card mostra os campos e o
   assert.ok(!h.includes(rascunho.id), "o id do rascunho não aparece");
 });
 
+test("seguir com rascunho: a notificação diz que o cadastro guiado abriu no Amigão; sem rascunho, o texto padrão (Req 42.7)", async () => {
+  const api = novaApi();
+  const estado = estadoDe();
+  await carregarMercado({ api, estado });
+  const { ctl, avisos } = controlador(api, estado, { textoDoSucesso: textoDoSucessoMercado });
+  const r = await ctl.executar({ card: estado.card(OPORTUNIDADES[0].card_id), acao: "seguir" });
+  assert.ok(r.resposta.rascunho_cadastro);
+  assert.equal(avisos.at(-1).texto, MERCADO.seguir_abriu_cadastro);
+  assert.equal(MERCADO.seguir_abriu_cadastro, "Oportunidade seguida. O cadastro guiado abriu no Amigão.");
+  assert.equal(textoDoSucessoMercado({ acao: "seguir", resposta: { rascunho_cadastro: null } }), undefined, "sem rascunho: ACAO_CONCLUIDA.seguir");
+  assert.equal(textoDoSucessoMercado({ acao: "ignorar", resposta: { rascunho_cadastro: { id: "x" } } }), undefined);
+  await ctl.executar({ card: estado.card(OPORTUNIDADES[1].card_id), acao: "ignorar" });
+  assert.equal(avisos.at(-1).texto, ACAO_CONCLUIDA.ignorar);
+  // Sem `textoDoSucesso`, o componente `acoes` mantém o texto padrão.
+  const semTexto = controlador(api, estado);
+  await semTexto.ctl.executar({ card: estado.card(OPORTUNIDADES[2].card_id), acao: "seguir" });
+  assert.equal(semTexto.avisos.at(-1).texto, ACAO_CONCLUIDA.seguir);
+});
 // ---- Cadastro guiado no estado e no Amigão ----
 test("estado: o rascunho fica guardado por card_id, a escolha vale uma vez e a troca de persona limpa (Req 37.4)", () => {
   const e = estadoDe();

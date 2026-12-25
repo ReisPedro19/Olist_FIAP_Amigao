@@ -156,6 +156,9 @@ for (const w of LARGURAS) {
   await pronta(p);
   ok((await p.evaluate(() => location.hash)) === "#/amigao", "seguir abre a tela do Amigão");
   ok(await p.evaluate(() => document.activeElement?.id === "titulo-amigao"), "o foco vai ao título da tela");
+  ok((await texto(p, "#notificacoes")).includes("Oportunidade seguida. O cadastro guiado abriu no Amigão."), "a notificação diz que o cadastro guiado abriu no Amigão");
+  const COLUNA = '[data-view="amigao"] section[aria-labelledby="secao-analise-amigao"]';
+  ok((await p.locator(`${COLUNA} article.card`).count()) === 0 && (await p.locator(`${COLUNA} [data-estado-tela="vazio"]`).count()) === 1, "cadastro guiado: a coluna de análises começa vazia, sem análises de outros produtos");
   ok((await texto(p, ".origem-cadastro")).includes("a partir de oportunidade do Olist Plus · Mercado"), "selo do cadastro guiado");
   ok((await p.getAttribute("#amigao-categoria", "data-valor")) === "cama_mesa_banho" && (await p.inputValue("#amigao-categoria")) === "Cama, mesa e banho", "categoria escolhida pelo rascunho, com o nome de exibição");
   ok((await p.getAttribute("#amigao-uf_vendedor", "data-valor")) === "SP", "UF do vendedor escolhida pelo rascunho");
@@ -173,6 +176,7 @@ for (const w of LARGURAS) {
   ok(envio.rascunho_cadastro_id === rascunhoId, `o envio leva rascunho_cadastro_id = ${envio.rascunho_cadastro_id}`);
   ok(envio.categoria === "cama_mesa_banho" && envio.uf_vendedor === "SP", "categoria e UF do rascunho vão no envio");
   ok((await p.locator(".origem-cadastro").count()) === 1, "o selo continua depois da análise");
+  ok((await p.locator(`${COLUNA} article.card`).count()) === 1, "depois de analisar, a coluna mostra só a análise deste produto");
   await axe(p, "Amigão depois da análise do cadastro guiado");
   // De volta ao Mercado: Card seguido, só feedback, com o link para o cadastro guiado.
   await ir(p, "mercado");
@@ -191,6 +195,7 @@ for (const w of LARGURAS) {
   await ir(p, "inicio");
   await ir(p, "amigao");
   ok((await p.locator(".origem-cadastro").count()) === 0, "Amigão aberto pela navegação: sem selo");
+  ok((await p.locator(`${COLUNA} article.card`).count()) > 1, "Amigão aberto pela navegação: as análises anteriores voltam");
   // A troca de persona limpa o rascunho (Req 37.4).
   await ir(p, "mercado");
   await p.selectOption("#vendedor", "seller_002");
