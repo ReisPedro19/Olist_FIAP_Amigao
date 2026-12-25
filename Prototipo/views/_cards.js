@@ -9,7 +9,7 @@ import { acoesDoCard, blocoDeChecks, rotuloDaAcao } from "../components/acoes.js
 import { botao } from "../components/botao.js";
 import { card as cardBase } from "../components/card.js";
 import { campo, lerCampoNumerico } from "../components/formulario.js";
-import { ACAO_CONCLUIDA, AMIGAO, CARD, CONTROLES, ESTADOS_CARD, MERCADO, NIVEIS } from "../i18n/pt-BR.js";
+import { ACAO_CONCLUIDA, AMIGAO, CONTROLES, ESTADOS_CARD, MERCADO, NIVEIS, TERMOS } from "../i18n/pt-BR.js";
 import { camposReaproveitados } from "../components/selo.js";
 import { formatarData, formatarMoeda, formatarNumero, formatarPercentual } from "../lib/formatacao.js";
 import { el, icone } from "../lib/elemento.js";
@@ -201,9 +201,10 @@ export function cardCaso(c, { checks, textoEditado }) {
 
 // ---- Olist Plus · Mercado ----
 /**
- * Card da oportunidade (Req 42.1, 42.2, 17.3, 16.4). Título, dado-chave, confiança, origem e próximo passo
- * vêm prontos da API. As métricas recebem o rótulo "por item" (faixa de preço e frete, por item vendido) ou
- * "por pedido" (prazo), como o S3 as calcula. Ações só de `acoes_permitidas` (Property F8): `seguida` e
+ * Card da oportunidade (Req 42.1, 42.2, 17.3, 16.4). Título, dado-chave, confiança e próximo passo vêm
+ * prontos da API; a origem (data de referência e vendas comparáveis) fica só no rodapé do Card (Req 17.3).
+ * A faixa de preço traz a dica do glossário (FE Req 14.3, `TERMOS.faixa_de_preco`). As métricas recebem o
+ * rótulo "por item" (faixa de preço e frete, por item vendido) ou "por pedido" (prazo), como o S3 as calcula. Ações só de `acoes_permitidas` (Property F8): `seguida` e
  * `ignorada` trazem só o feedback.
  *
  * `cadastro`: algo com `get(card_id)` que devolve o `rascunho_cadastro` guardado depois de `seguir`, ou nada.
@@ -224,7 +225,6 @@ export function cardOportunidade(c, { cadastro } = {}) {
         texto: [...corpo.texto.frases, corpo.texto.proximo_passo].filter(Boolean).join(" "),
         acoes: acoesDoCard(c),
       }),
-      el("p", { class: "texto-apoio", "data-origem": "oportunidade" }, MERCADO.origem(CARD.amostra(corpo.origem.n_amostra), formatarData(corpo.origem.data_referencia))),
       el(
         "details",
         { class: "tela__detalhes" },
@@ -232,7 +232,7 @@ export function cardOportunidade(c, { cadastro } = {}) {
         dl([
           [t.concorrentes, formatarNumero(m.concorrentes)],
           [t.concentracao, formatarPercentual(m.concentracao_top10 * 100)],
-          [t.faixa, t.faixa_valor(formatarMoeda(m.preco_p25), formatarMoeda(m.preco_p75)), { "data-metrica": "faixa" }],
+          [t.faixa, [t.faixa_valor(formatarMoeda(m.preco_p25), formatarMoeda(m.preco_p75)), el("p", { class: "texto-apoio", "data-dica": "faixa" }, TERMOS.faixa_de_preco.dica)], { "data-metrica": "faixa" }],
           [t.frete, formatarMoeda(m.frete_medio), { "data-metrica": "frete" }],
           [t.prazo, formatarNumero(m.prazo_medio, 1), { "data-metrica": "prazo" }],
         ]),

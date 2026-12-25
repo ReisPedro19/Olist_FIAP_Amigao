@@ -15,9 +15,11 @@
 .tela__aviso { margin: 0; padding: var(--esp-2) var(--esp-3); border-radius: var(--raio-sm); background: var(--cor-atencao-fundo); color: var(--cor-texto); }
 .tela__citacao { margin: 0; padding: var(--esp-2) var(--esp-3); border-left: var(--esp-1) solid var(--cor-borda); }
 .tela__citacao p { margin: 0; }
-.tela__resumo { display: grid; grid-template-columns: max-content 1fr; gap: var(--esp-1) var(--esp-4); margin: 0; }
+/* O rótulo ocupa até metade da largura e quebra a linha: rótulos longos ("Receita nos 10% maiores
+ * vendedores") não criam rolagem horizontal em 360 px (FE Req 3). */
+.tela__resumo { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); gap: var(--esp-1) var(--esp-4); margin: 0; }
 .tela__resumo dt { color: var(--cor-texto-secundario); }
-.tela__resumo dd { margin: 0; }
+.tela__resumo dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
 /* Resumo recolhível (fe 3.8, FE Req 7.4): aparência de controle igual à do botão terciário, com
  * seta que gira ao abrir (cor e forma, não só cor). `display: flex` remove o marcador nativo. */
 .tela__detalhes > summary { min-height: var(--alvo-minimo); display: flex; align-items: center; gap: var(--esp-2); cursor: pointer; color: var(--cor-marca); font-weight: var(--peso-forte); }

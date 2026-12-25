@@ -92,7 +92,7 @@ for (const [tela, seletor] of [["reviews", "#lista-casos"], ["reativacao", "#lis
   const q = await abrir("/index.html?cenario=vazio#/reativacao");
   await pronta(q);
   const tv = await q.locator("[data-conteudo]").innerText();
-  ok(/a cada dia de referência/.test(tv) && !/Data_Referencia/.test(tv), "A-10: Reativação vazia diz 'dia de referência'");
+  ok(/a cada data de referência/.test(tv) && !/Data_Referencia/.test(tv), "A-10: Reativação vazia diz 'data de referência'");
   await captura(q, "a10-reativacao-vazio");
   await q.context().close();
   const f = await abrir("/index.html?cenario=fallback#/amigao");

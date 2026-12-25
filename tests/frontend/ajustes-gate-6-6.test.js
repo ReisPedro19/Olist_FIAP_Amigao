@@ -28,7 +28,8 @@ test("A-09: o carregando tem um único role=status e os esqueletos ficam aria-hi
 test("A-10: mensagens ao usuário não usam Data_Referencia nem Card", () => {
   const textos = JSON.stringify(TEXTOS);
   assert.doesNotMatch(textos, /Data_Referencia|\bCards?\b/);
-  assert.ok(TEXTOS.reativacao.vazio.includes("dia de referência"));
+  assert.ok(TEXTOS.reativacao.vazio.includes("data de referência")); // termo único do glossário (18.9)
+  assert.doesNotMatch(textos, /dia de referência/);
   assert.ok(/análises/.test(TEXTOS.inicio?.sem_previa ?? JSON.stringify(TEXTOS)));
 });
 

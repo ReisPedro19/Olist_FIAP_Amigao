@@ -74,7 +74,7 @@ export const TEXTOS = {
   },
   // Olist Plus · Mercado (os textos da lista, do Card e do cadastro guiado estão em `MERCADO`, i18n/pt-BR.js)
   mercado: {
-    nao_assinante: "Este recurso é para assinantes do Olist Plus. Assine para ver as oportunidades do seu perfil.",
+    nao_assinante: "Disponível para assinantes do Olist Plus. Com a assinatura, você vê as oportunidades do seu perfil.",
     relatorio: "Relatório semanal",
     relatorio_gerado: (data) => `Gerado em ${data}.`,
     relatorio_ausente: "O relatório semanal ainda não foi gerado. Ele sai às quintas-feiras.",
@@ -87,7 +87,7 @@ export const TEXTOS = {
     filtros: "Lista",
     lista_elegivel: "Elegíveis",
     lista_excluido: "Excluídos",
-    vazio: "Nenhum cliente para reativar agora. A lista é atualizada a cada dia de referência.",
+    vazio: "Nenhum cliente para reativar agora. A lista é atualizada a cada data de referência.",
     sem_mensagem: "Não há mensagem sugerida para este cliente.",
     detalhe_vazio: "Escolha um cliente na lista para ver a mensagem sugerida.",
     motivos_exclusao: {

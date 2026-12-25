@@ -11,6 +11,9 @@
  * traduzidos pela microcopy de `i18n/pt-BR.js`. Código fora da tabela aparece como veio, em nó de
  * texto: texto da API nunca vira marcação.
  *
+ * Exceção de formatação: os fatores do score_comb do Mercado (`REGRAS_FATOR_SCORE`) mostram nota (0 a 1),
+ * peso e contribuição, sempre com 4 casas ("1,0000"), para as três linhas se alinharem.
+ *
  * Acessibilidade: o controle é um `<button>` nativo (Tab, Enter e Espaço sem código extra), com
  * `aria-expanded` e `aria-controls` ligados à lista. Recolhida por padrão, a lista fica com `hidden`.
  */
@@ -52,15 +55,31 @@ export function textoDoResultado(resultado) {
   return m ? formatarNumero(Number(texto), m[1].length) : texto;
 }
 
+/**
+ * Fatores do score_comb do Mercado (S3). Para eles o item traz nota normalizada, peso e contribuição, não
+ * valor, limiar e resultado: os rótulos vêm de `DECISOES.fator_score`.
+ */
+export const REGRAS_FATOR_SCORE = Object.freeze(["score_demanda", "score_espaco", "score_concorrencia"]);
+/** Casas fixas dos fatores do score_comb ("1,0000", "0,5000"): as 4 com que o S3 grava a contribuição. */
+export const CASAS_FATOR_SCORE = 4;
+/** Número de um fator do score_comb com 4 casas; texto decimal ("0.1494") é lido antes. Outro valor segue o padrão. */
+export function textoDoFator(valor, padrao) {
+  const n = typeof valor === "number" ? valor : typeof valor === "string" && /^-?\d+(\.\d+)?$/.test(valor) ? Number(valor) : null;
+  return n === null ? padrao(valor) : formatarNumero(n, CASAS_FATOR_SCORE);
+}
 /** Um item da lista. Cada parte é um nó de texto, nunca HTML. */
 function itemDaDecisao(d) {
+  const fator = REGRAS_FATOR_SCORE.includes(d.regra);
+  const rotulos = fator ? DECISOES.fator_score : DECISOES;
+  const valor = fator ? (v) => textoDoFator(v, textoDoValor) : textoDoValor;
+  const resultado = fator ? (v) => textoDoFator(v, textoDoResultado) : textoDoResultado;
   return el(
     "li",
     { class: "decisoes__item", "data-regra": d.regra },
     el("span", { class: "decisoes__regra" }, traduzir(DECISOES.regras, d.regra)),
-    el("span", { class: "decisoes__campo", "data-campo": "valor" }, `${DECISOES.valor}: ${textoDoValor(d.valor)}`),
-    el("span", { class: "decisoes__campo", "data-campo": "limiar" }, ` · ${DECISOES.limiar}: ${textoDoValor(d.limiar)}`),
-    el("span", { class: "decisoes__campo", "data-campo": "resultado" }, ` · ${DECISOES.resultado}: ${textoDoResultado(d.resultado)}`),
+    el("span", { class: "decisoes__campo", "data-campo": "valor" }, `${rotulos.valor}: ${valor(d.valor)}`),
+    el("span", { class: "decisoes__campo", "data-campo": "limiar" }, ` · ${rotulos.limiar}: ${valor(d.limiar)}`),
+    el("span", { class: "decisoes__campo", "data-campo": "resultado" }, ` · ${rotulos.resultado}: ${resultado(d.resultado)}`),
   );
 }
 
