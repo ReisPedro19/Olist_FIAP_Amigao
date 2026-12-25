@@ -764,6 +764,21 @@ def _cabecalho(
 
 
 # --------------------------------------------------------------------------- Mercado
+#: Cenários da tela do Mercado para a API simulada (``?mercado=<cenario>``; OpenAPI 1.8.0,
+#: ``Oportunidades``). Sem número calculado: só o que muda na resposta. ``atingiram_piso`` é nulo
+#: quando o motivo vem do S1 (o S3 não roda) e 0 quando vem do S3 (o S1 está apto e nenhum par sobra
+#: depois da exclusão, Req 16.9). ``itens`` corta o ranking nas primeiras posições (Req 17.4).
+CENARIOS_MERCADO: Final = {
+    "sem_data_referencia": {
+        "data_referencia": None,
+        "motivo_lista_vazia": "sem_data_referencia",
+        "atingiram_piso": None,
+    },
+    "sem_carga": {"motivo_lista_vazia": "sem_carga", "atingiram_piso": None},
+    "amostra_insuficiente": {"motivo_lista_vazia": "amostra_insuficiente", "atingiram_piso": 0},
+    "perfil_incompleto": {"perfil_insuficiente": True},
+    "lista_curta": {"itens": 3, "atingiram_piso": 3},
+}
 
 
 def montar_mercado(
@@ -846,6 +861,13 @@ def montar_mercado(
     demanda = minmax([float(c["volume"]) for c in cands])
     concorrencia = minmax([float(c["concorrentes"]) for c in cands])
     for c, d, k in zip(cands, demanda, concorrencia, strict=True):
+        # Fatores do score_comb para `decisoes` (Req 48.3; S3 `Oportunidade.decisoes`):
+        # valor do fator, peso e contribuição.
+        c["fatores"] = (
+            ("score_demanda", d, PESOS_SCORE[0]),
+            ("score_espaco", 1 - c["concentracao"], PESOS_SCORE[1]),
+            ("score_concorrencia", 1 - k, PESOS_SCORE[2]),
+        )
         c["score"] = round(
             PESOS_SCORE[0] * d
             + PESOS_SCORE[1] * (1 - c["concentracao"])
@@ -882,6 +904,20 @@ def montar_mercado(
         modelo.update(_cabecalho(persona, ref, posicao, "mercado", "mercado"))
         confianca = nivel_confianca_rota(c["volume"])
         modelo.update({"confianca": confianca, "n": c["volume"]})
+        # S3 é etapa de REGRA (score e ranking sobre as métricas do SQL), como na API (18.8, A19).
+        modelo["trilha"] = [
+            {**e, "tipo": "regra"} if e["etapa"] == "S3" else e for e in modelo["trilha"]
+        ]
+        modelo["decisoes"] = [
+            {
+                "regra": regra,
+                "valor": round(fator, 4),
+                "limiar": peso,
+                "resultado": f"{round(fator * peso, 4):.4f}",
+            }
+            for regra, fator, peso in c["fatores"]
+        ]
+        modelo["dado_sensivel"] = False
         modelo["corpo"] = {
             "oportunidade_id": f"op-{c['categoria']}-{c['uf']}-{ref.isoformat()}",
             "posicao_ranking": posicao,
@@ -1176,6 +1212,7 @@ def montar_exemplos(con: duckdb.DuckDBPyConnection, ref: date) -> dict[str, Any]
         ),
         "cards": cards,
         "reativacao_fila": fila,
+        "mercado_cenarios": CENARIOS_MERCADO,
     }
     texto = serializar(documento)
     achados = achados_pii(texto, ids_brutos(con))

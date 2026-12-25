@@ -235,8 +235,50 @@ test("Mercado: assinante recebe o top 5; não assinante recebe lista vazia com a
   assert.equal(plus.assinante, true);
   assert.ok(plus.itens.length <= 5 && plus.itens.length > 0);
   assert.deepEqual(plus.itens.map((i) => i.corpo.posicao_ranking), [...plus.itens.map((i) => i.corpo.posicao_ranking)].sort((a, b) => a - b));
+  // OpenAPI 1.8.0: o assinante sempre recebe `perfil_insuficiente` e `ocultas_por_ignorar`; top 5 completo não tem `aviso_lista`.
+  assert.deepEqual([plus.perfil_insuficiente, plus.ocultas_por_ignorar, plus.aviso_lista, plus.motivo_lista_vazia], [false, 0, null, null]);
   const livre = await api.listarOportunidadesMercado({ sellerId: "seller_002" });
   assert.deepEqual([livre.assinante, livre.itens.length, livre.motivo_lista_vazia, livre.atingiram_piso], [false, 0, null, null]);
+  assert.deepEqual([livre.perfil_insuficiente, livre.ocultas_por_ignorar, livre.aviso_lista], [false, null, null], "não assinante: perfil falso, ocultas e aviso nulos");
+  await rejeita(api.obterRelatorioSemanal({ sellerId: "seller_002" }), 404, "RECURSO_NAO_ENCONTRADO");
+});
+test("Mercado (OpenAPI 1.8.0): cenários dos três motivos, perfil incompleto e lista curta (Req 42.4, 42.5, 16.19, 17.4)", async () => {
+  const cenario = (cenarioMercado) => criarApiSimulada({ dados: DADOS, cenarioMercado }).listarOportunidadesMercado({ sellerId: SELLER });
+  const semData = await cenario("sem_data_referencia");
+  assert.deepEqual([semData.data_referencia, semData.motivo_lista_vazia, semData.atingiram_piso, semData.itens.length, semData.ocultas_por_ignorar], [null, "sem_data_referencia", null, 0, 0]);
+  const semCarga = await cenario("sem_carga");
+  assert.deepEqual([semCarga.motivo_lista_vazia, semCarga.atingiram_piso], ["sem_carga", null], "motivo do S1: S3 não roda");
+  const amostra = await cenario("amostra_insuficiente");
+  assert.deepEqual([amostra.motivo_lista_vazia, amostra.atingiram_piso, amostra.aviso_lista], ["amostra_insuficiente", 0, null], "motivo do S3: ranking vazio");
+  const perfil = await cenario("perfil_incompleto");
+  assert.deepEqual([perfil.perfil_insuficiente, perfil.itens.length, perfil.motivo_lista_vazia], [true, 5, null], "perfil incompleto não esconde Cards nem vira motivo");
+  const curta = await cenario("lista_curta");
+  assert.equal(curta.itens.length, 3);
+  assert.equal(curta.atingiram_piso, 3);
+  assert.equal(curta.aviso_lista, "Mostramos 3 de 5 oportunidades. 3 pares de categoria e UF atingiram o mínimo de vendas comparáveis. Não preenchemos a lista com estimativas.");
+  for (const [nome, r] of Object.entries({ semData, semCarga, amostra, perfil, curta })) assert.ok(Number.isInteger(r.ocultas_por_ignorar) && typeof r.perfil_insuficiente === "boolean", `${nome}: campos sempre presentes para o assinante`);
+  await rejeita(criarApiSimulada({ dados: DADOS, cenarioMercado: "sem_carga" }).obterRelatorioSemanal({ sellerId: SELLER }), 404, "RECURSO_NAO_ENCONTRADO");
+  assert.throws(() => criarApiSimulada({ dados: DADOS, cenarioMercado: "outro" }), RangeError);
+});
+test("Mercado: ignorar oculta da lista e conta em `ocultas_por_ignorar`; todas ignoradas deixam motivo nulo; desfazer devolve (Req 17.10, 46.15)", async () => {
+  const api = novaApi();
+  const ids = (await api.listarOportunidadesMercado({ sellerId: SELLER })).itens.map((c) => c.card_id);
+  const c1 = await cardDe(api, ids[0]);
+  const r1 = await api.enviarAcao(pedido(c1, "ignorar"));
+  assert.ok(r1.reversao?.reversivel_ate, "ignorar oferece desfazer");
+  let lista = await api.listarOportunidadesMercado({ sellerId: SELLER });
+  assert.deepEqual([lista.itens.length, lista.ocultas_por_ignorar, lista.aviso_lista], [4, 1, null], "aviso_lista descreve o ranking antes de ocultar");
+  for (const id of ids.slice(1)) await api.enviarAcao(pedido(await cardDe(api, id), "ignorar"));
+  lista = await api.listarOportunidadesMercado({ sellerId: SELLER });
+  assert.deepEqual([lista.itens.length, lista.motivo_lista_vazia, lista.ocultas_por_ignorar], [0, null, 5], "todas ignoradas");
+  const relatorio = await api.obterRelatorioSemanal({ sellerId: SELLER });
+  assert.equal(relatorio.conteudo.oportunidades.length, 5, "o relatório é o retrato da semana, com as ignoradas");
+  const atual = await cardDe(api, ids[0]);
+  const rev = await api.reverterAcao(r1.id_acao, { id_acao: "rev-1", versao_card: atual.versao_card, ator: { usuario_id: `seller:${SELLER}`, papel: "seller" } });
+  assert.equal(rev.card.estado, "nova");
+  assert.deepEqual(rev.card.acoes_permitidas, c1.acoes_permitidas);
+  lista = await api.listarOportunidadesMercado({ sellerId: SELLER });
+  assert.deepEqual([lista.itens.map((c) => c.card_id), lista.ocultas_por_ignorar], [[ids[0]], 4], "a oportunidade volta à lista");
 });
 
 test("Reativação: fila só por cliente_pseudo, resumo e mensagem; 404 sem mensagem", async () => {
