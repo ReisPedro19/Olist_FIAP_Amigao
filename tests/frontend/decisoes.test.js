@@ -71,3 +71,17 @@ test("transparenciaDoCard junta trilha e decisões, ou devolve null", () => {
   const h = paraHtml(transparenciaDoCard({ card_id: "c", trilha: [], decisoes: itens }));
   assert.ok(h.includes("por que esta decisão"));
 });
+test("fatores do score_comb do Mercado: nota (0 a 1), peso e contribuição com 4 casas (revisão 18.9)", () => {
+  const h = html([
+    { regra: "score_demanda", valor: 1, limiar: 0.5, resultado: "0.5000" },
+    { regra: "score_concorrencia", valor: 0, limiar: 0.2, resultado: "0.0000" },
+    { regra: "risco_rota", valor: 0.16, limiar: 0.15, resultado: "alta" },
+  ]);
+  assert.ok(h.includes(">nota (0 a 1): 1,0000<") && h.includes("> · peso: 0,5000<") && h.includes("> · contribuição: 0,5000<"));
+  assert.ok(h.includes(">nota (0 a 1): 0,0000<") && h.includes("> · peso: 0,2000<") && h.includes("> · contribuição: 0,0000<"));
+  assert.ok(h.includes(">poucos concorrentes<"));
+  // Outras regras seguem os rótulos e as casas recebidas.
+  assert.ok(h.includes(">valor medido: 0,16<") && h.includes("> · limiar: 0,15<") && h.includes("> · resultado: alta<"));
+  // Valor sem número num fator: aparece como veio, sem quebrar.
+  assert.ok(html([{ regra: "score_espaco", valor: null, limiar: "x", resultado: "baixa" }]).includes("nota (0 a 1): não se aplica"));
+});

@@ -126,9 +126,11 @@ export async function iniciarApp(doc, { api, contexto, admin = true, estado = es
   };
 }
 // Na página, `index.html` marca o corpo com `data-app`. `?papel=seller` simula quem não é Administrador.
+// `?cenario=` troca o cenário geral da simulação e `?mercado=` o da tela do Mercado (tarefa 18.9).
 if (typeof document !== "undefined" && document.body?.hasAttribute("data-app")) {
   const admin = new URLSearchParams(document.defaultView.location.search).get("papel") !== "seller";
   const cenario = new URLSearchParams(document.defaultView.location.search).get("cenario") ?? "normal";
-  const api = await criarApi({ modo: "simulada", cenario, atrasoMs: 150 });
+  const cenarioMercado = new URLSearchParams(document.defaultView.location.search).get("mercado") ?? "normal";
+  const api = await criarApi({ modo: "simulada", cenario, cenarioMercado, atrasoMs: 150 });
   window.painel = await iniciarApp(document, { api, admin });
 }

@@ -75,7 +75,7 @@ export function notificacoesDe(doc) {
 }
 
 /** Controlador de ações da tela, ligado à API, ao estado e aos serviços do documento. */
-export function controladorDaTela(doc, { api, estado, textoDaConfirmacao, aoReverter }) {
+export function controladorDaTela(doc, { api, estado, textoDaConfirmacao, textoDoSucesso, aoReverter }) {
   return criarControladorDeAcoes({
     api,
     estado,
@@ -83,6 +83,7 @@ export function controladorDaTela(doc, { api, estado, textoDaConfirmacao, aoReve
     notificar: (n) => notificacoesDe(doc).notificar(n),
     ator: () => ({ usuario_id: `seller:${estado.sellerId}`, papel: "seller" }),
     textoDaConfirmacao,
+    textoDoSucesso,
     aoReverter,
   });
 }
@@ -99,15 +100,16 @@ export function controladorDaTela(doc, { api, estado, textoDaConfirmacao, aoReve
  * @param {(raiz:Element, ajudas:object)=>Function|void} [o.ligar] liga eventos extras; devolve o `desligar`
  * @param {(raiz:Element, ajudas:object)=>Function|void} [o.aoDesenhar] roda depois de cada desenho, para ligar o que foi recriado (ex.: um formulário); devolve o `desligar` desse desenho
  * @param {(ev:{card:object,acao:string})=>string|undefined} [o.textoDaConfirmacao] texto do modal de confirmação, quando depende do Card
+ * @param {(ev:{card:object,acao:string,resposta:object})=>string|undefined} [o.textoDoSucesso] texto da notificação de sucesso, quando depende da resposta
  * @param {(ev:object)=>object} [o.montarPayload] payload por ação (`{card, acao}`)
  * @param {(resultado:object, ev:object)=>void} [o.aoResultado] depois de cada ação (ev traz `card`, `redesenhar`)
  * @returns {Function} desliga a tela
  */
-export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, aoDesenhar, montarPayload, aoResultado, textoDaConfirmacao }) {
+export function iniciarTela(raiz, ctx, { agente, carregar, desenhar, ligar, aoDesenhar, montarPayload, aoResultado, textoDaConfirmacao, textoDoSucesso }) {
   const doc = raiz.ownerDocument;
   const area = raiz.querySelector("[data-conteudo]");
   const { api, estado } = ctx;
-  const controlador = controladorDaTela(doc, { api, estado, textoDaConfirmacao, aoReverter: focarDepoisDeDesfazer });
+  const controlador = controladorDaTela(doc, { api, estado, textoDaConfirmacao, textoDoSucesso, aoReverter: focarDepoisDeDesfazer });
   const checks = new Map(); // card_id -> motivos do 422 VALIDACAO_TEXTO
   let dados = null;
   let vivo = true;

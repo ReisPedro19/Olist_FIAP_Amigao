@@ -16,6 +16,10 @@
  * "erro" (leituras das telas falham com 500 ERRO_INTERNO; personas, sessão e contexto continuam
  * respondendo, para o Painel abrir) e "fallback" (Cards com texto de IA vêm do perfil de reserva).
  * Trocados por `definirCenario`.
+ *
+ * Cenários do Mercado (`cenarioMercado`, tarefa 18.9; OpenAPI 1.8.0): "normal" e os de
+ * `dados.mercado_cenarios` (motivos de lista vazia, perfil incompleto e lista curta). Valem para o
+ * assinante e são escolhidos na criação: a simulação monta o ranking do cenário uma vez.
  */
 const PERFIL_ATIVO = "simulado-padrao";
 const PERFIL_RESERVA = "simulado-reserva";
@@ -68,6 +72,15 @@ const TEXTO_PADRAO_CHAT = "Não foi possível explicar com IA agora. Os números
 const PEDE_CARD = /\b(card|resultado|an[aá]lise|mostre|mostrar|ver)\b/i;
 const CAMPOS_NUMERICOS = ["preco", "peso_g", "altura_cm", "largura_cm", "comprimento_cm"];
 export const CENARIOS = Object.freeze(["normal", "vazio", "erro", "fallback"]);
+/** Tamanho do ranking do Mercado (Req 16.6) e texto do aviso de lista curta, o mesmo do S4 (`aviso_da_lista`, Req 17.4). */
+const TAMANHO_RANKING = 5;
+export function avisoDaLista(mostradas, atingiramPiso) {
+  if (mostradas === 0 || mostradas >= TAMANHO_RANKING) return null;
+  const inicio = `Mostramos ${mostradas} de ${TAMANHO_RANKING} oportunidades. `;
+  if (atingiramPiso > mostradas) return `${inicio}Outros pares atingiram o mínimo, mas ficaram de fora para mostrar categorias variadas.`;
+  const pares = atingiramPiso === 1 ? "1 par de categoria e UF atingiu" : `${atingiramPiso} pares de categoria e UF atingiram`;
+  return `${inicio}${pares[0].toUpperCase()}${pares.slice(1)} o mínimo de vendas comparáveis. Não preenchemos a lista com estimativas.`;
+}
 const clonar = (o) => structuredClone(o);
 
 // ---- Revisão de texto editado (S7 em Reviews, S6 em Reativação) ----
@@ -132,10 +145,10 @@ function sincronizar(card) {
 
 // ---- Reversão ("desfazer", gate 6.6, A-02; principal 13.7, Req 46.15) ----
 /**
- * Ações que a simulação aceita desfazer: as do Amigão (principal 13.8). `ignorar` do Mercado também é
- * reversível no contrato, mas entra com a principal 18.15 e a fe 4.12 do Mercado (Sprint 5).
+ * Ações que a simulação aceita desfazer: as do Amigão (principal 13.8) e `ignorar` do Mercado (principal
+ * 18.15, `ACOES_REVERSIVEIS_DO_MERCADO`). A reversão devolve a oportunidade ao estado anterior.
  */
-export const ACOES_REVERSIVEIS = Object.freeze(["aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"]);
+export const ACOES_REVERSIVEIS = Object.freeze(["aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao", "ignorar"]);
 /** Janela de reversão, provisória (`<definir>`, contrato `reversao_resposta.json#/$defs/oferta`). */
 export const JANELA_REVERSAO_MS = 15 * 60 * 1000;
 /** `reversivel_ate` a partir do relógio injetado (Data_Referencia), nunca da data atual. */
@@ -297,10 +310,11 @@ function montarInicio({ sellerId, dataReferencia, cards, habilitados, assinante,
  * @param {()=>string} [o.relogio] ISO 8601; por padrão, a Data_Referencia dos dados às 12:00 UTC
  * @param {()=>string} [o.gerarCorrelacao]
  * @param {number} [o.atrasoMs] atraso de cada resposta (a tela de carregamento aparece)
- * @param {string} [o.cenario] "normal" | "vazio" | "erro"
+ * @param {string} [o.cenario] "normal" | "vazio" | "erro" | "fallback"
+ * @param {string} [o.cenarioMercado] "normal" ou uma chave de `dados.mercado_cenarios`
  * @param {(ms:number)=>Promise<void>} [o.agendaChat] espera entre os eventos do chat (injetável: os testes passam uma agenda sem espera)
  */
-export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0, cenario = "normal", agendaChat = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0, cenario = "normal", cenarioMercado = "normal", agendaChat = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   if (!dados?.cards) throw new TypeError("api-simulada: informe `dados` (Prototipo/dados/exemplo.json).");
   const meta = dados.meta;
   /** Categorias do exemplo para `GET /v1/categorias`: `valor` para a API e `rotulo` (nome de exibição) em pt-BR, de `dados.categorias`. */
@@ -360,6 +374,20 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
 
   if (!CENARIOS.includes(cenarioAtual)) throw new RangeError(`api-simulada: cenário "${cenarioAtual}" desconhecido.`);
   if (cenarioAtual === "fallback") aplicarFallback();
+
+  // ---- Cenário do Mercado (OpenAPI 1.8.0, `Oportunidades`) ----
+  const CENARIOS_MERCADO = dados.mercado_cenarios ?? {};
+  if (cenarioMercado !== "normal" && !Object.hasOwn(CENARIOS_MERCADO, cenarioMercado)) throw new RangeError(`api-simulada: cenário do Mercado "${cenarioMercado}" desconhecido.`);
+  const mercado = { perfil_insuficiente: false, ...(cenarioMercado === "normal" ? {} : CENARIOS_MERCADO[cenarioMercado]) };
+  // Ranking do cenário: sem motivo, os `itens` primeiros; com motivo de lista vazia, nenhum Card de oportunidade.
+  if (mercado.motivo_lista_vazia || Number.isInteger(mercado.itens)) {
+    const limite = mercado.motivo_lista_vazia ? 0 : mercado.itens;
+    for (const c of [...cards.values()]) {
+      if (c.tipo !== "mercado_oportunidade") continue;
+      if (c.corpo.posicao_ranking > limite) cards.delete(c.card_id);
+      else if (Number.isInteger(mercado.atingiram_piso)) c.corpo.ranking.atingiram_piso = mercado.atingiram_piso;
+    }
+  }
 
   const contexto = (sellerId) => ({ seller_id: sellerId, data_referencia: meta.data_referencia, perfil_ativo: PERFIL_ATIVO, modo_simulado: meta.modo_simulado, modo_autenticacao: "simulado", agentes: Object.entries(habilitados).map(([agente, habilitado]) => ({ agente, habilitado })) });
 
@@ -594,20 +622,41 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       }),
 
     // ---- Olist Plus · Mercado ----
+    /**
+     * `GET /v1/mercado/oportunidades` (OpenAPI 1.8.0). Faz o papel do servidor: a oportunidade ignorada sai de
+     * `itens` e conta em `ocultas_por_ignorar` (Req 17.10); `motivo_lista_vazia` só existe sem nenhum Card no
+     * ranking; `aviso_lista` descreve o ranking antes de ocultar as ignoradas (Req 17.4); `atingiram_piso` é nulo
+     * sem ranking (motivo do S1) e o do S3 com ranking vazio. O não assinante recebe só o portão (R-12).
+     */
     listarOportunidadesMercado: ({ sellerId }) =>
       ler(() => {
         sellerValido(sellerId);
         const persona = dados.personas.find((p) => p.seller_id === sellerId);
         const base = { seller_id: sellerId, data_referencia: meta.data_referencia, assinante: persona.assinante_olist_plus };
-        if (!persona.assinante_olist_plus) return { ...base, motivo_lista_vazia: null, atingiram_piso: null, itens: [] };
-        const itens = cenarioAtual === "vazio" ? [] : doSeller(sellerId, (c) => c.tipo === "mercado_oportunidade").sort((a, b) => a.corpo.posicao_ranking - b.corpo.posicao_ranking);
-        return { ...base, motivo_lista_vazia: itens.length === 0 ? "amostra_insuficiente" : null, atingiram_piso: itens.length === 0 ? null : (itens[0].corpo.ranking?.atingiram_piso ?? null), itens };
+        if (!persona.assinante_olist_plus) return { ...base, motivo_lista_vazia: null, perfil_insuficiente: false, atingiram_piso: null, ocultas_por_ignorar: null, aviso_lista: null, itens: [] };
+        const ranking = cenarioAtual === "vazio" ? [] : doSeller(sellerId, (c) => c.tipo === "mercado_oportunidade").sort((a, b) => a.corpo.posicao_ranking - b.corpo.posicao_ranking);
+        const itens = ranking.filter((c) => c.estado !== "ignorada");
+        const vazio = ranking.length === 0;
+        const atingiram = vazio ? (cenarioAtual === "vazio" ? null : (mercado.atingiram_piso ?? null)) : ranking[0].corpo.ranking.atingiram_piso;
+        return {
+          ...base,
+          data_referencia: Object.hasOwn(mercado, "data_referencia") ? mercado.data_referencia : base.data_referencia,
+          motivo_lista_vazia: vazio ? (cenarioAtual === "vazio" ? "amostra_insuficiente" : (mercado.motivo_lista_vazia ?? "amostra_insuficiente")) : null,
+          perfil_insuficiente: mercado.perfil_insuficiente === true,
+          atingiram_piso: atingiram,
+          ocultas_por_ignorar: ranking.length - itens.length,
+          aviso_lista: vazio ? null : avisoDaLista(ranking.length, atingiram),
+          itens,
+        };
       }),
+    /** `GET /v1/mercado/relatorio-semanal`: 404 sem relatório e para o não assinante, sem dizer qual (Req 42.11, 42.12). */
     obterRelatorioSemanal: ({ sellerId }) =>
       ler(() => {
-        const itens = doSeller(sellerId, (c) => c.tipo === "mercado_oportunidade");
+        sellerValido(sellerId);
+        const persona = dados.personas.find((p) => p.seller_id === sellerId);
+        const itens = persona.assinante_olist_plus ? doSeller(sellerId, (c) => c.tipo === "mercado_oportunidade") : [];
         if (itens.length === 0 || cenarioAtual === "vazio") throw erro("RECURSO_NAO_ENCONTRADO", "Sem relatório semanal gerado.");
-        return { seller_id: sellerId, data_referencia: meta.data_referencia, gerado_em: agora(), conteudo: { oportunidades: itens } };
+        return { seller_id: sellerId, data_referencia: meta.data_referencia, gerado_em: agora(), conteudo: { oportunidades: itens, perfil_insuficiente: mercado.perfil_insuficiente === true } };
       }),
 
     // ---- Olist Plus · Reativação ----

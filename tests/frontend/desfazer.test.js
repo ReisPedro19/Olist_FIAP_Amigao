@@ -41,7 +41,8 @@ test("ação reversível do Amigão traz a oferta `reversao.reversivel_ate` = in
   const { resposta } = await aplicar(api);
   assert.ok(resposta.reversao, "oferta de desfazer ausente");
   assert.equal(Date.parse(resposta.reversao.reversivel_ate) - Date.parse(INICIO), JANELA_REVERSAO_MS);
-  assert.deepEqual(ACOES_REVERSIVEIS, ["aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"]);
+  // `ignorar` do Mercado também é reversível (principal 18.15, `ACOES_REVERSIVEIS_DO_MERCADO`; tarefa 18.9).
+  assert.deepEqual(ACOES_REVERSIVEIS, ["aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao", "ignorar"]);
 });
 
 test("feedback não é reversível: sem oferta de desfazer", async () => {

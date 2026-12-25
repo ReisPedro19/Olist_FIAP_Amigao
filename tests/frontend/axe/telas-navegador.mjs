@@ -245,9 +245,13 @@ for (const cenario of ["vazio", "erro"]) {
   await pronta(p);
   ok((await p.locator('[data-view="mercado"] .card').count()) === 5, "Mercado: top 5");
   await p.click('[data-card="card-mercado-0001"] [data-acao="seguir"]');
+  // Tarefa 18.9 (Req 42.7): seguir abre o Amigão com o cadastro guiado; o Card seguido mantém o link.
+  await p.waitForSelector('[data-view="amigao"] .origem-cadastro');
+  ok(true, "Mercado: seguir abre o cadastro guiado no Amigão");
+  await axe(p, "Mercado: cadastro guiado no Amigão");
+  await ir(p, "mercado");
   await p.waitForSelector('[data-card="card-mercado-0001"] .tela__cadastro');
-  ok(true, "Mercado: seguir abre o cadastro guiado");
-  await axe(p, "Mercado: cadastro guiado");
+  ok(true, "Mercado: o Card seguido mostra o cadastro guiado");
   await p.selectOption("#vendedor", "seller_002");
   await p.waitForSelector('[data-estado-tela="nao-assinante"]');
   ok(true, "Mercado: não assinante vê 'para assinantes'");

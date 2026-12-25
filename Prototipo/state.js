@@ -12,6 +12,9 @@
  *    as telas (Req 37.4). Trocar para a mesma persona não faz nada.
  *  - O texto editado sobrevive a um 409 e a um 422 (FE Req 25.5, 25.6) até a ação ser concluída
  *    ou o seller trocar de persona.
+ *  - O `rascunho_cadastro` devolvido por `seguir` (Mercado) fica guardado pelo `card_id` da
+ *    oportunidade até o seller trocar de persona. A tela do Amigão abre o cadastro guiado do rascunho
+ *    escolhido por `definirCadastroGuiado` e o consome uma vez (Req 42.7, 20.11; FE Req 24.3).
  *
  * `criarEstado()` devolve uma instância independente, o que facilita os testes. `estado` é a
  * instância usada pelo Painel.
@@ -28,6 +31,8 @@ export function criarEstado({ sellerId = null } = {}) {
   const cards = new Map();
   const textos = new Map();
   let foco = null; // card_id do item que a próxima tela deve abrir em foco (FE Req 6.7)
+  const rascunhos = new Map(); // card_id da oportunidade -> rascunho_cadastro (Req 42.7)
+  let cadastroGuiado = null; // card_id cujo rascunho a tela do Amigão abre na próxima montagem
   const ouvintes = new Set();
   const avisar = (evento) => {
     for (const o of [...ouvintes]) o(evento);
@@ -68,13 +73,30 @@ export function criarEstado({ sellerId = null } = {}) {
       foco = null;
       return f;
     },
+    /** Guarda o `rascunho_cadastro` que a API devolveu em `seguir` (Req 42.7). Não altera o rascunho. */
+    guardarRascunhoCadastro(cardId, rascunho) {
+      if (typeof cardId === "string" && rascunho && typeof rascunho === "object") rascunhos.set(cardId, rascunho);
+    },
+    rascunhoCadastro: (cardId) => rascunhos.get(cardId) ?? null,
+    /** Escolhe o rascunho que a tela do Amigão abre na próxima montagem (cadastro guiado). */
+    definirCadastroGuiado(cardId) {
+      cadastroGuiado = rascunhos.has(cardId) ? cardId : null;
+    },
+    /** Devolve o rascunho escolhido e apaga a escolha: vale uma vez só. O rascunho continua guardado. */
+    consumirCadastroGuiado() {
+      const id = cadastroGuiado;
+      cadastroGuiado = null;
+      return id ? (rascunhos.get(id) ?? null) : null;
+    },
     /** Troca a Persona_Seller. Limpa tudo e avisa para recarregar as telas (Req 37.4). */
     trocarPersona(novoSellerId) {
       if (novoSellerId === persona) return false;
       persona = novoSellerId;
       cards.clear();
       textos.clear();
+      rascunhos.clear();
       foco = null;
+      cadastroGuiado = null;
       avisar({ tipo: "persona", sellerId: persona });
       return true;
     },

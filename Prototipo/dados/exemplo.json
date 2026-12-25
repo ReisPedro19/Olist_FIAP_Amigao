@@ -797,7 +797,7 @@
         {
           "etapa": "S3",
           "subagente": "concorrencia_ranking",
-          "tipo": "sql",
+          "tipo": "regra",
           "status": "ok",
           "duracao_ms": 400,
           "motivo": null
@@ -846,7 +846,28 @@
         "ranking": {
           "atingiram_piso": 45
         }
-      }
+      },
+      "decisoes": [
+        {
+          "regra": "score_demanda",
+          "valor": 1.0,
+          "limiar": 0.5,
+          "resultado": "0.5000"
+        },
+        {
+          "regra": "score_espaco",
+          "valor": 0.4981,
+          "limiar": 0.3,
+          "resultado": "0.1494"
+        },
+        {
+          "regra": "score_concorrencia",
+          "valor": 0.473,
+          "limiar": 0.2,
+          "resultado": "0.0946"
+        }
+      ],
+      "dado_sensivel": false
     },
     {
       "card_id": "card-mercado-0002",
@@ -894,7 +915,7 @@
         {
           "etapa": "S3",
           "subagente": "concorrencia_ranking",
-          "tipo": "sql",
+          "tipo": "regra",
           "status": "ok",
           "duracao_ms": 400,
           "motivo": null
@@ -943,7 +964,28 @@
         "ranking": {
           "atingiram_piso": 45
         }
-      }
+      },
+      "decisoes": [
+        {
+          "regra": "score_demanda",
+          "valor": 0.9026,
+          "limiar": 0.5,
+          "resultado": "0.4513"
+        },
+        {
+          "regra": "score_espaco",
+          "valor": 0.573,
+          "limiar": 0.3,
+          "resultado": "0.1719"
+        },
+        {
+          "regra": "score_concorrencia",
+          "valor": 0.0,
+          "limiar": 0.2,
+          "resultado": "0.0000"
+        }
+      ],
+      "dado_sensivel": false
     },
     {
       "card_id": "card-mercado-0003",
@@ -991,7 +1033,7 @@
         {
           "etapa": "S3",
           "subagente": "concorrencia_ranking",
-          "tipo": "sql",
+          "tipo": "regra",
           "status": "ok",
           "duracao_ms": 400,
           "motivo": null
@@ -1040,7 +1082,28 @@
         "ranking": {
           "atingiram_piso": 45
         }
-      }
+      },
+      "decisoes": [
+        {
+          "regra": "score_demanda",
+          "valor": 0.6566,
+          "limiar": 0.5,
+          "resultado": "0.3283"
+        },
+        {
+          "regra": "score_espaco",
+          "valor": 0.5354,
+          "limiar": 0.3,
+          "resultado": "0.1606"
+        },
+        {
+          "regra": "score_concorrencia",
+          "valor": 0.2905,
+          "limiar": 0.2,
+          "resultado": "0.0581"
+        }
+      ],
+      "dado_sensivel": false
     },
     {
       "card_id": "card-mercado-0004",
@@ -1088,7 +1151,7 @@
         {
           "etapa": "S3",
           "subagente": "concorrencia_ranking",
-          "tipo": "sql",
+          "tipo": "regra",
           "status": "ok",
           "duracao_ms": 400,
           "motivo": null
@@ -1137,7 +1200,28 @@
         "ranking": {
           "atingiram_piso": 45
         }
-      }
+      },
+      "decisoes": [
+        {
+          "regra": "score_demanda",
+          "valor": 0.5197,
+          "limiar": 0.5,
+          "resultado": "0.2599"
+        },
+        {
+          "regra": "score_espaco",
+          "valor": 0.4963,
+          "limiar": 0.3,
+          "resultado": "0.1489"
+        },
+        {
+          "regra": "score_concorrencia",
+          "valor": 0.5541,
+          "limiar": 0.2,
+          "resultado": "0.1108"
+        }
+      ],
+      "dado_sensivel": false
     },
     {
       "card_id": "card-mercado-0005",
@@ -1185,7 +1269,7 @@
         {
           "etapa": "S3",
           "subagente": "concorrencia_ranking",
-          "tipo": "sql",
+          "tipo": "regra",
           "status": "ok",
           "duracao_ms": 400,
           "motivo": null
@@ -1234,7 +1318,28 @@
         "ranking": {
           "atingiram_piso": 45
         }
-      }
+      },
+      "decisoes": [
+        {
+          "regra": "score_demanda",
+          "valor": 0.4664,
+          "limiar": 0.5,
+          "resultado": "0.2332"
+        },
+        {
+          "regra": "score_espaco",
+          "valor": 0.447,
+          "limiar": 0.3,
+          "resultado": "0.1341"
+        },
+        {
+          "regra": "score_concorrencia",
+          "valor": 0.5135,
+          "limiar": 0.2,
+          "resultado": "0.1027"
+        }
+      ],
+      "dado_sensivel": false
     },
     {
       "card_id": "card-reativacao-0001",
@@ -1406,5 +1511,27 @@
       },
       "card_id": "card-reativacao-0001"
     }
-  ]
+  ],
+  "mercado_cenarios": {
+    "sem_data_referencia": {
+      "data_referencia": null,
+      "motivo_lista_vazia": "sem_data_referencia",
+      "atingiram_piso": null
+    },
+    "sem_carga": {
+      "motivo_lista_vazia": "sem_carga",
+      "atingiram_piso": null
+    },
+    "amostra_insuficiente": {
+      "motivo_lista_vazia": "amostra_insuficiente",
+      "atingiram_piso": 0
+    },
+    "perfil_incompleto": {
+      "perfil_insuficiente": true
+    },
+    "lista_curta": {
+      "itens": 3,
+      "atingiram_piso": 3
+    }
+  }
 }
