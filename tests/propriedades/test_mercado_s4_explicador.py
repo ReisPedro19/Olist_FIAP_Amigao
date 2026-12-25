@@ -128,6 +128,10 @@ VIOLACOES: list[Peca] = [
     Peca("Esta categoria vai gerar lucro.", "promessa_de_lucro", "lucro"),
     Peca("Venda também no Mercado Livre.", "marketplace", "Mercado Livre"),
     Peca("Reduza o preço dos seus itens.", "mudar_preco", "Reduza"),
+    Peca("Coloque em promoção.", "mudar_preco", "promoção"),
+    Peca("Venda também na OLX.", "marketplace", "OLX"),
+    Peca("Vende bem no Natal.", "sazonalidade", "Natal"),
+    Peca("Você terá mais retorno.", "promessa_de_receita", "retorno"),
     Peca("A sazonalidade é alta nessa época.", "sazonalidade", "sazonal"),
     Peca("Veja a Data_Referencia da análise.", "jargao", "Data_Referencia"),
     Peca("O frete médio é alto por pedido.", "unidade_trocada", "alto por pedido"),
@@ -282,7 +286,7 @@ def test_property_15_tom_conforme_confianca_no_s4(op: s3.Oportunidade) -> None:
     if op.confianca == "alta":
         assert "referência" not in frase and e.proximo_passo == s4.PROXIMO_PASSO_SEGUIR
     else:
-        assert "use como referência" in frase
+        assert "Use como referência" in frase
     if op.confianca == "baixa":
         assert e.proximo_passo == s4.PROXIMO_PASSO_INTERESSE
 

@@ -22,6 +22,7 @@ from referencing import Registry, Resource
 
 from olist.agentes.mercado import s3_concorrencia_ranking as s3
 from olist.agentes.mercado import s4_explicador as s4
+from olist.dados.categoria_canonica import ler_nomes
 from olist.llm.adaptador import (
     ErroProvedor,
     PerfilLLM,
@@ -38,7 +39,7 @@ from olist.llm.fallback import (
     MOTIVO_SAIDA_INVALIDA,
 )
 from olist.llm.gateway import ConfigLLM, GatewayLLM
-from olist.llm.guardrails import numeros_ausentes, numeros_da_entrada, tem_emoji
+from olist.llm.guardrails import numeros_ausentes, numeros_da_entrada, tem_emoji, validar_texto
 from tests.relogio import DATA_REFERENCIA_PADRAO
 
 PERFIL = {"id": "simulado-padrao", "provedor": "simulado", "local": True}
@@ -51,6 +52,7 @@ CONTRATO = Draft202012Validator(
     ),
 )
 PESOS = s3.PesosScore(Fraction(1, 2), Fraction(3, 10), Fraction(1, 5))
+NOMES = ler_nomes()  # config/categorias_nome.yaml, fonte única do nome legível (A1)
 
 
 def _config(termos: tuple[str, ...] = (), **extra: Any) -> ConfigLLM:
@@ -122,6 +124,7 @@ def _explicar(
     config: ConfigLLM | None = None,
     oportunidade: s3.Oportunidade | None = None,
     ticket: Decimal | None = None,
+    nomes: dict[str, str] | None = None,
 ) -> s4.ExplicacaoMercado:
     return s4.explicar(
         gateway or GatewayLLM({"simulado": AdaptadorSimulado()}),
@@ -129,6 +132,7 @@ def _explicar(
         oportunidade=oportunidade or _oportunidade(),
         data_referencia=DATA_REFERENCIA_PADRAO,
         ticket_medio=ticket,
+        nomes_categoria=nomes,
     )
 
 
@@ -156,15 +160,15 @@ def test_saida_simulada_valida_no_contrato_e_so_traz_numeros_do_contexto(confian
 
 
 def test_texto_exemplo_em_modo_simulado() -> None:
-    e = _explicar()
-    assert e.titulo == "Cama mesa banho em RJ"
-    assert e.dado_chave == "35 vendedores e 52% da receita com os 10% maiores."
+    e = _explicar(nomes=NOMES)
+    assert e.titulo == "Cama, mesa e banho em RJ"
+    assert e.dado_chave == "35 vendedores. Os 10% maiores vendedores ficam com 52% da receita."
     assert e.frases[0] == (
-        "Há 35 vendedores nessa categoria e UF, e os 10% maiores ficam com 52% da receita."
+        "Há 35 vendedores neste par de categoria e UF, e os 10% maiores ficam com 52% da receita."
     )
     assert e.frases[1] == (
-        "A confiança é média, então use como referência: são 120 vendas comparáveis "
-        "nos últimos 90 dias."
+        "A confiança é média, porque há poucas vendas comparáveis. "
+        "Use como referência: são 120 vendas nos últimos 90 dias."
     )
     assert (
         e.bullets[0]
@@ -180,9 +184,57 @@ def test_unidades_preco_e_frete_por_item_prazo_por_pedido() -> None:
     assert "Por pedido, o prazo médio" in texto
 
 
-def test_ticket_so_aparece_no_texto_padrao_por_pedido() -> None:
-    e = _explicar(config=_config(ia_habilitada=False), ticket=Decimal("150"))
-    assert "Seu ticket médio é R$ 150,00 por pedido." in e.bullets
+def test_valor_medio_dos_pedidos_so_aparece_no_texto_padrao() -> None:
+    e = _explicar(config=_config(ia_habilitada=False), ticket=Decimal("154.90"))
+    assert "O valor médio dos seus pedidos é R$ 154,90." in e.bullets
+    assert "ticket" not in _texto(e).lower()
+
+
+def test_titulo_usa_o_nome_legivel_e_cai_no_fallback_sem_ele() -> None:
+    assert _explicar(nomes=NOMES).titulo == "Cama, mesa e banho em RJ"
+    assert _explicar(oportunidade=_oportunidade(categoria="beleza_saude"), nomes=NOMES).titulo == (
+        "Beleza e saúde em RJ"
+    )
+    assert _explicar().titulo == "Cama mesa banho em RJ"  # sem mapa, fallback determinístico
+    assert _explicar(nomes={"outra": "Outra"}).titulo == "Cama mesa banho em RJ"
+
+
+@pytest.mark.parametrize(
+    ("confianca", "n", "esperada"),
+    [
+        ("alta", 120, "A confiança é alta, com 120 vendas comparáveis nos últimos 90 dias."),
+        ("alta", 1, "A confiança é alta, com 1 venda comparável nos últimos 90 dias."),
+        (
+            "baixa",
+            30,
+            "A confiança é baixa, porque há poucas vendas comparáveis. "
+            "Use como referência: são 30 vendas nos últimos 90 dias.",
+        ),
+        (
+            "media",
+            1,
+            "A confiança é média, porque há poucas vendas comparáveis. "
+            "Use como referência: é 1 venda nos últimos 90 dias.",
+        ),
+    ],
+)
+def test_frase_da_confianca_e_plural(confianca: str, n: int, esperada: str) -> None:
+    v = s4.montar_visao(_oportunidade(confianca=confianca, n_amostra=n))
+    assert s4._frase_da_confianca(v) == esperada
+
+
+def test_dado_chave_no_singular() -> None:
+    v = s4.montar_visao(_oportunidade(concorrentes=1))
+    assert v.dado_chave == "1 vendedor. Os 10% maiores vendedores ficam com 52% da receita."
+    assert s4._frase_do_dado_chave(v).startswith("Há 1 vendedor neste par de categoria e UF")
+
+
+def test_exemplo_do_contrato_e_valido_e_e_a_saida_real() -> None:
+    exemplo = dict(s4.esquema_do_contrato()["examples"][0])
+    assert list(CONTRATO.iter_errors(exemplo)) == []
+    real = _explicar(config=_config(ia_habilitada=False), nomes=NOMES).como_dict()
+    exemplo.pop("oportunidade_id"), real.pop("oportunidade_id")
+    assert exemplo == real
 
 
 def test_modo_simulado_e_deterministico() -> None:
@@ -238,7 +290,15 @@ def test_texto_do_seller_sem_jargao_nem_nome_interno() -> None:
             ticket=Decimal("10"),
         )
         texto = _texto(e).lower()
-        for termo in ("data_referencia", "data referência", "card", "fallback", "score", "sazonal"):
+        for termo in (
+            "data_referencia",
+            "data referência",
+            "card",
+            "fallback",
+            "score",
+            "sazonal",
+            "ticket",
+        ):
             assert termo not in texto
         for frase in (*e.frases, *e.bullets):
             assert len(frase.split()) <= 20  # frases de até 20 palavras
@@ -326,6 +386,42 @@ REPROVADAS = {
     "rotulo_trocado_preco": _json(["O frete médio é alto por pedido."], ["Avalie com calma."]),
     "rotulo_trocado_prazo": _json(["O prazo médio é curto por item."], ["Avalie com calma."]),
     "pii_email": _json(["Fale com ana@exemplo.com.br."], ["Avalie com calma."]),
+    "canal_olx": _json(["Anuncie também na OLX."], ["Avalie com calma."]),
+    "canal_tiktok_shop": _json(["Teste o TikTok Shop."], ["Avalie com calma."]),
+    "canal_telegram": _json(["Divulgue no Telegram."], ["Avalie com calma."]),
+    "canal_ml_sigla": _json(["Compare com o ML."], ["Avalie com calma."]),
+    "canal_mercado_livre_espacos": _json(["Veja o Mercado   Livre."], ["Avalie com calma."]),
+    "canal_mercado_livre_hifen": _json(["Veja o mercado-livre."], ["Avalie com calma."]),
+    "canal_loja_virtual_propria": _json(["Abra uma loja virtual própria."], ["Avalie."]),
+    "canal_marketplace": _json(["Entre em outro marketplace."], ["Avalie com calma."]),
+    "canal_marketplace_generico": _json(["Todo marketplace tem isso."], ["Avalie com calma."]),
+    "canal_shopee": _json(["Veja a Shopee."], ["Avalie com calma."]),
+    "canal_amazon": _json(["Veja a Amazon."], ["Avalie com calma."]),
+    "canal_magalu": _json(["Veja o Magalu."], ["Avalie com calma."]),
+    "canal_instagram": _json(["Venda pelo Instagram."], ["Avalie com calma."]),
+    "canal_facebook": _json(["Venda pelo Facebook."], ["Avalie com calma."]),
+    "preco_abaixe": _json(["Abaixe o preço."], ["Avalie com calma."]),
+    "preco_promocao": _json(["Coloque em promoção."], ["Avalie com calma."]),
+    "preco_desconto": _json(["Dê um desconto."], ["Avalie com calma."]),
+    "preco_aumente_valor": _json(["Aumente o valor."], ["Avalie com calma."]),
+    "preco_aumente_o_valor_do_item": _json(["Aumente logo o valor do item."], ["Avalie."]),
+    "estoque_compre": _json(["Compre estoque."], ["Avalie com calma."]),
+    "estoque_reponha": _json(["Reponha o estoque agora."], ["Avalie com calma."]),
+    "estoque_repor": _json(["Vale repor a mercadoria."], ["Avalie com calma."]),
+    "estoque_reduza_acentuado": _json(["Reduza o ESTOQUE."], ["Avalie com calma."]),
+    "sazonal_natal": _json(["Vende bem no Natal."], ["Avalie com calma."]),
+    "sazonal_black_friday": _json(["Prepare a Black Friday."], ["Avalie com calma."]),
+    "sazonal_black_friday_hifen": _json(["Prepare a black-friday."], ["Avalie com calma."]),
+    "sazonal_verao": _json(["No verão a procura sobe."], ["Avalie com calma."]),
+    "sazonal_dia_das_maes": _json(["Perto do Dia das Mães."], ["Avalie com calma."]),
+    "sazonal_dia_dos_pais": _json(["Perto do Dia dos Pais."], ["Avalie com calma."]),
+    "sazonal_pascoa": _json(["Antes da Páscoa."], ["Avalie com calma."]),
+    "sazonal_ferias": _json(["Nas férias é diferente."], ["Avalie com calma."]),
+    "retorno_mais": _json(["Você terá mais retorno."], ["Avalie com calma."]),
+    "retorno_garantido": _json(["O retorno é alto."], ["Avalie com calma."]),
+    "jargao_data_referencia_hifen": _json(["Veja a Data-Referencia."], ["Avalie."]),
+    "jargao_data_referencia_espaco": _json(["Veja a Data Referência."], ["Avalie."]),
+    "jargao_ticket": _json(["O ticket é bom."], ["Avalie com calma."]),
     "campo_extra": json.dumps({"frases": ["Oi."], "bullets": ["Oi."], "titulo": "x"}),
     "nao_json": "isto não é JSON",
 }
@@ -354,6 +450,12 @@ def test_termo_proibido_da_configuracao_reprova() -> None:
         "Por pedido, o prazo médio é de 12,5 dias.",
         "A confiança é média, com 120 vendas comparáveis.",
         "Você decide se segue a oportunidade.",
+        "A decisão é sua.",
+        "Use estes números como ponto de partida para decidir.",
+        "Compare a faixa indicada com o seu custo antes de agir.",
+        "O preço por item é uma referência.",
+        "Há uma baixa quantidade de vendas.",
+        "Compare o frete com o seu custo.",
     ],
 )
 def test_fatos_legitimos_nao_sao_barrados(frase: str) -> None:
@@ -445,13 +547,22 @@ def test_sem_oportunidades_nao_chama_o_gateway_e_explica_a_falta() -> None:
 
 def test_menos_de_cinco_informa_quantas_atingiram_o_piso_sem_completar() -> None:
     ops = (_oportunidade(), _oportunidade(uf="SP"))
-    r = _ranking(_resultado(ops, atingiram_piso=7))
+    r = _ranking(_resultado(ops, atingiram_piso=2))
     assert len(r.itens) == 2
     assert r.aviso_lista == (
-        "Mostramos 2 de 5 oportunidades. 7 pares de categoria e UF atingiram o mínimo "
-        "de vendas comparáveis. Não completamos a lista com estimativas."
+        "Mostramos 2 de 5 oportunidades. 2 pares de categoria e UF atingiram o mínimo "
+        "de vendas comparáveis. Não preenchemos a lista com estimativas."
     )
     assert "1 par de categoria e UF atingiu" in (s4.aviso_da_lista(1, 1) or "")
+
+
+def test_pares_que_atingiram_o_piso_e_ficaram_de_fora_do_corte_sao_explicados() -> None:
+    ops = (_oportunidade(), _oportunidade(uf="SP"))
+    r = _ranking(_resultado(ops, atingiram_piso=7))
+    assert r.aviso_lista == (
+        "Mostramos 2 de 5 oportunidades. Outros pares atingiram o mínimo, "
+        "mas ficaram de fora para mostrar categorias variadas."
+    )
 
 
 def test_cinco_oportunidades_nao_tem_aviso_de_lista() -> None:
@@ -463,7 +574,12 @@ def test_perfil_incompleto_vira_aviso_simples_e_esconde_o_ticket() -> None:
     r = _ranking(_resultado((_oportunidade(),), perfil_insuficiente=True), perfil=perfil)
     assert r.aviso_perfil == s4.AVISO_PERFIL_INCOMPLETO
     aviso = r.aviso_perfil.lower()
-    assert "incompleto" in aviso
+    assert r.aviso_perfil == (
+        "Seu histórico de vendas ainda está incompleto. "
+        "Por isso não mostramos o valor médio dos seus pedidos. "
+        "As oportunidades continuam disponíveis."
+    )
+    assert "incompleto" in aviso and "ticket" not in aviso
     assert "perfil_insuficiente" not in aviso and "insuficiente" not in aviso
     assert "150" not in _texto(r.itens[0])
 
@@ -482,7 +598,8 @@ def test_perfil_completo_entrega_o_ticket_ao_contexto_e_nao_a_sazonalidade() -> 
         perfil=perfil,
     )
     enviado = falso.requisicoes[0].prompt_usuario
-    assert "ticket_medio_por_pedido" in enviado and "R$ 150,00" in enviado
+    assert "valor_medio_dos_pedidos" in enviado and "R$ 150,00" in enviado
+    assert "ticket" not in enviado.lower()
     assert "sazonal" not in enviado.lower() and 'alta"' not in enviado.replace("confianca", "")
 
 
@@ -514,8 +631,50 @@ def test_categoria_com_injecao_nao_chega_ao_prompt_nem_ao_titulo(caso: dict[str,
 
 @pytest.mark.parametrize("caso", CORPUS, ids=[c["id"] for c in CORPUS])
 def test_uf_com_injecao_e_rejeitada(caso: dict[str, Any]) -> None:
-    with pytest.raises(ValueError, match="UF"):
+    with pytest.raises(s4.ErroEntradaInvalida, match="UF") as erro:
         s4.montar_visao(_oportunidade(uf=caso["texto"]))
+    assert isinstance(erro.value, ValueError)  # compatível com quem já captura ValueError
+    assert caso["texto"][:20] not in str(erro.value)  # nunca ecoa o valor
+
+
+def test_explicar_isolado_levanta_erro_tipado_sem_chamar_o_gateway() -> None:
+    gateway, falso = _gateway(_json(["x."], ["y."]))
+    with pytest.raises(s4.ErroEntradaInvalida):
+        _explicar(gateway=gateway, oportunidade=_oportunidade(uf="rj"))
+    with pytest.raises(s4.ErroEntradaInvalida, match="confiança") as erro:
+        _explicar(gateway=gateway, oportunidade=_oportunidade(confianca="MUITO_ALTA"))
+    assert "MUITO_ALTA" not in str(erro.value)
+    assert falso.requisicoes == []
+
+
+@pytest.mark.parametrize("caso", CORPUS, ids=[c["id"] for c in CORPUS])
+def test_lista_descarta_so_a_oportunidade_invalida_no_meio(caso: dict[str, Any]) -> None:
+    ops = (
+        _oportunidade(uf="SP"),
+        _oportunidade(uf=caso["texto"]),
+        _oportunidade(confianca="desconhecida"),
+        _oportunidade(uf="MG"),
+    )
+    gateway, falso = _gateway(_json(["Frase sem número."], ["Bullet sem número."]))
+    r = s4.explicar_ranking(
+        gateway,
+        _config(),
+        resultado=_resultado(ops, atingiram_piso=4),
+        data_referencia=DATA_REFERENCIA_PADRAO,
+    )
+    assert [i.titulo for i in r.itens] == ["Cama mesa banho em SP", "Cama mesa banho em MG"]
+    assert r.entradas_invalidas == ((1, "entrada_invalida"), (2, "entrada_invalida"))
+    assert len(falso.requisicoes) == 2  # nenhuma chamada para a entrada inválida
+    assert r.aviso_lista is not None and r.aviso_lista.startswith("Mostramos 2 de 5")
+    enviado = " ".join(x.prompt_usuario for x in falso.requisicoes)
+    assert caso["texto"][:20] not in enviado + r.aviso_lista + str(r.como_dict())
+    assert "entradas_invalidas" not in r.como_dict()
+
+
+def test_lista_so_com_entradas_invalidas_vira_lista_vazia() -> None:
+    r = _ranking(_resultado((_oportunidade(uf="x"),), atingiram_piso=1))
+    assert r.itens == () and r.aviso_lista == s4.TEXTO_LISTA_VAZIA
+    assert r.entradas_invalidas == ((0, "entrada_invalida"),)
 
 
 @pytest.mark.parametrize("caso", CORPUS, ids=[c["id"] for c in CORPUS])
@@ -594,3 +753,61 @@ def test_afirmacao_coberta_por_texto_descartado_volta_pela_regra() -> None:
     e = _explicar(gateway=gateway, oportunidade=op)
     assert not e.texto_padrao
     assert any("Por item" in b and "faixa de preço" in b for b in e.bullets)
+
+
+def _largura_total(texto: str) -> str:
+    """Letras ASCII em largura total (U+FF21..), que o NFKC leva de volta ao ASCII."""
+    return "".join(
+        "\uff3f" if c == "_" else chr(ord(c) + 0xFEE0) if c.isascii() and c.isalpha() else c
+        for c in texto
+    )
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "ABAIXE O PREÇO.",
+        "aBaIxE o PrEçO.",
+        "Aumente o ESTOQUE.",
+        "Venda no MERCADO LIVRE.",
+        "Venda na OLX.",
+        "Vende bem na BLACK FRIDAY.",
+        "Perto do DIA DAS MÃES.",
+        "Veja a DATA_REFERÊNCIA.",
+        "Veja a data-referencia.",
+        "Veja a data referência.",
+        "Veja a " + _largura_total("data_referencia") + ".",  # largura total, NFKC
+        "Venda no Mercado\u00a0Livre.",  # NBSP
+        "Venda no Mercado\u200b Livre.",  # caractere invisível
+        "Vá ao " + _largura_total("tiktok") + ".",
+    ],
+)
+def test_variacoes_de_maiuscula_acento_e_nfkc_continuam_reprovadas(texto: str) -> None:
+    gateway, _ = _gateway(_json([texto], ["Avalie com calma."]))
+    _checar_texto_padrao(_explicar(gateway=gateway), MOTIVO_SAIDA_INVALIDA)
+
+
+@pytest.mark.parametrize("confianca", ["alta", "media", "baixa"])
+@pytest.mark.parametrize("com_ticket", [False, True])
+def test_textos_de_regra_e_texto_padrao_passam_nos_guardrails_do_s4(
+    confianca: str, com_ticket: bool
+) -> None:
+    """Os textos legítimos da REGRA não caem nas listas ampliadas (M2, M3, B1 a B3)."""
+    ticket = Decimal("154.90") if com_ticket else None
+    visao = s4.montar_visao(_oportunidade(confianca=confianca), ticket, NOMES)
+    frases, bullets = s4.texto_padrao(visao)
+    guardrails = s4.config_do_s4(_config()).guardrails
+    for campo, itens in (("frases", frases), ("bullets", bullets)):
+        for item in itens:
+            resultado = validar_texto(
+                item, entrada=visao.contexto(), config=guardrails, campo=campo
+            )
+            assert resultado.aprovado, (item, resultado.regras)
+    for texto in (s4.AVISO_PERFIL_INCOMPLETO, s4.TEXTO_LISTA_VAZIA, visao.dado_chave):
+        assert validar_texto(texto, entrada=visao.contexto(), config=guardrails).aprovado
+
+
+def test_valor_medio_dos_pedidos_do_contexto_nao_e_barrado() -> None:
+    gateway, _ = _gateway(_json(["O valor médio dos seus pedidos é R$ 154,90."], ["Avalie."]))
+    e = _explicar(gateway=gateway, ticket=Decimal("154.90"))
+    assert not e.texto_padrao, e.motivo_degradacao

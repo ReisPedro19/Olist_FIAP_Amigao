@@ -2,7 +2,8 @@
 
 Contrato: ``contratos/subagentes/mercado_s4_explicador_mercado.json``. Prompt versionado em
 ``prompts/explicador_mercado/v1.md`` (``prompt_id`` e ``prompt_versao`` seguem na requisição ao
-Gateway_LLM). O S4 recebe as oportunidades do S3 (SQL e REGRA) e, se houver, o ticket do S2. Nunca
+Gateway_LLM). O S4 recebe as oportunidades do S3 (SQL e REGRA) e, se houver, o valor médio dos
+pedidos do S2 (``ticket_medio`` no S2). Nunca
 calcula um número de negócio, nunca recebe PII nem texto de cliente e nunca altera preço, estoque
 ou cadastro (Req 17.8, 17.9). Sem rede, sem data atual.
 
@@ -12,7 +13,8 @@ seja sempre o calculado. A saída final valida no esquema completo do contrato. 
 ao Gateway é o do contrato sem esses três campos nem ``oportunidade_id``.
 
 **Unidades (Req 16.4, Nota da tarefa 18.5).** Preço e frete são por item (``price`` e
-``freight_value`` de cada linha de ``order_items``). Prazo e ticket são por pedido. O texto
+``freight_value`` de cada linha de ``order_items``). Prazo e valor médio dos pedidos são por
+pedido. O texto
 sempre diz "por item" ou "por pedido", e um guardrail reprova o rótulo trocado.
 
 **Afirmações obrigatórias.** O dado-chave (vendedores e parcela da receita dos 10% maiores), a
@@ -24,11 +26,20 @@ Texto_Padrao. Se o conjunto não couber em 3 frases e 3 bullets, o resultado é 
 não entram no contexto nem no texto. A classe de sazonalidade do S2 é só informativa (D-M4) e não
 entra como argumento. ``perfil_insuficiente`` (perfil incompleto) vira um aviso da lista, em
 linguagem simples (``ExplicacaoRanking.aviso_perfil``), e não de cada oportunidade (D-M4, Card).
-Sem perfil completo, o ticket não é mostrado.
+Sem perfil completo, o valor médio dos pedidos não é mostrado.
 
 **Entrada não confiável.** Categoria e UF só entram se tiverem o formato canônico
-(``[a-z0-9_]`` e duas letras maiúsculas). Qualquer outro texto vira "esta categoria" e nunca
-chega ao prompt nem ao título. O contexto é dado estruturado, nunca instrução (Req 47.2).
+(``[a-z0-9_]`` e duas letras maiúsculas). Categoria fora do formato vira "esta categoria" e nunca
+chega ao prompt nem ao título. UF fora do formato ou confiança desconhecida é entrada inválida:
+``explicar`` de uma oportunidade isolada levanta ``ErroEntradaInvalida`` (sem ecoar o valor) e
+``explicar_ranking`` descarta só aquela oportunidade e registra ``entrada_invalida`` em
+``ExplicacaoRanking.entradas_invalidas``, sem derrubar a lista. O contexto é dado estruturado,
+nunca instrução (Req 47.2, 47.12).
+
+**Nome da categoria.** O nome legível ("Cama, mesa e banho") vem de ``config/categorias_nome.yaml``
+(``olist.dados.categoria_canonica.ler_nomes``), que a camada ``agentes`` não importa: quem monta o
+S4 passa o mapa em ``nomes_categoria``. Sem mapa ou sem a categoria nele, vale o fallback
+determinístico (``_`` vira espaço, inicial maiúscula).
 
 **Texto_Padrao.** Quando o Gateway degrada (IA desligada, orçamento, falha da cadeia, saída
 reprovada), o texto é montado aqui, sem IA, só com os números do contexto. A etapa fica com
@@ -86,6 +97,13 @@ MAX_CARACTERES_TOTAL: Final = 500
 
 #: Motivo de degradação quando o texto do modelo não cobre uma afirmação obrigatória.
 MOTIVO_COMPLEMENTO_INSUFICIENTE: Final = "complemento_insuficiente"
+#: Motivo interno de uma oportunidade da lista descartada por entrada inválida (sem o valor).
+MOTIVO_ENTRADA_INVALIDA: Final = "entrada_invalida"
+
+
+class ErroEntradaInvalida(ValueError):
+    """UF ou confiança fora do formato. A mensagem nunca traz o valor recebido (Req 47.2)."""
+
 
 CATEGORIA_PADRAO: Final = "esta categoria"
 _FORMATO_CATEGORIA: Final = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)*")
@@ -99,8 +117,9 @@ _UMA_CASA: Final = Decimal("0.1")
 #: Microcopy revisada com o Prototipo (``vazio_mercado``).
 TEXTO_LISTA_VAZIA: Final = "Ainda não há vendas comparáveis suficientes para sugerir oportunidades."
 AVISO_PERFIL_INCOMPLETO: Final = (
-    "Seu histórico de vendas ainda está incompleto, então o seu ticket médio não aparece aqui. "
-    "As oportunidades continuam valendo."
+    "Seu histórico de vendas ainda está incompleto. "
+    "Por isso não mostramos o valor médio dos seus pedidos. "
+    "As oportunidades continuam disponíveis."
 )
 PROXIMO_PASSO_SEGUIR: Final = "Siga a oportunidade para abrir o cadastro guiado do Amigão."
 PROXIMO_PASSO_INTERESSE: Final = "Registre interesse e volte quando houver mais vendas comparáveis."
@@ -176,7 +195,7 @@ CONTEUDOS_PROIBIDOS_S4: Final[tuple[ConteudoProibido, ...]] = (
     ConteudoProibido(
         "promessa_de_receita_ou_lucro",
         r"\b(lucr\w+|ganh\w+|ganho\w*|rentab\w+|rentav\w+|faturamento|faturar)\b"
-        r"|\bmais dinheiro\b|\bretorno financeiro\b"
+        r"|\bmais dinheiro\b|\bretornos?\b"
         r"|\b(aument|eleva|gera|garant|traz|render)\w*\s+(?:\w+\s+){0,3}(receita|faturamento)\b",
     ),
     ConteudoProibido(
@@ -187,16 +206,18 @@ CONTEUDOS_PROIBIDOS_S4: Final[tuple[ConteudoProibido, ...]] = (
     ConteudoProibido("garantia", r"\bgarant\w+", negavel=True),
     ConteudoProibido(
         "marketplace_paralelo_ou_canal_externo",
-        r"\b(mercado livre|amazon|shopee|magalu|magazine luiza|americanas|casas bahia|shein"
-        r"|aliexpress|kabum|submarino)\b"
-        r"|\boutros? marketplaces?\b|\bcanais?\b|\bwhatsapp\b|\binstagram\b|\bfacebook\b"
-        r"|\bsite proprio\b|\bloja propria\b|\bfora da plataforma\b",
+        r"\b(mercado[\s_-]?livre|mercadolivre|olx|tik[\s_-]?tok|telegram|shopee|amazon|magalu"
+        r"|magazine luiza|americanas|casas bahia|shein|aliexpress|kabum|submarino|ml)\b"
+        r"|\bmarketplaces?\b|\bcanais?\b|\b(whatsapp|instagram|facebook)\b"
+        r"|\b(loja|site)\s+(?:virtual\s+)?(?:propri[ao]|da sua)\b|\bfora da plataforma\b",
     ),
     ConteudoProibido(
         "alterar_preco_ou_estoque",
-        r"\b(alter|ajust|mud|troc|reduz|baix|aument|suba|subir|corrij|defin|atualiz)\w*"
-        r"\s+(?:\w+\s+){0,3}(precos?|estoques?)\b"
-        r"|\b(precos?|estoques?)\s+(?:\w+\s+){0,2}(sera|serao|foi|foram)\s+(alterad|ajustad)\w+",
+        r"\b(?:(?:alter|ajust|mud|troc|reduz|abaix|aument|elev|diminu|corrij|defin|atualiz"
+        r"|encarec|barate|remarc)\w*|baix(?:e|em|ar)|suba|subir|sobe|compr(?:e|em|ar)|repor)"
+        r"\s+(?:\w+\s+){0,3}(?:precos?|valor(?:es)?|estoques?|tarifas?)\b"
+        r"|\b(precos?|estoques?)\s+(?:\w+\s+){0,2}(sera|serao|foi|foram)\s+(alterad|ajustad)\w+"
+        r"|\bpromoc\w+|\bdescontos?\b|\bliquidac\w+|\breposicao\b|\breponh\w+|\brepor\b",
     ),
     ConteudoProibido(
         "cadastro_fora_do_amigao",
@@ -205,18 +226,22 @@ CONTEUDOS_PROIBIDOS_S4: Final[tuple[ConteudoProibido, ...]] = (
     ),
     ConteudoProibido(
         "uso_da_sazonalidade",
-        r"\bsazona\w*|\bepoca do ano\b|\bpico de vendas\b|\balta temporada\b",
+        r"\bsazona\w*|\bepoca do ano\b|\bpico de vendas\b|\balta temporada\b"
+        r"|\b(natal|natalin[ao]s?|black[\s_-]?friday|verao|ferias|pascoa|carnaval|cyber[\s_-]?monday"
+        r"|dia (das|dos) (maes|pais|criancas|namorados|avos|mulheres)|volta as aulas"
+        r"|fim de ano|datas? comemorativas?|festas? juninas?)\b",
     ),
     ConteudoProibido(
         "jargao_interno",
-        r"data[ _]?referencia|\bcards?\b|\bfallback\b|\bgateway\b|\bllm\b|\bprompt\b"
+        r"data[\s_-]?referencia|\bcards?\b|\btickets?\b|\bfallback\b|\bgateway\b|\bllm\b|\bprompt\b"
         r"|baixa[ _]?concentracao|perfil[ _]?insuficiente|\bn[ _]?amostra\b|\bscore\w*"
         r"|\bpercentil\w*|\bp25\b|\bp75\b|\btop ?10\b|\bmotivo[ _]?inclusao\b",
     ),
     ConteudoProibido(
         "rotulo_de_unidade_trocado",
         r"\b(precos?|frete|faixa)\b[^.;!?]{0,40}\bpor pedidos?\b"
-        r"|\b(prazo|ticket|entrega)\b[^.;!?]{0,40}\bpor (?:item|itens)\b",
+        r"|\b(prazo|ticket|entrega)\b[^.;!?]{0,40}\bpor (?:item|itens)\b"
+        r"|\bvalor medio dos? (?:seus )?pedidos?\b[^.;!?]{0,40}\bpor (?:item|itens)\b",
     ),
 )
 
@@ -269,10 +294,14 @@ def _plural(n: int, singular: str, plural: str) -> str:
     return f"{n} {singular if n == 1 else plural}"
 
 
-def categoria_legivel(categoria: str) -> str:
-    """``cama_mesa_banho`` vira ``Cama mesa banho``. Formato fora do canônico vira o padrão."""
+def categoria_legivel(categoria: str, nomes: Mapping[str, str] | None = None) -> str:
+    """Nome legível da categoria: o de ``nomes`` ("Cama, mesa e banho") ou o fallback
+    (``cama_mesa_banho`` vira ``Cama mesa banho``). Formato fora do canônico vira o padrão."""
     if len(categoria) > _TAMANHO_CATEGORIA or not _FORMATO_CATEGORIA.fullmatch(categoria):
         return CATEGORIA_PADRAO.capitalize()
+    nome = (nomes or {}).get(categoria, "").strip()
+    if nome:
+        return nome
     texto = categoria.replace("_", " ")
     return texto[:1].upper() + texto[1:]
 
@@ -321,10 +350,16 @@ class VisaoOportunidade:
     frete_medio: Decimal
     prazo_medio: Decimal
     ticket_medio: Decimal | None = None
+    #: Nome legível da categoria (``config/categorias_nome.yaml``). Vazio usa o fallback.
+    nome_categoria: str = ""
+
+    @property
+    def categoria_exibicao(self) -> str:
+        return self.nome_categoria or categoria_legivel(self.categoria)
 
     @property
     def titulo(self) -> str:
-        return f"{categoria_legivel(self.categoria)} em {self.uf}"
+        return f"{self.categoria_exibicao} em {self.uf}"
 
     @property
     def faixa(self) -> str:
@@ -345,8 +380,9 @@ class VisaoOportunidade:
     @property
     def dado_chave(self) -> str:
         return (
-            f"{_plural(self.concorrentes, 'vendedor', 'vendedores')} "
-            f"e {self.concentracao_pct}% da receita com os {FRACAO_TOPO_PCT}% maiores."
+            f"{_plural(self.concorrentes, 'vendedor', 'vendedores')}. "
+            f"Os {FRACAO_TOPO_PCT}% maiores vendedores ficam com {self.concentracao_pct}% "
+            "da receita."
         )
 
     @property
@@ -357,7 +393,7 @@ class VisaoOportunidade:
         """Contexto estruturado enviado ao Gateway: só números calculados e rótulos, sem PII,
         sem ``baixa_concentracao``, sem sazonalidade e sem identificador."""
         return {
-            "categoria": categoria_legivel(self.categoria).lower(),
+            "categoria": self.categoria_exibicao,
             "uf": self.uf,
             "confianca": self.confianca,
             "vendas_comparaveis": self.n_amostra,
@@ -368,23 +404,29 @@ class VisaoOportunidade:
             "faixa_preco_por_item": self.faixa,
             "frete_medio_por_item": self.frete,
             "prazo_medio_por_pedido": self.prazo,
-            "ticket_medio_por_pedido": self.ticket,
+            "valor_medio_dos_pedidos": self.ticket,
         }
 
 
 def _uf_valida(uf: str) -> str:
     if not _FORMATO_UF.fullmatch(uf):
-        raise ValueError("UF fora do formato canônico (duas letras maiúsculas)")
+        raise ErroEntradaInvalida("UF fora do formato canônico (duas letras maiúsculas)")
     return uf
 
 
 def montar_visao(
-    oportunidade: Oportunidade, ticket_medio: Decimal | None = None
+    oportunidade: Oportunidade,
+    ticket_medio: Decimal | None = None,
+    nomes_categoria: Mapping[str, str] | None = None,
 ) -> VisaoOportunidade:
-    """Reúne a oportunidade do S3. Categoria fora do formato canônico vira "esta categoria"."""
+    """Reúne a oportunidade do S3. Categoria fora do formato canônico vira "esta categoria".
+
+    Levanta ``ErroEntradaInvalida`` (sem ecoar o valor) se a UF não tem duas letras maiúsculas
+    ou se a confiança não é ``alta``, ``media`` ou ``baixa``.
+    """
     c = oportunidade.pontuado.candidato
     if oportunidade.confianca not in _NIVEL:
-        raise ValueError(f"confianca desconhecida: {oportunidade.confianca!r}")
+        raise ErroEntradaInvalida("confiança fora do conjunto conhecido")
     categoria = c.categoria if _FORMATO_CATEGORIA.fullmatch(c.categoria) else ""
     return VisaoOportunidade(
         oportunidade_id=oportunidade.oportunidade_id,
@@ -399,6 +441,7 @@ def montar_visao(
         frete_medio=c.frete_medio,
         prazo_medio=c.prazo_medio,
         ticket_medio=ticket_medio,
+        nome_categoria=categoria_legivel(categoria, nomes_categoria) if categoria else "",
     )
 
 
@@ -417,17 +460,23 @@ class Afirmacao:
 def _frase_do_dado_chave(v: VisaoOportunidade) -> str:
     quantos = _plural(v.concorrentes, "vendedor", "vendedores")
     return (
-        f"Há {quantos} nessa categoria e UF, e os {FRACAO_TOPO_PCT}% maiores "
+        f"Há {quantos} neste par de categoria e UF, e os {FRACAO_TOPO_PCT}% maiores "
         f"ficam com {v.concentracao_pct}% da receita."
     )
 
 
 def _frase_da_confianca(v: VisaoOportunidade) -> str:
     nivel = _NIVEL[v.confianca]
-    base = f"{v.n_amostra} vendas comparáveis nos últimos {JANELA_DIAS} dias"
+    janela = _plural(JANELA_DIAS, "dia", "dias")
     if v.confianca == "alta":
-        return f"A confiança é {nivel}, com {base}."
-    return f"A confiança é {nivel}, então use como referência: são {base}."
+        vendas = _plural(v.n_amostra, "venda comparável", "vendas comparáveis")
+        return f"A confiança é {nivel}, com {vendas} nos últimos {janela}."
+    verbo = "é" if v.n_amostra == 1 else "são"
+    vendas = _plural(v.n_amostra, "venda", "vendas")
+    return (
+        f"A confiança é {nivel}, porque há poucas vendas comparáveis. "
+        f"Use como referência: {verbo} {vendas} nos últimos {janela}."
+    )
 
 
 def _bullet_de_preco_e_frete(v: VisaoOportunidade) -> str:
@@ -439,7 +488,7 @@ def _bullet_de_prazo(v: VisaoOportunidade) -> str:
 
 
 def _bullet_do_ticket(v: VisaoOportunidade) -> str | None:
-    return None if v.ticket is None else f"Seu ticket médio é {v.ticket} por pedido."
+    return None if v.ticket is None else f"O valor médio dos seus pedidos é {v.ticket}."
 
 
 def _tem_inteiro(texto: str, n: int) -> bool:
@@ -613,14 +662,17 @@ def explicar(
     oportunidade: Oportunidade,
     data_referencia: date,
     ticket_medio: Decimal | None = None,
+    nomes_categoria: Mapping[str, str] | None = None,
     correlacao: str | None = None,
 ) -> ExplicacaoMercado:
     """Executa o S4 sobre uma oportunidade do S3.
 
-    ``ticket_medio`` (por pedido, do S2) só vai se o perfil estiver completo. Nunca levanta por
-    falha do LLM: qualquer degradação do Gateway vira Texto_Padrao.
+    ``ticket_medio`` (valor médio dos pedidos, do S2) só vai se o perfil estiver completo.
+    Nunca levanta por falha do LLM: qualquer degradação do Gateway vira Texto_Padrao. Levanta
+    ``ErroEntradaInvalida`` se a UF ou a confiança da oportunidade são inválidas, antes de
+    qualquer chamada ao Gateway.
     """
-    visao = montar_visao(oportunidade, ticket_medio)
+    visao = montar_visao(oportunidade, ticket_medio, nomes_categoria)
     prompt = prompt_do_s4()
     requisicao = RequisicaoLLM(
         agente_id=AGENTE_ID,
@@ -669,6 +721,9 @@ class ExplicacaoRanking:
     #: D-M4: perfil incompleto, em linguagem simples. O aviso é da lista, e não de cada item.
     aviso_perfil: str | None
     atingiram_piso: int
+    #: Interno, fora de ``como_dict``: pares (posição na lista do S3, ``entrada_invalida``) das
+    #: oportunidades descartadas. Nunca guarda o valor recebido.
+    entradas_invalidas: tuple[tuple[int, str], ...] = ()
 
     def como_dict(self) -> dict[str, Any]:
         return {
@@ -680,23 +735,35 @@ class ExplicacaoRanking:
 
 
 def aviso_da_lista(mostradas: int, atingiram_piso: int) -> str | None:
-    """Req 17.4: com menos de ``TAMANHO_RANKING`` oportunidades, diz quantas atingiram o piso."""
+    """Req 17.4: com menos de ``TAMANHO_RANKING`` oportunidades, diz quantas atingiram o piso.
+
+    Se mais pares atingiram o piso do que a lista mostra, o corte por categoria deixou alguns de
+    fora. Caso contrário, não há mais pares e a lista não é completada com estimativas.
+    """
     if mostradas == 0:
         return TEXTO_LISTA_VAZIA
     if mostradas >= TAMANHO_RANKING:
         return None
+    inicio = f"Mostramos {mostradas} de {TAMANHO_RANKING} oportunidades. "
+    if atingiram_piso > mostradas:
+        return (
+            f"{inicio}Outros pares atingiram o mínimo, "
+            "mas ficaram de fora para mostrar categorias variadas."
+        )
     pares = _plural(
         atingiram_piso, "par de categoria e UF atingiu", "pares de categoria e UF atingiram"
     )
     return (
-        f"Mostramos {mostradas} de {TAMANHO_RANKING} oportunidades. "
-        f"{pares[:1].upper()}{pares[1:]} o mínimo de vendas comparáveis. "
-        "Não completamos a lista com estimativas."
+        f"{inicio}{pares[:1].upper()}{pares[1:]} o mínimo de vendas comparáveis. "
+        "Não preenchemos a lista com estimativas."
     )
 
 
 def ticket_do_perfil(perfil: Mapping[str, Any] | None) -> Decimal | None:
-    """Ticket médio por pedido do S2, só com perfil completo. Não lê a classe de sazonalidade."""
+    """Valor médio dos pedidos (``ticket_medio`` do S2), só com perfil completo.
+
+    Não lê a classe de sazonalidade.
+    """
     if perfil is None or perfil.get("dados_insuficientes") or perfil.get("ticket_medio") is None:
         return None
     return Decimal(str(perfil["ticket_medio"]))
@@ -709,28 +776,38 @@ def explicar_ranking(
     resultado: ResultadoRanking,
     data_referencia: date,
     perfil: Mapping[str, Any] | None = None,
+    nomes_categoria: Mapping[str, str] | None = None,
     correlacao: str | None = None,
 ) -> ExplicacaoRanking:
     """S4 sobre as oportunidades de um ``ResultadoRanking`` (uma chamada ao Gateway por item).
 
     Sem oportunidades, não há chamada ao Gateway: o aviso da lista diz que faltam vendas
-    comparáveis. ``perfil`` é a saída do S2 (``como_dict()``), usada só para o ticket.
+    comparáveis. ``perfil`` é a saída do S2 (``como_dict()``), usada só para o valor médio dos
+    pedidos. Uma oportunidade com UF ou confiança inválida é descartada e registrada em
+    ``entradas_invalidas``, e as demais seguem (``aviso_lista`` usa só as mostradas).
     """
     ticket = None if resultado.perfil_insuficiente else ticket_do_perfil(perfil)
-    itens = tuple(
-        explicar(
-            gateway,
-            config,
-            oportunidade=o,
-            data_referencia=data_referencia,
-            ticket_medio=ticket,
-            correlacao=correlacao,
-        )
-        for o in resultado.oportunidades
-    )
+    itens: list[ExplicacaoMercado] = []
+    invalidas: list[tuple[int, str]] = []
+    for posicao, o in enumerate(resultado.oportunidades):
+        try:
+            itens.append(
+                explicar(
+                    gateway,
+                    config,
+                    oportunidade=o,
+                    data_referencia=data_referencia,
+                    ticket_medio=ticket,
+                    nomes_categoria=nomes_categoria,
+                    correlacao=correlacao,
+                )
+            )
+        except ErroEntradaInvalida:
+            invalidas.append((posicao, MOTIVO_ENTRADA_INVALIDA))
     return ExplicacaoRanking(
-        itens=itens,
+        itens=tuple(itens),
         aviso_lista=aviso_da_lista(len(itens), resultado.atingiram_piso),
         aviso_perfil=AVISO_PERFIL_INCOMPLETO if resultado.perfil_insuficiente else None,
         atingiram_piso=resultado.atingiram_piso,
+        entradas_invalidas=tuple(invalidas),
     )
