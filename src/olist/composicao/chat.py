@@ -1,9 +1,13 @@
 """Montagem do Chat_Agente (tarefa 14.3; ADR-008): o ``ChatAgente`` de cada agente que tem chat.
 
 Sem regra de negócio: constrói e liga por construtor, com os padrões de produção e argumentos
-nomeados para o teste trocar qualquer peça. Hoje só o Amigão tem perfil de chat. Cada agente novo
-(Reviews + Alertas, Mercado, Reativação) entra com o seu ``PerfilChat`` no mapa devolvido, e a rota
-já o atende: o agente fora do mapa responde 404.
+nomeados para o teste trocar qualquer peça. Têm perfil de chat o Amigão (14.3), o Mercado e o
+Reviews + Alertas (18.16). A Reativação entra com o seu ``PerfilChat`` na 20.7: o agente fora do
+mapa responde 404.
+**Mercado.** O ranking vem da porta ``FonteMercado``. Até a tarefa 18.8 ligar o pipeline do Mercado,
+o padrão é ``FonteMercadoSemAnalise`` e o chat responde que ainda não há análise.
+**Reviews.** A caixa de entrada vem da porta ``CaixaDeEntrada``. A raiz da aplicação a liga ao
+``ServicoCasos`` (``nucleo.caixa_do_chat.CaixaDoServicoCasos``); sem ela, a caixa é vazia.
 
 O Gateway_LLM é o mesmo do pipeline do Amigão quando a raiz o passa: o Orcamento_LLM é por agente e
 conta as chamadas da análise e as do chat juntas. A configuração é lida uma vez por mensagem, da
@@ -20,6 +24,20 @@ from olist.agentes.amigao.chat_amigao import TIPO_CARD as TIPO_CARD_AMIGAO
 from olist.agentes.amigao.chat_amigao import perfil_do_amigao
 from olist.agentes.amigao.pipeline import AGENTE_ID as AGENTE_AMIGAO
 from olist.agentes.comum.chat import ChatAgente
+from olist.agentes.mercado.chat import (
+    FonteMercado,
+    FonteMercadoSemAnalise,
+    card_do_ranking,
+    perfil_do_mercado,
+)
+from olist.agentes.mercado.s4_explicador import AGENTE_ID as AGENTE_MERCADO
+from olist.agentes.reviews.casos import AGENTE as AGENTE_REVIEWS
+from olist.agentes.reviews.chat import (
+    CaixaDeEntrada,
+    CaixaSemCasos,
+    card_da_caixa,
+    perfil_do_reviews,
+)
 from olist.composicao.amigao import Conexao, montar_data_da_carga
 from olist.llm.gateway import ConfigLLM, GatewayLLM
 from olist.nucleo.acoes import RepositorioCards
@@ -50,12 +68,19 @@ def montar_servico_chat(
     gateway: GatewayLLM,
     con: Conexao | None = None,
     data_referencia: Callable[[], date] | None = None,
+    fonte_mercado: FonteMercado | None = None,
+    caixa_reviews: CaixaDeEntrada | None = None,
 ) -> Mapping[str, ChatAgente]:
     """Chat de cada agente, por id, para ``criar_app(servico_chat=...)``.
 
     O ``gateway`` é obrigatório: quem compõe decide o provedor. Sem ``data_referencia``, vale a
-    da carga em ``con``. O Card que o chat lê é o último do seller no ``repositorio_cards``.
+    da carga em ``con``. O Card que o chat do Amigão lê é o último do seller no
+    ``repositorio_cards``. O do Mercado e o do Reviews vêm das portas ``fonte_mercado`` e
+    ``caixa_reviews``.
     """
+    mercado = fonte_mercado if fonte_mercado is not None else FonteMercadoSemAnalise()
+    caixa = caixa_reviews if caixa_reviews is not None else CaixaSemCasos()
+    hoje = data_referencia if data_referencia is not None else lambda: montar_data_da_carga(con)
     return {
         AGENTE_AMIGAO: ChatAgente(
             perfil_do_amigao(),
@@ -65,8 +90,22 @@ def montar_servico_chat(
                 seller_id, TIPO_CARD_AMIGAO
             ),
             log=log,
-            data_referencia=data_referencia
-            if data_referencia is not None
-            else lambda: montar_data_da_carga(con),
-        )
+            data_referencia=hoje,
+        ),
+        AGENTE_MERCADO: ChatAgente(
+            perfil_do_mercado(mercado),
+            gateway=gateway,
+            configuracao=montar_config_do_agente(configuracao, AGENTE_MERCADO),
+            fonte_card=card_do_ranking(mercado),
+            log=log,
+            data_referencia=hoje,
+        ),
+        AGENTE_REVIEWS: ChatAgente(
+            perfil_do_reviews(caixa),
+            gateway=gateway,
+            configuracao=montar_config_do_agente(configuracao, AGENTE_REVIEWS),
+            fonte_card=card_da_caixa(caixa),
+            log=log,
+            data_referencia=hoje,
+        ),
     }

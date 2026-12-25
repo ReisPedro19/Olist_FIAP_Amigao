@@ -55,6 +55,7 @@ from olist.dados.repositorio import conferir_banco_do_ambiente
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
 from olist.nucleo.acoes import RepositorioCardsEmMemoria
+from olist.nucleo.caixa_do_chat import CaixaDoServicoCasos
 from olist.nucleo.configuracao.carregador import carregar_conjunto
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.configuracao.versoes import RepositorioVersoesSql, ServicoVersoes
@@ -191,6 +192,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
             log=log,
             repositorio_cards=repositorio_cards,
             gateway=gateway,
+            caixa_reviews=CaixaDoServicoCasos(reviews.casos),
         ),
         servico_acoes=servico_acoes,
         servico_casos=reviews.casos,

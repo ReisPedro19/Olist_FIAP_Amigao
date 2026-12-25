@@ -108,6 +108,10 @@ class LeituraDoCard:
 
     contexto: Mapping[str, Any]
     guardrails: Callable[[ConfigLLM], ConfigLLM]
+    #: Texto de terceiro que a ferramenta lê do Card (a mensagem de um cliente, por exemplo), por
+    #: nome de campo. O motor o mascara de novo e o entrega ao Gateway só como dado delimitado
+    #: (Req 21.7, 47.2). Nunca vai ao ``contexto``. Nome igual ao da mensagem do seller é erro.
+    textos_terceiros: Mapping[str, str] = field(default_factory=dict)
 
 
 Ferramenta = Callable[[Card], LeituraDoCard]
@@ -294,7 +298,14 @@ class ChatAgente:
             contexto={**leitura.contexto, "intencao": intencao},
             data_referencia=self._data_referencia(),
             esquema_saida=perfil.esquema_saida,
-            textos_terceiros={CAMPO_MENSAGEM: mascarada},
+            textos_terceiros={
+                **{
+                    nome: mascarar_texto(texto, max_caracteres=MAX_MENSAGEM)
+                    for nome, texto in leitura.textos_terceiros.items()
+                    if nome != CAMPO_MENSAGEM
+                },
+                CAMPO_MENSAGEM: mascarada,
+            },
             correlacao=correlacao,
             contem_texto_de_cliente=True,
             prompt_id=perfil.prompt_id,
