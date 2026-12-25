@@ -123,7 +123,7 @@ def _gerar(servico: rs.ServicoRelatorioSemanal, dia: date, versao: int) -> Any:
     return servico.gerar(dia, versao, correlacao="c-p48")
 
 
-# Feature: olist-ai-agents-marketplace, Property 48: Relatório semanal às quintas
+# Apoio à Property 48 (teste em propriedades/test_mercado.py): Relatório semanal às quintas
 @settings(max_examples=200, deadline=None)
 @given(dia=DATAS, sellers=SELLERS, versao=VERSOES)
 def test_relatorio_so_as_quintas_igual_ao_agendador(
@@ -147,7 +147,7 @@ def test_relatorio_so_as_quintas_igual_ao_agendador(
         assert armazem.linhas == {} and armazem.gravacoes == 0
 
 
-# Feature: olist-ai-agents-marketplace, Property 48: Relatório semanal às quintas
+# Apoio à Property 48 (teste em propriedades/test_mercado.py): Relatório semanal às quintas
 @settings(max_examples=200, deadline=None)
 @given(dia=DATAS, sellers=SELLERS, versao=VERSOES)
 def test_gerar_duas_vezes_e_deterministico_e_idempotente(
@@ -270,7 +270,7 @@ def test_resumo_tem_ate_tres_frases_so_com_numeros_do_ranking(e: dict[str, Any])
         assert "continuam disponíveis" not in texto, texto
 
 
-# Feature: olist-ai-agents-marketplace, Property 48: Relatório semanal às quintas
+# Apoio à Property 48 (teste em propriedades/test_mercado.py): Relatório semanal às quintas
 @settings(max_examples=200, deadline=None)
 @given(e=entradas_do_resumo())
 def test_resumo_e_conteudo_sao_deterministicos(e: dict[str, Any]) -> None:

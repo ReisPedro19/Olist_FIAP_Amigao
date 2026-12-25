@@ -223,7 +223,8 @@ def _guloso(itens: list[Item], corte: int) -> list[int]:
 def test_propriedade_corte_por_categoria_e_exposicao_minima(
     cenario: tuple[list[Item], ParametrosVies],
 ) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 52: Corte por categoria e exposição mínima no
+    """Apoio à Property 52 (teste em propriedades/test_mercado.py).
+    Corte por categoria e exposição mínima no
     ranking. baixa_concentracao é exatamente ``concentracao < limiar``. O top 5 tem no máximo
     ``corte`` itens por categoria, ao menos ``min(exposicao, baixas que cabem no corte)`` itens
     baixa_concentracao e segue a ordem do ranking."""
