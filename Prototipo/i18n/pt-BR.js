@@ -411,7 +411,7 @@ export const CARD = {
   data_referencia: "Data de referência",
   amostra: (n) => pluralizar(n, "venda comparável", "vendas comparáveis"),
   dados_insuficientes: "dados insuficientes",
-  feedback: "Este resultado ajudou?",
+  feedback: "Esta análise foi útil?",
   destino_padrao: "abre os detalhes",
   destaque: "Destaque",
   carregando: "Carregando o item",

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import fc from "fast-check";
 import { paraHtml } from "../../Prototipo/lib/elemento.js";
-import { AGENTES } from "../../Prototipo/i18n/pt-BR.js";
+import { ACOES, AGENTES, EXCECOES_VERBO } from "../../Prototipo/i18n/pt-BR.js";
 import { CHAVES_DE_AGENTE, MAX_FRASE_DESTAQUE, card, controlesDeFeedback, destaqueAgente, esqueletoDeCard, metadadosDoCard } from "../../Prototipo/components/card.js";
 const base = { agente: "amigao", id: "c1", titulo: "Preço e frete antes de publicar", confianca: "alta", dataReferencia: "2018-08-29", n: 42 };
 const html = (o) => paraHtml(card({ ...base, ...o }));
@@ -49,6 +49,11 @@ test("útil e não útil: botões terciários com ícone e rótulo acessível qu
   assert.ok(h.includes('data-acao="feedback_util"') && h.includes('data-acao="feedback_nao_util"'));
   assert.ok(h.includes('aria-label="marcar como útil"') && h.includes('aria-label="marcar como não útil"'));
   assert.equal((h.match(/botao--terciario/g) ?? []).length, 2);
+  // A-14 (fe 3.7): rótulos visíveis sem verbo são exceção registrada ao critério 7.4; o contexto vem do grupo e do nome acessível.
+  assert.ok(h.includes('role="group"') && h.includes('aria-label="Esta análise foi útil?"'));
+  assert.ok(h.includes(">útil</span>") && h.includes(">não útil</span>"));
+  assert.ok(ACOES.feedback_util.rotuloAcessivel.includes(ACOES.feedback_util.rotulo) && ACOES.feedback_nao_util.rotuloAcessivel.includes(ACOES.feedback_nao_util.rotulo));
+  assert.ok(EXCECOES_VERBO.includes("útil") && EXCECOES_VERBO.includes("não útil"));
   assert.ok(h.includes("sprite.svg#thumbs-up") && h.includes("sprite.svg#thumbs-down"));
   assert.ok(html({}).includes("card__feedback"));
   assert.ok(!html({ feedback: false }).includes("card__feedback"));

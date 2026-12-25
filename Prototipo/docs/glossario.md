@@ -41,11 +41,13 @@ Regras: letras minúsculas (exceto nome próprio e sigla), começam por verbo no
 | `ignorar` | ignorar oportunidade | |
 | `registrar_interesse` | registrar interesse | |
 | `confirmar_reativacao` | confirmar contato | |
-| `feedback_util`, `feedback_nao_util` | útil, não útil | Nome acessível: "marcar como útil" e "marcar como não útil" |
+| `feedback_util`, `feedback_nao_util` | útil, não útil | Rótulo visível sem verbo (exceção A-14, ver abaixo). Nome acessível: "marcar como útil" e "marcar como não útil". Grupo: "Esta análise foi útil?" |
 
 Controles fora de `acoes_permitidas`: cancelar, confirmar, desfazer, fechar aviso, tentar de novo, voltar para a lista, ver detalhes, ver como foi calculado, por que esta decisão, enviar mensagem, pular para o conteúdo, abrir menu. Links de seção: "conhecer o Amigão", "conhecer o Mercado", "ver casos".
 
-Exceções à regra do verbo, pedidas pelos requisitos: "útil" e "não útil" (FE Req 8.8) e "por que esta decisão" (FE Req 23.6).
+Exceções à regra do verbo: "útil" e "não útil" (FE Req 8.8, decisão A-14 da fe 3.7, registrada em `docs/revisoes/identidade-visual.md`) e "por que esta decisão" (FE Req 23.6).
+
+Por que "útil" e "não útil" ficam sem verbo (A-14): o nome acessível precisa conter o texto visível (WCAG 2.5.3, Label in Name). "marcar útil" não está contido em "marcar como útil", então trocar o rótulo obrigaria a trocar o `aria-label`. O ícone de polegar e o grupo "Esta análise foi útil?" dão o contexto, e o leitor de tela anuncia "Esta análise foi útil?, grupo, marcar como útil, botão".
 
 ## Nomes fixos (FE Req 22.1, 22.2)
 

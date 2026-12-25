@@ -21,7 +21,7 @@ Resultado do gate: o protótipo pode virar o Painel final, **com ajustes**.
 | A-11 | "fallback" vira "modelo de reserva" | Detalhe | Aceito | Agora | FE 9.4 (alterado) | fe 3.5 |
 | A-12 | Foco permanece no botão depois de editar o texto | Importante | Aceito | Agora | FE 20.8 | fe 3.6 |
 | A-13 | Sombra leve nos Cards | Detalhe | Recusado. O tema fica sem sombra; ajustar roteiro e checklist | Agora | FE 1.7 (alterado) | roteiro 7.6; fe 3.5 |
-| A-14 | Rótulos "útil" e "não útil" não começam por verbo | Detalhe | Adiado. Revisão de microcopy pelo `designer-ux-a11y` | Sprint 2 | a definir na revisão (FE 7.4) | fe 3.7 |
+| A-14 | Rótulos "útil" e "não útil" não começam por verbo | Detalhe | Adiado. Revisão de microcopy pelo `designer-ux-a11y` | Sprint 2 | Mantido como exceção ao critério 7.4 (fe 3.7, `docs/revisoes/identidade-visual.md`) | fe 3.7 |
 | A-15 | Indicador de modo simulado sempre visível, também em 360 px; "dados de exemplo" pode ser fechada | Importante | Aceito | Agora | FE 4.8, 4.9 | fe 3.4 |
 | A-16 | Tamanho do dado-chave e aparência dos resumos | Detalhe | Adiado. Revisão visual pelo `designer-ux-a11y` | Sprint 2 | a definir na revisão (FE 8.2) | fe 3.8 |
 
