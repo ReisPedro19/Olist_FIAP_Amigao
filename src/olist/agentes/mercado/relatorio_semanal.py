@@ -27,6 +27,11 @@ Só entram números do ranking. Cada frase passa pelos guardrails do S4 (``CONTE
 emojis, PII, número fora da entrada, uma frase por item) e por "sem exclamação". A frase da primeira
 da lista reprovada (por exemplo, nome de categoria com data comemorativa) cai na versão sem o nome.
 Qualquer outra frase reprovada sai do resumo.
+**``atingiram_piso`` (R21, M1 do #379).** Nulo quando o S3 não rodou, como em
+``Oportunidades.atingiram_piso``. Na leitura, linha gravada antes da correção com 0 e motivo
+``sem_carga`` ou ``sem_data_referencia`` vira nulo. Com ``amostra_insuficiente`` o 0 fica, porque o
+motivo pode vir do S1 ou do S3. Valor gravado só vale se tiver a forma do contrato: ``origem`` com
+``data_referencia`` e ``n_amostra``, ``janela`` com ``inicio`` e ``fim`` (B4). Senão é recalculado.
 **Log_Estruturado.** Cada execução do S3 grava ``para_log()`` (``mercado_s3_ranking``), sem PII: só
 parâmetros, contagens e códigos. Cada relatório gravado gera ``relatorio_semanal_gravado``.
 **Privacidade.** Nada aqui toca ``cliente_pseudo``, texto de cliente ou segredo.
@@ -77,6 +82,8 @@ TEXTO_LISTA_CURTA_SEM_OUTROS: Final = (
     "Nenhum outro par de categoria e UF atingiu o mínimo de vendas comparáveis, "
     "e não preenchemos a lista com estimativas."
 )
+#: Motivos do S1 com que o S3 nunca roda. ``amostra_insuficiente`` pode vir do S1 ou do S3.
+MOTIVOS_SEM_S3: Final = frozenset({"sem_carga", "sem_data_referencia"})
 _TEXTO_POR_MOTIVO: Final = {
     "sem_carga": TEXTO_SEM_CARGA,
     "sem_data_referencia": TEXTO_SEM_DATA,
@@ -189,7 +196,7 @@ def frases_do_resumo(
     oportunidades: Sequence[Mapping[str, Any]],
     explicacoes: Sequence[Mapping[str, Any]],
     *,
-    atingiram_piso: int,
+    atingiram_piso: int | None,
     motivo_lista_vazia: str | None,
     perfil_insuficiente: bool,
 ) -> list[str]:
@@ -217,7 +224,9 @@ def frases_do_resumo(
         frases.append(TEXTO_PERFIL_INCOMPLETO)
     elif 0 < n < TAMANHO_RANKING:
         frases.append(
-            TEXTO_LISTA_CURTA_POR_CORTE if atingiram_piso > n else TEXTO_LISTA_CURTA_SEM_OUTROS
+            TEXTO_LISTA_CURTA_POR_CORTE
+            if (atingiram_piso or 0) > n
+            else TEXTO_LISTA_CURTA_SEM_OUTROS
         )
     return [f for f in frases if frase_aprovada(f, entrada)][:MAX_FRASES_DO_RESUMO]
 
@@ -228,7 +237,7 @@ def resumo(analise: AnaliseMercado) -> list[str]:
     return frases_do_resumo(
         [] if ranking is None else [o.como_dict() for o in ranking.oportunidades],
         explicacoes_do_s4(analise),
-        atingiram_piso=0 if ranking is None else ranking.atingiram_piso,
+        atingiram_piso=None if ranking is None else ranking.atingiram_piso,
         motivo_lista_vazia=analise.motivo_lista_vazia,
         perfil_insuficiente=analise.perfil_insuficiente,
     )
@@ -249,7 +258,7 @@ def _conteudo(
     oportunidades: Sequence[Mapping[str, Any]],
     explicacoes: Sequence[Mapping[str, Any]],
     *,
-    atingiram_piso: int,
+    atingiram_piso: int | None,
     motivo_lista_vazia: str | None,
     perfil_insuficiente: bool,
 ) -> dict[str, Any]:
@@ -272,7 +281,7 @@ def _conteudo(
         "motivo_lista_vazia": motivo_lista_vazia,
         # Req 17.4: o aviso do S4 sobre a lista mostrada. Nulo sem nenhuma (o resumo já diz o
         # motivo), como ``Oportunidades.aviso_lista`` (A24 da 18.8).
-        "aviso_lista": aviso_da_lista(len(lista), atingiram_piso) if lista else None,
+        "aviso_lista": aviso_da_lista(len(lista), atingiram_piso or 0) if lista else None,
         # R17: vendas comparáveis somadas das oportunidades mostradas. A de cada uma vai no Card.
         "origem": {
             "data_referencia": referencia.isoformat(),
@@ -291,23 +300,53 @@ def montar_conteudo(analise: AnaliseMercado) -> dict[str, Any]:
         _data(analise),
         [] if ranking is None else [o.como_dict() for o in ranking.oportunidades],
         explicacoes_do_s4(analise),
-        atingiram_piso=0 if ranking is None else ranking.atingiram_piso,
+        atingiram_piso=None if ranking is None else ranking.atingiram_piso,
         motivo_lista_vazia=analise.motivo_lista_vazia,
         perfil_insuficiente=analise.perfil_insuficiente,
     )
 
 
+def _e_contagem(valor: Any) -> bool:
+    return isinstance(valor, int) and not isinstance(valor, bool) and valor >= 0
+
+
+def _e_data(valor: Any) -> bool:
+    return isinstance(valor, str) and bool(valor)
+
+
 def _tipo_valido(chave: str, valor: Any) -> bool:
-    """O valor gravado tem a forma do contrato (linha antiga pode trazer ``resumo`` em texto)."""
+    """O valor gravado tem a forma do contrato (linha antiga pode trazer ``resumo`` em texto ou
+    ``origem`` sem ``n_amostra``). ``janela`` e ``origem`` precisam das chaves exigidas, e
+    ``atingiram_piso`` é contagem ou nulo (S3 não rodou)."""
     if chave == "resumo":
         return isinstance(valor, list) and all(isinstance(f, str) for f in valor)
-    if chave in ("janela", "origem"):
-        return isinstance(valor, Mapping)
+    if chave == "janela":
+        return (
+            isinstance(valor, Mapping)
+            and _e_data(valor.get("inicio"))
+            and _e_data(valor.get("fim"))
+        )
+    if chave == "origem":
+        return (
+            isinstance(valor, Mapping)
+            and _e_data(valor.get("data_referencia"))
+            and _e_contagem(valor.get("n_amostra"))
+        )
     if chave == "explicacoes":
         return isinstance(valor, list)
     if chave == "atingiram_piso":
-        return isinstance(valor, int) and not isinstance(valor, bool)
+        return valor is None or _e_contagem(valor)
     return True
+
+
+def _piso_lido(valor: Any, motivo: Any) -> int | None:
+    """``atingiram_piso`` nulo quando o S3 não rodou. Linha anterior à correção do #379 gravava
+    0 com ``sem_carga`` ou ``sem_data_referencia``, e a leitura devolve nulo. Com
+    ``amostra_insuficiente`` o 0 antigo fica: o motivo vem do S1 ou do S3, e a linha
+    não diz qual."""
+    if valor is None or (valor == 0 and motivo in MOTIVOS_SEM_S3):
+        return None
+    return valor if _e_contagem(valor) else None
 
 
 def conteudo_de_leitura(
@@ -322,13 +361,13 @@ def conteudo_de_leitura(
     pela mesma REGRA, a partir de ``ranking`` e das explicações gravadas. Chave fora do contrato
     (a lista ``oportunidades`` do S3 das linhas antigas) não sai. A flag vem da coluna."""
     explicacoes = gravado.get("explicacoes")
-    piso = ranking.get("atingiram_piso", 0)
+    motivo = ranking.get("motivo_vazio")
     calculado = _conteudo(
         data_referencia,
         list(ranking.get("oportunidades", [])),
         list(explicacoes) if isinstance(explicacoes, list) else [],
-        atingiram_piso=piso if isinstance(piso, int) else 0,
-        motivo_lista_vazia=ranking.get("motivo_vazio"),
+        atingiram_piso=_piso_lido(ranking.get("atingiram_piso"), motivo),
+        motivo_lista_vazia=motivo,
         perfil_insuficiente=perfil_insuficiente,
     )
     visao: dict[str, Any] = {}
@@ -336,6 +375,7 @@ def conteudo_de_leitura(
         valor = gravado.get(chave)
         usar_gravado = chave in gravado and chave != "perfil_insuficiente"
         visao[chave] = valor if usar_gravado and _tipo_valido(chave, valor) else calculado[chave]
+    visao["atingiram_piso"] = _piso_lido(visao["atingiram_piso"], visao["motivo_lista_vazia"])
     return visao
 
 

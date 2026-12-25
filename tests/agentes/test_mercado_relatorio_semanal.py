@@ -344,7 +344,7 @@ def test_lista_vazia_por_amostra_insuficiente_grava_o_relatorio_com_o_motivo(
     conteudo = _conteudo(m, "s1")
     assert _oportunidades(m, "s1") == [] and conteudo["explicacoes"] == []
     assert conteudo["motivo_lista_vazia"] == "amostra_insuficiente"
-    assert conteudo["atingiram_piso"] == 0
+    assert conteudo["atingiram_piso"] is None  # o S1 não está apto e o S3 não rodou (M1)
     assert conteudo["resumo"] == [rs.TEXTO_LISTA_VAZIA]
     assert conteudo["aviso_lista"] is None
     assert conteudo["origem"] == {"data_referencia": "2018-08-23", "n_amostra": 0}
@@ -359,6 +359,7 @@ def test_lista_vazia_sem_carga_usa_o_motivo_do_s1(
     _gerar(m)
     conteudo = _conteudo(m, "s1")
     assert conteudo["motivo_lista_vazia"] == "sem_carga"
+    assert conteudo["atingiram_piso"] is None
     assert conteudo["resumo"] == [rs.TEXTO_SEM_CARGA]
 
 

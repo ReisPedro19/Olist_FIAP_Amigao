@@ -1978,8 +1978,10 @@ components:
               type: boolean
               description: "Repete a flag `perfil_insuficiente` guardada com o ranking (perfil incompleto, D-M4; Req 17.5, 16.19). Nunca é motivo de lista vazia."
             atingiram_piso:
-              $ref: "esquema_card/comum.json#/$defs/contagem"
-              description: Quantidade de pares de categoria e UF que atingiu o piso combinado de vendas comparáveis (Req 17.4, 42.4). 0 quando o S3 não rodou (1.9.0).
+              description: Quantidade de pares de categoria e UF que atingiu o piso combinado de vendas comparáveis (Req 17.4, 42.4). Nulo quando o S3 não rodou, como `Oportunidades.atingiram_piso` (1.9.0).
+              oneOf:
+                - {$ref: "esquema_card/comum.json#/$defs/contagem"}
+                - {type: "null"}
             motivo_lista_vazia:
               description: Motivo da lista vazia, com os valores de `Oportunidades.motivo_lista_vazia` (Req 42.5). Nulo quando o ranking tem oportunidades (1.9.0).
               oneOf:

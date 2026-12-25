@@ -242,6 +242,45 @@ def test_linha_mais_antiga_sem_campos_ganha_todos_na_leitura() -> None:
     assert visao["aviso_lista"] is None and visao["explicacoes"] == []
 
 
+@pytest.mark.parametrize("motivo", sorted(rs.MOTIVOS_SEM_S3))
+def test_linha_antiga_com_zero_sem_s3_le_atingiram_piso_nulo(motivo: str) -> None:
+    """M1 do #379: sem S3, ``atingiram_piso`` é nulo, como em ``Oportunidades``. A linha gravada
+    antes da correção, com 0 e motivo do S1, é lida como nula."""
+    ranking = {"oportunidades": [], "atingiram_piso": 0, "motivo_vazio": motivo}
+    gravado = {"atingiram_piso": 0, "motivo_lista_vazia": motivo}
+    assert rs.conteudo_de_leitura(gravado, ranking, REF, False)["atingiram_piso"] is None
+    assert rs.conteudo_de_leitura({}, ranking, REF, False)["atingiram_piso"] is None
+
+
+def test_zero_com_amostra_insuficiente_continua_zero_na_leitura() -> None:
+    """Com ``amostra_insuficiente`` o 0 gravado vale: o S3 pode ter rodado sem par no piso."""
+    ranking = {"oportunidades": [], "atingiram_piso": 0, "motivo_vazio": "amostra_insuficiente"}
+    gravado = {"atingiram_piso": 0, "motivo_lista_vazia": "amostra_insuficiente"}
+    assert rs.conteudo_de_leitura(gravado, ranking, REF, False)["atingiram_piso"] == 0
+    gravado_nulo = {"atingiram_piso": None, "motivo_lista_vazia": "amostra_insuficiente"}
+    assert rs.conteudo_de_leitura(gravado_nulo, ranking, REF, False)["atingiram_piso"] is None
+
+
+@pytest.mark.parametrize(
+    ("chave", "valor"),
+    [
+        ("origem", {"data_referencia": "2018-08-23"}),
+        ("origem", {"n_amostra": 3}),
+        ("origem", {"data_referencia": "2018-08-23", "n_amostra": -1}),
+        ("janela", {"inicio": "2018-08-17"}),
+        ("janela", {"fim": "2018-08-23"}),
+        ("atingiram_piso", True),
+        ("atingiram_piso", "3"),
+    ],
+)
+def test_forma_incompleta_gravada_e_recalculada_na_leitura(chave: str, valor: Any) -> None:
+    """B4 do #379: ``origem`` e ``janela`` gravadas sem as chaves exigidas valem como ausentes."""
+    ranking = {"oportunidades": [_op(0, n_amostra=30)], "atingiram_piso": 1}
+    esperado = rs.conteudo_de_leitura({"explicacoes": [_ex(0)]}, ranking, REF, False)
+    visao = rs.conteudo_de_leitura({"explicacoes": [_ex(0)], chave: valor}, ranking, REF, False)
+    assert visao[chave] == esperado[chave]
+
+
 def test_texto_gravado_na_quinta_vale_na_leitura() -> None:
     """Property 48: o resumo gravado na quinta é o que a leitura devolve, mesmo se a REGRA mudar."""
     gravado = rs.conteudo_de_leitura({}, {"oportunidades": []}, REF, False)
