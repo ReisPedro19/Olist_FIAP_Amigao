@@ -26,6 +26,8 @@ const abrir = async (caminho, largura = 1280, altura = 900) => {
 };
 const pronta = (p) => p.waitForFunction(() => !document.querySelector('[data-estado-tela="carregando"]') && document.querySelector("[data-conteudo]")?.children.length > 0);
 const axe = async (p, rotulo) => {
+  // O axe mede a cor final: espera o fim das entradas com esmaecimento (mov-esmaecer), senão lê a cor misturada.
+  await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
   const r = await new AxeBuilder({ page: p }).withTags(TAGS).analyze();
   ok(r.violations.length === 0, `${rotulo}: axe sem violações${r.violations.map((v) => ` ${v.id}(${v.impact})`).join(";")}`);
 };
