@@ -109,6 +109,7 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 | E10 | Barra_Aviso promocional | `cor-marinho` #001647 | `cor-promocional` #f0a028 | texto | 8,10:1 | 4,50:1 | passa | 2.5, 4.4 |
 | E11 | Notificação temporária (texto) | `cor-branco` #ffffff | `cor-marinho` #001647 | texto | 17,42:1 | 4,50:1 | passa | 12.5 |
 | E12 | Ação “desfazer” na notificação | `cor-destaque` #8dd7d7 | `cor-marinho` #001647 | texto | 10,64:1 | 4,50:1 | passa | 12.6 |
+| E13 | Notificação durante a entrada com esmaecimento (medida pelo axe em um quadro intermediário) | `cor-branco` #ffffff misturado (`#f9fafc`) | `cor-marinho` misturado (`#7d89a3`) | texto | 3,36:1 | 4,50:1 | não é cor final | 12.5, 20.7 |
 | S01 | Sucesso: texto e ícone sobre o fundo do selo | `cor-sucesso` #127a3d | `cor-sucesso-fundo` #e3f5ea | texto | 4,78:1 | 4,50:1 | passa | 2.6, 9.1 |
 | S02 | Atenção: texto e ícone sobre o fundo do selo | `cor-atencao` #8a5a00 | `cor-atencao-fundo` #fff3d6 | texto | 5,37:1 | 4,50:1 | passa | 2.6, 9.1 |
 | S03 | Erro: texto e ícone sobre o fundo do selo | `cor-erro` #a4210f | `cor-erro-fundo` #fde8e4 | texto | 6,36:1 | 4,50:1 | passa | 2.6, 10.6 |
@@ -195,3 +196,7 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 | `--cor-desabilitado-fundo` | #e5e8ed |
 | `--cor-marca-clara` | #7fa4ff |
 | `--cor-atencao-clara` | #f2c36b |
+
+## Nota sobre E13 (issue #355)
+
+O `mov-esmaecer` leva a notificação de opacidade 0 a 1 em 150 ms. Um axe rodado dentro dessa janela lê a cor misturada (`#f9fafc` sobre `#7d89a3`, 3,36:1) e reporta `color-contrast`. A cor final é a de E11 e E12 (17,42:1 e 10,64:1), então nenhum token mudou. Os scripts `catalogo-navegador.mjs` e `ajustes-gate-navegador.mjs` agora esperam o fim das animações finitas antes de rodar o axe, como os demais scripts de navegador.
