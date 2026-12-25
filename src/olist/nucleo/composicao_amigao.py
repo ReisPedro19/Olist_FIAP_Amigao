@@ -1,17 +1,21 @@
-"""Parâmetros do Amigão por ``versao_config`` (tarefa 13.3; Req 30.7, 48.2).
+"""Parâmetros do Amigão por ``versao_config`` (tarefas 13.3 e 13.10; Req 30.7, 48.2).
 
-O pipeline (``agentes.amigao.pipeline``) não lê configuração: recebe ``ParametrosAmigao``. Esta
-função liga as duas pontas. Dado o número da versão que o Orquestrador fixou no envelope, devolve
-os parâmetros daquela versão, e não os da versão vigente agora, para uma Recarga_Quente no meio da
-execução não misturar duas configurações no mesmo Card.
+O pipeline (``agentes.amigao.pipeline``) e o histórico (``agentes.amigao.historico``) não leem
+configuração: recebem ``ParametrosAmigao`` e ``LimiaresPadraoAmigao``. Estas funções ligam as
+duas pontas. Dado o número da versão que o Orquestrador fixou no envelope, devolvem os valores
+daquela versão, e não os da versão vigente agora, para uma Recarga_Quente no meio da execução não
+misturar duas configurações no mesmo Card.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
+from olist.agentes.amigao.historico import LimiaresPadraoAmigao
 from olist.agentes.amigao.pipeline import AGENTE_ID, ParametrosAmigao
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
+
+BLOCO_PADRAO_RECORRENTE = "padrao_recorrente"
 
 
 def parametros_da_versao(
@@ -24,5 +28,17 @@ def parametros_da_versao(
         return ParametrosAmigao.de_configuracao(
             fotografia.valores_llm(AGENTE_ID), fotografia.perfis(), termos_proibidos
         )
+
+    return obter
+
+
+def limiares_padrao_da_versao(
+    configuracao: ConfiguracaoViva,
+) -> Callable[[int], LimiaresPadraoAmigao]:
+    """Função ``versao -> LimiaresPadraoAmigao`` (bloco ``padrao_recorrente`` do Amigão, F-D3)."""
+
+    def obter(versao: int) -> LimiaresPadraoAmigao:
+        valores = configuracao.na_versao(versao).efetiva(AGENTE_ID).valores
+        return LimiaresPadraoAmigao.de_configuracao(valores[BLOCO_PADRAO_RECORRENTE])
 
     return obter

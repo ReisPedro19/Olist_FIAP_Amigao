@@ -135,6 +135,13 @@ class ServicoReviews:
         self._correlacao = correlacao
         self._modo_simulado = modo_simulado
 
+    @property
+    def barramento(self) -> Barramento:
+        """O Barramento do Reviews, que manda ``padrao_recorrente`` à ``fila``. A raiz de
+        composição o entrega também ao Amigão, para os dois agentes usarem a mesma Fila de
+        Análise Humana (tarefa 13.10)."""
+        return self._barramento
+
     def varrer_dia(self, data_referencia: date) -> ResultadoDoDia:
         """Varredura diária do Reviews na ``data_referencia`` (R-04).
 

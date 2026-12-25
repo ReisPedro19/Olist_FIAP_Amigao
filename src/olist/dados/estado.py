@@ -535,6 +535,63 @@ class ArmazemRascunhoCadastro:
         return dict(zip([c[0] for c in cursor.description], linha, strict=True))
 
 
+class ArmazemAnaliseRiscoAmigao:
+    """``analise_risco_amigao`` (tarefa 13.10, R-10). Repetir o mesmo ``card_id`` não duplica.
+
+    Recebe a conexão do processo e abre um cursor por operação, fechado ao fim: o serviço do
+    Amigão roda em threads e um cursor do DuckDB não se divide entre elas.
+    """
+
+    _COLUNAS: Final = (
+        "card_id, id_formulario, seller_id, categoria_canonica, uf_origem, classe, data_referencia"
+    )
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self._con = con
+
+    def registrar(
+        self,
+        *,
+        card_id: str,
+        id_formulario: str,
+        seller_id: str,
+        categoria_canonica: str,
+        uf_origem: str,
+        classe: str,
+        data_referencia: date,
+    ) -> bool:
+        """Grava a linha e devolve se ela é nova (``False``: o ``card_id`` já estava gravado)."""
+        with self._con.cursor() as cursor:
+            linhas = cursor.execute(
+                f"INSERT INTO {ALIAS_ESTADO}.analise_risco_amigao ({self._COLUNAS}) "  # nosec B608
+                "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING card_id",
+                [
+                    card_id,
+                    id_formulario,
+                    seller_id,
+                    categoria_canonica,
+                    uf_origem,
+                    classe,
+                    data_referencia,
+                ],
+            ).fetchall()
+        return bool(linhas)
+
+    def da_rota(
+        self, *, seller_id: str, categoria_canonica: str, uf_origem: str
+    ) -> list[dict[str, object]]:
+        """Linhas do seller na rota (categoria e UF de origem), por data e ``card_id``."""
+        with self._con.cursor() as cursor:
+            resultado = cursor.execute(
+                f"SELECT {self._COLUNAS} FROM {ALIAS_ESTADO}.analise_risco_amigao "  # nosec B608
+                "WHERE seller_id = ? AND categoria_canonica = ? AND uf_origem = ? "
+                "ORDER BY data_referencia, card_id",
+                [seller_id, categoria_canonica, uf_origem],
+            )
+            colunas = [c[0] for c in resultado.description]
+            return [dict(zip(colunas, linha, strict=True)) for linha in resultado.fetchall()]
+
+
 class ArmazemCasoReview:
     """``caso_review``. Quem grava passa o ``chave_id`` lido de ``carga_meta``."""
 

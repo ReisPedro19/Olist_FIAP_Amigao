@@ -50,6 +50,7 @@ from olist.api.rotas.acoes import _erro_de_forma, _ler_corpo, _limites_de_tamanh
 from olist.nucleo.acoes import RepositorioCards
 from olist.nucleo.orquestrador import (
     AgenteNaoRegistrado,
+    Envelope,
     Evento,
     FalhaNaExecucao,
     Orquestrador,
@@ -111,6 +112,18 @@ class AnaliseDoAgente(Protocol):
     def campos_do_card(self) -> dict[str, Any]: ...
 
 
+class RegistroDeAnalise(Protocol):
+    """Quem recebe o Card emitido para o histórico do ``padrao_recorrente`` (tarefa 13.10).
+
+    ``agentes.amigao.historico.HistoricoPadraoAmigao`` cumpre este contrato. Roda depois do Card
+    pronto e não muda a resposta: o Preco_Alvo não depende dele (Req 9.2, 20.10).
+    """
+
+    def __call__(
+        self, card: Mapping[str, Any], *, id_formulario: str, envelope: Envelope
+    ) -> object: ...
+
+
 def _novo_card_id() -> str:
     return f"card-amigao-{uuid.uuid4().hex[:16]}"
 
@@ -124,6 +137,7 @@ class ServicoAmigao:
     """Evento ao Orquestrador, análise ao Montador e Card de volta (Req 1.11, 46.4).
     ``data_referencia`` e ``relogio_monotonico`` são injetados: nada aqui lê a data atual.
     ``repositorio_cards``, se houver, guarda o Card emitido para o ``POST /v1/acoes`` o encontrar.
+    ``historico``, se houver, recebe o Card emitido para a contagem do ``padrao_recorrente``.
     """
 
     orquestrador: Orquestrador
@@ -133,6 +147,7 @@ class ServicoAmigao:
     relogio_monotonico: Callable[[], float]
     gerar_card_id: Callable[[], str] = _novo_card_id
     repositorio_cards: RepositorioCards | None = None
+    historico: RegistroDeAnalise | None = None
 
     def analisar(self, formulario: Mapping[str, Any], *, correlacao: str) -> dict[str, Any]:
         """Card do Amigão para ``formulario``, ou ``ErroApi`` (409, 500)."""
@@ -189,6 +204,12 @@ class ServicoAmigao:
         )
         if self.repositorio_cards is not None:
             self.repositorio_cards.salvar(card)
+        if self.historico is not None:
+            self.historico(
+                card,
+                id_formulario=str(formulario["id_formulario"]),
+                envelope=resultado.envelope,
+            )
         return card
 
 

@@ -15,6 +15,7 @@ from typing import Any
 
 from olist.agentes.amigao import s3_estimador_frete as s3
 from olist.agentes.amigao import s4_risco_logistico as s4
+from olist.agentes.amigao.historico import ArmazemHistorico, HistoricoPadraoAmigao, PadraoPendente
 from olist.agentes.amigao.pipeline import AGENTE_ID as AGENTE_AMIGAO
 from olist.agentes.amigao.pipeline import AgenteAmigao, FabricaFonte, PipelineAmigao
 from olist.agentes.amigao.s1_normalizador import Mapeador
@@ -22,12 +23,12 @@ from olist.api.montador_card import MontadorCard
 from olist.api.rotas.amigao import ServicoAmigao
 from olist.dados.cache import CacheTTL
 from olist.dados.categoria_canonica import mapeador_preguicoso
-from olist.dados.estado import ErroEstado, data_referencia_da_carga
+from olist.dados.estado import ArmazemAnaliseRiscoAmigao, ErroEstado, data_referencia_da_carga
 from olist.dados.repositorio import RepositorioDuckDB
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
 from olist.nucleo.acoes import RepositorioCards
-from olist.nucleo.composicao_amigao import parametros_da_versao
+from olist.nucleo.composicao_amigao import limiares_padrao_da_versao, parametros_da_versao
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.orquestrador import EmitirSinal, Envelope, Orquestrador
 from olist.observabilidade.log_estruturado import LogEstruturado, agora_utc
@@ -77,6 +78,35 @@ def montar_fabrica_emissor_descartado(log: LogEstruturado) -> FabricaEmissor:
         return emitir
 
     return fabrica
+
+
+def montar_armazem_historico_amigao(con: Conexao) -> ArmazemHistorico:
+    """``analise_risco_amigao`` do Estado (migração 006) sobre a conexão única (tarefa 13.10)."""
+    return ArmazemAnaliseRiscoAmigao(con)
+
+
+def _sem_fila(_origem: str, _dimensao: str, _valor: str) -> bool:
+    """Sem a Fila montada, ninguém sabe de item pendente. A Fila mantém a própria proteção."""
+    return False
+
+
+def montar_historico_amigao(
+    *,
+    configuracao: ConfiguracaoViva,
+    log: LogEstruturado,
+    armazem: ArmazemHistorico,
+    fabrica_emissor: FabricaEmissor,
+    padrao_pendente: PadraoPendente = _sem_fila,
+) -> HistoricoPadraoAmigao:
+    """Histórico das análises e limiar de ``padrao_recorrente`` (13.10, F-D3). Os limiares vêm
+    do bloco ``padrao_recorrente`` da ``versao_config`` do envelope, nunca daqui."""
+    return HistoricoPadraoAmigao(
+        armazem=armazem,
+        log=log,
+        padrao_pendente=padrao_pendente,
+        limiares_da_versao=limiares_padrao_da_versao(configuracao),
+        fabrica_emissor=fabrica_emissor,
+    )
 
 
 def montar_pipeline_amigao(
@@ -131,13 +161,20 @@ def montar_servico_amigao(
     gerar_card_id: Callable[[], str] | None = None,
     modo_simulado: Callable[[], bool] = lambda: True,
     fabrica_emissor: FabricaEmissor | None = None,
+    armazem_historico: ArmazemHistorico | None = None,
+    padrao_pendente: PadraoPendente = _sem_fila,
 ) -> ServicoAmigao:
     """Serviço de ``POST /v1/agentes/amigao/analises``: Orquestrador, agente e Montador de Card.
 
     ``modo_simulado`` é ``True`` por padrão (pergunta 6 do ADR-008): a resposta sai com
     ``modo_simulado: true`` até a Cadeia_Fallback real entrar. Sem ``data_referencia``, vale a
-    da carga em ``con``. Sem ``fabrica_emissor``, os sinais vão ao emissor que descarta.
+    da carga em ``con``. Sem ``fabrica_emissor``, os sinais vão ao emissor que descarta. Com
+    ``armazem_historico``, o Card emitido entra no histórico do ``padrao_recorrente`` (13.10),
+    que emite pelo mesmo ``fabrica_emissor`` e consulta a Fila por ``padrao_pendente``.
     """
+    emissor = (
+        fabrica_emissor if fabrica_emissor is not None else montar_fabrica_emissor_descartado(log)
+    )
     agente = AgenteAmigao(
         pipeline
         if pipeline is not None
@@ -151,9 +188,7 @@ def montar_servico_amigao(
         log,
         {AGENTE_AMIGAO: agente},
         relogio=relogio,
-        fabrica_emissor=fabrica_emissor
-        if fabrica_emissor is not None
-        else montar_fabrica_emissor_descartado(log),
+        fabrica_emissor=emissor,
         modo_simulado=modo_simulado,
     )
     return ServicoAmigao(
@@ -168,4 +203,13 @@ def montar_servico_amigao(
         if gerar_card_id is not None
         else lambda: f"card-amigao-{uuid.uuid4().hex[:16]}",
         repositorio_cards=repositorio_cards,
+        historico=None
+        if armazem_historico is None
+        else montar_historico_amigao(
+            configuracao=configuracao,
+            log=log,
+            armazem=armazem_historico,
+            fabrica_emissor=emissor,
+            padrao_pendente=padrao_pendente,
+        ),
     )
