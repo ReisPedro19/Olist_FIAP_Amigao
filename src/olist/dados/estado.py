@@ -576,6 +576,61 @@ class ArmazemCasoReview:
         return None if linha is None else LinhaCasoReview(*linha)
 
 
+class LinhaRelatorioSemanal(NamedTuple):
+    """Linha de ``relatorio_semanal`` em primitivos. ``ranking``, ``dados_log`` e ``conteudo`` são
+    JSON em texto, montados por quem é dono do tipo (``agentes.mercado.relatorio_semanal``)."""
+
+    seller_id: str
+    data_referencia: date
+    versao_config: int
+    perfil_insuficiente: bool
+    ranking: str
+    dados_log: str
+    conteudo: str
+    gerado_em: datetime
+
+
+_COLUNAS_RELATORIO: Final = (
+    "seller_id, data_referencia, versao_config, perfil_insuficiente, ranking, dados_log, "
+    "conteudo, gerado_em"
+)
+
+
+class ArmazemRelatorioSemanal:
+    """``relatorio_semanal`` (tarefa 18.6). Sem PII, então não leva ``chave_id``."""
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self._con = con
+
+    def gravar(self, linha: LinhaRelatorioSemanal) -> None:
+        """Insere ou substitui a linha da chave ``(seller_id, data_referencia, versao_config)``.
+        Reexecutar a mesma chave deixa uma única linha (Property 48)."""
+        self._con.execute(
+            f"INSERT OR REPLACE INTO {ALIAS_ESTADO}.relatorio_semanal ({_COLUNAS_RELATORIO}) "  # nosec B608
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [*linha[:7], _utc_ingenuo(linha.gerado_em)],
+        )
+
+    def obter(
+        self, seller_id: str, data_referencia: date, versao_config: int
+    ) -> LinhaRelatorioSemanal | None:
+        linha = self._con.execute(
+            f"SELECT {_COLUNAS_RELATORIO} FROM {ALIAS_ESTADO}.relatorio_semanal "  # nosec B608
+            "WHERE seller_id = ? AND data_referencia = ? AND versao_config = ?",
+            [seller_id, data_referencia, versao_config],
+        ).fetchone()
+        return None if linha is None else LinhaRelatorioSemanal(*linha)
+
+    def mais_recente(self, seller_id: str) -> LinhaRelatorioSemanal | None:
+        """Relatório da maior ``data_referencia`` do seller (e, nela, da maior versão)."""
+        linha = self._con.execute(
+            f"SELECT {_COLUNAS_RELATORIO} FROM {ALIAS_ESTADO}.relatorio_semanal "  # nosec B608
+            "WHERE seller_id = ? ORDER BY data_referencia DESC, versao_config DESC LIMIT 1",
+            [seller_id],
+        ).fetchone()
+        return None if linha is None else LinhaRelatorioSemanal(*linha)
+
+
 # ------------------------------------------------------------------------ eliminação
 def data_referencia_da_carga(con: duckdb.DuckDBPyConnection) -> date | None:
     """Data_Referencia da carga aberta nesta conexão, ou ``None`` se não houver.
@@ -591,6 +646,20 @@ def data_referencia_da_carga(con: duckdb.DuckDBPyConnection) -> date | None:
             if linha is not None and linha[0] is not None:
                 return linha[0] if isinstance(linha[0], date) else date.fromisoformat(str(linha[0]))
     return None
+
+
+def carga_id_da_carga(con: duckdb.DuckDBPyConnection) -> str | None:
+    """``carga_id`` da Carga_CSV publicada na conexão (``carga_meta`` da Vitrine), ou ``None``.
+
+    O Mercado usa como "última carga concluída" no S1 (Req 16.1). A Base_Carga não tem
+    ``carga_meta``, então sem Vitrine o S1 responde ``sem_carga``.
+    """
+    if not tem_tabela(con, "carga_meta"):
+        return None
+    linha = con.execute(
+        "SELECT carga_id FROM carga_meta ORDER BY data_referencia DESC, carga_id DESC LIMIT 1"
+    ).fetchone()
+    return None if linha is None or linha[0] is None else str(linha[0])
 
 
 def main(argv: Sequence[str] | None = None) -> int:
