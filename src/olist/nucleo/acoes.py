@@ -316,6 +316,16 @@ class RepositorioCards(Protocol):
         ...
 
 
+class RepositorioCardsComVersao(RepositorioCards, Protocol):
+    """``RepositorioCards`` com gravação condicionada à ``versao_card`` (leitura e gravação de
+    quem remonta um Card fora do Serviço de Ações, como o Mercado)."""
+
+    def salvar_se_versao(self, card: Mapping[str, Any], versao_lida: int | None) -> bool:
+        """Grava ``card`` só se o Card guardado ainda tem a ``versao_card`` lida (``None``: só se
+        não há Card guardado). Devolve se gravou. A conferência e a gravação são atômicas."""
+        ...
+
+
 class RepositorioAcoes(Protocol):
     """Porta de ``acao_registrada``, chaveada por ``(usuario_id, id_acao)`` (A23)."""
 
@@ -353,6 +363,16 @@ class RepositorioCardsEmMemoria:
             # Sai e volta ao fim do dicionário: a ordem de inserção é a ordem do último salvamento.
             self._cards.pop(str(card["card_id"]), None)
             self._cards[str(card["card_id"])] = copy.deepcopy(dict(card))
+
+    def salvar_se_versao(self, card: Mapping[str, Any], versao_lida: int | None) -> bool:
+        with self._trava:
+            card_id = str(card["card_id"])
+            atual = self._cards.get(card_id)
+            if (None if atual is None else atual.get("versao_card")) != versao_lida:
+                return False
+            self._cards.pop(card_id, None)
+            self._cards[card_id] = copy.deepcopy(dict(card))
+            return True
 
     def listar(self, *, tipo: str, seller_id: str | None = None) -> list[Card]:
         """Cópias dos Cards do ``tipo`` (e do seller, se informado), na ordem do último salvamento.
@@ -427,7 +447,7 @@ class RepositorioFeedbackEmMemoria:
 
 
 # --------------------------------------------------------------------------- travas
-class _TravasPorChave:
+class TravasPorChave:
     """Uma trava por chave, criada ao usar e descartada quando ninguém mais a usa."""
 
     def __init__(self) -> None:
@@ -499,7 +519,7 @@ class ServicoAcoes:
         self._efeitos = dict(efeitos or {})
         self._efeitos_reversao = dict(efeitos_reversao or {})
         self._janela_reversao = janela_reversao or _janela_padrao
-        self._travas = _TravasPorChave()
+        self._travas = TravasPorChave()
 
     # ------------------------------------------------------------------ entrada
     def registrar(self, pedido: PedidoAcao) -> dict[str, Any]:
@@ -893,6 +913,7 @@ __all__ = [
     "RepositorioAcoes",
     "RepositorioAcoesEmMemoria",
     "RepositorioCards",
+    "RepositorioCardsComVersao",
     "RepositorioCardsEmMemoria",
     "RepositorioFeedback",
     "RepositorioFeedbackEmMemoria",
@@ -900,6 +921,7 @@ __all__ = [
     "ResultadoReversao",
     "ResultadoValidacaoTexto",
     "ServicoAcoes",
+    "TravasPorChave",
     "ValidadorCard",
     "ValidadorTexto",
 ]
