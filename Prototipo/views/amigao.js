@@ -19,12 +19,18 @@
  * notificação. A reversão devolve o Card `analisado` com as ações de volta; o foco vai ao botão da ação
  * desfeita (`focarDepoisDeDesfazer` em `_comum.js`).
  *
+ * Cadastro guiado (tarefa 18.9; Req 42.7, 20.11, 20.13; FE Req 24.3): aberta pelo "seguir" do Mercado, a
+ * tela consome o `rascunho_cadastro` escolhido no estado, mostra o selo "a partir de oportunidade do Olist
+ * Plus · Mercado" e os campos reaproveitados, pré-seleciona a categoria e a UF do vendedor e envia
+ * `rascunho_cadastro_id` em cada análise desta montagem. Preço, peso e medidas ficam vazios (Req 9.2).
+ *
  * Estados: carregando, vazio, erro, fallback e Texto_Padrao (selos do `card`), dados insuficientes e
  * agente desabilitado.
  */
 import { botao, definirCarregando } from "../components/botao.js";
 import { campo, ligarFormulario, lerCampoNumerico, lerCampoPreco, lerValores, mostrarErros } from "../components/formulario.js";
-import { AMIGAO, mensagemDeErro } from "../i18n/pt-BR.js";
+import { origemCadastroGuiado } from "../components/selo.js";
+import { AMIGAO, CADASTRO_GUIADO, mensagemDeErro } from "../i18n/pt-BR.js";
 import { el, montar } from "../lib/elemento.js";
 import { cascaDaTela } from "./_casca.js";
 import { cardAmigao, payloadDoCard, precoDoCampo } from "./_cards.js";
@@ -49,8 +55,9 @@ export const idDoCampo = (nome) => `amigao-${nome}`;
 /**
  * `FormularioCadastro` do OpenAPI a partir dos valores do formulário (texto digitado). Números com
  * vírgula viram número; é formatação de entrada, não regra. Devolve `null` se algum número não lê.
+ * `rascunhoCadastroId`: o `id` do `rascunho_cadastro` quando a tela veio do cadastro guiado (Req 20.11).
  */
-export function montarFormulario(valores, { sellerId, idFormulario }) {
+export function montarFormulario(valores, { sellerId, idFormulario, rascunhoCadastroId = null }) {
   const numeros = {};
   for (const [nome] of NUMERICOS) {
     const r = (nome === "preco" ? lerCampoPreco : lerCampoNumerico)(valores[nome] ?? "", { obrigatorio: true });
@@ -63,16 +70,26 @@ export function montarFormulario(valores, { sellerId, idFormulario }) {
     categoria: valores.categoria ?? "",
     ...numeros,
     uf_vendedor: valores.uf_vendedor ?? "",
-    rascunho_cadastro_id: null,
+    rascunho_cadastro_id: typeof rascunhoCadastroId === "string" && rascunhoCadastroId !== "" ? rascunhoCadastroId : null,
   };
 }
-/** Formulário de cadastro (Req 40.1). `valores`: o que o seller já digitou, para não perder ao redesenhar. */
-export function formularioAmigao({ categorias, valores = {}, enviando = false }) {
+/**
+ * Valores iniciais do cadastro guiado: só categoria e UF do vendedor, os campos que o formulário tem
+ * (Req 20.13). UF de destino e faixa são informativas e aparecem no selo. O preço fica vazio (Req 9.2).
+ */
+export const valoresDoRascunho = (rascunho) => (rascunho ? { categoria: rascunho.categoria ?? "", uf_vendedor: rascunho.uf_vendedor ?? "" } : {});
+/**
+ * Formulário de cadastro (Req 40.1). `valores`: o que o seller já digitou, para não perder ao redesenhar.
+ * `rascunho`: o `rascunho_cadastro` do cadastro guiado; mostra o selo e os campos reaproveitados (FE Req 24.3).
+ */
+export function formularioAmigao({ categorias, valores = {}, enviando = false, rascunho = null }) {
   const r = AMIGAO.campos;
   return el(
     "form",
     { id: ID_FORMULARIO, class: "tela__formulario", "aria-labelledby": "titulo-formulario-amigao", "data-formulario": "amigao" },
     el("h2", { id: "titulo-formulario-amigao" }, AMIGAO.formulario),
+    rascunho ? origemCadastroGuiado(rascunho) : null,
+    rascunho ? el("p", { class: "texto-apoio", "data-cadastro-guiado": "preco" }, CADASTRO_GUIADO.preco_vazio) : null,
     campo({ id: idDoCampo("categoria"), nome: "categoria", rotulo: r.categoria, tipo: "selecao", obrigatorio: true, opcoes: categorias, valor: valores.categoria ?? "", motivoInvalido: "categoria_nao_mapeada" }),
     NUMERICOS.map(([nome, unidade]) =>
       campo({ id: idDoCampo(nome), nome, rotulo: r[nome], tipo: "numero", unidade, obrigatorio: true, valor: valores[nome] ?? "", formato: nome === "preco" ? "preco" : undefined, dica: nome === "preco" ? AMIGAO.dica_preco : undefined }),
@@ -96,6 +113,7 @@ export function aoMontar(raiz, ctx) {
   let errosDoFormulario = []; // erros de S1 do último envio; reaplicados quando a tela é redesenhada
   let enviando = false; // evita duas análises ao mesmo tempo, mesmo que a tela seja redesenhada
   let tentativa = null; // { chave, id }: o mesmo formulário reenviado usa o mesmo id_formulario
+  const rascunho = ctx.estado.consumirCadastroGuiado?.() ?? null; // cadastro guiado vindo do Mercado (Req 42.7)
   const formAtual = () => doc.getElementById(ID_FORMULARIO);
   const aviso = (texto) => {
     const alvo = formAtual()?.querySelector("[data-envio]");
@@ -105,7 +123,7 @@ export function aoMontar(raiz, ctx) {
     if (enviando) return;
     const form = formAtual();
     const botaoEnviar = form.querySelector("#analisar-produto");
-    const pedido = montarFormulario(valores, { sellerId: ctx.estado.sellerId, idFormulario: "" });
+    const pedido = montarFormulario(valores, { sellerId: ctx.estado.sellerId, idFormulario: "", rascunhoCadastroId: rascunho?.id ?? null });
     if (!pedido) return;
     const chave = JSON.stringify(valores);
     if (tentativa?.chave !== chave) tentativa = { chave, id: gerarId() };
@@ -143,12 +161,12 @@ export function aoMontar(raiz, ctx) {
     },
     desenhar(dados) {
       if (ctx.contexto?.agentes?.amigao === false) return estadoAgenteDesabilitado();
-      const valores = formAtual() ? lerValores(formAtual()) : {};
+      const valores = formAtual() ? lerValores(formAtual()) : valoresDoRascunho(rascunho);
       const cards = dados.ids.map((i) => ctx.estado.card(i)).filter(Boolean);
       return el(
         "div",
         { class: "grade-amigao" },
-        el("div", { class: "tela__secao" }, formularioAmigao({ categorias: dados.categorias, valores })),
+        el("div", { class: "tela__secao" }, formularioAmigao({ categorias: dados.categorias, valores, rascunho })),
         el(
           "section",
           { class: "tela__secao", "aria-labelledby": "secao-analise-amigao" },

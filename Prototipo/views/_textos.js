@@ -10,7 +10,6 @@ export const TEXTOS = {
   agente_desabilitado: "Este agente está desligado. Peça a quem administra a Plataforma para ativá-lo.",
   dados_de_exemplo: "dados de exemplo",
   titulos_secao: { amigao: "Suas análises", mercado: "Oportunidades da semana", caso: "Caso" },
-  mercado_metricas: { titulo: "Números da oportunidade", concorrentes: "Concorrentes", concentracao: "Concentração nos 10 maiores", frete: "Frete médio", prazo: "Prazo médio (dias)" },
   escalonamento_motivo: (motivo) => `Motivo: ${motivo}.`,
   // Início
   inicio: {
@@ -73,18 +72,12 @@ export const TEXTOS = {
     },
     cliente: (curto) => `Cliente ${curto}`,
   },
-  // Olist Plus · Mercado
+  // Olist Plus · Mercado (os textos da lista, do Card e do cadastro guiado estão em `MERCADO`, i18n/pt-BR.js)
   mercado: {
     nao_assinante: "Este recurso é para assinantes do Olist Plus. Assine para ver as oportunidades do seu perfil.",
-    piso: (texto) => `${texto} atingiram o piso de qualidade.`,
     relatorio: "Relatório semanal",
     relatorio_gerado: (data) => `Gerado em ${data}.`,
     relatorio_ausente: "O relatório semanal ainda não foi gerado. Ele sai às quintas-feiras.",
-    cadastro: "Cadastro guiado",
-    cadastro_aviso: "Preencha o preço, o peso e as medidas. O preço fica vazio até você decidir.",
-    cadastro_categoria: "Categoria",
-    cadastro_destino: "Destino da oportunidade",
-    cadastro_faixa: "Faixa de referência",
   },
   // Olist Plus · Reativação
   reativacao: {

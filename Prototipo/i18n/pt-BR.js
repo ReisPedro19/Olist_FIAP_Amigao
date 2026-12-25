@@ -140,6 +140,7 @@ export const CONTROLES = {
   conhecer_reviews: "conhecer Reviews + Alertas",
   conhecer_mercado: "conhecer o Mercado",
   conhecer_reativacao: "conhecer a Reativação",
+  abrir_cadastro_guiado: "abrir cadastro guiado",
   abrir_em_outra_aba: "(abre em outra aba)",
 };
 
@@ -221,6 +222,10 @@ export const DECISOES = {
     elegibilidade: "elegibilidade",
     janela_reativacao: "janela de reativação",
     cupom_alcada: "alçada do cupom",
+    // Fatores do score_comb do Mercado (S3). Premissa: texto provisório, revisão do designer-ux-a11y (tarefa 18.9).
+    score_demanda: "demanda na categoria e UF",
+    score_espaco: "espaço para novos vendedores",
+    score_concorrencia: "concorrência",
   },
   resultados: {
     alta: "alta",
@@ -440,6 +445,40 @@ export const ESTADOS_TELA = {
   acao_concluida: (o_que) => `${o_que} concluído.`,
 };
 
+// ---- Tela Olist Plus · Mercado (spec principal, Req 42.1 a 42.5, 16.19, 17.10; tarefa 18.9) ----
+// Premissa: textos provisórios, revisão do designer-ux-a11y. O aviso de perfil incompleto foi aprovado no S4.
+// Os números vêm da API: aqui só entram já formatados.
+export const MERCADO = {
+  // Um texto por `motivo_lista_vazia` (Req 42.5). `amostra_insuficiente` mantém o texto que a tela já usava.
+  motivos_lista_vazia: {
+    sem_data_referencia: "Ainda não há um dia de referência definido. As oportunidades aparecem depois que ele for configurado.",
+    sem_carga: "Os dados de vendas ainda não foram carregados. As oportunidades aparecem quando a carga terminar.",
+    amostra_insuficiente: ESTADOS_TELA.vazio_mercado,
+  },
+  // Lista vazia sem motivo e com `ocultas_por_ignorar > 0`: o seller ignorou todas (contrato 1.8.0).
+  todas_ignoradas: "Você ignorou todas as oportunidades deste dia de referência. Novas oportunidades aparecem no próximo dia de referência.",
+  // Lista vazia sem motivo e sem ignoradas (caso raro, `docs/decisoes/mercado-api.md`, A26).
+  sem_oportunidades: "Não há oportunidades para mostrar neste dia de referência.",
+  ocultas: (quantidade) =>
+    quantidade === 1
+      ? "1 oportunidade ignorada está oculta até o próximo dia de referência."
+      : `${quantidade.toLocaleString("pt-BR")} oportunidades ignoradas estão ocultas até o próximo dia de referência.`,
+  perfil_insuficiente: "Seu histórico de vendas ainda está incompleto. Por isso não mostramos o valor médio dos seus pedidos. As oportunidades continuam disponíveis.",
+  // `corpo.origem` do Card (Req 17.3, 42.1): quantidade já formatada ("462 vendas comparáveis") e data dd/mm/aaaa.
+  origem: (amostra, data) => `Origem: ${amostra} até ${data}`,
+  // Números da oportunidade (Req 16.4): preço e frete por item vendido, prazo por pedido.
+  metricas: {
+    titulo: "Números da oportunidade",
+    concorrentes: "Concorrentes",
+    concentracao: "Concentração nos 10 maiores",
+    faixa: "Faixa de preço por item",
+    faixa_valor: (de, ate) => `${de} a ${ate}`,
+    frete: "Frete médio por item",
+    prazo: "Prazo médio por pedido (dias)",
+  },
+  cadastro: "Cadastro guiado",
+  cadastro_aviso: "Os campos abaixo vão para o cadastro no Amigão. Você preenche o preço, o peso e as medidas.",
+};
 // ---- Mensagens de erro: o que aconteceu e o que fazer (FE Req 14.4) ----
 // Modelo: "<O que aconteceu>. <O que fazer>." Duas frases curtas, sem culpar o seller.
 // Com `correlacao`, a tela acrescenta SUPORTE(correlacao) ao final.

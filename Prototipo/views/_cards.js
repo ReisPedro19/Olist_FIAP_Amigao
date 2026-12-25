@@ -9,7 +9,8 @@ import { acoesDoCard, blocoDeChecks, rotuloDaAcao } from "../components/acoes.js
 import { botao } from "../components/botao.js";
 import { card as cardBase } from "../components/card.js";
 import { campo, lerCampoNumerico } from "../components/formulario.js";
-import { ACAO_CONCLUIDA, AMIGAO, ESTADOS_CARD, NIVEIS } from "../i18n/pt-BR.js";
+import { ACAO_CONCLUIDA, AMIGAO, CARD, CONTROLES, ESTADOS_CARD, MERCADO, NIVEIS } from "../i18n/pt-BR.js";
+import { camposReaproveitados } from "../components/selo.js";
 import { formatarData, formatarMoeda, formatarNumero, formatarPercentual } from "../lib/formatacao.js";
 import { el, icone } from "../lib/elemento.js";
 import { TEXTOS } from "./_textos.js";
@@ -199,10 +200,21 @@ export function cardCaso(c, { checks, textoEditado }) {
 }
 
 // ---- Olist Plus · Mercado ----
-export function cardOportunidade(c, { cadastro }) {
+/**
+ * Card da oportunidade (Req 42.1, 42.2, 17.3, 16.4). Título, dado-chave, confiança, origem e próximo passo
+ * vêm prontos da API. As métricas recebem o rótulo "por item" (faixa de preço e frete, por item vendido) ou
+ * "por pedido" (prazo), como o S3 as calcula. Ações só de `acoes_permitidas` (Property F8): `seguida` e
+ * `ignorada` trazem só o feedback.
+ *
+ * `cadastro`: algo com `get(card_id)` que devolve o `rascunho_cadastro` guardado depois de `seguir`, ou nada.
+ * Com rascunho, o Card mostra os campos reaproveitados e o link para o cadastro guiado no Amigão (Req 42.7).
+ */
+export function cardOportunidade(c, { cadastro } = {}) {
   return seguro(c, () => {
     const corpo = c.corpo;
-    const r = cadastro?.get(c.card_id);
+    const m = corpo.metricas;
+    const r = cadastro?.get(c.card_id) ?? null;
+    const t = MERCADO.metricas;
     return envolverCard(
       c.card_id,
       cardBase({
@@ -212,34 +224,35 @@ export function cardOportunidade(c, { cadastro }) {
         texto: [...corpo.texto.frases, corpo.texto.proximo_passo].filter(Boolean).join(" "),
         acoes: acoesDoCard(c),
       }),
+      el("p", { class: "texto-apoio", "data-origem": "oportunidade" }, MERCADO.origem(CARD.amostra(corpo.origem.n_amostra), formatarData(corpo.origem.data_referencia))),
       el(
         "details",
         { class: "tela__detalhes" },
-        el("summary", {}, TEXTOS.mercado_metricas.titulo),
+        el("summary", {}, t.titulo),
         dl([
-          [TEXTOS.mercado_metricas.concorrentes, formatarNumero(corpo.metricas.concorrentes)],
-          [TEXTOS.mercado_metricas.concentracao, formatarPercentual(corpo.metricas.concentracao_top10 * 100)],
-          [TEXTOS.mercado_metricas.frete, formatarMoeda(corpo.metricas.frete_medio)],
-          [TEXTOS.mercado_metricas.prazo, formatarNumero(corpo.metricas.prazo_medio, 1)],
+          [t.concorrentes, formatarNumero(m.concorrentes)],
+          [t.concentracao, formatarPercentual(m.concentracao_top10 * 100)],
+          [t.faixa, t.faixa_valor(formatarMoeda(m.preco_p25), formatarMoeda(m.preco_p75)), { "data-metrica": "faixa" }],
+          [t.frete, formatarMoeda(m.frete_medio), { "data-metrica": "frete" }],
+          [t.prazo, formatarNumero(m.prazo_medio, 1), { "data-metrica": "prazo" }],
         ]),
       ),
-      r ? cadastroGuiado(r) : null,
+      r ? cadastroGuiado(c.card_id, r) : null,
       trilhaDoCard(c),
     );
   });
 }
 
-function cadastroGuiado(r) {
+/** Campos reaproveitados do `rascunho_cadastro` e o link para o Amigão (Req 42.7, 20.13). Valores entram como texto. */
+function cadastroGuiado(cardId, r) {
+  const link = botao({ rotulo: CONTROLES.abrir_cadastro_guiado, variante: "secundario", href: "#/amigao" });
   return el(
     "section",
-    { class: "tela__cadastro", "aria-label": TEXTOS.mercado.cadastro },
-    el("h3", {}, TEXTOS.mercado.cadastro),
-    el("p", { class: "texto-apoio" }, TEXTOS.mercado.cadastro_aviso),
-    dl([
-      r.nome_exibicao ? [TEXTOS.mercado.cadastro_categoria, r.nome_exibicao] : null,
-      [TEXTOS.mercado.cadastro_destino, r.uf_destino_oportunidade],
-      [TEXTOS.mercado.cadastro_faixa, `${formatarMoeda(r.referencia_faixa.p25)} a ${formatarMoeda(r.referencia_faixa.p75)} (${formatarData(r.referencia_faixa.data_referencia)})`],
-    ]),
+    { class: "tela__cadastro", "aria-labelledby": `cadastro-${cardId}` },
+    el("h4", { id: `cadastro-${cardId}` }, MERCADO.cadastro),
+    el("p", { class: "texto-apoio" }, MERCADO.cadastro_aviso),
+    camposReaproveitados(r),
+    { ...link, attrs: { ...link.attrs, "data-cadastro-guiado": cardId } },
   );
 }
 

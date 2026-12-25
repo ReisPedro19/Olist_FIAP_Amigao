@@ -41,6 +41,16 @@ export function textoDoValor(valor) {
 }
 
 const traduzir = (tabela, codigo) => (Object.hasOwn(tabela, codigo) ? tabela[codigo] : String(codigo));
+/**
+ * Resultado da regra: código traduzido ou, quando é um decimal em texto (ex.: a contribuição "0.1494" de um
+ * fator do score_comb do Mercado), o mesmo número com vírgula e as mesmas casas (formatação, não regra).
+ */
+export function textoDoResultado(resultado) {
+  const texto = String(resultado);
+  if (Object.hasOwn(DECISOES.resultados, texto)) return DECISOES.resultados[texto];
+  const m = /^-?\d+\.(\d+)$/.exec(texto);
+  return m ? formatarNumero(Number(texto), m[1].length) : texto;
+}
 
 /** Um item da lista. Cada parte é um nó de texto, nunca HTML. */
 function itemDaDecisao(d) {
@@ -50,7 +60,7 @@ function itemDaDecisao(d) {
     el("span", { class: "decisoes__regra" }, traduzir(DECISOES.regras, d.regra)),
     el("span", { class: "decisoes__campo", "data-campo": "valor" }, `${DECISOES.valor}: ${textoDoValor(d.valor)}`),
     el("span", { class: "decisoes__campo", "data-campo": "limiar" }, ` · ${DECISOES.limiar}: ${textoDoValor(d.limiar)}`),
-    el("span", { class: "decisoes__campo", "data-campo": "resultado" }, ` · ${DECISOES.resultado}: ${traduzir(DECISOES.resultados, d.resultado)}`),
+    el("span", { class: "decisoes__campo", "data-campo": "resultado" }, ` · ${DECISOES.resultado}: ${textoDoResultado(d.resultado)}`),
   );
 }
 

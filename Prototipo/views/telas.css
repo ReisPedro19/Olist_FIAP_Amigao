@@ -33,7 +33,18 @@
 .tela__destaque-frete > p { margin: 0; }
 .tela__resumo [data-destaque="sinal-pesa"] { font-weight: var(--peso-forte); color: var(--cor-atencao); }
 .tela__decisao { margin: 0; font-weight: var(--peso-forte); }
-.tela__cadastro { padding: var(--esp-3); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); }
+.tela__cadastro { display: flex; flex-direction: column; align-items: flex-start; gap: var(--esp-2); padding: var(--esp-3); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); }
+.tela__cadastro > :is(h4, p) { margin: 0; }
+/* ---- Cadastro guiado (tarefa 18.9; FE Req 24.3): selo e campos reaproveitados ---- */
+.origem-cadastro { display: flex; flex-direction: column; align-items: flex-start; gap: var(--esp-2); padding: var(--esp-3); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); background: var(--cor-fundo-neutro); min-width: 0; }
+.campos-reaproveitados { display: grid; grid-template-columns: max-content 1fr; gap: var(--esp-1) var(--esp-4); margin: 0; min-width: 0; }
+.campos-reaproveitados > div { display: contents; }
+.campos-reaproveitados dt { color: var(--cor-texto-secundario); }
+.campos-reaproveitados dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .campos-reaproveitados { grid-template-columns: 1fr; }
+  .campos-reaproveitados dd { margin-bottom: var(--esp-2); }
+}
 
 /* ---- Tela Início (FE Req 6) ---- */
 .inicio { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--cor-borda); border-radius: var(--raio-lg); overflow: hidden; }
