@@ -1,6 +1,6 @@
 # Implementation Plan
 
-Backlog da spec de identidade visual e front-end do Painel, alinhado ao roteiro de sprints de `.kiro/steering/time-agil.md`. Este arquivo cobre o Tema_Olist, os componentes, o tom de voz, a responsividade, o movimento, o desempenho, a acessibilidade visual, a trilha do pipeline, a interface dos sinais, o ciclo de vida dos Cards no Painel e as Properties F1 a F8.
+Backlog da spec de identidade visual e front-end do Painel, alinhado ao roteiro de sprints de `.kiro/steering/time-agil.md`. Este arquivo cobre o Tema_Olist, os componentes, o tom de voz, a responsividade, o movimento, o desempenho, a acessibilidade visual, a trilha do pipeline, a interface dos sinais, o ciclo de vida dos Cards no Painel e as Properties F1 a F16.
 
 As telas funcionais, a API_Painel, os pipelines dos agentes, o Esquema_Card 1.1 e o Serviço de Ações (R-15) são implementados em `../olist-ai-agents-marketplace/tasks.md`, referenciado aqui como `principal N.M`. As tarefas da spec principal que usam componentes deste arquivo citam `fe N.M`.
 
@@ -221,13 +221,13 @@ Legenda:
     - Revisão: product-owner, dev-frontend
     - Depende de: principal 6.6
     - _Requirements: 8.2, 8.10, 7.4, 7.10, 3.2_
-  - [ ] 3.9 Registrar as Properties F9 a F15 no design e na rastreabilidade
-    - Incluir em "Correctness Properties" as Properties F9 a F15 já testadas em `tests/frontend/formatacao.property.test.js` (moeda, round-trip, percentual, data, ausência de NaN e "Invalid Date", data relativa só pela Data_Referencia, singular e plural), com o "Validates" de cada uma, e acrescentá-las à tabela "Property → tarefa". Pedir ao `qa-testes` que renomeie o segundo teste "Property F9" (caso BUG-FMT-1) para caso de regressão da F9.
+  - [x] 3.9 Registrar as Properties F9 a F16 no design e na rastreabilidade
+    - Incluir em "Correctness Properties" as Properties F9 a F15 já testadas em `tests/frontend/formatacao.property.test.js` (moeda, round-trip, percentual, data, ausência de NaN e "Invalid Date", data relativa só pela Data_Referencia, singular e plural) e a F16 de `tests/frontend/selo-cadastro-guiado.test.js` (cadastro guiado), com o "Validates" de cada uma, e acrescentá-las à tabela "Property → tarefa". Renomear o segundo teste "Property F9" (caso BUG-FMT-1) para caso de regressão da F9.
     - Arquivos: `.kiro/specs/olist-frontend-identidade-visual/design.md`, `.kiro/specs/olist-frontend-identidade-visual/tasks.md`
     - Dono: product-owner
     - Revisão: qa-testes
-    - Depende de: 2.13
-    - _Requirements: 3.8, 10.8_
+    - Depende de: 2.13, 4.4
+    - _Requirements: 3.8, 10.8, 24.3_
 
   - [x] 3.10 Remover ou usar os textos "em resumo" que nenhuma tela mostra (A-16, achado da 3.8)
     - Conferir por grep que `amigao.resumo` e `amigao.resumo_rotulos` de `Prototipo/views/_textos.js` não têm uso e removê-los. Se algum uso aparecer, redigir o texto conforme o critério 7.10 (substantivo em caixa de frase, seta, Cor_Marca e alvo de 44 × 44 px). Rodar `npm test` e `node Prototipo/i18n/verificar-microcopy.mjs`.
@@ -402,7 +402,7 @@ Legenda:
 | 21 Consistência entre protótipo e Painel | 1.2, 3.1, 3.3, 5.6, principal 6.6 |
 | 22 Nomes e identidade dos agentes | 1.6, 2.4, 3.3, 5.5 |
 | 23 Trilha do pipeline | 4.1, 4.2, 4.5, 4.7, 4.9, 4.11 |
-| 24 Interações entre agentes | 4.3, 4.4, 4.6, 4.8 |
+| 24 Interações entre agentes | 3.9, 4.3, 4.4, 4.6, 4.8 |
 | 25 Ações e ciclo de vida | 2.9, 2.14, 4.5, 4.10, 4.11, 4.12 |
 
 ### Property → tarefa
@@ -417,7 +417,14 @@ Legenda:
 | F6 Sinais com chave sem PII | 4.6 |
 | F7 Streaming só com frases validadas | 4.7 |
 | F8 Painel não exibe ação fora da lista | 2.14 |
-| F9 a F15 Formatação pt-BR (testadas, ainda fora do design) | 2.13 (registro no design pela 3.9) |
+| F9 Moeda no formato R$ 1.234,56 | 2.13 |
+| F10 Round-trip de moeda e de número com vírgula | 2.13 |
+| F11 Percentual no formato 12,5% | 2.13 |
+| F12 Data no formato dd/mm/aaaa | 2.13 |
+| F13 Nenhuma saída com valor técnico | 2.13 |
+| F14 Data relativa só pela Data_Referencia | 2.13 |
+| F15 Singular só para 1 | 2.13 |
+| F16 Cadastro guiado mostra só o que o rascunho traz | 4.4 |
 
 ## Decisões em aberto que afetam o backlog
 
