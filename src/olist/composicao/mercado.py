@@ -25,6 +25,7 @@ from olist.agentes.mercado.relatorio_semanal import (
     LinhaRelatorio,
     ServicoRelatorioSemanal,
 )
+from olist.agentes.mercado.s4_explicador import aviso_da_lista
 from olist.api.app import correlacao_aleatoria
 from olist.api.montador_card import MontadorCard
 from olist.api.rotas.mercado import ServicoMercado
@@ -41,7 +42,7 @@ from olist.dados.repositorio import RepositorioDuckDB
 from olist.dados.transacao import com_cursor
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
-from olist.nucleo.acoes import RepositorioCards
+from olist.nucleo.acoes import RepositorioCardsComVersao
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.orquestrador import Orquestrador
 from olist.observabilidade.log_estruturado import LogEstruturado, agora_utc
@@ -176,7 +177,7 @@ def montar_servico_mercado(
     *,
     configuracao: ConfiguracaoViva,
     log: LogEstruturado,
-    repositorio_cards: RepositorioCards,
+    repositorio_cards: RepositorioCardsComVersao,
     pipeline: PipelineMercado,
     con: Conexao,
     nomes_categoria: Mapping[str, str] | None = None,
@@ -194,6 +195,7 @@ def montar_servico_mercado(
         ranking_da_analise=ranking_guardado,
         explicacoes_da_analise=explicacoes_do_s4,
         campos_dos_cards=campos_dos_cards,
+        aviso_da_lista=aviso_da_lista,
         nomes_categoria=nomes_categoria if nomes_categoria is not None else ler_nomes(),
         ler_interesses=partial(_interesses, con),
         ler_relatorio=partial(_ultimo_relatorio, con),

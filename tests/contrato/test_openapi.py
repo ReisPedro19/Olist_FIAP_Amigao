@@ -1406,6 +1406,13 @@ CASOS: Final[tuple[Caso, ...]] = (
     ),
     Caso(
         "obter_relatorio_semanal",
+        404,
+        "nao-assinante",
+        Pedido("GET", RELATORIO_SEMANAL, CAB_OUTRO),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "obter_relatorio_semanal",
         429,
         "limite-excedido",
         Pedido("GET", RELATORIO_SEMANAL),
@@ -1960,3 +1967,50 @@ def test_resposta_200_do_amigao_traz_card_no_esquema_card_1_1_em_modo_simulado()
     card = resposta.json()
     assert erros_de_esquema("esquema_card/card.json", card) == []
     assert (card["tipo"], card["versao_esquema"], card["modo_simulado"]) == ("amigao", "1.1", True)
+
+
+# ------------------------------------------------------------- Oportunidades (OpenAPI 1.8.0)
+SCHEMA_OPORTUNIDADES: Final = CONTRATO["components"]["schemas"]["Oportunidades"]
+
+
+def _oportunidades_do_cenario(cabecalhos: Mapping[str, str] | None = None) -> dict[str, Any]:
+    pedido = Pedido("GET", OPORTUNIDADES, cabecalhos or dict(CAB_SELLER))
+    resposta = pedido.enviar(Cenario())
+    assert resposta.status == 200
+    corpo: dict[str, Any] = resposta.json()
+    assert erros_de_schema_openapi(CONTRATO, SCHEMA_OPORTUNIDADES, corpo) == []
+    return corpo
+
+
+def test_oportunidades_do_assinante_trazem_ocultas_por_ignorar_e_aviso_lista() -> None:
+    corpo = _oportunidades_do_cenario()
+    assert corpo["assinante"] is True
+    assert corpo["ocultas_por_ignorar"] == 0
+    assert isinstance(corpo["aviso_lista"], str) and len(corpo["itens"]) < 5
+
+
+def test_oportunidades_do_nao_assinante_tem_os_campos_novos_nulos() -> None:
+    corpo = _oportunidades_do_cenario(CAB_OUTRO)
+    assert corpo["assinante"] is False
+    assert (corpo["ocultas_por_ignorar"], corpo["aviso_lista"]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    "troca",
+    [{"ocultas_por_ignorar": None}, {"ocultas_por_ignorar": -1}, {"aviso_lista": ""}],
+    ids=["ocultas-nulo", "ocultas-negativo", "aviso-vazio"],
+)
+def test_schema_de_oportunidades_reprova_campos_novos_fora_da_regra(troca: dict[str, Any]) -> None:
+    """Para o assinante, ``ocultas_por_ignorar`` é contagem obrigatória. ``aviso_lista`` não é
+    texto vazio."""
+    corpo = {**_oportunidades_do_cenario(), **troca}
+    assert erros_de_schema_openapi(CONTRATO, SCHEMA_OPORTUNIDADES, corpo) != []
+
+
+def test_schema_de_oportunidades_exige_ocultas_por_ignorar_do_assinante() -> None:
+    corpo = _oportunidades_do_cenario()
+    del corpo["ocultas_por_ignorar"]
+    assert erros_de_schema_openapi(CONTRATO, SCHEMA_OPORTUNIDADES, corpo) != []
+    nao_assinante = _oportunidades_do_cenario(CAB_OUTRO)
+    del nao_assinante["ocultas_por_ignorar"]
+    assert erros_de_schema_openapi(CONTRATO, SCHEMA_OPORTUNIDADES, nao_assinante) == []

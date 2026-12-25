@@ -19,9 +19,15 @@ composição. As decisões estão em ``docs/decisoes/mercado-api.md``.
   ``oportunidade_id`` leva a data.
 - A cada execução do S3 o serviço grava no Log_Estruturado o que ``ResultadoRanking.para_log()``
   reúne e ``descartados_incompletos`` (Req 16.21 e 16.22), sem PII.
+- ``ocultas_por_ignorar`` conta as oportunidades da Data_Referencia que o seller ignorou, e
+  ``aviso_lista`` é o texto do S4 (Req 17.4) sobre a lista antes de ocultar as ignoradas. Os dois
+  são nulos para o não assinante.
 O ranking de um seller é calculado uma vez por ``(Data_Referencia, versao_config)`` e guardado em
 memória (design, "O ranking é calculado uma vez e guardado"). Os Cards ficam no
 ``RepositorioCards``, de onde o Serviço de Ações os lê.
+**Concorrência.** Uma trava por ``seller_id`` cerca o cálculo da análise e a montagem dos Cards.
+A gravação do Card remontado é condicionada à ``versao_card`` lida (``salvar_se_versao``): uma
+ação do Serviço de Ações que chega no meio não é sobrescrita.
 **Relatório.** Devolve o relatório mais recente do seller assinante. O ``conteudo.oportunidades``
 traz Cards montados na leitura a partir do ranking guardado (R8 de ``mercado-relatorio-semanal``),
 e ``conteudo.perfil_insuficiente`` repete a flag (Req 17.5). Sem relatório, ou sem assinatura
@@ -35,7 +41,9 @@ fora do Esquema_Card responde 500 ``CARD_INVALIDO``. Agente desabilitado respond
 
 from __future__ import annotations
 
+import copy
 import json
+import re
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -56,7 +64,7 @@ from olist.api.identidade import Principal, obter_principal
 from olist.api.montador_card import EntradaCard, MontadorCard
 from olist.api.rotas.reviews import _seller_da_consulta
 from olist.dados.estado import LinhaRelatorioSemanal
-from olist.nucleo.acoes import RepositorioCards
+from olist.nucleo.acoes import RepositorioCardsComVersao, TravasPorChave
 from olist.nucleo.agendador import SELLER_DA_PLATAFORMA
 from olist.nucleo.orquestrador import Evento
 from olist.observabilidade.log_estruturado import LogEstruturado
@@ -67,6 +75,12 @@ SUBAGENTE_S3: Final = "concorrencia_ranking"
 EVENTO_RANKING_S3: Final = "mercado_s3_ranking"
 EVENTO_ETAPA_FALHOU: Final = "mercado_etapa_falhou"
 VERSAO_INICIAL_DO_CARD: Final = 1
+#: Quantas vezes a remontagem de um Card tenta gravar quando o Serviço de Ações o mudou no meio.
+TENTATIVAS_DE_GRAVACAO: Final = 3
+#: Formatos que o Log_Estruturado pode isentar da omissão de 32 hexadecimais: o ``seller_id`` do
+#: Olist (32 hexadecimais em minúsculas) e o ``oportunidade_id`` do S3 (``op_`` e 16 hexadecimais).
+_SELLER_ID_OLIST: Final = re.compile(r"[0-9a-f]{32}")
+_OPORTUNIDADE_ID: Final = re.compile(r"op_[0-9a-f]{16}")
 PREFIXO_CARD_ID: Final = "card-mercado-"
 STATUS_NOVA: Final = "nova"
 ACAO_SEGUIR: Final = "seguir"
@@ -134,6 +148,8 @@ RankingDaAnalise = Callable[[Any], Mapping[str, Any]]
 ExplicacoesDaAnalise = Callable[[Any], Sequence[Mapping[str, Any]]]
 #: ``(ranking, explicacoes, nomes, status_de) -> campos dos Cards`` (``campos_dos_cards``).
 CamposDosCards = Callable[..., list[dict[str, Any]]]
+#: ``(mostradas, atingiram_piso) -> aviso`` do S4 (``s4_explicador.aviso_da_lista``, Req 17.4).
+AvisoDaLista = Callable[[int, int], str | None]
 LerInteresses = Callable[[str], Sequence[Mapping[str, Any]]]
 LerRelatorio = Callable[[str], LinhaRelatorioSemanal | None]
 
@@ -184,10 +200,11 @@ class ServicoMercado:
     analisador: AnalisadorMercado
     montador: MontadorCard
     log: LogEstruturado
-    repositorio_cards: RepositorioCards
+    repositorio_cards: RepositorioCardsComVersao
     ranking_da_analise: RankingDaAnalise
     explicacoes_da_analise: ExplicacoesDaAnalise
     campos_dos_cards: CamposDosCards
+    aviso_da_lista: AvisoDaLista
     nomes_categoria: Mapping[str, str]
     ler_interesses: LerInteresses
     ler_relatorio: LerRelatorio
@@ -201,14 +218,23 @@ class ServicoMercado:
         default_factory=dict, init=False, repr=False
     )
     _trava: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+    #: Uma trava por ``seller_id`` em volta de "calcular e guardar a análise" e de "montar e
+    #: salvar os Cards": duas leituras do mesmo seller não rodam o pipeline duas vezes.
+    _travas_seller: TravasPorChave = field(default_factory=TravasPorChave, init=False, repr=False)
 
     # ------------------------------------------------------------------ análise guardada
     def _analise(
         self, seller_id: str, referencia: date | None, versao: int, correlacao: str
     ) -> Any:
         """Análise do seller na ``(Data_Referencia, versao_config)``, calculada uma vez. A
-        execução do S3 vai ao Log_Estruturado (16.21, 16.22). O pipeline fica fora da trava:
-        duas requisições simultâneas podem calcular, e a última guarda o mesmo resultado."""
+        execução do S3 vai ao Log_Estruturado (16.21, 16.22). Roda sob a trava do seller: a
+        segunda leitura simultânea espera e usa o guardado."""
+        with self._travas_seller.travar(seller_id):
+            return self._analise_sob_trava(seller_id, referencia, versao, correlacao)
+
+    def _analise_sob_trava(
+        self, seller_id: str, referencia: date | None, versao: int, correlacao: str
+    ) -> Any:
         chave = (referencia, versao)
         with self._trava:
             guardado = self._guardado.get(seller_id)
@@ -233,23 +259,34 @@ class ServicoMercado:
     def _registrar_s3(
         self, analise: AnaliseLida, referencia: date | None, versao: int, correlacao: str
     ) -> None:
-        """Req 16.21 e 16.22: ``para_log()`` do S3 e ``descartados_incompletos``."""
+        """Req 16.21 e 16.22: ``para_log()`` do S3 e ``descartados_incompletos``. O ``seller_id`` só
+        fica isento da omissão de 32 hexadecimais com o formato do Olist, e o ``oportunidade_id``
+        de ``resultado.itens[]`` só com o formato do S3 e o seller validado."""
         ranking = analise.ranking
         if ranking is None or referencia is None:
             return
+        resultado = ranking.para_log()
+        seller_valido = _SELLER_ID_OLIST.fullmatch(analise.seller_id) is not None
+        ids_validos = seller_valido and all(
+            isinstance(i, Mapping)
+            and isinstance(i.get("oportunidade_id"), str)
+            and _OPORTUNIDADE_ID.fullmatch(i["oportunidade_id"]) is not None
+            for i in resultado.get("itens", [])
+        )
         self.log.registrar(
             correlacao=correlacao,
             evento=EVENTO_RANKING_S3,
             agente=AGENTE,
             subagente=SUBAGENTE_S3,
             versao_config=versao,
-            resultado=ranking.para_log(),
+            resultado=resultado,
             detalhes={
                 "seller_id": analise.seller_id,
                 "data_referencia": referencia.isoformat(),
                 "descartados_incompletos": ranking.descartados_incompletos,
             },
-            chaves_isentas=frozenset({"seller_id"}),
+            chaves_isentas=frozenset({"seller_id"}) if seller_valido else frozenset(),
+            chaves_isentas_resultado=frozenset({"oportunidade_id"}) if ids_validos else frozenset(),
         )
 
     # ------------------------------------------------------------------ Cards
@@ -295,34 +332,53 @@ class ServicoMercado:
     def _cards_da_analise(
         self, analise: Any, *, correlacao: str, versao_config: int
     ) -> list[dict[str, Any]]:
-        """Cards da lista do seller, já no ``RepositorioCards``. Card guardado na mesma versão de
-        configuração vale como está, porque o Serviço de Ações é dono do estado e da
-        ``versao_card``. Com outra versão, o Card nasce de novo e herda o estado do guardado."""
-        itens = self._campos(
-            self.ranking_da_analise(analise),
-            self.explicacoes_da_analise(analise),
-            analise.seller_id,
-        )
-        cards: list[dict[str, Any]] = []
-        for item in itens:
-            guardado = self.repositorio_cards.obter(_id_do_card(item["oportunidade_id"]))
+        """Cards da lista do seller, já no ``RepositorioCards``, sob a trava do seller."""
+        with self._travas_seller.travar(str(analise.seller_id)):
+            itens = self._campos(
+                self.ranking_da_analise(analise),
+                self.explicacoes_da_analise(analise),
+                analise.seller_id,
+            )
+            return [
+                self._card_do_item(
+                    item,
+                    seller_id=analise.seller_id,
+                    correlacao=correlacao,
+                    versao_config=versao_config,
+                )
+                for item in itens
+            ]
+
+    def _card_do_item(
+        self, item: Mapping[str, Any], *, seller_id: str, correlacao: str, versao_config: int
+    ) -> dict[str, Any]:
+        """Card guardado na mesma versão de configuração vale como está, porque o Serviço de
+        Ações é dono do estado e da ``versao_card``. Com outra versão, o Card nasce de novo e herda
+        o estado do guardado. A gravação só vale se o guardado ainda tem a ``versao_card`` lida:
+        se o Serviço de Ações mudou o Card no meio (``ignorar``, por exemplo), a remontagem lê de
+        novo e herda o estado novo. Esgotadas as tentativas, fica o Card vigente."""
+        card_id = _id_do_card(str(item["oportunidade_id"]))
+        for _ in range(TENTATIVAS_DE_GRAVACAO):
+            guardado = self.repositorio_cards.obter(card_id)
             if guardado is not None and guardado.get("versao_config") == versao_config:
-                cards.append(dict(guardado))
-                continue
-            versao_card = VERSAO_INICIAL_DO_CARD
+                return dict(guardado)
+            entrada = copy.deepcopy(dict(item))
+            versao_lida = None if guardado is None else int(guardado["versao_card"])
             if guardado is not None:
-                versao_card = int(guardado["versao_card"]) + 1
-                item["campos"]["corpo"]["status"] = guardado["estado"]
+                entrada["campos"]["corpo"]["status"] = guardado["estado"]
             card = self._montar(
-                item,
-                seller_id=analise.seller_id,
+                entrada,
+                seller_id=seller_id,
                 correlacao=correlacao,
                 versao_config=versao_config,
-                versao_card=versao_card,
+                versao_card=VERSAO_INICIAL_DO_CARD if versao_lida is None else versao_lida + 1,
             )
-            self.repositorio_cards.salvar(card)
-            cards.append(card)
-        return cards
+            if self.repositorio_cards.salvar_se_versao(card, versao_lida):
+                return card
+        vigente = self.repositorio_cards.obter(card_id)
+        if vigente is None:
+            raise ErroApi(CodigoErro.ERRO_INTERNO, MENSAGEM_ERRO_INTERNO)
+        return dict(vigente)
 
     # ------------------------------------------------------------------ oportunidades
     def oportunidades(self, seller_id: str, *, correlacao: str) -> dict[str, Any]:
@@ -338,6 +394,8 @@ class ServicoMercado:
             "motivo_lista_vazia": None,
             "perfil_insuficiente": False,
             "atingiram_piso": None,
+            "ocultas_por_ignorar": None,
+            "aviso_lista": None,
             "itens": [],
         }
         if not analise.assinante:
@@ -349,6 +407,13 @@ class ServicoMercado:
         resposta["atingiram_piso"] = None if ranking is None else ranking.atingiram_piso
         resposta["itens"] = visiveis
         resposta["motivo_lista_vazia"] = None if cards else analise.motivo_lista_vazia
+        resposta["ocultas_por_ignorar"] = len(cards) - len(visiveis)
+        # Req 17.4: o aviso do S4 sobre a lista do ranking, antes de ocultar as ignoradas.
+        resposta["aviso_lista"] = (
+            self.aviso_da_lista(len(cards), ranking.atingiram_piso)
+            if cards and ranking is not None
+            else None
+        )
         return resposta
 
     # ------------------------------------------------------------------ evento semanal

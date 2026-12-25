@@ -9,7 +9,9 @@ relógios são injetados: sem rede, sem credenciais e sem data atual.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+import threading
+import time
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from typing import Any, Final
@@ -18,14 +20,24 @@ import duckdb
 import pytest
 
 from olist.agentes.mercado.pipeline import AnaliseMercado
+from olist.agentes.mercado.s4_explicador import aviso_da_lista
 from olist.api.app import CONTRATO_OPENAPI, carregar_contrato, criar_app
 from olist.api.erros import CodigoErro
 from olist.api.montador_card import violacoes_do_card
-from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
+from olist.composicao.acoes import montar_servico_acoes
+from olist.composicao.mercado_app import montar_efeitos_mercado_da_app
+from olist.nucleo.acoes import Card, PedidoAcao, RepositorioCardsEmMemoria
+from olist.nucleo.estados_card import PayloadAcao
+from olist.observabilidade.log_estruturado import (
+    VALOR_OMITIDO,
+    LogEstruturado,
+    RepositorioLogEmMemoria,
+)
 from tests.api.ambiente_acoes import conferir_erro_padronizado
 from tests.api.apoio_mercado import (
     ASSINANTE,
     ASSINANTE_SEM_PEDIDO,
+    INSTANTE,
     NAO_ASSINANTE,
     QUINTA,
     REF,
@@ -139,6 +151,9 @@ def test_lista_curta_informa_quantos_pares_atingiram_o_piso(
     assert corpo["atingiram_piso"] == 4
     assert {c["corpo"]["ranking"]["atingiram_piso"] for c in corpo["itens"]} == {4}
     assert corpo["motivo_lista_vazia"] is None
+    assert corpo["ocultas_por_ignorar"] == 0
+    assert corpo["aviso_lista"] == aviso_da_lista(len(corpo["itens"]), 4)
+    assert corpo["aviso_lista"].startswith(f"Mostramos {len(corpo['itens'])} de 5 oportunidades.")
 
 
 def test_o_card_fica_no_repositorio_para_o_servico_de_acoes(
@@ -200,6 +215,23 @@ def test_oportunidade_ignorada_fica_oculta_na_data_referencia(
     assert corpo["atingiram_piso"] == 4 and corpo["motivo_lista_vazia"] is None
 
 
+def test_todas_ignoradas_informa_quantas_estao_ocultas_e_o_aviso_da_lista(
+    estado: duckdb.DuckDBPyConnection,
+) -> None:
+    """OpenAPI 1.8.0: com todas ignoradas, ``itens`` vazio e motivo nulo, e
+    ``ocultas_por_ignorar > 0`` diz à tela que o seller ignorou todas. O ``aviso_lista`` é o do S4
+    sobre a lista do ranking, antes de ocultar as ignoradas."""
+    m = montar(estado)
+    antes = _oportunidades(_cliente(m))
+    categoria, uf = (antes["itens"][0]["corpo"][k] for k in ("categoria", "uf"))
+    m2 = montar(estado)
+    m2.registrar_interesse(ASSINANTE, categoria, uf, "ignorar")
+    corpo = _oportunidades(_cliente(m2))
+    assert corpo["itens"] == [] and corpo["motivo_lista_vazia"] is None
+    assert corpo["ocultas_por_ignorar"] == len(antes["itens"]) == 1
+    assert corpo["aviso_lista"] == antes["aviso_lista"] is not None
+
+
 def test_ignorada_em_outra_data_referencia_nao_oculta(estado: duckdb.DuckDBPyConnection) -> None:
     """A oportunidade ignorada volta na próxima Data_Referencia (a linha é de outra data)."""
     m = montar(estado)
@@ -248,9 +280,20 @@ def test_nao_assinante_recebe_o_estado_disponivel_para_assinantes(
         "motivo_lista_vazia": None,
         "perfil_insuficiente": False,
         "atingiram_piso": None,
+        "ocultas_por_ignorar": None,
+        "aviso_lista": None,
         "itens": [],
     }
     assert m.eventos("mercado_s3_ranking") == []
+
+
+def test_nao_assinante_sem_data_referencia_tem_data_nula(
+    estado: duckdb.DuckDBPyConnection,
+) -> None:
+    """OpenAPI 1.8.0: ``data_referencia`` nula também para o não assinante sem Data_Referencia."""
+    corpo = _oportunidades(_cliente(montar(estado, data=None)), NAO_ASSINANTE)
+    assert corpo["assinante"] is False and corpo["data_referencia"] is None
+    assert corpo["motivo_lista_vazia"] is None and corpo["ocultas_por_ignorar"] is None
 
 
 # ----------------------------------------------------------------------- lista vazia e origem
@@ -260,6 +303,7 @@ def test_sem_carga_o_motivo_vem_do_s1(estado: duckdb.DuckDBPyConnection) -> None
     corpo = _oportunidades(_cliente(m))
     assert corpo["motivo_lista_vazia"] == "sem_carga" and corpo["itens"] == []
     assert corpo["atingiram_piso"] is None and corpo["assinante"] is True
+    assert corpo["ocultas_por_ignorar"] == 0 and corpo["aviso_lista"] is None
     assert m.eventos("mercado_s3_ranking") == []
 
 
@@ -496,3 +540,148 @@ def test_o_orquestrador_roteia_o_evento_semanal_ao_agente_do_mercado(
 
 def test_analise_de_exemplo_e_do_pipeline_real() -> None:
     assert isinstance(analise_de_exemplo(), AnaliseMercado)
+
+
+# ------------------------------------------------------------------------------- concorrência
+class AnalisadorLento(AnalisadorFixo):
+    """Segura a primeira análise até o teste liberar, para a segunda leitura chegar no meio."""
+
+    def __init__(self, analises: Mapping[str, AnaliseMercado]) -> None:
+        super().__init__(analises)
+        self.dentro = threading.Event()
+        self.liberar = threading.Event()
+
+    def analisar(
+        self,
+        seller_id: str,
+        data_referencia: date | None,
+        versao_config: int,
+        *,
+        correlacao: str | None = None,
+    ) -> AnaliseMercado:
+        self.dentro.set()
+        self.liberar.wait(timeout=5)
+        return super().analisar(seller_id, data_referencia, versao_config, correlacao=correlacao)
+
+
+def test_duas_leituras_simultaneas_rodam_o_pipeline_uma_vez(
+    estado: duckdb.DuckDBPyConnection,
+) -> None:
+    """Trava por seller: a segunda leitura espera a primeira e usa a análise guardada. O S3 vai ao
+    Log_Estruturado uma vez só (16.21) e os dois recebem os mesmos Cards."""
+    m = montar(estado)
+    analisador = AnalisadorLento({ASSINANTE: analise_de_exemplo()})
+    servico = replace(m.servico, analisador=analisador)
+    respostas: list[dict[str, Any]] = []
+
+    def ler() -> None:
+        respostas.append(servico.oportunidades(ASSINANTE, correlacao="c-concorrente"))
+
+    primeira = threading.Thread(target=ler)
+    primeira.start()
+    assert analisador.dentro.wait(timeout=5)
+    segunda = threading.Thread(target=ler)
+    segunda.start()
+    time.sleep(0.1)  # sem a trava, a segunda já estaria dentro do pipeline
+    analisador.liberar.set()
+    primeira.join(timeout=5)
+    segunda.join(timeout=5)
+    assert analisador.chamadas == 1
+    assert len(m.eventos("mercado_s3_ranking")) == 1
+    assert len(respostas) == 2 and respostas[0] == respostas[1]
+    assert [c["versao_card"] for c in respostas[0]["itens"]] == [1]
+
+
+class CardsComAcaoNoMeio:
+    """``RepositorioCardsComVersao`` que, na primeira leitura armada, devolve o Card lido e logo
+    depois deixa o Serviço de Ações gravar a ação: a remontagem do Mercado chega atrasada."""
+
+    def __init__(self, cards: RepositorioCardsEmMemoria, acao: Callable[[], Any]) -> None:
+        self._cards = cards
+        self._acao: Callable[[], Any] | None = acao
+
+    def obter(self, card_id: str) -> Card | None:
+        lido = self._cards.obter(card_id)
+        if self._acao is not None:
+            acao, self._acao = self._acao, None
+            acao()
+        return lido
+
+    def salvar(self, card: Mapping[str, Any]) -> None:
+        self._cards.salvar(card)
+
+    def salvar_se_versao(self, card: Mapping[str, Any], versao_lida: int | None) -> bool:
+        return self._cards.salvar_se_versao(card, versao_lida)
+
+    def ultimo_do_seller(self, seller_id: str, tipo: str) -> Card | None:
+        return self._cards.ultimo_do_seller(seller_id, tipo)
+
+
+def test_ignorar_durante_a_remontagem_nao_e_perdido(estado: duckdb.DuckDBPyConnection) -> None:
+    """Req 17.10, F4: com outra ``versao_config`` o Mercado remonta o Card. Se o Serviço de Ações
+    grava ``ignorar`` entre a leitura e a gravação da remontagem, a gravação condicionada falha, a
+    remontagem lê de novo e herda ``ignorada``: o Card some da lista e não volta a ``nova``."""
+    m = montar(estado)
+    analisador = AnalisadorFixo({ASSINANTE: analise_de_exemplo()})
+    servico = replace(m.servico, analisador=analisador)
+    card = servico.oportunidades(ASSINANTE, correlacao="c-1")["itens"][0]
+    acoes = montar_servico_acoes(
+        log=m.log,
+        repositorio_cards=m.cards,
+        correlacao=lambda: "c-acao",
+        instante=lambda: INSTANTE,
+        efeitos_mercado=montar_efeitos_mercado_da_app(con=m.estado, relogio=lambda: INSTANTE),
+    )
+    pedido = PedidoAcao(
+        id_acao="acao-ignorar-1",
+        tipo="ignorar",
+        card_id=card["card_id"],
+        versao_card=card["versao_card"],
+        payload=PayloadAcao(),
+        usuario_id=f"seller:{ASSINANTE}",
+        seller_id=ASSINANTE,
+        correlacao="c-acao",
+    )
+    remontagem = replace(
+        servico,
+        repositorio_cards=CardsComAcaoNoMeio(m.cards, lambda: acoes.registrar(pedido)),
+        versao_config=lambda: card["versao_config"] + 1,
+    )
+    corpo = remontagem.oportunidades(ASSINANTE, correlacao="c-2")
+    guardado = m.cards.obter(card["card_id"])
+    assert guardado is not None
+    assert guardado["estado"] == guardado["corpo"]["status"] == "ignorada"
+    assert guardado["versao_config"] == card["versao_config"] + 1
+    assert guardado["versao_card"] == card["versao_card"] + 2
+    assert violacoes_do_card(guardado) == []
+    assert corpo["itens"] == [] and corpo["ocultas_por_ignorar"] == 1
+
+
+# ----------------------------------------------------------------- isenção no Log_Estruturado
+SELLER_OLIST: Final = "3442f8959a84dea7ee197c632cb2df15"
+
+
+def _evento_s3(estado: duckdb.DuckDBPyConnection, seller: str) -> Any:
+    m = montar(estado)
+    analise = replace(analise_de_exemplo(), seller_id=seller)
+    servico = replace(m.servico, analisador=AnalisadorFixo({seller: analise}))
+    servico.oportunidades(seller, correlacao="c-log")
+    [evento] = m.eventos("mercado_s3_ranking")
+    return evento
+
+
+def test_seller_id_do_olist_e_oportunidade_id_ficam_legiveis_no_log(
+    estado: duckdb.DuckDBPyConnection,
+) -> None:
+    """``seller_id`` com o formato do Olist (32 hexadecimais) fica isento da omissão de chave, e
+    o ``oportunidade_id`` de ``resultado.itens[]`` (``op_`` e 16 hexadecimais) também."""
+    evento = _evento_s3(estado, SELLER_OLIST)
+    assert evento.detalhes["seller_id"] == SELLER_OLIST
+    ids = [i["oportunidade_id"] for i in evento.resultado["itens"]]
+    assert ids and all(i.startswith("op_") and len(i) == 19 for i in ids)
+
+
+def test_seller_id_fora_do_formato_nao_fica_isento(estado: duckdb.DuckDBPyConnection) -> None:
+    """32 hexadecimais em maiúsculas não são ``seller_id`` do Olist: passam pela omissão."""
+    evento = _evento_s3(estado, SELLER_OLIST.upper())
+    assert evento.detalhes["seller_id"] == VALOR_OMITIDO

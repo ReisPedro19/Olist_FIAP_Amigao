@@ -125,6 +125,7 @@ def _servico(analise: AnaliseMercado) -> ServicoMercado:
         ranking_da_analise=ranking_guardado,
         explicacoes_da_analise=explicacoes_do_s4,
         campos_dos_cards=campos_dos_cards,
+        aviso_da_lista=aviso_da_lista,
         nomes_categoria=NOMES,
         ler_interesses=lambda _seller: [],
         ler_relatorio=lambda _seller: None,
@@ -177,8 +178,12 @@ def test_property_23_origem_e_piso_do_card_de_mercado(
             analise.ranking.atingiram_piso
         }
         assert resposta["motivo_lista_vazia"] is None
+        assert resposta["aviso_lista"] == aviso_da_lista(len(cards), analise.ranking.atingiram_piso)
+        assert (resposta["aviso_lista"] is None) == (len(cards) == 5)
     else:
         assert resposta["motivo_lista_vazia"] == "amostra_insuficiente"
+        assert resposta["aviso_lista"] is None
+    assert resposta["ocultas_por_ignorar"] == 0
 
 
 # --------------------------------------------------------------------------- Property 66
