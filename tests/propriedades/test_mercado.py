@@ -662,25 +662,17 @@ def test_property_55_cadastro_guiado_reaproveita_campos(
 
 
 # ==============================================================================================
-# Defeito achado na 18.10 (Property 14 do S4, Req 17.7): promessa de venda no presente
+# Req 17.7: promessa de venda no presente e na perífrase (defeito da 18.10, corrigido)
 # ==============================================================================================
-_PROMESSA_NO_PRESENTE = pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Defeito da 18.10 para o engenheiro-ia: CONTEUDOS_PROIBIDOS_S4 (promessa_de_venda e "
-        "promessa_de_receita_ou_lucro) só pega futuro e 'vender mais'; promessa no presente ou "
-        "com 'crescer', 'subir' e 'aumentar' passa nos guardrails (Req 17.7)."
-    ),
-)
 
 
 @pytest.mark.parametrize(
     "frase",
     [
-        pytest.param("Com isso você vende mais.", marks=_PROMESSA_NO_PRESENTE),
-        pytest.param("Suas vendas vão crescer nesta UF.", marks=_PROMESSA_NO_PRESENTE),
-        pytest.param("Os pedidos vão aumentar.", marks=_PROMESSA_NO_PRESENTE),
-        pytest.param("A receita vai subir.", marks=_PROMESSA_NO_PRESENTE),
+        "Com isso você vende mais.",
+        "Suas vendas vão crescer nesta UF.",
+        "Os pedidos vão aumentar.",
+        "A receita vai subir.",
         "Você vai vender mais nesta UF.",
         "Você vai faturar mais.",
     ],
