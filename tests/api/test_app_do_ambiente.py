@@ -16,9 +16,10 @@ import duckdb
 import pytest
 
 import olist.composicao as composicao
+from olist.agentes.amigao.historico import HistoricoPadraoAmigao
 from olist.api.app import criar_app
 from olist.composicao import app_do_ambiente, montar_fabrica_emissor_descartado
-from olist.dados.estado import ErroEstadoAusente, ErroRegistroD9
+from olist.dados.estado import ArmazemAnaliseRiscoAmigao, ErroEstadoAusente, ErroRegistroD9
 from olist.nucleo.orquestrador import Envelope
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 from tests.api.apoio_amigao import formulario
@@ -215,6 +216,34 @@ def test_a_rota_do_amigao_responde_200_com_card_valido_na_app_real(ambiente_amig
     assert card["estado"] != "invalido"
     assert card["seller_id"] == SELLER_DEMO
     assert card["data_referencia"] == DATA_REFERENCIA.isoformat()
+
+
+def test_a_app_real_grava_a_analise_no_historico_do_padrao_recorrente(
+    ambiente_amigao: Path,
+) -> None:
+    """Tarefa 13.10: a raiz liga o histórico do Amigão ao Estado e à Fila do Reviews."""
+    seller = "3442f8959a84dea7ee197c632cb2df15"
+    app = app_do_ambiente([seller])
+    r = ClienteAsgi(app).post(
+        ANALISE,
+        json_corpo=formulario(seller_id=seller),
+        cabecalhos={"X-Demo-Usuario": f"seller:{seller}"},
+    )
+    assert r.status == 200, r.corpo
+    card = r.json()
+    historico = app.state.servico_amigao.historico
+    assert isinstance(historico, HistoricoPadraoAmigao)
+    # O armazém é o do Estado (migração 006), sobre a conexão única da app.
+    armazem = historico._armazem
+    assert isinstance(armazem, ArmazemAnaliseRiscoAmigao)
+    (linha,) = armazem.da_rota(
+        seller_id=seller,
+        categoria_canonica=card["corpo"]["cadastro"]["categoria_canonica"],
+        uf_origem="SP",
+    )
+    assert linha["card_id"] == card["card_id"]
+    assert linha["classe"] == card["corpo"]["risco"]["classe"]
+    assert linha["data_referencia"] == DATA_REFERENCIA
 
 
 def test_os_sinais_sem_barramento_vao_ao_log_sem_o_payload() -> None:
