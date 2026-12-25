@@ -17,9 +17,12 @@ from functools import partial
 from typing import Any
 
 from olist.agentes.mercado.acoes import (
+    ACAO_IGNORAR,
     ACOES_DO_MERCADO,
     EfeitoDoMercado,
+    ReversaoDoMercado,
     criar_efeitos,
+    criar_efeitos_reversao,
 )
 from olist.agentes.mercado.agente import AgenteMercado
 from olist.agentes.mercado.cards import campos_dos_cards, explicacoes_do_s4, ranking_guardado
@@ -33,7 +36,7 @@ from olist.agentes.mercado.relatorio_semanal import (
 from olist.api.app import correlacao_aleatoria
 from olist.api.montador_card import MontadorCard
 from olist.api.rotas.mercado import ServicoMercado
-from olist.composicao.acoes import montar_efeitos_mercado
+from olist.composicao.acoes import montar_efeitos_mercado, montar_efeitos_reversao_mercado
 from olist.composicao.amigao import Conexao
 from olist.dados.categoria_canonica import ler_nomes
 from olist.dados.estado import (
@@ -48,7 +51,7 @@ from olist.dados.repositorio import RepositorioDuckDB
 from olist.dados.transacao import em_transacao
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
-from olist.nucleo.acoes import EfeitoAcao, RepositorioCards
+from olist.nucleo.acoes import EfeitoAcao, EfeitoReversao, RepositorioCards
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.orquestrador import Orquestrador
 from olist.observabilidade.log_estruturado import LogEstruturado, agora_utc
@@ -180,6 +183,39 @@ def montar_efeitos_mercado_da_app(
         )
     )
     return montar_efeitos_mercado(por_acao)
+
+
+#: Ações do Mercado que o "desfazer" reverte (18.15). Vem do agente, sem literal na raiz.
+ACOES_REVERSIVEIS_DO_MERCADO: tuple[str, ...] = (ACAO_IGNORAR,)
+
+
+def _reversao_no_cursor(acao: str, contexto: Any, cursor: Any) -> ReversaoDoMercado:
+    """Reversão sobre um cursor só, para o ``DELETE`` de ``interesse_mercado`` entrar na
+    transação da ação (18.15)."""
+    efeitos = criar_efeitos_reversao(removedor=ArmazemInteresseMercado(cursor))
+    return efeitos[acao](contexto)
+
+
+def _reversao_em_transacao(con: Conexao, acao: str, contexto: Any) -> ReversaoDoMercado:
+    return em_transacao(con, partial(_reversao_no_cursor, acao, contexto))
+
+
+def _reversao_da_acao(con: Conexao, acao: str) -> Callable[[Any], ReversaoDoMercado]:
+    return partial(_reversao_em_transacao, con, acao)
+
+
+def montar_efeitos_reversao_mercado_da_app(*, con: Conexao) -> Mapping[str, EfeitoReversao]:
+    """Efeito de desfazer ``ignorar`` na porta do Serviço de Ações (18.15): apaga a linha de
+    ``interesse_mercado`` numa transação sobre a conexão do processo (cursor novo por reversão).
+    Quem liga ``montar_efeitos_mercado_da_app`` liga este também, ou a linha fica."""
+    por_acao = dict(
+        zip(
+            ACOES_REVERSIVEIS_DO_MERCADO,
+            map(partial(_reversao_da_acao, con), ACOES_REVERSIVEIS_DO_MERCADO),
+            strict=True,
+        )
+    )
+    return montar_efeitos_reversao_mercado(por_acao)
 
 
 def montar_orquestrador_mercado(

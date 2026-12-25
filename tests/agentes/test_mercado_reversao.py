@@ -86,3 +86,37 @@ def test_a_reversao_pelo_servico_apaga_a_linha_no_duckdb(armazem: ArmazemInteres
     assert resposta.status == 200, resposta.corpo
     assert armazem.listar(SELLER) == []
     assert ambiente.card(MERCADO)["estado"] == "nova"
+
+
+def test_a_reversao_ligada_na_aplicacao_apaga_a_linha_numa_transacao(
+    armazem: ArmazemInteresseMercado,
+) -> None:
+    """Req 46.15 e 17.6: a reversão que ``app_do_ambiente`` liga
+    (``montar_efeitos_reversao_mercado_da_app``) apaga o interesse ignorado na conexão do processo,
+    como o ``ignorar`` da aplicação o gravou."""
+    from olist.composicao.mercado import (
+        ACOES_REVERSIVEIS_DO_MERCADO,
+        montar_efeitos_reversao_mercado_da_app,
+    )
+
+    con = armazem._con
+    efeitos = ac.criar_efeitos(
+        gravador=armazem,
+        gravador_rascunho=ArmazemRascunhoCadastro(con),
+        fonte=FonteSomenteLeitura("SP"),
+        instante=lambda: INSTANTE,
+    )
+    reversoes = montar_efeitos_reversao_mercado_da_app(con=con)
+    assert tuple(reversoes) == ACOES_REVERSIVEIS_DO_MERCADO == ("ignorar",)
+    ambiente = AmbienteDeAcoes(
+        [exemplo(MERCADO)],
+        instante=INSTANTE,
+        efeitos=dict(montar_efeitos_mercado(efeitos)),
+        efeitos_reversao=dict(reversoes),
+    )
+    versao = ambiente.card(MERCADO)["versao_card"]
+    assert ambiente.agir(PassoDeAcao("ignorar", MERCADO, ID_IGNORAR, versao, {})).status == 200
+    assert [x["id"] for x in armazem.listar(SELLER)] == [f"{MERCADO}|ignorar"]
+    resposta = ambiente.reverter(PassoDeReversao(ID_REVERSAO, ID_IGNORAR, versao + 1))
+    assert resposta.status == 200, resposta.corpo
+    assert armazem.listar(SELLER) == []

@@ -40,6 +40,7 @@ from olist.composicao.eliminacao import montar_servico_eliminacao
 from olist.composicao.mercado import (
     montar_agente_mercado,
     montar_efeitos_mercado_da_app,
+    montar_efeitos_reversao_mercado_da_app,
     montar_fonte_mercado,
     montar_orquestrador_mercado,
     montar_pipeline_mercado,
@@ -88,6 +89,7 @@ __all__ = [
     "montar_config_do_agente",
     "montar_configuracao_viva",
     "montar_efeitos_mercado_da_app",
+    "montar_efeitos_reversao_mercado_da_app",
     "montar_efeitos_reviews_da_app",
     "montar_fabrica_emissor_descartado",
     "montar_fabrica_fonte_reviews",
@@ -195,6 +197,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
             con=con, pipeline=pipeline_reviews, fabrica_fonte=fonte_reviews, log=log
         ),
         efeitos_mercado=montar_efeitos_mercado_da_app(con=con),
+        efeitos_reversao_mercado=montar_efeitos_reversao_mercado_da_app(con=con),
         validador_texto=montar_validador_texto(pipeline_reviews.config_validador),
     )
     reviews = montar_servico_reviews(
