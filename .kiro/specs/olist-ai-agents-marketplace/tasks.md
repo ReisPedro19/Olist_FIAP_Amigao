@@ -974,7 +974,7 @@ Legenda:
     - Revisão: designer-ux-a11y, seguranca-lgpd
     - Depende de: 18.4, 8.5
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.7, 17.8, 17.9_
-  - [ ] 18.6 Relatório semanal às quintas-feiras e tabela `relatorio_semanal`
+  - [x] 18.6 Relatório semanal às quintas-feiras e tabela `relatorio_semanal`
     - A flag `perfil_insuficiente` (perfil incompleto, D-M4) é guardada junto do ranking, e o relatório semanal a repete em `conteudo` (17.5).
     - Arquivos: `src/olist/agentes/mercado/relatorio_semanal.py`
     - Dono: dev-backend
