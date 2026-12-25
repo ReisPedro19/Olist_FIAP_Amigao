@@ -75,9 +75,6 @@ export const TEXTOS = {
   // Olist Plus · Mercado (os textos da lista, do Card e do cadastro guiado estão em `MERCADO`, i18n/pt-BR.js)
   mercado: {
     nao_assinante: "Disponível para assinantes do Olist Plus. Com a assinatura, você vê as oportunidades do seu perfil.",
-    relatorio: "Relatório semanal",
-    relatorio_gerado: (data) => `Gerado em ${data}.`,
-    relatorio_ausente: "O relatório semanal ainda não foi gerado. Ele sai às quintas-feiras.",
   },
   // Olist Plus · Reativação
   reativacao: {

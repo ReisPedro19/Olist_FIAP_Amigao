@@ -481,6 +481,21 @@ export const MERCADO = {
   cadastro_aviso: "Estes campos vão para o cadastro no Amigão. Você preenche o preço, o peso e as medidas.",
   // Notificação do `seguir` quando a resposta traz `rascunho_cadastro` e a tela troca para o Amigão (Req 42.7).
   seguir_abriu_cadastro: "Oportunidade seguida. O cadastro guiado abriu no Amigão.",
+  // Seção "Relatório semanal" (Req 42.6, 42.9, 42.10; tarefa 18.14). O resumo e o aviso de lista curta vêm
+  // da API como texto; aqui só os rótulos e o estado sem relatório. Termo único "data de referência" (T20).
+  relatorio: {
+    titulo: "Relatório semanal",
+    ausente: "Ainda não há relatório semanal. Ele resume as oportunidades do seu perfil e as vendas comparáveis da semana. O relatório é gerado às quintas-feiras.",
+    data_referencia: "Data de referência",
+    semana: "Semana",
+    semana_valor: (de, ate) => `de ${de} a ${ate}`,
+    origem: "Origem",
+    origem_valor: (vendas, data) => `${vendas} até ${data}`,
+    venda_comparavel: { singular: "venda comparável", plural: "vendas comparáveis" },
+    resumo: "Resumo da semana",
+    oportunidades: "Oportunidades do relatório",
+    so_leitura: "Retrato da quinta-feira em que o relatório foi gerado, só para consulta. Para seguir, ignorar ou registrar interesse, use as oportunidades da semana.",
+  },
 };
 // ---- Mensagens de erro: o que aconteceu e o que fazer (FE Req 14.4) ----
 // Modelo: "<O que aconteceu>. <O que fazer>." Duas frases curtas, sem culpar o seller.

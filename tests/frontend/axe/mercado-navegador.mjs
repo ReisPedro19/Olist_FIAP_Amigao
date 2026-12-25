@@ -3,6 +3,9 @@
 // (lista, perfil incompleto, lista curta, três motivos de lista vazia, todas ignoradas, não assinante) e no
 // Amigão aberto pelo cadastro guiado, sem rolagem horizontal; "desfazer" de ignorar com foco; seguir abre o
 // Amigão com o selo, os campos e o `rascunho_cadastro_id` no envio; Card seguido só com feedback; foco visível.
+// Tarefa 18.14 (Req 42.6, 42.9, 42.10): em cada estado, a seção "Relatório semanal" com o conteúdo (data de
+// referência, semana, origem, resumo, aviso de lista curta e Cards só para leitura) ou o texto sem relatório;
+// axe também com os números de um Card do relatório abertos.
 // Requer: npm ci e npx playwright install chromium. Uso: node tests/frontend/axe/mercado-navegador.mjs
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
@@ -53,18 +56,42 @@ const semErros = (p, rotulo) => ok(p.erros.length === 0, `${rotulo}: sem erros n
 const texto = (p, seletor) => p.locator(seletor).innerText();
 
 // ---- Estados da tela em cada largura ----
+// `relatorio`: Cards esperados na seção do relatório, ou `null` quando não há relatório (404). `aviso`: aviso de lista curta no relatório.
 const ESTADOS = [
-  { rotulo: "lista", caminho: "/index.html#/mercado", seletor: `${CARD1} .card__titulo` },
-  { rotulo: "perfil incompleto", caminho: "/index.html?mercado=perfil_incompleto#/mercado", seletor: '[data-aviso="perfil-insuficiente"]' },
-  { rotulo: "lista curta", caminho: "/index.html?mercado=lista_curta#/mercado", seletor: '[data-aviso="lista-curta"]' },
-  { rotulo: "sem dia de referência", caminho: "/index.html?mercado=sem_data_referencia#/mercado", seletor: '[data-motivo="sem_data_referencia"]' },
-  { rotulo: "sem carga", caminho: "/index.html?mercado=sem_carga#/mercado", seletor: '[data-motivo="sem_carga"]' },
-  { rotulo: "amostra insuficiente", caminho: "/index.html?mercado=amostra_insuficiente#/mercado", seletor: '[data-motivo="amostra_insuficiente"]' },
+  { rotulo: "lista", caminho: "/index.html#/mercado", seletor: `${CARD1} .card__titulo`, relatorio: 5 },
+  { rotulo: "perfil incompleto", caminho: "/index.html?mercado=perfil_incompleto#/mercado", seletor: '[data-aviso="perfil-insuficiente"]', relatorio: 5 },
+  { rotulo: "lista curta", caminho: "/index.html?mercado=lista_curta#/mercado", seletor: '[data-aviso="lista-curta"]', relatorio: 3, aviso: true },
+  { rotulo: "sem data de referência", caminho: "/index.html?mercado=sem_data_referencia#/mercado", seletor: '[data-motivo="sem_data_referencia"]', relatorio: null },
+  { rotulo: "sem carga", caminho: "/index.html?mercado=sem_carga#/mercado", seletor: '[data-motivo="sem_carga"]', relatorio: null },
+  { rotulo: "amostra insuficiente", caminho: "/index.html?mercado=amostra_insuficiente#/mercado", seletor: '[data-motivo="amostra_insuficiente"]', relatorio: 0 },
 ];
+const RELATORIO = 'section[aria-labelledby="secao-relatorio"]';
+/** Confere a seção do relatório no navegador: conteúdo ou texto sem relatório, Cards sem ações e fora do estado. */
+async function conferirRelatorio(p, e, rotulo) {
+  const secao = p.locator(RELATORIO);
+  ok((await secao.count()) === 1, `${rotulo}: seção do relatório`);
+  if (e.relatorio === null) {
+    ok((await secao.locator('[data-estado-relatorio="ausente"]').innerText()).includes("gerado às quintas-feiras"), `${rotulo}: sem relatório, diz o que ele traz e o dia`);
+    return;
+  }
+  ok((await secao.locator('[data-relatorio="data-referencia"]').innerText()) === "11/10/2018", `${rotulo}: data de referência de geração`);
+  ok((await secao.locator('[data-relatorio="semana"]').innerText()) === "de 05/10 a 11/10", `${rotulo}: semana`);
+  ok((await secao.locator('[data-relatorio="resumo"] li').count()) >= 1, `${rotulo}: resumo em lista`);
+  ok((await secao.locator('[data-aviso="lista-curta-relatorio"]').count()) === (e.aviso ? 1 : 0), `${rotulo}: aviso de lista curta só quando vem`);
+  ok((await secao.locator("article.card").count()) === e.relatorio, `${rotulo}: ${e.relatorio} Cards no relatório`);
+  ok((await secao.locator("button, a, [data-card]").count()) === 0, `${rotulo}: Cards do relatório sem ações, links nem data-card`);
+  if (e.relatorio > 0) {
+    const descrito = await p.evaluate(() => document.getElementById(document.querySelector('[data-relatorio="oportunidades"]').getAttribute("aria-describedby"))?.textContent ?? "");
+    ok(descrito.startsWith("Retrato da quinta-feira"), `${rotulo}: o grupo de Cards é descrito como retrato da quinta-feira`);
+    const ids = await secao.locator("[data-card-relatorio]").evaluateAll((ns) => ns.map((n) => n.dataset.cardRelatorio));
+    ok(await p.evaluate((l) => l.every((i) => window.painel.estado.card(i) === undefined), ids), `${rotulo}: Cards do relatório fora do state.js`);
+  }
+}
 for (const w of LARGURAS) {
   for (const e of ESTADOS) {
     const p = await abrir(e.caminho, w);
     ok((await p.locator(e.seletor).count()) === 1, `${w} px, ${e.rotulo}: estado na tela`);
+    await conferirRelatorio(p, e, `${w} px, ${e.rotulo}`);
     await axe(p, `${w} px, ${e.rotulo}`);
     await semRolagem(p, `${w} px, ${e.rotulo}`);
     semErros(p, `${w} px, ${e.rotulo}`);
@@ -76,6 +103,9 @@ for (const w of LARGURAS) {
     await p.click(`${CARD1} .tela__detalhes > summary`);
     await axe(p, `${w} px, números da oportunidade abertos`);
     await semRolagem(p, `${w} px, números abertos`);
+    await p.click(`${RELATORIO} [data-card-relatorio="card-relatorio-0001"] .tela__detalhes > summary`);
+    await axe(p, `${w} px, números de um Card do relatório abertos`);
+    await semRolagem(p, `${w} px, números do relatório abertos`);
     await p.selectOption("#vendedor", "seller_002");
     await p.waitForSelector('[data-estado-tela="nao-assinante"]');
     ok(!(await texto(p, "[data-conteudo]")).includes("vendas comparáveis suficientes"), `${w} px, não assinante: sem motivo de lista vazia`);
@@ -139,7 +169,7 @@ for (const w of LARGURAS) {
   // Ignorada só some na próxima leitura; o desfazer a devolveu, então continua na lista.
   await ir(p, "inicio");
   await ir(p, "mercado");
-  ok((await p.locator('[data-view="mercado"] article.card').count()) === 5, "depois de desfazer, as 5 continuam na lista");
+  ok((await p.locator('[data-view="mercado"] section[aria-labelledby="secao-oportunidades"] article.card').count()) === 5, "depois de desfazer, as 5 continuam na lista");
   semErros(p, "ignorar e desfazer");
   await p.context().close();
 }

@@ -20,6 +20,8 @@
 .tela__resumo { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); gap: var(--esp-1) var(--esp-4); margin: 0; }
 .tela__resumo dt { color: var(--cor-texto-secundario); }
 .tela__resumo dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
+/* Resumo do relatório semanal (tarefa 18.14): uma frase por item, como a API manda. */
+.tela__frases { margin: 0; padding-inline-start: var(--esp-6); display: flex; flex-direction: column; gap: var(--esp-1); }
 /* Resumo recolhível (fe 3.8, FE Req 7.4): aparência de controle igual à do botão terciário, com
  * seta que gira ao abrir (cor e forma, não só cor). `display: flex` remove o marcador nativo. */
 .tela__detalhes > summary { min-height: var(--alvo-minimo); display: flex; align-items: center; gap: var(--esp-2); cursor: pointer; color: var(--cor-marca); font-weight: var(--peso-forte); }

@@ -131,6 +131,14 @@ export function formatarData(iso) {
   return `${dd}/${mm}/${aaaa}`;
 }
 
+/**
+ * Data curta "dd/mm", para intervalos do mesmo ano ("de 05/10 a 11/10"). Mesmas regras de
+ * `formatarData`; texto inválido devolve SEM_VALOR.
+ */
+export function formatarDiaMes(iso) {
+  const d = formatarData(iso);
+  return d === SEM_VALOR ? d : d.slice(0, 5);
+}
 /** Interpreta "dd/mm/aaaa" e devolve "aaaa-mm-dd", ou `null` se inválida. */
 export function interpretarData(texto) {
   if (typeof texto !== "string") return null;

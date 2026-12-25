@@ -210,12 +210,27 @@ export function cardCaso(c, { checks, textoEditado }) {
  * `cadastro`: algo com `get(card_id)` que devolve o `rascunho_cadastro` guardado depois de `seguir`, ou nada.
  * Com rascunho, o Card mostra os campos reaproveitados e o link para o cadastro guiado no Amigão (Req 42.7).
  */
+/** Números da oportunidade (Req 16.4), num `details`: preço e frete por item, prazo por pedido. */
+function metricasDaOportunidade(m) {
+  const t = MERCADO.metricas;
+  return el(
+    "details",
+    { class: "tela__detalhes" },
+    el("summary", {}, t.titulo),
+    dl([
+      [t.concorrentes, formatarNumero(m.concorrentes)],
+      [t.concentracao, formatarPercentual(m.concentracao_top10 * 100)],
+      [t.faixa, [t.faixa_valor(formatarMoeda(m.preco_p25), formatarMoeda(m.preco_p75)), el("p", { class: "texto-apoio", "data-dica": "faixa" }, TERMOS.faixa_de_preco.dica)], { "data-metrica": "faixa" }],
+      [t.frete, formatarMoeda(m.frete_medio), { "data-metrica": "frete" }],
+      [t.prazo, formatarNumero(m.prazo_medio, 1), { "data-metrica": "prazo" }],
+    ]),
+  );
+}
+
 export function cardOportunidade(c, { cadastro } = {}) {
   return seguro(c, () => {
     const corpo = c.corpo;
-    const m = corpo.metricas;
     const r = cadastro?.get(c.card_id) ?? null;
-    const t = MERCADO.metricas;
     return envolverCard(
       c.card_id,
       cardBase({
@@ -225,20 +240,37 @@ export function cardOportunidade(c, { cadastro } = {}) {
         texto: [...corpo.texto.frases, corpo.texto.proximo_passo].filter(Boolean).join(" "),
         acoes: acoesDoCard(c),
       }),
-      el(
-        "details",
-        { class: "tela__detalhes" },
-        el("summary", {}, t.titulo),
-        dl([
-          [t.concorrentes, formatarNumero(m.concorrentes)],
-          [t.concentracao, formatarPercentual(m.concentracao_top10 * 100)],
-          [t.faixa, [t.faixa_valor(formatarMoeda(m.preco_p25), formatarMoeda(m.preco_p75)), el("p", { class: "texto-apoio", "data-dica": "faixa" }, TERMOS.faixa_de_preco.dica)], { "data-metrica": "faixa" }],
-          [t.frete, formatarMoeda(m.frete_medio), { "data-metrica": "frete" }],
-          [t.prazo, formatarNumero(m.prazo_medio, 1), { "data-metrica": "prazo" }],
-        ]),
-      ),
+      metricasDaOportunidade(corpo.metricas),
       r ? cadastroGuiado(c.card_id, r) : null,
       trilhaDoCard(c),
+    );
+  });
+}
+
+/**
+ * Card do relatório semanal (Req 42.9; tarefa 18.14): retrato da quinta-feira, só para leitura. Sem
+ * ações, sem "útil", sem cadastro guiado e sem trilha (os botões da trilha deixariam a seção interativa,
+ * e a trilha do mesmo Card está na lista). O id ganha o prefixo `relatorio-` para não repetir o do Card
+ * da lista quando o `card_id` coincide. Fica fora de `data-card`: o redesenho e o foco das ações não o acham.
+ */
+export function cardDoRelatorio(c) {
+  return seguro(c, () => {
+    const corpo = c.corpo;
+    return el(
+      "div",
+      { class: "tela__card", "data-card-relatorio": c.card_id },
+      cardBase({
+        ...comuns(c),
+        id: `relatorio-cartao-${c.card_id}`,
+        nivelTitulo: 4,
+        titulo: corpo.texto.titulo,
+        dadoChave: corpo.texto.dado_chave,
+        // Sem o próximo passo ("Seguir para..."): aqui não há ação, e o texto `so_leitura` aponta a lista.
+        texto: corpo.texto.frases.join(" "),
+        acoes: [],
+        feedback: false,
+      }),
+      metricasDaOportunidade(corpo.metricas),
     );
   });
 }
