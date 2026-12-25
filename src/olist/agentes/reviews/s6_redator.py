@@ -97,6 +97,8 @@ TOM_FORMAL: Final = "formal"
 SENTIMENTO_POSITIVO: Final = "positivo"
 #: Marca, no ``id`` do template, os de agradecimento (premissa: o template não tem campo de tipo).
 MARCA_ELOGIO: Final = "elogio"
+#: Canal do comentário público: o texto não mostra o ``order_id`` (issue #307).
+CANAL_COMENTARIO_PUBLICO: Final = "comentario_publico"
 
 STATUS_OK: Final = "ok"
 STATUS_PULADO: Final = "pulado"
@@ -379,11 +381,16 @@ def _data_br(valor: object) -> str | None:
     return None
 
 
-def variaveis_do_pedido(pedido: Mapping[str, Any]) -> dict[str, str]:
-    """Valores que a REGRA entrega às variáveis do template. Só o que existe no pedido."""
+def variaveis_do_pedido(pedido: Mapping[str, Any], canal: str | None = None) -> dict[str, str]:
+    """Valores que a REGRA entrega às variáveis do template. Só o que existe no pedido.
+
+    No comentário público a REGRA não entrega ``numero_pedido``: o texto público não mostra o
+    ``order_id``, nem completo nem parcial (issue #307). Template público com essa variável
+    degrada com ``variavel_sem_valor``.
+    """
     valores: dict[str, str] = {}
     order_id = pedido.get("order_id")
-    if isinstance(order_id, str) and order_id:
+    if isinstance(order_id, str) and order_id and canal != CANAL_COMENTARIO_PUBLICO:
         valores["numero_pedido"] = order_id
     data = _data_br(pedido.get("order_estimated_delivery_date"))
     if data is not None:
@@ -466,7 +473,9 @@ def redigir(
     template = escolher_template(templates, canal_final, positivo=positivo)
     if template is None:
         return _degradado(MOTIVO_SEM_TEMPLATE, config.texto_padrao, canal=canal_final)
-    preenchido = preencher_template(template, variaveis_do_pedido(enriquecimento.pedido))
+    preenchido = preencher_template(
+        template, variaveis_do_pedido(enriquecimento.pedido, canal_final)
+    )
     if preenchido is None:
         return _degradado(
             MOTIVO_VARIAVEL_SEM_VALOR,

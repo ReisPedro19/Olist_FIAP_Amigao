@@ -263,6 +263,9 @@ Notas de rastreabilidade. a, b, f e g se aplicam ao S5 da 15.3 e ao contrato `co
 
 Itens de dados, LGPD e plataforma da mesma revisão, que viram issues avulsas da Sprint 4 (o orquestrador as cria): templates sintéticos com "!" e promessas brandas (D6), `order_id` completo no `tpl_avaliacao_publica` (D9), CRLF nos CSVs de `Database_Olist/` no Windows e `playwright` e `@axe-core/playwright` sem declaração no `package.json`.
 
+### 8.5 `order_id` no comentário público (issue #307, Sprint 5)
+Decisão do responsável pela Sprint 5 (opção 2 da issue): o comentário público (`tpl_avaliacao_publica`) não mostra o `order_id`, nem completo nem parcial. O template não tem mais a variável `{numero_pedido}`. A REGRA do S6 não entrega `numero_pedido` ao canal `comentario_publico`, e o S7 (`vazamento_pii`) reprova texto público com o `order_id` do caso, inteiro ou em trecho de 6 ou mais caracteres, e com qualquer identificador de 32 hexadecimais. Os demais canais (e-mail, chat, marketplace) seguem com o número do pedido, conforme o ADR-007 (D5). Premissa: o Card ainda não grava o canal do rascunho, então o texto editado pelo seller só é revalidado como público quando o chamador informa `canal="comentario_publico"` (hoje nenhum fluxo do pipeline escolhe esse canal).
+
 ## 9. Rastreabilidade
 
 | Critério | Onde está neste documento |

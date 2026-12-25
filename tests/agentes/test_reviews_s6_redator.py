@@ -69,9 +69,8 @@ TEMPLATES = (
     Template(
         "tpl_avaliacao_publica",
         "comentario_publico",
-        "Agradecemos o retorno. Lamentamos o ocorrido no pedido {numero_pedido} "
-        "e ficamos à disposição para conversar.",
-        ("numero_pedido",),
+        "Agradecemos o retorno. Lamentamos o ocorrido e ficamos à disposição para conversar.",
+        (),
     ),
     Template(
         "tpl_elogio_publico",
