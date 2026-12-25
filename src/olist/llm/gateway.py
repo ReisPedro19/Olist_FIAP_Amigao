@@ -66,6 +66,9 @@ from olist.llm.fallback import (
     ResultadoCadeia,
     montar_cadeia,
 )
+from olist.llm.fallback import (
+    MOTIVO_SAIDA_INVALIDA as MOTIVO_SAIDA_INVALIDA,  # reexportado: o chat decide a mensagem
+)
 from olist.llm.guardrails import (
     ApoioMonetario as ApoioMonetario,
 )

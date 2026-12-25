@@ -70,6 +70,22 @@ FRASES_MERCADO: Final[tuple[str, ...]] = (
     "Você pode avaliar a oportunidade com calma.",
     "Compare a faixa indicada com o seu custo antes de agir.",
 )
+#: Chat_Agente do Mercado e do Reviews (tarefa 18.16, tarefa ``explicar``): variantes neutras que
+#: não falam de preço sugerido nem recomendam ação. Texto fixo, sem número e sem promessa.
+FRASES_CHAT: Final[Mapping[str, tuple[str, ...]]] = {
+    "chat_mercado": (
+        "Estes números vêm do ranking já calculado para você.",
+        "Use a faixa de preço como referência do mercado.",
+        "Os dados vêm das vendas comparáveis do período.",
+        "A decisão sobre cada oportunidade é sua.",
+    ),
+    "chat_reviews": (
+        "Estes dados vêm dos casos já calculados na sua caixa de entrada.",
+        "Os casos mais graves aparecem primeiro na caixa.",
+        "A severidade e o tempo em aberto ajudam a priorizar o atendimento.",
+        "A decisão sobre cada caso é sua.",
+    ),
+}
 #: Redator_Review (Reviews S6): o ``resumo`` e o ``complemento`` variam com sentimento e tom do
 #: contexto. Texto fixo, sem número, sem promessa e sem agradecimento (o template já agradece).
 _REDATOR_SUBAGENTE: Final = "redator_review"
@@ -145,11 +161,12 @@ def _tokens(texto: str) -> int:
 def _frase(
     tarefa: str, sorteio: _Sorteio, chave: str, deslocamento: int = 0, subagente: str = ""
 ) -> str:
-    pool = (
-        FRASES_MERCADO
-        if subagente == _MERCADO_SUBAGENTE and tarefa == "explicar"
-        else FRASES[tarefa]
-    )
+    if tarefa == "explicar" and subagente in FRASES_CHAT:
+        pool = FRASES_CHAT[subagente]
+    elif subagente == _MERCADO_SUBAGENTE and tarefa == "explicar":
+        pool = FRASES_MERCADO
+    else:
+        pool = FRASES[tarefa]
     return pool[(sorteio.inteiro(chave, len(pool)) + deslocamento) % len(pool)]
 
 
