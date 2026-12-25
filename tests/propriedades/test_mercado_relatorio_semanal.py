@@ -1,4 +1,5 @@
-"""Propriedade 48 do relatório semanal do Mercado (tarefa 18.6; Req 17.5, 16.19).
+"""Propriedades 48 e 14 do relatório semanal do Mercado (tarefas 18.6 e 18.13; Req 17.5, 16.19,
+17.12, 17.7).
 
 Para qualquer Data_Referencia, o Agendador emite ``relatorio_semanal`` exatamente quando o dia ISO
 é 4, o Mercado só grava o relatório nesse caso, gerar duas vezes dá o mesmo resultado (uma linha por
@@ -10,6 +11,7 @@ atual: o relógio é injetado.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -22,6 +24,7 @@ from olist.agentes.mercado import relatorio_semanal as rs
 from olist.agentes.mercado.pipeline import AnaliseMercado
 from olist.agentes.mercado.s1_atualidade import ResultadoAtualidade, ResultadoPortao
 from olist.agentes.mercado.s2_perfil_assinante import ResultadoPerfil
+from olist.llm.gateway import contar_frases
 from olist.nucleo.agendador import Agendador, Fato
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 
@@ -165,3 +168,124 @@ def test_gerar_duas_vezes_e_deterministico_e_idempotente(
     for linha in depois_de_uma.values():
         assert f'"perfil_insuficiente":{str(linha.perfil_insuficiente).lower()}' in linha.conteudo
         assert f'"perfil_insuficiente":{str(linha.perfil_insuficiente).lower()}' in linha.ranking
+
+
+# ------------------------------------------------------------------ resumo da semana (18.13)
+#: Palavras do título sorteado: nomes comuns e o que os guardrails do S4 precisam barrar
+#: (jargão, data comemorativa, canal externo, promessa, número, emoji e exclamação).
+PALAVRAS_DO_TITULO = (
+    "Cama",
+    "mesa",
+    "banho",
+    "Beleza",
+    "saúde",
+    "Natal",
+    "card",
+    "ticket",
+    "fallback",
+    "Data_Referencia",
+    "perfil_insuficiente",
+    "baixa_concentracao",
+    "WhatsApp",
+    "lucro",
+    "2",
+    "11",
+    "!",
+    "🙂",
+)
+JARGAO_DO_RESUMO = re.compile(
+    r"data[\s_-]?refer|\bcards?\b|fallback|baixa_concentracao|perfil_insuficiente|\btickets?\b",
+    re.IGNORECASE,
+)
+MOTIVOS = st.sampled_from([None, "amostra_insuficiente", "sem_carga", "sem_data_referencia"])
+
+
+@st.composite
+def entradas_do_resumo(draw: st.DrawFn) -> dict[str, Any]:
+    """Ranking sorteado (0 a 5 oportunidades), explicações do S4 para parte delas, piso, motivo e
+    flag do perfil."""
+    n = draw(st.integers(min_value=0, max_value=5))
+    oportunidades = [
+        {
+            "oportunidade_id": f"op_{i:016x}",
+            "concorrentes": draw(st.integers(min_value=1, max_value=500)),
+            "origem": {
+                "data_referencia": "2018-08-23",
+                "n_amostra": draw(st.integers(min_value=1, max_value=10_000)),
+            },
+        }
+        for i in range(n)
+    ]
+    explicadas = draw(st.lists(st.booleans(), min_size=n, max_size=n))
+    explicacoes = [
+        {
+            "oportunidade_id": o["oportunidade_id"],
+            "titulo": " ".join(
+                draw(st.lists(st.sampled_from(PALAVRAS_DO_TITULO), min_size=1, max_size=4))
+            )
+            + " em "
+            + draw(st.sampled_from(["SP", "RJ", "MG"])),
+        }
+        for o, sim in zip(oportunidades, explicadas, strict=True)
+        if sim
+    ]
+    return {
+        "oportunidades": oportunidades,
+        "explicacoes": draw(st.permutations(explicacoes)),
+        "atingiram_piso": n + draw(st.integers(min_value=0, max_value=20)),
+        "motivo_lista_vazia": None if n else draw(MOTIVOS),
+        "perfil_insuficiente": draw(st.booleans()),
+    }
+
+
+def _frases(e: dict[str, Any], explicacoes: Any = None) -> list[str]:
+    return rs.frases_do_resumo(
+        e["oportunidades"],
+        e["explicacoes"] if explicacoes is None else explicacoes,
+        atingiram_piso=e["atingiram_piso"],
+        motivo_lista_vazia=e["motivo_lista_vazia"],
+        perfil_insuficiente=e["perfil_insuficiente"],
+    ).frases
+
+
+# Feature: olist-ai-agents-marketplace, Property 14: Guardrails de texto gerado
+@settings(max_examples=300, deadline=None)
+@given(e=entradas_do_resumo())
+def test_resumo_tem_ate_tres_frases_so_com_numeros_do_ranking(e: dict[str, Any]) -> None:
+    """Req 17.12, 17.7: o resumo tem de 1 a 3 frases, cada uma aprovada pelos guardrails do S4,
+    sem exclamação, emoji nem jargão, e todo número dele está no ranking (a contagem da lista ou
+    os concorrentes de uma oportunidade). Com a lista vazia, nenhuma frase diz que as
+    oportunidades continuam disponíveis (microcopy do #379)."""
+    frases = _frases(e)
+    assert 1 <= len(frases) <= rs.MAX_FRASES_DO_RESUMO
+    texto = " ".join(frases)
+    assert "!" not in texto and "🙂" not in texto
+    assert not JARGAO_DO_RESUMO.search(texto), texto
+    mostradas = rs.mostradas(e["oportunidades"], e["explicacoes"])
+    permitidos = {len(mostradas)} | {int(o["concorrentes"]) for o in e["oportunidades"]}
+    assert {int(n) for n in re.findall(r"\d+", texto)} <= permitidos, texto
+    for frase in frases:
+        assert contar_frases(frase) == 1, frase
+    if not mostradas:
+        assert "continuam disponíveis" not in texto, texto
+
+
+# Feature: olist-ai-agents-marketplace, Property 48: Relatório semanal às quintas
+@settings(max_examples=200, deadline=None)
+@given(e=entradas_do_resumo())
+def test_resumo_e_conteudo_sao_deterministicos(e: dict[str, Any]) -> None:
+    """Mesmo ranking, mesmo texto: a ordem das explicações não muda o resumo (vale a do ranking),
+    e a leitura do ``conteudo`` gravado devolve o mesmo ``conteudo`` (o texto da quinta-feira)."""
+    assert _frases(e) == _frases(e) == _frases(e, list(reversed(e["explicacoes"])))
+    ranking = {
+        "oportunidades": e["oportunidades"],
+        "atingiram_piso": e["atingiram_piso"],
+        "motivo_vazio": e["motivo_lista_vazia"],
+    }
+    dia = date(2018, 8, 23)
+    leitura = rs.conteudo_de_leitura(
+        {"explicacoes": e["explicacoes"]}, ranking, dia, e["perfil_insuficiente"]
+    )
+    assert leitura["resumo"] == _frases(e)
+    gravado = {**leitura, "explicacoes": e["explicacoes"]}
+    assert rs.conteudo_de_leitura(gravado, ranking, dia, e["perfil_insuficiente"]) == leitura

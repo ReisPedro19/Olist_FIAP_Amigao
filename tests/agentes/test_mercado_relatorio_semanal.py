@@ -173,6 +173,14 @@ def _conteudo(m: Montagem, seller: str, dia: date = QUINTA) -> dict[str, Any]:
     return resultado
 
 
+def _oportunidades(m: Montagem, seller: str, dia: date = QUINTA) -> list[dict[str, Any]]:
+    """As oportunidades ficam só na coluna ``ranking`` (R15 da 18.13), não no ``conteudo``."""
+    linha = m.armazem.obter(seller, dia, m.versao)
+    assert linha is not None, seller
+    lista: list[dict[str, Any]] = json.loads(linha.ranking)["oportunidades"]
+    return lista
+
+
 # ------------------------------------------------------------------------- gatilho de quinta
 def test_o_dia_da_quinta_e_o_mesmo_do_agendador() -> None:
     assert rs.DIA_ISO_DA_QUINTA_FEIRA == DIA_ISO_DO_RELATORIO_SEMANAL == 4
@@ -274,19 +282,27 @@ def test_ultimo_relatorio_prevalece_na_leitura_do_mais_recente(
 def test_conteudo_minimo_com_resumo_ranking_e_janela(
     banco: Path, estado: duckdb.DuckDBPyConnection
 ) -> None:
-    """Req 17.5: janela de 7 dias que termina na Data_Referencia e o top do ranking vigente."""
+    """Req 17.5, 17.12: janela de 7 dias que termina na Data_Referencia, resumo em até 3 frases e
+    o top do ranking vigente (na coluna ``ranking``, sem cópia no ``conteudo``)."""
     m = _montar(banco, estado)
     _gerar(m)
     conteudo = _conteudo(m, "s1")
+    oportunidades = _oportunidades(m, "s1")
     assert conteudo["janela"] == {"inicio": "2018-08-17", "fim": "2018-08-23"}
     assert conteudo["data_referencia"] == "2018-08-23"
-    assert 1 <= len(conteudo["oportunidades"]) <= 5
+    assert "oportunidades" not in conteudo
+    assert 1 <= len(oportunidades) <= 5
     assert conteudo["perfil_insuficiente"] is False
     assert conteudo["motivo_lista_vazia"] is None
-    assert conteudo["resumo"].count(".") <= 3
-    assert len(conteudo["explicacoes"]) == len(conteudo["oportunidades"])
+    assert 1 <= len(conteudo["resumo"]) <= 3
+    assert set(conteudo) == set(rs.CHAVES_GRAVADAS)  # explicações gravadas, para os Cards (M2)
+    assert len(conteudo["explicacoes"]) == len(oportunidades)
+    assert conteudo["origem"] == {
+        "data_referencia": "2018-08-23",
+        "n_amostra": sum(o["origem"]["n_amostra"] for o in oportunidades),
+    }
     # O ranking de s1 exclui o que ele já vende (beleza x SP, D-M2).
-    pares = {(o["categoria"], o["uf"]) for o in conteudo["oportunidades"]}
+    pares = {(o["categoria"], o["uf"]) for o in oportunidades}
     assert ("beleza_saude", "SP") not in pares
 
 
@@ -295,9 +311,10 @@ def test_lista_curta_nao_e_completada(banco: Path, estado: duckdb.DuckDBPyConnec
     m = _montar(banco, estado)
     _gerar(m)
     conteudo = _conteudo(m, "s1")
-    assert len(conteudo["oportunidades"]) < 5
-    assert conteudo["aviso_lista"].startswith(f"Mostramos {len(conteudo['oportunidades'])} de 5")
-    assert conteudo["atingiram_piso"] >= len(conteudo["oportunidades"])
+    n = len(_oportunidades(m, "s1"))
+    assert n < 5
+    assert conteudo["aviso_lista"].startswith(f"Mostramos {n} de 5")
+    assert conteudo["atingiram_piso"] >= n
 
 
 def test_perfil_insuficiente_fica_junto_do_ranking_e_repetida_no_conteudo(
@@ -312,9 +329,9 @@ def test_perfil_insuficiente_fica_junto_do_ranking_e_repetida_no_conteudo(
     assert json.loads(linha.ranking)["perfil_insuficiente"] is True
     conteudo = json.loads(linha.conteudo)
     assert conteudo["perfil_insuficiente"] is True
-    assert conteudo["oportunidades"], "perfil incompleto nunca é motivo de lista vazia"
+    assert _oportunidades(m, "s5"), "perfil incompleto nunca é motivo de lista vazia"
     assert conteudo["motivo_lista_vazia"] is None
-    assert rs.TEXTO_PERFIL_INCOMPLETO in conteudo["resumo"]
+    assert conteudo["resumo"][-1] == rs.TEXTO_PERFIL_INCOMPLETO
     normal = m.armazem.obter("s1", QUINTA, m.versao)
     assert normal is not None and normal.perfil_insuficiente is False
 
@@ -326,10 +343,12 @@ def test_lista_vazia_por_amostra_insuficiente_grava_o_relatorio_com_o_motivo(
     m = _montar(banco, estado, minima=1000)
     _gerar(m)
     conteudo = _conteudo(m, "s1")
-    assert conteudo["oportunidades"] == [] and conteudo["explicacoes"] == []
+    assert _oportunidades(m, "s1") == [] and conteudo["explicacoes"] == []
     assert conteudo["motivo_lista_vazia"] == "amostra_insuficiente"
-    assert conteudo["atingiram_piso"] == 0
-    assert conteudo["resumo"] == rs.TEXTO_LISTA_VAZIA
+    assert conteudo["atingiram_piso"] is None  # o S1 não está apto e o S3 não rodou (M1)
+    assert conteudo["resumo"] == [rs.TEXTO_LISTA_VAZIA]
+    assert conteudo["aviso_lista"] is None
+    assert conteudo["origem"] == {"data_referencia": "2018-08-23", "n_amostra": 0}
     linha = m.armazem.obter("s1", QUINTA, m.versao)
     assert linha is not None and linha.dados_log == "null"  # o S3 não rodou
 
@@ -341,7 +360,8 @@ def test_lista_vazia_sem_carga_usa_o_motivo_do_s1(
     _gerar(m)
     conteudo = _conteudo(m, "s1")
     assert conteudo["motivo_lista_vazia"] == "sem_carga"
-    assert conteudo["resumo"] == rs.TEXTO_SEM_CARGA
+    assert conteudo["atingiram_piso"] is None
+    assert conteudo["resumo"] == [rs.TEXTO_SEM_CARGA]
 
 
 def test_ranking_guardado_e_os_dados_de_log_do_s3_vao_junto(
@@ -378,6 +398,30 @@ def test_ranking_guardado_e_os_dados_de_log_do_s3_vao_junto(
         entradas[0].resultado["itens"][0]["oportunidade_id"] == dados["itens"][0]["oportunidade_id"]
     )
     assert entradas[0].subagente == rs.SUBAGENTE_S3 and entradas[0].agente == AGENTE_ID
+
+
+def test_frases_descartadas_vao_ao_log_so_como_contagem(
+    banco: Path, estado: duckdb.DuckDBPyConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B3 do #379: ``relatorio_semanal_gravado`` registra quantas frases do resumo os guardrails
+    tiraram, sem o texto delas."""
+    m = _montar(banco, estado)
+    _gerar(m)
+    assert {e.detalhes["frases_descartadas"] for e in m.eventos(rs.EVENTO_RELATORIO_GRAVADO)} == {0}
+    reprovada = "Vendas garantidas na semana!"
+    monkeypatch.setattr(rs, "TEXTO_LISTA_CURTA_POR_CORTE", reprovada)
+    monkeypatch.setattr(rs, "TEXTO_LISTA_CURTA_SEM_OUTROS", reprovada)
+    _gerar(m)
+    gravados = {
+        e.detalhes["seller_id"]: e.detalhes["frases_descartadas"]
+        for e in m.eventos(rs.EVENTO_RELATORIO_GRAVADO)[-3:]
+    }
+    assert gravados["s1"] == 1  # lista curta: a frase do aviso saiu
+    assert gravados["s5"] == 0  # perfil incompleto: o aviso de lista curta nem entra
+    assert reprovada not in _conteudo(m, "s1")["resumo"]
+    assert all(
+        "garantidas" not in json.dumps(e.detalhes) for e in m.eventos(rs.EVENTO_RELATORIO_GRAVADO)
+    )
 
 
 def test_nada_de_pii_nem_texto_de_cliente_na_linha(

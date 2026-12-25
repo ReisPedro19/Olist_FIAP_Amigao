@@ -747,8 +747,8 @@ def aviso_da_lista(mostradas: int, atingiram_piso: int) -> str | None:
     inicio = f"Mostramos {mostradas} de {TAMANHO_RANKING} oportunidades. "
     if atingiram_piso > mostradas:
         return (
-            f"{inicio}Outros pares atingiram o mínimo, "
-            "mas ficaram de fora para mostrar categorias variadas."
+            f"{inicio}Outras oportunidades também tinham vendas comparáveis suficientes, "
+            "mas ficaram de fora para variar as categorias."
         )
     pares = _plural(
         atingiram_piso, "par de categoria e UF atingiu", "pares de categoria e UF atingiram"

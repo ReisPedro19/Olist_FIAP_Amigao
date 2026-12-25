@@ -24,6 +24,7 @@ from olist.agentes.mercado.relatorio_semanal import (
     GravarRelatorio,
     LinhaRelatorio,
     ServicoRelatorioSemanal,
+    conteudo_de_leitura,
 )
 from olist.agentes.mercado.s4_explicador import aviso_da_lista
 from olist.api.app import correlacao_aleatoria
@@ -205,6 +206,7 @@ def montar_servico_mercado(
         versao_config=lambda: configuracao.vigente().versao,
         agente_habilitado=lambda: configuracao.vigente().esta_habilitado(AGENTE_MERCADO),
         modo_simulado=modo_simulado,
+        conteudo_do_relatorio=conteudo_de_leitura,
         encaminhar=None if orquestrador is None else orquestrador.encaminhar,
     )
 
