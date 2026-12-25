@@ -29,14 +29,16 @@ e um aviso, o de perfil incompleto ou, sem ele, o de lista curta. Lista vazia us
 Só entram números do ranking. Cada frase passa pelos guardrails do S4 (``CONTEUDOS_PROIBIDOS_S4``,
 emojis, PII, número fora da entrada, uma frase por item) e por "sem exclamação". A frase da primeira
 da lista reprovada (por exemplo, nome de categoria com data comemorativa) cai na versão sem o nome.
-Qualquer outra frase reprovada sai do resumo.
+Qualquer outra frase reprovada sai do resumo, e ``frases_do_resumo`` devolve quantas saíram
+(``ResumoDaSemana.descartadas``; R18, B3 do #379).
 **``atingiram_piso`` (R21, M1 do #379).** Nulo quando o S3 não rodou, como em
 ``Oportunidades.atingiram_piso``. Na leitura, linha gravada antes da correção com 0 e motivo
 ``sem_carga`` ou ``sem_data_referencia`` vira nulo. Com ``amostra_insuficiente`` o 0 fica, porque o
 motivo pode vir do S1 ou do S3. Valor gravado só vale se tiver a forma do contrato: ``origem`` com
 ``data_referencia`` e ``n_amostra``, ``janela`` com ``inicio`` e ``fim`` (B4). Senão é recalculado.
 **Log_Estruturado.** Cada execução do S3 grava ``para_log()`` (``mercado_s3_ranking``), sem PII: só
-parâmetros, contagens e códigos. Cada relatório gravado gera ``relatorio_semanal_gravado``.
+parâmetros, contagens e códigos. Cada relatório gravado gera ``relatorio_semanal_gravado``, com
+``frases_descartadas`` (só a contagem, nunca o texto da frase).
 **Privacidade.** Nada aqui toca ``cliente_pseudo``, texto de cliente ou segredo.
 """
 
@@ -46,7 +48,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Final, Protocol
+from typing import Any, Final, NamedTuple, Protocol
 
 from olist.agentes.mercado.cards import explicacoes_do_s4, ranking_guardado
 from olist.agentes.mercado.pipeline import AGENTE_ID, AnaliseMercado
@@ -197,6 +199,14 @@ def _frase_da_primeira(
     return f"A primeira da lista tem {vendedores}."
 
 
+class ResumoDaSemana(NamedTuple):
+    """Frases do resumo e quantas a REGRA montou e os guardrails reprovaram (B3 do #379). A troca
+    da frase da primeira da lista pela versão sem o nome não conta como descarte."""
+
+    frases: list[str]
+    descartadas: int
+
+
 def frases_do_resumo(
     oportunidades: Sequence[Mapping[str, Any]],
     explicacoes: Sequence[Mapping[str, Any]],
@@ -204,9 +214,10 @@ def frases_do_resumo(
     atingiram_piso: int | None,
     motivo_lista_vazia: str | None,
     perfil_insuficiente: bool,
-) -> list[str]:
+) -> ResumoDaSemana:
     """Resumo da semana em até 3 frases (Req 17.12), a partir do ranking (contrato do S3) e das
-    explicações do S4. Determinístico: os mesmos dados dão as mesmas frases."""
+    explicações do S4, com a contagem das frases reprovadas pelos guardrails. Determinístico: os
+    mesmos dados dão as mesmas frases."""
     lista = mostradas(oportunidades, explicacoes)
     n = len(lista)
     entrada: dict[str, Any] = {"mostradas": n}
@@ -233,10 +244,11 @@ def frases_do_resumo(
             if (atingiram_piso or 0) > n
             else TEXTO_LISTA_CURTA_SEM_OUTROS
         )
-    return [f for f in frases if frase_aprovada(f, entrada)][:MAX_FRASES_DO_RESUMO]
+    aprovadas = [f for f in frases if frase_aprovada(f, entrada)]
+    return ResumoDaSemana(aprovadas[:MAX_FRASES_DO_RESUMO], len(frases) - len(aprovadas))
 
 
-def resumo(analise: AnaliseMercado) -> list[str]:
+def resumo(analise: AnaliseMercado) -> ResumoDaSemana:
     """Resumo da semana de uma análise (``frases_do_resumo``)."""
     ranking = analise.ranking
     return frases_do_resumo(
@@ -280,7 +292,7 @@ def _conteudo(
             atingiram_piso=atingiram_piso,
             motivo_lista_vazia=motivo_lista_vazia,
             perfil_insuficiente=perfil_insuficiente,
-        ),
+        ).frases,
         "perfil_insuficiente": perfil_insuficiente,
         "atingiram_piso": atingiram_piso,
         "motivo_lista_vazia": motivo_lista_vazia,
@@ -465,6 +477,8 @@ class ServicoRelatorioSemanal:
                     "oportunidades": 0
                     if analise.ranking is None
                     else len(analise.ranking.oportunidades),
+                    # B3: só a contagem das frases que os guardrails tiraram, sem o texto.
+                    "frases_descartadas": resumo(analise).descartadas,
                 },
                 chaves_isentas=frozenset({"seller_id"}),
             )

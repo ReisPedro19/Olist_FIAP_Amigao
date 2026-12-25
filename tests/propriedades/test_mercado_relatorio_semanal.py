@@ -245,7 +245,7 @@ def _frases(e: dict[str, Any], explicacoes: Any = None) -> list[str]:
         atingiram_piso=e["atingiram_piso"],
         motivo_lista_vazia=e["motivo_lista_vazia"],
         perfil_insuficiente=e["perfil_insuficiente"],
-    )
+    ).frases
 
 
 # Feature: olist-ai-agents-marketplace, Property 14: Guardrails de texto gerado

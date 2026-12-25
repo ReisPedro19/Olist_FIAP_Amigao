@@ -85,7 +85,7 @@ def _resumo(
         atingiram_piso=n if piso is None else piso,
         motivo_lista_vazia=motivo,
         perfil_insuficiente=perfil,
-    )
+    ).frases
 
 
 def _sem_jargao(frases: list[str]) -> None:
@@ -178,12 +178,28 @@ def test_oportunidade_que_o_s4_descartou_nao_conta() -> None:
     ops = [_op(0), _op(1)]
     frases = rs.frases_do_resumo(
         ops, [_ex(1)], atingiram_piso=2, motivo_lista_vazia=None, perfil_insuficiente=False
-    )
+    ).frases
     assert frases[0].startswith("Nesta semana encontramos 1 oportunidade ")
     vazias = rs.frases_do_resumo(
         ops, [], atingiram_piso=2, motivo_lista_vazia=None, perfil_insuficiente=False
-    )
+    ).frases
     assert vazias == [rs.TEXTO_SEM_OPORTUNIDADES_MOSTRADAS]
+
+
+def test_frase_reprovada_sai_e_e_contada(monkeypatch: pytest.MonkeyPatch) -> None:
+    """B3 do #379: a frase que os guardrails reprovam sai do resumo e entra na contagem. A troca
+    da frase da primeira pela versão sem o nome não conta."""
+    ops, exs = [_op(0)], [_ex(0, "Artigos de Natal em SP")]
+    args: dict[str, Any] = {
+        "atingiram_piso": 1,
+        "motivo_lista_vazia": None,
+        "perfil_insuficiente": False,
+    }
+    assert rs.frases_do_resumo(ops, exs, **args).descartadas == 0
+    monkeypatch.setattr(rs, "TEXTO_LISTA_CURTA_SEM_OUTROS", "Lucro garantido!")
+    resultado = rs.frases_do_resumo(ops, exs, **args)
+    assert resultado.descartadas == 1
+    assert len(resultado.frases) == 2 and "Lucro garantido!" not in resultado.frases
 
 
 def test_textos_fixos_passam_pelos_guardrails() -> None:
@@ -224,8 +240,11 @@ def test_linha_antiga_e_preenchida_na_leitura() -> None:
     ranking = {"oportunidades": ops, "atingiram_piso": 2, "motivo_vazio": None}
     visao = rs.conteudo_de_leitura(_conteudo_da_18_6(ops, exs), ranking, REF, True)
     assert list(visao) == list(rs.CHAVES_DO_CONTEUDO)
-    assert visao["resumo"] == rs.frases_do_resumo(
-        ops, exs, atingiram_piso=2, motivo_lista_vazia=None, perfil_insuficiente=True
+    assert (
+        visao["resumo"]
+        == rs.frases_do_resumo(
+            ops, exs, atingiram_piso=2, motivo_lista_vazia=None, perfil_insuficiente=True
+        ).frases
     )
     assert visao["resumo"][-1] == rs.TEXTO_PERFIL_INCOMPLETO  # a flag vem da coluna
     assert visao["perfil_insuficiente"] is True

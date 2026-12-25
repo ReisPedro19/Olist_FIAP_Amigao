@@ -400,6 +400,30 @@ def test_ranking_guardado_e_os_dados_de_log_do_s3_vao_junto(
     assert entradas[0].subagente == rs.SUBAGENTE_S3 and entradas[0].agente == AGENTE_ID
 
 
+def test_frases_descartadas_vao_ao_log_so_como_contagem(
+    banco: Path, estado: duckdb.DuckDBPyConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B3 do #379: ``relatorio_semanal_gravado`` registra quantas frases do resumo os guardrails
+    tiraram, sem o texto delas."""
+    m = _montar(banco, estado)
+    _gerar(m)
+    assert {e.detalhes["frases_descartadas"] for e in m.eventos(rs.EVENTO_RELATORIO_GRAVADO)} == {0}
+    reprovada = "Vendas garantidas na semana!"
+    monkeypatch.setattr(rs, "TEXTO_LISTA_CURTA_POR_CORTE", reprovada)
+    monkeypatch.setattr(rs, "TEXTO_LISTA_CURTA_SEM_OUTROS", reprovada)
+    _gerar(m)
+    gravados = {
+        e.detalhes["seller_id"]: e.detalhes["frases_descartadas"]
+        for e in m.eventos(rs.EVENTO_RELATORIO_GRAVADO)[-3:]
+    }
+    assert gravados["s1"] == 1  # lista curta: a frase do aviso saiu
+    assert gravados["s5"] == 0  # perfil incompleto: o aviso de lista curta nem entra
+    assert reprovada not in _conteudo(m, "s1")["resumo"]
+    assert all(
+        "garantidas" not in json.dumps(e.detalhes) for e in m.eventos(rs.EVENTO_RELATORIO_GRAVADO)
+    )
+
+
 def test_nada_de_pii_nem_texto_de_cliente_na_linha(
     banco: Path, estado: duckdb.DuckDBPyConnection
 ) -> None:
