@@ -484,6 +484,14 @@ class ArmazemInteresseMercado:
             [id_, seller_id, categoria, uf, acao, data_referencia, _utc_ingenuo(ts)],
         )
 
+    def remover(self, *, id_: str, seller_id: str) -> None:
+        """Apaga a linha ``id_`` do seller (reversão de ``ignorar``, 18.15). Um comando só, então
+        é atômico no DuckDB. Id inexistente ou de outro seller não apaga nada."""
+        self._con.execute(
+            f"DELETE FROM {ALIAS_ESTADO}.interesse_mercado WHERE id = ? AND seller_id = ?",  # nosec B608
+            [id_, seller_id],
+        )
+
     def listar(self, seller_id: str) -> list[dict[str, object]]:
         """Linhas do seller, da mais antiga para a mais nova."""
         cursor = self._con.execute(

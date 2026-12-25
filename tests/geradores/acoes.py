@@ -43,7 +43,7 @@ from typing import Any, Final
 
 from hypothesis import strategies as st
 
-from olist.nucleo.acoes import EfeitoAcao, ResultadoEfeito
+from olist.nucleo.acoes import EfeitoAcao, EfeitoReversao, ResultadoEfeito
 from olist.nucleo.estados_card import TIPOS_DE_ACAO
 from tests.api.ambiente_acoes import (
     ATOR_OUTRO,
@@ -127,6 +127,9 @@ class CenarioDeAcoes:
     cards: tuple[Mapping[str, Any], ...]
     efeitos: Mapping[str, EfeitoAcao] = field(default_factory=dict)
     payload: PayloadValido = payload_valido
+    #: Efeitos de desfazer (18.15) e as linhas de ``interesse_mercado`` do cenário, quando há.
+    efeitos_reversao: Mapping[str, EfeitoReversao] = field(default_factory=dict)
+    interesse: Mapping[str, Any] | None = None
 
     @property
     def ids(self) -> tuple[str, ...]:
@@ -187,12 +190,16 @@ CENARIO_CICLO_DE_VIDA: Final = CenarioDeAcoes(
     efeitos={"gerar_rascunho": _efeito_do_rascunho},
 )
 
-#: Mercado (18.7): os dois Cards (``nova`` e ``interesse``) com os efeitos reais de ``seguir``,
-#: ``ignorar`` e ``registrar_interesse`` sobre gravadores em memória e UF do vendedor fixa.
+#: Mercado (18.7, 18.15): os dois Cards (``nova`` e ``interesse``) com os efeitos reais de
+#: ``seguir``, ``ignorar`` e ``registrar_interesse`` e o de desfazer ``ignorar``, sobre gravadores
+#: em memória e UF do vendedor fixa.
+_MERCADO_EM_MEMORIA: Final = EfeitosDoMercadoEmMemoria(datetime(2018, 8, 20, 12, tzinfo=UTC))
 CENARIO_MERCADO: Final = CenarioDeAcoes(
     nome="mercado",
     cards=(exemplo(MERCADO), variante(MERCADO, "card-mercado-0002", _interesse)),
-    efeitos=EfeitosDoMercadoEmMemoria(datetime(2018, 8, 20, 12, tzinfo=UTC)).efeitos,
+    efeitos=_MERCADO_EM_MEMORIA.efeitos,
+    efeitos_reversao=_MERCADO_EM_MEMORIA.efeitos_reversao,
+    interesse=_MERCADO_EM_MEMORIA.interesse.linhas,
 )
 #: Cenários cobertos pelas Properties 56 e F2 a F5. Cada sprint acrescenta o do seu agente.
 CENARIOS_DE_ACOES: Final[list[CenarioDeAcoes]] = [CENARIO_CICLO_DE_VIDA, CENARIO_MERCADO]

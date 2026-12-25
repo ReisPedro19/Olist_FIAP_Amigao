@@ -1034,7 +1034,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 18.13, 18.9
     - _Requirements: 42.9, 42.10, 42.6_
-  - [ ] 18.15 Reversão de "ignorar oportunidade" (gate 6.6, A-02)
+  - [x] 18.15 Reversão de "ignorar oportunidade" (gate 6.6, A-02)
     - Aplicar a reversão da 13.8 à ação `ignorar` do Mercado: a oportunidade volta à lista no estado anterior, com log. Cobrir com teste de exemplo.
     - Arquivos: `src/olist/agentes/mercado/acoes.py`, `tests/exemplos/test_reversao_acoes.py`
     - Dono: dev-backend

@@ -13,7 +13,7 @@ from typing import Any
 
 from olist.agentes.amigao.acoes import EFEITOS as EFEITOS_DO_AMIGAO
 from olist.agentes.amigao.acoes import EfeitoAmigao
-from olist.agentes.mercado.acoes import EfeitoMercado
+from olist.agentes.mercado.acoes import EfeitoMercado, EfeitoReversaoMercado
 from olist.agentes.reviews.acoes import EfeitoReview
 from olist.agentes.reviews.s7_validador import ConfigValidadorReview, revalidar_texto_editado
 from olist.api.montador_card import violacoes_do_card
@@ -21,11 +21,14 @@ from olist.api.publicador_descartado import PublicadorEventosDescartado
 from olist.api.rotas.acoes import PublicadorCardSse
 from olist.nucleo.acoes import (
     ContextoEfeito,
+    ContextoReversao,
     EfeitoAcao,
+    EfeitoReversao,
     RepositorioAcoesEmMemoria,
     RepositorioCards,
     RepositorioFeedbackEmMemoria,
     ResultadoEfeito,
+    ResultadoReversao,
     ResultadoValidacaoTexto,
     ServicoAcoes,
     ValidadorTexto,
@@ -78,6 +81,24 @@ def montar_efeitos_mercado(efeitos: Mapping[str, EfeitoMercado]) -> Mapping[str,
     return dict(zip(efeitos, map(montar_efeito_mercado, efeitos.values()), strict=True))
 
 
+def montar_efeito_reversao_mercado(efeito: EfeitoReversaoMercado) -> EfeitoReversao:
+    """Adapta o efeito de reversão do Mercado à porta ``EfeitoReversao`` (18.15)."""
+    return lambda contexto: _resultado_reversao_mercado(efeito, contexto)
+
+
+def _resultado_reversao_mercado(
+    efeito: EfeitoReversaoMercado, contexto: ContextoReversao
+) -> ResultadoReversao:
+    return ResultadoReversao(detalhes_log=efeito(contexto).detalhes_log)
+
+
+def montar_efeitos_reversao_mercado(
+    efeitos: Mapping[str, EfeitoReversaoMercado],
+) -> Mapping[str, EfeitoReversao]:
+    """Efeitos de reversão do Mercado (18.15: desfazer ``ignorar``) na porta do Serviço."""
+    return dict(zip(efeitos, map(montar_efeito_reversao_mercado, efeitos.values()), strict=True))
+
+
 def _order_id_do_caso(card: Mapping[str, Any]) -> str | None:
     """``corpo.order_id`` do caso, ou ``None`` (falha fechada: qualquer id no texto vaza)."""
     corpo = card.get("corpo")
@@ -115,6 +136,7 @@ def montar_servico_acoes(
     janela_reversao: Callable[[], timedelta] | None = None,
     efeitos_reviews: Mapping[str, EfeitoAcao] | None = None,
     efeitos_mercado: Mapping[str, EfeitoAcao] | None = None,
+    efeitos_reversao_mercado: Mapping[str, EfeitoReversao] | None = None,
     validador_texto: ValidadorTexto | None = None,
 ) -> ServicoAcoes:
     """Serviço de ``POST /v1/acoes`` com os efeitos do Amigão (13.4), do Reviews (17.4) e do
@@ -123,6 +145,8 @@ def montar_servico_acoes(
 
     Sem porta SSE de produção: o publicador registra o evento no Log_Estruturado, sem o Card, e o
     descarta. Sem validador de texto, o ``editar`` com texto falha com ``ERRO_INTERNO``.
+    ``efeitos_reversao_mercado`` (18.15) apagam o interesse que o ``ignorar`` gravou quando o seller
+    o desfaz: quem liga ``efeitos_mercado`` liga os dois, ou a linha de ``interesse_mercado`` fica.
     ``janela_reversao`` é a janela do "desfazer", lida da Configuracao_Global vigente. Sem ela vale
     o padrão do contrato.
     """
@@ -141,4 +165,5 @@ def montar_servico_acoes(
         },
         validador_texto=validador_texto,
         janela_reversao=janela_reversao,
+        efeitos_reversao=efeitos_reversao_mercado,
     )
