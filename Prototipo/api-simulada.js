@@ -19,7 +19,9 @@
  *
  * Cenários do Mercado (`cenarioMercado`, tarefa 18.9; OpenAPI 1.8.0): "normal" e os de
  * `dados.mercado_cenarios` (motivos de lista vazia, perfil incompleto e lista curta). Valem para o
- * assinante e são escolhidos na criação: a simulação monta o ranking do cenário uma vez.
+ * assinante e são escolhidos na criação: a simulação monta o ranking do cenário uma vez. O relatório
+ * semanal (tarefa 18.14; OpenAPI 1.9.0) vem de `dados.relatorio_semanal` e, por cenário, de
+ * `dados.relatorio_semanal_cenarios` (`null` = sem relatório, 404), gerados por `scripts/extrair_exemplos.py`.
  */
 const PERFIL_ATIVO = "simulado-padrao";
 const PERFIL_RESERVA = "simulado-reserva";
@@ -77,7 +79,7 @@ const TAMANHO_RANKING = 5;
 export function avisoDaLista(mostradas, atingiramPiso) {
   if (mostradas === 0 || mostradas >= TAMANHO_RANKING) return null;
   const inicio = `Mostramos ${mostradas} de ${TAMANHO_RANKING} oportunidades. `;
-  if (atingiramPiso > mostradas) return `${inicio}Outros pares atingiram o mínimo, mas ficaram de fora para mostrar categorias variadas.`;
+  if (atingiramPiso > mostradas) return `${inicio}Outras oportunidades também tinham vendas comparáveis suficientes, mas ficaram de fora para variar as categorias.`;
   const pares = atingiramPiso === 1 ? "1 par de categoria e UF atingiu" : `${atingiramPiso} pares de categoria e UF atingiram`;
   return `${inicio}${pares[0].toUpperCase()}${pares.slice(1)} o mínimo de vendas comparáveis. Não preenchemos a lista com estimativas.`;
 }
@@ -649,16 +651,23 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
           itens,
         };
       }),
-    /** `GET /v1/mercado/relatorio-semanal`: 404 sem relatório e para o não assinante, sem dizer qual (Req 42.11, 42.12). */
+    /**
+     * `GET /v1/mercado/relatorio-semanal` (OpenAPI 1.9.0, `RelatorioSemanal`): o relatório da quinta-feira mais
+     * recente, com o `conteudo` completo (resumo, janela, avisos, origem e Cards). É o retrato daquele dia: as
+     * ações sobre a lista não o mudam. Os Cards seguem o corte do cenário, como a lista. 404 sem relatório e
+     * para o não assinante, sem dizer qual (Req 42.11, 42.12).
+     */
     obterRelatorioSemanal: ({ sellerId }) =>
       ler(() => {
         sellerValido(sellerId);
         const persona = dados.personas.find((p) => p.seller_id === sellerId);
-        const itens = persona.assinante_olist_plus ? doSeller(sellerId, (c) => c.tipo === "mercado_oportunidade") : [];
-        if (itens.length === 0 || cenarioAtual === "vazio") throw erro("RECURSO_NAO_ENCONTRADO", "Sem relatório semanal gerado.");
-        return { seller_id: sellerId, data_referencia: meta.data_referencia, gerado_em: agora(), conteudo: { oportunidades: itens, perfil_insuficiente: mercado.perfil_insuficiente === true } };
+        const relatorio = dados.relatorio_semanal;
+        const conteudo = cenarioMercado === "normal" ? relatorio?.conteudo : dados.relatorio_semanal_cenarios?.[cenarioMercado];
+        if (!persona.assinante_olist_plus || cenarioAtual === "vazio" || relatorio?.seller_id !== sellerId || !conteudo) throw erro("RECURSO_NAO_ENCONTRADO", "Sem relatório semanal gerado.");
+        const cards = relatorio.conteudo.oportunidades;
+        const oportunidades = mercado.motivo_lista_vazia ? [] : Number.isInteger(mercado.itens) ? cards.slice(0, mercado.itens) : cards;
+        return clonar({ ...relatorio, conteudo: { ...conteudo, oportunidades } });
       }),
-
     // ---- Olist Plus · Reativação ----
     listarFilaReativacao: ({ sellerId, status = "elegivel" } = {}) =>
       ler(() => {

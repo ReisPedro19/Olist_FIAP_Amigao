@@ -1533,5 +1533,683 @@
       "itens": 3,
       "atingiram_piso": 3
     }
+  },
+  "relatorio_semanal": {
+    "seller_id": "seller_001",
+    "data_referencia": "2018-10-11",
+    "gerado_em": "2018-10-11T06:00:00+00:00",
+    "conteudo": {
+      "data_referencia": "2018-10-11",
+      "janela": {
+        "inicio": "2018-10-05",
+        "fim": "2018-10-11"
+      },
+      "resumo": [
+        "Nesta semana encontramos 5 oportunidades com vendas comparáveis suficientes.",
+        "A primeira da lista é Cama, mesa e banho em SP, com 92 concorrentes."
+      ],
+      "perfil_insuficiente": false,
+      "atingiram_piso": 54,
+      "motivo_lista_vazia": null,
+      "aviso_lista": null,
+      "origem": {
+        "data_referencia": "2018-10-11",
+        "n_amostra": 1808
+      },
+      "oportunidades": [
+        {
+          "card_id": "card-relatorio-0001",
+          "versao_card": 1,
+          "tipo": "mercado_oportunidade",
+          "versao_esquema": "1.1",
+          "agente": "mercado",
+          "seller_id": "seller_001",
+          "correlacao": "c-relatorio-0001",
+          "versao_config": 1,
+          "data_referencia": "2018-10-11",
+          "confianca": "alta",
+          "n": 508,
+          "dados_insuficientes": false,
+          "usa_llm": true,
+          "perfil_usado": "simulado-padrao",
+          "fallback": false,
+          "texto_padrao": false,
+          "modo_simulado": true,
+          "estado": "nova",
+          "acoes_permitidas": [
+            "seguir",
+            "ignorar",
+            "registrar_interesse",
+            "feedback_util",
+            "feedback_nao_util"
+          ],
+          "trilha": [
+            {
+              "etapa": "S1",
+              "subagente": "atualidade",
+              "tipo": "sql",
+              "status": "ok",
+              "duracao_ms": 30,
+              "motivo": null
+            },
+            {
+              "etapa": "S2",
+              "subagente": "perfil_assinante",
+              "tipo": "sql",
+              "status": "ok",
+              "duracao_ms": 90,
+              "motivo": null
+            },
+            {
+              "etapa": "S3",
+              "subagente": "concorrencia_ranking",
+              "tipo": "regra",
+              "status": "ok",
+              "duracao_ms": 400,
+              "motivo": null
+            },
+            {
+              "etapa": "S4",
+              "subagente": "explicador_mercado",
+              "tipo": "ia",
+              "status": "ok",
+              "duracao_ms": 800,
+              "motivo": null
+            }
+          ],
+          "sinais_contexto": [],
+          "corpo": {
+            "oportunidade_id": "op-cama_mesa_banho-SP-2018-10-11",
+            "posicao_ranking": 1,
+            "status": "nova",
+            "categoria": "cama_mesa_banho",
+            "nome_exibicao": "Cama, mesa e banho",
+            "uf": "SP",
+            "score": 0.73,
+            "metricas": {
+              "concorrentes": 92,
+              "concentracao_top10": 0.5313,
+              "preco_p25": 40.99,
+              "preco_p75": 99.9,
+              "frete_medio": 17.75,
+              "prazo_medio": 6.6
+            },
+            "texto": {
+              "titulo": "Cama, mesa e banho em SP",
+              "dado_chave": "92 concorrentes e 53% da receita nos maiores sellers.",
+              "frases": [
+                "A categoria teve 508 pedidos entregues em 90 dias neste destino."
+              ],
+              "bullets": [
+                "Avalie seguir a oportunidade."
+              ],
+              "proximo_passo": "Seguir para abrir o cadastro guiado."
+            },
+            "origem": {
+              "data_referencia": "2018-10-11",
+              "n_amostra": 508
+            },
+            "ranking": {
+              "atingiram_piso": 54
+            }
+          },
+          "decisoes": [
+            {
+              "regra": "score_demanda",
+              "valor": 1.0,
+              "limiar": 0.5,
+              "resultado": "0.5000"
+            },
+            {
+              "regra": "score_espaco",
+              "valor": 0.4687,
+              "limiar": 0.3,
+              "resultado": "0.1406"
+            },
+            {
+              "regra": "score_concorrencia",
+              "valor": 0.4641,
+              "limiar": 0.2,
+              "resultado": "0.0928"
+            }
+          ],
+          "dado_sensivel": false
+        },
+        {
+          "card_id": "card-relatorio-0002",
+          "versao_card": 1,
+          "tipo": "mercado_oportunidade",
+          "versao_esquema": "1.1",
+          "agente": "mercado",
+          "seller_id": "seller_001",
+          "correlacao": "c-relatorio-0002",
+          "versao_config": 1,
+          "data_referencia": "2018-10-11",
+          "confianca": "alta",
+          "n": 442,
+          "dados_insuficientes": false,
+          "usa_llm": true,
+          "perfil_usado": "simulado-padrao",
+          "fallback": false,
+          "texto_padrao": false,
+          "modo_simulado": true,
+          "estado": "nova",
+          "acoes_permitidas": [
+            "seguir",
+            "ignorar",
+            "registrar_interesse",
+            "feedback_util",
+            "feedback_nao_util"
+          ],
+          "trilha": [
+            {
+              "etapa": "S1",
+              "subagente": "atualidade",
+              "tipo": "sql",
+              "status": "ok",
+              "duracao_ms": 30,
+              "motivo": null
+            },
+            {
+              "etapa": "S2",
+              "subagente": "perfil_assinante",
+              "tipo": "sql",
+              "status": "ok",
+              "duracao_ms": 90,
+              "motivo": null
+            },
+            {
+              "etapa": "S3",
+              "subagente": "concorrencia_ranking",
+              "tipo": "regra",
+              "status": "ok",
+              "duracao_ms": 400,
+              "motivo": null
+            },
+            {
+              "etapa": "S4",
+              "subagente": "explicador_mercado",
+              "tipo": "ia",
+              "status": "ok",
+              "duracao_ms": 800,
+              "motivo": null
+            }
+          ],
+          "sinais_contexto": [],
+          "corpo": {
+            "oportunidade_id": "op-utilidades_domesticas-SP-2018-10-11",
+            "posicao_ranking": 2,
+            "status": "nova",
+            "categoria": "utilidades_domesticas",
+            "nome_exibicao": "Utilidades domésticas",
+            "uf": "SP",
+            "score": 0.6,
+            "metricas": {
+              "concorrentes": 163,
+              "concentracao_top10": 0.4255,
+              "preco_p25": 28.9,
+              "preco_p75": 95.07,
+              "frete_medio": 18.52,
+              "prazo_medio": 6.0
+            },
+            "texto": {
+              "titulo": "Utilidades domésticas em SP",
+              "dado_chave": "163 concorrentes e 43% da receita nos maiores sellers.",
+              "frases": [
+                "A categoria teve 442 pedidos entregues em 90 dias neste destino."
+              ],
+              "bullets": [
+                "Avalie seguir a oportunidade."
+              ],
+              "proximo_passo": "Seguir para abrir o cadastro guiado."
+            },
+            "origem": {
+              "data_referencia": "2018-10-11",
+              "n_amostra": 442
+            },
+            "ranking": {
+              "atingiram_piso": 54
+            }
+          },
+          "decisoes": [
+            {
+              "regra": "score_demanda",
+              "valor": 0.8619,
+              "limiar": 0.5,
+              "resultado": "0.4310"
+            },
+            {
+              "regra": "score_espaco",
+              "valor": 0.5745,
+              "limiar": 0.3,
+              "resultado": "0.1724"
+            },
+            {
+              "regra": "score_concorrencia",
+              "valor": 0.0,
+              "limiar": 0.2,
+              "resultado": "0.0000"
+            }
+          ],
+          "dado_sensivel": false
+        },
+        {
+          "card_id": "card-relatorio-0003",
+          "versao_card": 1,
+          "tipo": "mercado_oportunidade",
+          "versao_esquema": "1.1",
+          "agente": "mercado",
+          "seller_id": "seller_001",
+          "correlacao": "c-relatorio-0003",
+          "versao_config": 1,
+          "data_referencia": "2018-10-11",
+          "confianca": "alta",
+          "n": 331,
+          "dados_insuficientes": false,
+          "usa_llm": true,
+          "perfil_usado": "simulado-padrao",
+          "fallback": false,
+          "texto_padrao": false,
+          "modo_simulado": true,
+          "estado": "nova",
+          "acoes_permitidas": [
+            "seguir",
+            "ignorar",
+            "registrar_interesse",
+            "feedback_util",
+            "feedback_nao_util"
+          ],
+          "trilha": [
+            {
+              "etapa": "S1",
+              "subagente": "atualidade",
+              "tipo": "sql",
+              "status": "ok",
+              "duracao_ms": 30,
+              "motivo": null
+            },
+            {
+              "etapa": "S2",
+              "subagente": "perfil_assinante",
+              "tipo": "sql",
+              "status": "ok",
+              "duracao_ms": 90,
+              "motivo": null
+            },
+            {
+              "etapa": "S3",
+              "subagente": "concorrencia_ranking",
+              "tipo": "regra",
+              "status": "ok",
+              "duracao_ms": 400,
+              "motivo": null
+            },
+            {
+              "etapa": "S4",
+              "subagente": "explicador_mercado",
+              "tipo": "ia",
+              "status": "ok",
+              "duracao_ms": 800,
+              "motivo": null
+            }
+          ],
+          "sinais_contexto": [],
+          "corpo": {
+            "oportunidade_id": "op-esporte_lazer-SP-2018-10-11",
+            "posicao_ranking": 3,
+            "status": "nova",
+            "categoria": "esporte_lazer",
+            "nome_exibicao": "Esporte e lazer",
+            "uf": "SP",
+            "score": 0.53,
+            "metricas": {
+              "concorrentes": 120,
+              "concentracao_top10": 0.465,
+              "preco_p25": 36.9,
+              "preco_p75": 119.9,
+              "frete_medio": 14.2,
+              "prazo_medio": 5.5
+            },
+            "texto": {
+              "titulo": "Esporte e lazer em SP",
+              "dado_chave": "120 concorrentes e 46% da receita nos maiores sellers.",
+              "frases": [
+                "A categoria teve 331 pedidos entregues em 90 dias neste destino."
+              ],
+              "bullets": [
+                "Avalie seguir a oportunidade."
+              ],
+              "proximo_passo": "Seguir para abrir o cadastro guiado."
+            },
+            "origem": {
+              "data_referencia": "2018-10-11",
+              "n_amostra": 331
+            },
+            "ranking": {
+              "atingiram_piso": 54
+            }
+          },
+          "decisoes": [
+            {
+              "regra": "score_demanda",
+              "valor": 0.6297,
+              "limiar": 0.5,
+              "resultado": "0.3149"
+            },
+            {
+              "regra": "score_espaco",
+              "valor": 0.535,
+              "limiar": 0.3,
+              "resultado": "0.1605"
+            },
+            {
+              "regra": "score_concorrencia",
+              "valor": 0.281,
+              "limiar": 0.2,
+              "resultado": "0.0562"
+            }
+          ],
+          "dado_sensivel": false
+        },
+        {
+          "card_id": "card-relatorio-0004",
+          "versao_card": 1,
+          "tipo": "mercado_oportunidade",
+          "versao_esquema": "1.1",
+          "agente": "mercado",
+          "seller_id": "seller_001",
+          "correlacao": "c-relatorio-0004",
+          "versao_config": 1,
+          "data_referencia": "2018-10-11",
+          "confianca": "alta",
+          "n": 278,
+          "dados_insuficientes": false,
+          "usa_llm": true,
+          "perfil_usado": "simulado-padrao",
+          "fallback": false,
+          "texto_padrao": false,
+          "modo_simulado": true,
+          "estado": "nova",
+          "acoes_permitidas": [
+            "seguir",
+            "ignorar",
+            "registrar_interesse",
+            "feedback_util",
+            "feedback_nao_util"
+          ],
+          "trilha": [
+            {
+              "etapa": "S1",
+              "subagente": "atualidade",
+              "tipo": "sql",
+              "status": "ok",
+              "duracao_ms": 30,
+              "motivo": null
+            },
+            {
+              "etapa": "S2",
+              "subagente": "perfil_assinante",
+              "tipo": "sql",
+              "status": "ok",
+              "duracao_ms": 90,
+              "motivo": null
+            },
+            {
+              "etapa": "S3",
+              "subagente": "concorrencia_ranking",
+              "tipo": "regra",
+              "status": "ok",
+              "duracao_ms": 400,
+              "motivo": null
+            },
+            {
+              "etapa": "S4",
+              "subagente": "explicador_mercado",
+              "tipo": "ia",
+              "status": "ok",
+              "duracao_ms": 800,
+              "motivo": null
+            }
+          ],
+          "sinais_contexto": [],
+          "corpo": {
+            "oportunidade_id": "op-informatica_acessorios-SP-2018-10-11",
+            "posicao_ranking": 4,
+            "status": "nova",
+            "categoria": "informatica_acessorios",
+            "nome_exibicao": "Informática e acessórios",
+            "uf": "SP",
+            "score": 0.52,
+            "metricas": {
+              "concorrentes": 76,
+              "concentracao_top10": 0.5235,
+              "preco_p25": 26.44,
+              "preco_p75": 119.25,
+              "frete_medio": 15.02,
+              "prazo_medio": 7.3
+            },
+            "texto": {
+              "titulo": "Informática e acessórios em SP",
+              "dado_chave": "76 concorrentes e 52% da receita nos maiores sellers.",
+              "frases": [
+                "A categoria teve 278 pedidos entregues em 90 dias neste destino."
+              ],
+              "bullets": [
+                "Avalie seguir a oportunidade."
+              ],
+              "proximo_passo": "Seguir para abrir o cadastro guiado."
+            },
+            "origem": {
+              "data_referencia": "2018-10-11",
+              "n_amostra": 278
+            },
+            "ranking": {
+              "atingiram_piso": 54
+            }
+          },
+          "decisoes": [
+            {
+              "regra": "score_demanda",
+              "valor": 0.5188,
+              "limiar": 0.5,
+              "resultado": "0.2594"
+            },
+            {
+              "regra": "score_espaco",
+              "valor": 0.4765,
+              "limiar": 0.3,
+              "resultado": "0.1429"
+            },
+            {
+              "regra": "score_concorrencia",
+              "valor": 0.5686,
+              "limiar": 0.2,
+              "resultado": "0.1137"
+            }
+          ],
+          "dado_sensivel": false
+        },
+        {
+          "card_id": "card-relatorio-0005",
+          "versao_card": 1,
+          "tipo": "mercado_oportunidade",
+          "versao_esquema": "1.1",
+          "agente": "mercado",
+          "seller_id": "seller_001",
+          "correlacao": "c-relatorio-0005",
+          "versao_config": 1,
+          "data_referencia": "2018-10-11",
+          "confianca": "alta",
+          "n": 249,
+          "dados_insuficientes": false,
+          "usa_llm": true,
+          "perfil_usado": "simulado-padrao",
+          "fallback": false,
+          "texto_padrao": false,
+          "modo_simulado": true,
+          "estado": "nova",
+          "acoes_permitidas": [
+            "seguir",
+            "ignorar",
+            "registrar_interesse",
+            "feedback_util",
+            "feedback_nao_util"
+          ],
+          "trilha": [
+            {
+              "etapa": "S1",
+              "subagente": "atualidade",
+              "tipo": "sql",
+              "status": "ok",
+              "duracao_ms": 30,
+              "motivo": null
+            },
+            {
+              "etapa": "S2",
+              "subagente": "perfil_assinante",
+              "tipo": "sql",
+              "status": "ok",
+              "duracao_ms": 90,
+              "motivo": null
+            },
+            {
+              "etapa": "S3",
+              "subagente": "concorrencia_ranking",
+              "tipo": "regra",
+              "status": "ok",
+              "duracao_ms": 400,
+              "motivo": null
+            },
+            {
+              "etapa": "S4",
+              "subagente": "explicador_mercado",
+              "tipo": "ia",
+              "status": "ok",
+              "duracao_ms": 800,
+              "motivo": null
+            }
+          ],
+          "sinais_contexto": [],
+          "corpo": {
+            "oportunidade_id": "op-automotivo-SP-2018-10-11",
+            "posicao_ranking": 5,
+            "status": "nova",
+            "categoria": "automotivo",
+            "nome_exibicao": "Automotivo",
+            "uf": "SP",
+            "score": 0.47,
+            "metricas": {
+              "concorrentes": 85,
+              "concentracao_top10": 0.5289,
+              "preco_p25": 28.99,
+              "preco_p75": 108.9,
+              "frete_medio": 12.84,
+              "prazo_medio": 5.4
+            },
+            "texto": {
+              "titulo": "Automotivo em SP",
+              "dado_chave": "85 concorrentes e 53% da receita nos maiores sellers.",
+              "frases": [
+                "A categoria teve 249 pedidos entregues em 90 dias neste destino."
+              ],
+              "bullets": [
+                "Avalie seguir a oportunidade."
+              ],
+              "proximo_passo": "Seguir para abrir o cadastro guiado."
+            },
+            "origem": {
+              "data_referencia": "2018-10-11",
+              "n_amostra": 249
+            },
+            "ranking": {
+              "atingiram_piso": 54
+            }
+          },
+          "decisoes": [
+            {
+              "regra": "score_demanda",
+              "valor": 0.4582,
+              "limiar": 0.5,
+              "resultado": "0.2291"
+            },
+            {
+              "regra": "score_espaco",
+              "valor": 0.4711,
+              "limiar": 0.3,
+              "resultado": "0.1413"
+            },
+            {
+              "regra": "score_concorrencia",
+              "valor": 0.5098,
+              "limiar": 0.2,
+              "resultado": "0.1020"
+            }
+          ],
+          "dado_sensivel": false
+        }
+      ]
+    }
+  },
+  "relatorio_semanal_cenarios": {
+    "sem_data_referencia": null,
+    "sem_carga": null,
+    "amostra_insuficiente": {
+      "data_referencia": "2018-10-11",
+      "janela": {
+        "inicio": "2018-10-05",
+        "fim": "2018-10-11"
+      },
+      "resumo": [
+        "Ainda não há vendas comparáveis suficientes para sugerir oportunidades."
+      ],
+      "perfil_insuficiente": false,
+      "atingiram_piso": 0,
+      "motivo_lista_vazia": "amostra_insuficiente",
+      "aviso_lista": null,
+      "origem": {
+        "data_referencia": "2018-10-11",
+        "n_amostra": 0
+      }
+    },
+    "perfil_incompleto": {
+      "data_referencia": "2018-10-11",
+      "janela": {
+        "inicio": "2018-10-05",
+        "fim": "2018-10-11"
+      },
+      "resumo": [
+        "Nesta semana encontramos 5 oportunidades com vendas comparáveis suficientes.",
+        "A primeira da lista é Cama, mesa e banho em SP, com 92 concorrentes.",
+        "Seu histórico de vendas ainda está incompleto, mas as oportunidades continuam disponíveis."
+      ],
+      "perfil_insuficiente": true,
+      "atingiram_piso": 54,
+      "motivo_lista_vazia": null,
+      "aviso_lista": null,
+      "origem": {
+        "data_referencia": "2018-10-11",
+        "n_amostra": 1808
+      }
+    },
+    "lista_curta": {
+      "data_referencia": "2018-10-11",
+      "janela": {
+        "inicio": "2018-10-05",
+        "fim": "2018-10-11"
+      },
+      "resumo": [
+        "Nesta semana encontramos 3 oportunidades com vendas comparáveis suficientes.",
+        "A primeira da lista é Cama, mesa e banho em SP, com 92 concorrentes.",
+        "Não há outras oportunidades com vendas comparáveis suficientes, e não completamos a lista com estimativas."
+      ],
+      "perfil_insuficiente": false,
+      "atingiram_piso": 3,
+      "motivo_lista_vazia": null,
+      "aviso_lista": "Mostramos 3 de 5 oportunidades. 3 pares de categoria e UF atingiram o mínimo de vendas comparáveis. Não preenchemos a lista com estimativas.",
+      "origem": {
+        "data_referencia": "2018-10-11",
+        "n_amostra": 1281
+      }
+    }
   }
 }

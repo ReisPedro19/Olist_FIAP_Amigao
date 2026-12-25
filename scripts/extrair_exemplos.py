@@ -49,10 +49,17 @@ from pathlib import Path
 from typing import Any, Final
 
 import duckdb
+import yaml
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
+from olist.agentes.mercado.relatorio_semanal import (
+    DIA_ISO_DA_QUINTA_FEIRA,
+    DIAS_DA_JANELA,
+    frases_do_resumo,
+)
+from olist.agentes.mercado.s4_explicador import aviso_da_lista
 from olist.dados.carga_csv import carregar
 from olist.dados.categoria_canonica import ler_nomes, nome_exibicao
 from olist.dados.estado import conectar, criar_politica_contato
@@ -768,7 +775,7 @@ def _cabecalho(
 #: ``Oportunidades``). Sem número calculado: só o que muda na resposta. ``atingiram_piso`` é nulo
 #: quando o motivo vem do S1 (o S3 não roda) e 0 quando vem do S3 (o S1 está apto e nenhum par sobra
 #: depois da exclusão, Req 16.9). ``itens`` corta o ranking nas primeiras posições (Req 17.4).
-CENARIOS_MERCADO: Final = {
+CENARIOS_MERCADO: Final[dict[str, dict[str, Any]]] = {
     "sem_data_referencia": {
         "data_referencia": None,
         "motivo_lista_vazia": "sem_data_referencia",
@@ -950,6 +957,145 @@ def montar_mercado(
         }
         cards.append(modelo)
     return cards, {"candidatos_avaliados": len(cands), "atingiram_piso": len(cands)}
+
+
+# --------------------------------------------------------------------------- Relatório semanal
+#: Hora de gravação do relatório de exemplo (``gerado_em``). Fixa: o script não lê o relógio.
+HORA_RELATORIO: Final = "T06:00:00+00:00"
+#: Cenários do Mercado sem relatório gravado: sem carga e sem Data_Referencia o Agendador não
+#: gerou nenhum, e a API responde 404 (``RelatorioSemanal``, OpenAPI 1.9.0).
+CENARIOS_SEM_RELATORIO: Final = frozenset({"sem_data_referencia", "sem_carga"})
+
+
+def quinta_do_relatorio(ref: date) -> date:
+    """Quinta-feira mais recente até a Data_Referencia, inclusive: a do relatório vigente (17.5)."""
+    return ref - timedelta(days=(ref.isoweekday() - DIA_ISO_DA_QUINTA_FEIRA) % 7)
+
+
+def oportunidades_do_cenario(cards: list[dict[str, Any]], cenario: dict[str, Any]) -> list[Any]:
+    """Mesmo corte da lista na API simulada: nenhuma com motivo, senão as ``itens`` primeiras."""
+    if cenario.get("motivo_lista_vazia"):
+        return []
+    itens = cenario.get("itens")
+    return cards[:itens] if isinstance(itens, int) else cards
+
+
+def conteudo_do_relatorio(
+    quinta: date,
+    cards: list[dict[str, Any]],
+    *,
+    atingiram_piso: int | None,
+    motivo_lista_vazia: str | None,
+    perfil_insuficiente: bool,
+) -> dict[str, Any]:
+    """``RelatorioSemanal.conteudo`` sem ``oportunidades``. O resumo e o aviso saem da própria
+    REGRA do servidor (``frases_do_resumo`` e ``aviso_da_lista``, R16 a R18 da 18.13)."""
+    s3 = [
+        {
+            "oportunidade_id": c["corpo"]["oportunidade_id"],
+            "concorrentes": c["corpo"]["metricas"]["concorrentes"],
+        }
+        for c in cards
+    ]
+    s4 = [
+        {"oportunidade_id": c["corpo"]["oportunidade_id"], "titulo": c["corpo"]["texto"]["titulo"]}
+        for c in cards
+    ]
+    resumo = frases_do_resumo(
+        s3,
+        s4,
+        atingiram_piso=atingiram_piso,
+        motivo_lista_vazia=motivo_lista_vazia,
+        perfil_insuficiente=perfil_insuficiente,
+    )
+    if resumo.descartadas:
+        raise ErroExtracao("frase do resumo do relatório reprovada pelos guardrails")
+    return {
+        "data_referencia": quinta.isoformat(),
+        "janela": {
+            "inicio": (quinta - timedelta(days=DIAS_DA_JANELA - 1)).isoformat(),
+            "fim": quinta.isoformat(),
+        },
+        "resumo": resumo.frases,
+        "perfil_insuficiente": perfil_insuficiente,
+        "atingiram_piso": atingiram_piso,
+        "motivo_lista_vazia": motivo_lista_vazia,
+        "aviso_lista": aviso_da_lista(len(cards), atingiram_piso or 0) if cards else None,
+        "origem": {
+            "data_referencia": quinta.isoformat(),
+            "n_amostra": sum(int(c["corpo"]["origem"]["n_amostra"]) for c in cards),
+        },
+    }
+
+
+def montar_relatorio_semanal(
+    con: duckdb.DuckDBPyConnection,
+    ref: date,
+    persona: Persona,
+    modelo_base: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, dict[str, Any] | None]]:
+    """Relatório semanal de exemplo (tarefa 18.14; Req 17.12, 42.6, 42.9).
+
+    É o ranking da quinta-feira mais recente até a Data_Referencia: o retrato daquele dia, não a
+    lista de hoje. Devolve o relatório do cenário normal (``RelatorioSemanal`` do OpenAPI) e, por
+    cenário do Mercado, o ``conteudo`` sem ``oportunidades`` (a API simulada corta os Cards como
+    corta a lista) ou ``None`` quando não há relatório (404).
+    """
+    quinta = quinta_do_relatorio(ref)
+    cards, resumo = montar_mercado(con, quinta, persona, modelo_base)
+    for numero, c in enumerate(cards, start=1):
+        c["card_id"] = f"card-relatorio-{numero:04d}"
+        c["correlacao"] = f"c-relatorio-{numero:04d}"
+    piso = resumo["atingiram_piso"]
+    normal = conteudo_do_relatorio(
+        quinta, cards, atingiram_piso=piso, motivo_lista_vazia=None, perfil_insuficiente=False
+    )
+    relatorio = {
+        "seller_id": persona.alias,
+        "data_referencia": quinta.isoformat(),
+        "gerado_em": quinta.isoformat() + HORA_RELATORIO,
+        "conteudo": {**normal, "oportunidades": cards},
+    }
+    cenarios: dict[str, dict[str, Any] | None] = {}
+    for nome, cenario in CENARIOS_MERCADO.items():
+        if nome in CENARIOS_SEM_RELATORIO:
+            cenarios[nome] = None
+            continue
+        cenarios[nome] = conteudo_do_relatorio(
+            quinta,
+            oportunidades_do_cenario(cards, cenario),
+            atingiram_piso=cenario.get("atingiram_piso", piso),
+            motivo_lista_vazia=cenario.get("motivo_lista_vazia"),
+            perfil_insuficiente=cenario.get("perfil_insuficiente", False),
+        )
+    return relatorio, cenarios
+
+
+def validar_relatorios(
+    relatorio: dict[str, Any], cenarios: dict[str, dict[str, Any] | None]
+) -> list[str]:
+    """Confere o relatório de cada cenário contra ``RelatorioSemanal`` de ``openapi.yaml``."""
+    registro, _ = _carregar_contratos()
+    contrato = yaml.safe_load((CONTRATOS / "openapi.yaml").read_text(encoding="utf-8"))
+    schema = {
+        **contrato["components"]["schemas"]["RelatorioSemanal"],
+        "$id": "https://olist-amigao.example/contratos/_componente.json",
+        "components": contrato["components"],
+    }
+    validador = Draft202012Validator(
+        schema, registry=registro, format_checker=Draft202012Validator.FORMAT_CHECKER
+    )
+    cards = relatorio["conteudo"]["oportunidades"]
+    erros: list[str] = []
+    for nome, conteudo in {"normal": relatorio["conteudo"], **cenarios}.items():
+        if conteudo is None:
+            continue
+        oportunidades = oportunidades_do_cenario(cards, CENARIOS_MERCADO.get(nome, {}))
+        instancia = {**relatorio, "conteudo": {**conteudo, "oportunidades": oportunidades}}
+        for e in validador.iter_errors(instancia):
+            caminho = "/".join(str(p) for p in e.absolute_path)
+            erros.append(f"{nome}: {caminho}: {e.message[:160]}")
+    return erros
 
 
 # --------------------------------------------------------------------------- Reativação
@@ -1165,6 +1311,7 @@ def montar_exemplos(con: duckdb.DuckDBPyConnection, ref: date) -> dict[str, Any]
     ]
     mercado, resumo_mercado = montar_mercado(con, ref, p1, modelos["mercado"])
     cards += mercado
+    relatorio, relatorio_cenarios = montar_relatorio_semanal(con, ref, p1, modelos["mercado"])
     card_reativacao, fila = montar_reativacao(con, ref, p1, modelos["reativacao"])
     cards.append(card_reativacao)
 
@@ -1176,6 +1323,9 @@ def montar_exemplos(con: duckdb.DuckDBPyConnection, ref: date) -> dict[str, Any]
             erros.append(f"{c['card_id']}: {caminho}: {e.message[:160]}")
     if erros:
         raise ErroExtracao("Card fora do Esquema_Card 1.1:\n" + "\n".join(erros))
+    erros = validar_relatorios(relatorio, relatorio_cenarios)
+    if erros:
+        raise ErroExtracao("Relatório semanal fora do OpenAPI:\n" + "\n".join(erros))
 
     documento: dict[str, Any] = {
         "meta": {
@@ -1213,6 +1363,8 @@ def montar_exemplos(con: duckdb.DuckDBPyConnection, ref: date) -> dict[str, Any]
         "cards": cards,
         "reativacao_fila": fila,
         "mercado_cenarios": CENARIOS_MERCADO,
+        "relatorio_semanal": relatorio,
+        "relatorio_semanal_cenarios": relatorio_cenarios,
     }
     texto = serializar(documento)
     achados = achados_pii(texto, ids_brutos(con))
