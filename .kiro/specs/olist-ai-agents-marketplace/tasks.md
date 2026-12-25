@@ -997,9 +997,10 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 18.6, 18.7
     - _Requirements: 16.12, 16.13, 16.17, 16.18, 16.19, 16.22, 42.8, 42.11, 42.12_
-  - [ ] 18.9 Tela do Mercado e cadastro guiado no Amigão
+  - [x] 18.9 Tela do Mercado e cadastro guiado no Amigão
     - A tela do Mercado mostra o aviso quando `perfil_insuficiente` é verdadeiro (perfil incompleto: ticket e sazonalidade não estimados; a exclusão "já vende" segue aplicada).
     - Nota: rotular preço e frete como "por item" e prazo e ticket como "por pedido" (16.4).
+    - Resultado (issue #112): estados dos três motivos, todas ignoradas e perfil incompleto; `aviso_lista`; origem e rótulos por item e por pedido; "desfazer" de ignorar; seguir abre o Amigão com o selo, os campos e `rascunho_cadastro_id`. Premissas T1 a T15 e microcopy para revisão em `docs/decisoes/mercado-tela.md`.
     - Arquivos: `Prototipo/views/mercado.js`, `Prototipo/views/amigao.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
