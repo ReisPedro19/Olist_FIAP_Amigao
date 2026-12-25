@@ -108,7 +108,8 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 | E09 | Contador de pendências contra o item ativo | `cor-destaque` #8dd7d7 | `cor-marca` #0a4ee4 | componente | 3,98:1 | 3,00:1 | passa | 5.3, 5.5 |
 | E10 | Barra_Aviso promocional | `cor-marinho` #001647 | `cor-promocional` #f0a028 | texto | 8,10:1 | 4,50:1 | passa | 2.5, 4.4 |
 | E11 | Notificação temporária (texto) | `cor-branco` #ffffff | `cor-marinho` #001647 | texto | 17,42:1 | 4,50:1 | passa | 12.5 |
-| E12 | Ação “desfazer” na notificação | `cor-destaque` #8dd7d7 | `cor-marinho` #001647 | texto | 10,64:1 | 4,50:1 | passa | 12.6 |
+| E12 | Ação “desfazer” na notificação (estado padrão, CSS: `.notificacao .botao--terciario`) | `cor-branco` #ffffff | `cor-marinho` #001647 | texto | 17,42:1 | 4,50:1 | passa | 12.6 |
+| E12b | Ação “desfazer” na notificação em hover e pressionado (fundo `--cor-hover-barra`) | `cor-branco` #ffffff | `cor-hover-barra` #52659d | texto | 5,66:1 | 4,50:1 | passa | 12.6, 5.4 |
 | E13 | Notificação durante a entrada com esmaecimento (medida pelo axe em um quadro intermediário) | `cor-branco` #ffffff misturado (`#f9fafc`) | `cor-marinho` misturado (`#7d89a3`) | texto | 3,36:1 | 4,50:1 | não é cor final | 12.5, 20.7 |
 | S01 | Sucesso: texto e ícone sobre o fundo do selo | `cor-sucesso` #127a3d | `cor-sucesso-fundo` #e3f5ea | texto | 4,78:1 | 4,50:1 | passa | 2.6, 9.1 |
 | S02 | Atenção: texto e ícone sobre o fundo do selo | `cor-atencao` #8a5a00 | `cor-atencao-fundo` #fff3d6 | texto | 5,37:1 | 4,50:1 | passa | 2.6, 9.1 |
@@ -199,4 +200,8 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 
 ## Nota sobre E13 (issue #355)
 
-O `mov-esmaecer` leva a notificação de opacidade 0 a 1 em 150 ms. Um axe rodado dentro dessa janela lê a cor misturada (`#f9fafc` sobre `#7d89a3`, 3,36:1) e reporta `color-contrast`. A cor final é a de E11 e E12 (17,42:1 e 10,64:1), então nenhum token mudou. Os scripts `catalogo-navegador.mjs` e `ajustes-gate-navegador.mjs` agora esperam o fim das animações finitas antes de rodar o axe, como os demais scripts de navegador.
+O `mov-esmaecer` leva a notificação de opacidade 0 a 1 em 150 ms. Um axe rodado dentro dessa janela lê a cor misturada (`#f9fafc` sobre `#7d89a3`, 3,36:1) e reporta `color-contrast`. A cor final é a de E11 e E12 (as duas em branco sobre marinho, 17,42:1), então nenhum token mudou. Os scripts `catalogo-navegador.mjs` e `ajustes-gate-navegador.mjs` agora esperam o fim das animações finitas antes de rodar o axe, como os demais scripts de navegador.
+
+## Correção de E12 (follow-up da revisão do PR #370)
+
+A linha E12 dizia que o botão “desfazer” usava `cor-destaque` #8dd7d7 a 10,64:1. O CSS (`components/notificacao.css`, `.notificacao .botao--terciario`) usa `cor-branco` #ffffff sobre `cor-marinho` #001647, 17,42:1. No hover e no estado pressionado o fundo vira `--cor-hover-barra` #52659d e o texto continua branco, 5,66:1 (mesma razão de E04). Razões recalculadas com a fórmula de luminância relativa da WCAG 2.1: 17,417, 5,665 e, para o fundo de hover contra a notificação, 3,075 (E05). Nenhum token mudou. O valor 10,64:1 (#8dd7d7 sobre #001647) continua válido apenas para E06 a E08.
