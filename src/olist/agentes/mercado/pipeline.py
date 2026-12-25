@@ -95,13 +95,17 @@ class AnaliseMercado:
     """O que S1 a S4 produziram para um seller. Sem ``cliente_pseudo`` nem texto de cliente."""
 
     seller_id: str
-    data_referencia: date
+    #: ``None`` sem Data_Referencia configurada: o S1 responde ``sem_data_referencia``.
+    data_referencia: date | None
     versao_config: int
     portao: ResultadoPortao
     atualidade: ResultadoAtualidade | None = None
     perfil: ResultadoPerfil | None = None
     ranking: ResultadoRanking | None = None
     explicacao: ExplicacaoRanking | None = None
+    #: Duração de cada etapa em ms (``S1`` a ``S4``), do relógio de intervalos injetado. Vazio sem
+    #: relógio. Só alimenta a Trilha_Pipeline do Card.
+    duracoes_ms: Mapping[str, int] = field(default_factory=dict)
 
     @property
     def assinante(self) -> bool:
@@ -133,7 +137,9 @@ class PipelineMercado:
         parametros_da_versao: Callable[[int], ParametrosMercado],
         carga_id: Callable[[], str | None],
         nomes_categoria: Mapping[str, str] | None = None,
+        relogio_monotonico: Callable[[], float] | None = None,
     ) -> None:
+        self._relogio = relogio_monotonico
         self._fabrica_fonte = fabrica_fonte
         self._gateway = gateway
         self._parametros_da_versao = parametros_da_versao
@@ -146,33 +152,46 @@ class PipelineMercado:
         linhas = self._fabrica_fonte().ler(VISAO_ASSINATURA, colunas=["seller_id"])
         return sorted({str(linha["seller_id"]) for linha in linhas})
 
+    def assinante(self, seller_id: str, data_referencia: date | None) -> bool:
+        """Só o portão de assinatura (R-12): o seller assina o Olist Plus na Data_Referencia?"""
+        return verificar_assinatura(self._fabrica_fonte(), seller_id, data_referencia).assinante
+
     def analisar(
         self,
         seller_id: str,
-        data_referencia: date,
+        data_referencia: date | None,
         versao_config: int,
         *,
         correlacao: str | None = None,
     ) -> AnaliseMercado:
-        """Roda o portão e, se assinante, S2, S1 e (com S1 apto) S3 e S4."""
+        """Roda o portão e, se assinante, S2, S1 e (com S1 apto) S3 e S4. Sem Data_Referencia
+        (``None``), o S1 responde ``sem_data_referencia`` e nada mais roda."""
         parametros = self._parametros_da_versao(versao_config)
         fonte = self._fabrica_fonte()
         portao = verificar_assinatura(fonte, seller_id, data_referencia)
         if not portao.assinante:
             return AnaliseMercado(seller_id, data_referencia, versao_config, portao)
-        resultado_perfil = perfil(
-            fonte,
-            seller_id=seller_id,
-            data_referencia=data_referencia,
-            parametros=parametros.perfil,
+        duracoes: dict[str, int] = {}
+        inicio = self._agora()
+        resultado_perfil = (
+            None
+            if data_referencia is None
+            else perfil(
+                fonte,
+                seller_id=seller_id,
+                data_referencia=data_referencia,
+                parametros=parametros.perfil,
+            )
         )
+        inicio = self._marcar(duracoes, "S2", inicio)
         resultado_s1 = atualidade(
             fonte,
             data_referencia=data_referencia,
             ultima_carga_id=self._carga_id(),
             parametros=parametros.atualidade,
         )
-        if not resultado_s1.apto:
+        inicio = self._marcar(duracoes, "S1", inicio)
+        if not resultado_s1.apto or data_referencia is None or resultado_perfil is None:
             return AnaliseMercado(
                 seller_id,
                 data_referencia,
@@ -180,6 +199,7 @@ class PipelineMercado:
                 portao,
                 atualidade=resultado_s1,
                 perfil=resultado_perfil,
+                duracoes_ms=duracoes,
             )
         resultado_s3 = ranking(
             fonte,
@@ -187,6 +207,7 @@ class PipelineMercado:
             data_referencia=data_referencia,
             parametros=parametros.ranking,
         )
+        inicio = self._marcar(duracoes, "S3", inicio)
         explicacao = explicar_ranking(
             self._gateway,
             parametros.config_llm,
@@ -196,6 +217,7 @@ class PipelineMercado:
             nomes_categoria=self._nomes,
             correlacao=correlacao,
         )
+        self._marcar(duracoes, "S4", inicio)
         return AnaliseMercado(
             seller_id,
             data_referencia,
@@ -205,4 +227,14 @@ class PipelineMercado:
             perfil=resultado_perfil,
             ranking=resultado_s3,
             explicacao=explicacao,
+            duracoes_ms=duracoes,
         )
+
+    def _agora(self) -> float:
+        return 0.0 if self._relogio is None else self._relogio()
+
+    def _marcar(self, duracoes: dict[str, int], etapa: str, inicio: float) -> float:
+        """Grava a duração da etapa (ms, nunca negativa) e devolve o instante para a seguinte."""
+        fim = self._agora()
+        duracoes[etapa] = max(0, round((fim - inicio) * 1000))
+        return fim

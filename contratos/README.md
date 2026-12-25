@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.7.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.8.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -48,6 +48,15 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel 1.8.0 (tarefa 18.8, API do Mercado: dev-backend, para revisão do arquiteto-python)
+Um afrouxamento e três acréscimos. O Esquema_Card continua `1.1`. O afrouxamento (`data_referencia` nula) não é só acréscimo: vale como menor pela mesma exceção das versões 1.1.0, 1.2.0 e 1.5.0, porque nenhum cliente consome `Oportunidades` ainda (o Painel é a tarefa 18.9).
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| Afrouxamento: `Oportunidades.data_referencia` aceita nulo quando `motivo_lista_vazia = sem_data_referencia` (assinante sem Data_Referencia configurada) ou quando o seller não assina e não há Data_Referencia | `openapi.yaml` | 42.5, 42.8 |
+| `Oportunidades.ocultas_por_ignorar` (contagem): quantas oportunidades da Data_Referencia o seller ignorou e estão ocultas. Sempre presente para o assinante (0 sem ignoradas), nulo para o não assinante. `itens` vazio, `motivo_lista_vazia` nulo e `ocultas_por_ignorar > 0` querem dizer "todas ignoradas" | `openapi.yaml` | 17.10, 42.5 |
+| `Oportunidades.aviso_lista` (texto ou nulo): o aviso de lista curta do S4, calculado sobre a lista do ranking antes de ocultar as ignoradas. Nulo com 5 oportunidades, sem nenhuma e para o não assinante | `openapi.yaml` | 17.4, 42.4 |
+| `RelatorioSemanal.conteudo.perfil_insuficiente` (booleano, opcional) repete a flag guardada com o ranking | `openapi.yaml` | 17.5, 16.19 |
+| Descrição: o 404 de `GET /v1/mercado/relatorio-semanal` vale também para o não assinante e para a assinatura vencida | `openapi.yaml` | 42.11, 42.12 |
 ### API_Painel 1.7.0 e contrato do S2 do Mercado (tarefa 18.17, D-M4: arquiteto-python)
 Só acréscimos opcionais. O Esquema_Card continua `1.1` e o corpo `mercado_oportunidade` não muda.
 | Mudança | Onde | Requisitos |

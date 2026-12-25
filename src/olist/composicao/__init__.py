@@ -37,6 +37,18 @@ from olist.composicao.amigao import (
 )
 from olist.composicao.chat import montar_config_do_agente, montar_servico_chat
 from olist.composicao.eliminacao import montar_servico_eliminacao
+from olist.composicao.mercado import (
+    montar_agente_mercado,
+    montar_fonte_mercado,
+    montar_orquestrador_mercado,
+    montar_pipeline_mercado,
+    montar_servico_mercado,
+    montar_servico_relatorio_semanal,
+)
+from olist.composicao.mercado_app import (
+    montar_efeitos_mercado_da_app,
+    montar_efeitos_reversao_mercado_da_app,
+)
 from olist.composicao.reviews import (
     montar_efeitos_reviews_da_app,
     montar_fabrica_fonte_reviews,
@@ -44,6 +56,7 @@ from olist.composicao.reviews import (
     montar_servico_reviews,
     montar_sinteticos,
 )
+from olist.dados.categoria_canonica import ler_nomes
 from olist.dados.estado import (
     ArmazemConfigVersao,
     arquivo_do_estado,
@@ -74,17 +87,25 @@ __all__ = [
     "Conexao",
     "FabricaEmissor",
     "app_do_ambiente",
+    "montar_agente_mercado",
     "montar_config_do_agente",
     "montar_configuracao_viva",
+    "montar_efeitos_mercado_da_app",
+    "montar_efeitos_reversao_mercado_da_app",
     "montar_efeitos_reviews_da_app",
     "montar_fabrica_emissor_descartado",
     "montar_fabrica_fonte_reviews",
+    "montar_fonte_mercado",
+    "montar_orquestrador_mercado",
     "montar_pipeline_amigao",
+    "montar_pipeline_mercado",
     "montar_pipeline_reviews",
     "montar_servico_acoes",
     "montar_servico_amigao",
     "montar_servico_chat",
     "montar_servico_eliminacao",
+    "montar_servico_mercado",
+    "montar_servico_relatorio_semanal",
     "montar_servico_reviews",
     "montar_sinteticos",
     "montar_validador_texto",
@@ -150,6 +171,25 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
         sinteticos=sinteticos,
         gateway=gateway,
     )
+    nomes_categoria = ler_nomes()
+    pipeline_mercado = montar_pipeline_mercado(
+        configuracao=configuracao, con=con, gateway=gateway, nomes_categoria=nomes_categoria
+    )
+    agente_mercado = montar_agente_mercado(
+        relatorio=montar_servico_relatorio_semanal(pipeline=pipeline_mercado, log=log, con=con),
+        log=log,
+    )
+    servico_mercado = montar_servico_mercado(
+        configuracao=configuracao,
+        log=log,
+        repositorio_cards=repositorio_cards,
+        pipeline=pipeline_mercado,
+        con=con,
+        nomes_categoria=nomes_categoria,
+        orquestrador=montar_orquestrador_mercado(
+            configuracao=configuracao, log=log, agente=agente_mercado
+        ),
+    )
     servico_acoes = montar_servico_acoes(
         log=log,
         repositorio_cards=repositorio_cards,
@@ -158,6 +198,8 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
         efeitos_reviews=montar_efeitos_reviews_da_app(
             con=con, pipeline=pipeline_reviews, fabrica_fonte=fonte_reviews, log=log
         ),
+        efeitos_mercado=montar_efeitos_mercado_da_app(con=con),
+        efeitos_reversao_mercado=montar_efeitos_reversao_mercado_da_app(con=con),
         validador_texto=montar_validador_texto(pipeline_reviews.config_validador),
     )
     reviews = montar_servico_reviews(
@@ -193,7 +235,9 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
             repositorio_cards=repositorio_cards,
             gateway=gateway,
             caixa_reviews=CaixaDoServicoCasos(reviews.casos),
+            fonte_mercado=montar_fonte_mercado(servico_mercado, nomes_categoria),
         ),
+        servico_mercado=servico_mercado,
         servico_acoes=servico_acoes,
         servico_casos=reviews.casos,
         servico_rascunhos=reviews.rascunhos,

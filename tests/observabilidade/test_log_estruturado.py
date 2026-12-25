@@ -129,3 +129,20 @@ def test_omitir_segredos_sem_padroes_em_texto_mantem_identificador_de_32_hex() -
     assert sem_padroes["order_id"] == order_id
     assert sem_padroes["detalhes"] == [{"token": "[omitido]", "api_key": "[omitido]"}]
     assert documento["order_id"] == order_id  # o original não muda
+
+
+def test_chaves_isentas_do_resultado_valem_so_para_o_resultado(log: LogEstruturado) -> None:
+    """Tarefa 18.8 (revisão do #378, B6): ``chaves_isentas_resultado`` poupa o identificador já
+    validado em ``resultado``. Sem ele, e em qualquer outro campo, a omissão continua."""
+    seller = "3442f8959a84dea7ee197c632cb2df15"
+    entrada = log.registrar(
+        correlacao="c-1",
+        evento="mercado_s3_ranking",
+        resultado={"itens": [{"seller_id": seller, "nota": seller}]},
+        acao={"seller_id": seller},
+        chaves_isentas_resultado=frozenset({"seller_id"}),
+    )
+    assert entrada.resultado == {"itens": [{"seller_id": seller, "nota": VALOR_OMITIDO}]}
+    assert entrada.acao == {"seller_id": VALOR_OMITIDO}
+    padrao = log.registrar(correlacao="c-2", evento="x", resultado={"seller_id": seller})
+    assert padrao.resultado == {"seller_id": VALOR_OMITIDO}

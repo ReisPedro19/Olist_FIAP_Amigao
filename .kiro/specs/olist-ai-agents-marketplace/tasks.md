@@ -988,7 +988,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 18.5, 10.5
     - _Requirements: 17.6, 17.10, 20.11, 20.13_
-  - [ ] 18.8 API do Mercado: oportunidades, quantidade que atingiu o piso, motivo de lista vazia e relatório
+  - [x] 18.8 API do Mercado: oportunidades, quantidade que atingiu o piso, motivo de lista vazia e relatório
     - Expor `Oportunidades.perfil_insuficiente` (guardada junto do ranking, perfil incompleto, nunca motivo de lista vazia) e repeti-la no `conteudo` do relatório semanal (17.5).
     - O motivo da lista vazia vem do S1 quando ele não está apto (`sem_data_referencia`, `sem_carga`) e do S3 quando o S1 está apto (`amostra_insuficiente`). O S3 só emite `amostra_insuficiente`. A quantidade `descartados_incompletos` (pares no piso sem preço, frete, prazo ou receita) vai ao Log_Estruturado (16.21).
     - Gravar no Log_Estruturado, a cada execução do S3, o que `ResultadoRanking.para_log()` já reúne (16.22): `limiar_concentracao`, `corte_por_categoria` e `exposicao_minima` efetivos, `total_baixas_universo`, `total_baixas_top5`, `substituicoes`, `omitidas_por_corte` (16.12), `exposicao_atendida` e o `motivo_inclusao` (`ranking` ou `exposicao`) de cada item. Os dois últimos campos internos (`motivo_inclusao` e `omitidas_por_corte`) não vão ao contrato do S3 nem ao Card.

@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Final, Protocol
 
+from olist.agentes.mercado.cards import ranking_guardado
 from olist.agentes.mercado.pipeline import AGENTE_ID, AnaliseMercado
 from olist.agentes.mercado.s4_explicador import TEXTO_LISTA_VAZIA
 from olist.observabilidade.log_estruturado import LogEstruturado
@@ -125,13 +126,20 @@ def resumo(analise: AnaliseMercado) -> str:
     return " ".join(frases)
 
 
+def _data(analise: AnaliseMercado) -> date:
+    """O relatório só nasce com Data_Referencia (o Agendador a fixa no evento)."""
+    if analise.data_referencia is None:
+        raise ValueError("o relatório semanal exige Data_Referencia")
+    return analise.data_referencia
+
+
 def montar_conteudo(analise: AnaliseMercado) -> dict[str, Any]:
     """``conteudo`` mínimo (17.5): janela de 7 dias, resumo, ranking e ``perfil_insuficiente``.
 
     A 18.13 enriquece com o resumo final, título e dado-chave no formato do Painel e a origem.
     ``oportunidades`` traz o contrato do S3 (``como_dict``), e ``explicacoes`` a saída do S4.
     """
-    ref = analise.data_referencia
+    ref = _data(analise)
     ranking = analise.ranking
     explicacao = analise.explicacao
     return {
@@ -155,19 +163,10 @@ def montar_linha(analise: AnaliseMercado, gerado_em: datetime) -> LinhaRelatorio
     ranking = analise.ranking
     return LinhaRelatorio(
         seller_id=analise.seller_id,
-        data_referencia=analise.data_referencia,
+        data_referencia=_data(analise),
         versao_config=analise.versao_config,
         perfil_insuficiente=analise.perfil_insuficiente,
-        ranking=_json(
-            {
-                "oportunidades": []
-                if ranking is None
-                else [o.como_dict() for o in ranking.oportunidades],
-                "atingiram_piso": 0 if ranking is None else ranking.atingiram_piso,
-                "motivo_vazio": analise.motivo_lista_vazia,
-                "perfil_insuficiente": analise.perfil_insuficiente,
-            }
-        ),
+        ranking=_json(ranking_guardado(analise, duracoes=False)),
         dados_log=_json(None if ranking is None else ranking.para_log()),
         conteudo=_json(montar_conteudo(analise)),
         gerado_em=gerado_em,
@@ -258,7 +257,7 @@ class ServicoRelatorioSemanal:
             resultado=analise.ranking.para_log(),
             detalhes={
                 "seller_id": analise.seller_id,
-                "data_referencia": analise.data_referencia.isoformat(),
+                "data_referencia": _data(analise).isoformat(),
                 "descartados_incompletos": analise.ranking.descartados_incompletos,
             },
             chaves_isentas=frozenset({"seller_id"}),

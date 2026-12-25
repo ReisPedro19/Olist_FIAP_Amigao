@@ -54,6 +54,7 @@ from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLog
 from tests.api.ambiente_acoes import conferir_erro_padronizado
 from tests.api.apoio_amigao import FonteFalsa, configuracao_amigao, formulario, montar_amigao
 from tests.api.apoio_configuracao import RelogioMonotonico, configuracao_viva, global_com
+from tests.api.apoio_mercado import servico_de_contrato
 from tests.api.cliente_asgi import ClienteAsgi, Resposta
 from tests.api.contratos import erros_de_esquema, erros_de_schema_openapi
 from tests.api.fonte_eventos_falsa import FonteEventosFalsa
@@ -154,9 +155,6 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/cards"),
         ("GET", "/v1/cards/{card_id}"),
         ("GET", "/v1/categorias"),
-        # Tarefa 18.8: API do Mercado.
-        ("GET", "/v1/mercado/oportunidades"),
-        ("GET", "/v1/mercado/relatorio-semanal"),
         # Tarefa 20.4: API da Reativação.
         ("GET", "/v1/reativacao/fila"),
         ("GET", "/v1/reativacao/resumo"),
@@ -251,6 +249,7 @@ DEPENDENCIAS: Final = (
     "servico_chat",
     "servico_rascunhos",
     "servico_casos",
+    "servico_mercado",
 )
 
 
@@ -274,6 +273,8 @@ class Cenario:
         rascunho_s7_reprova: bool = False,
         rascunho_s6_degradado: bool = False,
         rascunho_corrida: bool = False,
+        mercado_desabilitado: bool = False,
+        mercado_sem_relatorio: bool = False,
     ) -> None:
         assert set(sem) <= set(DEPENDENCIAS), sem
         self.fonte = FonteEventosFalsa()
@@ -306,7 +307,11 @@ class Cenario:
             fonte=fonte_amigao, viva=configuracao_amigao(habilitado=not amigao_desabilitado)
         )
         log = LogEstruturado(self.repo_log, relogio=lambda: datetime(2018, 8, 20, 12, tzinfo=UTC))
+        servico_mercado, self.estado_mercado = servico_de_contrato(
+            SELLER, habilitado=not mercado_desabilitado, com_relatorio=not mercado_sem_relatorio
+        )
         dependencias: dict[str, Any] = {
+            "servico_mercado": servico_mercado,
             "servico_amigao": self.montagem_amigao.servico,
             "servico_chat": montar_servico_chat(
                 configuracao=self.montagem_amigao.viva,
@@ -459,6 +464,8 @@ REJEITAR: Final = pedido_acao(acao("rejeitar", REVIEW, n=1))
 RASCUNHO: Final = "/v1/reviews/casos/caso-0001/rascunhos"
 GERAR_RASCUNHO: Final = Pedido("POST", RASCUNHO)
 CASOS_REVIEWS: Final = "/v1/reviews/casos"
+OPORTUNIDADES: Final = "/v1/mercado/oportunidades"
+RELATORIO_SEMANAL: Final = "/v1/mercado/relatorio-semanal"
 
 
 def _config_global_sem_ia(cenario: Cenario) -> dict[str, Any]:
@@ -1298,6 +1305,129 @@ CASOS: Final[tuple[Caso, ...]] = (
         CodigoErro.ERRO_INTERNO,
         cenario={"sem": ("servico_casos",)},
     ),
+    # ------------------------------------------------------- GET /v1/mercado/oportunidades
+    Caso("listar_oportunidades_mercado", 200, "assinante", Pedido("GET", OPORTUNIDADES)),
+    Caso(
+        "listar_oportunidades_mercado",
+        200,
+        "nao-assinante",
+        Pedido("GET", OPORTUNIDADES, CAB_OUTRO),
+    ),
+    Caso(
+        "listar_oportunidades_mercado",
+        200,
+        "administrador-com-seller",
+        Pedido("GET", OPORTUNIDADES + "?seller_id=" + SELLER, CAB_ADMIN),
+    ),
+    Caso(
+        "listar_oportunidades_mercado",
+        400,
+        "administrador-sem-seller",
+        Pedido("GET", OPORTUNIDADES, CAB_ADMIN),
+        CodigoErro.REQUISICAO_INVALIDA,
+        motivo="obrigatorio_para_administrador",
+    ),
+    Caso(
+        "listar_oportunidades_mercado",
+        401,
+        "sem-identidade",
+        Pedido("GET", OPORTUNIDADES, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "listar_oportunidades_mercado",
+        403,
+        "seller-de-outro-seller",
+        Pedido("GET", OPORTUNIDADES + "?seller_id=" + OUTRO_SELLER),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "listar_oportunidades_mercado",
+        409,
+        "agente-desabilitado",
+        Pedido("GET", OPORTUNIDADES),
+        CodigoErro.AGENTE_DESABILITADO,
+        cenario={"mercado_desabilitado": True},
+    ),
+    Caso(
+        "listar_oportunidades_mercado",
+        429,
+        "limite-excedido",
+        Pedido("GET", OPORTUNIDADES),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "listar_oportunidades_mercado",
+        500,
+        "sem-servico",
+        Pedido("GET", OPORTUNIDADES),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_mercado",)},
+    ),
+    # --------------------------------------------------- GET /v1/mercado/relatorio-semanal
+    Caso("obter_relatorio_semanal", 200, "assinante", Pedido("GET", RELATORIO_SEMANAL)),
+    Caso(
+        "obter_relatorio_semanal",
+        200,
+        "administrador-com-seller",
+        Pedido("GET", RELATORIO_SEMANAL + "?seller_id=" + SELLER, CAB_ADMIN),
+    ),
+    Caso(
+        "obter_relatorio_semanal",
+        400,
+        "administrador-sem-seller",
+        Pedido("GET", RELATORIO_SEMANAL, CAB_ADMIN),
+        CodigoErro.REQUISICAO_INVALIDA,
+        motivo="obrigatorio_para_administrador",
+    ),
+    Caso(
+        "obter_relatorio_semanal",
+        401,
+        "sem-identidade",
+        Pedido("GET", RELATORIO_SEMANAL, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "obter_relatorio_semanal",
+        403,
+        "seller-de-outro-seller",
+        Pedido("GET", RELATORIO_SEMANAL + "?seller_id=" + OUTRO_SELLER),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "obter_relatorio_semanal",
+        404,
+        "sem-relatorio",
+        Pedido("GET", RELATORIO_SEMANAL),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+        cenario={"mercado_sem_relatorio": True},
+    ),
+    Caso(
+        "obter_relatorio_semanal",
+        404,
+        "nao-assinante",
+        Pedido("GET", RELATORIO_SEMANAL, CAB_OUTRO),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "obter_relatorio_semanal",
+        429,
+        "limite-excedido",
+        Pedido("GET", RELATORIO_SEMANAL),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "obter_relatorio_semanal",
+        500,
+        "sem-servico",
+        Pedido("GET", RELATORIO_SEMANAL),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_mercado",)},
+    ),
     # ------------------------------------------------------------------ GET /v1/openapi.json
     Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),
     Caso("obter_openapi", 200, "seller", Pedido("GET", "/v1/openapi.json")),
@@ -1837,3 +1967,50 @@ def test_resposta_200_do_amigao_traz_card_no_esquema_card_1_1_em_modo_simulado()
     card = resposta.json()
     assert erros_de_esquema("esquema_card/card.json", card) == []
     assert (card["tipo"], card["versao_esquema"], card["modo_simulado"]) == ("amigao", "1.1", True)
+
+
+# ------------------------------------------------------------- Oportunidades (OpenAPI 1.8.0)
+SCHEMA_OPORTUNIDADES: Final = CONTRATO["components"]["schemas"]["Oportunidades"]
+
+
+def _oportunidades_do_cenario(cabecalhos: Mapping[str, str] | None = None) -> dict[str, Any]:
+    pedido = Pedido("GET", OPORTUNIDADES, cabecalhos or dict(CAB_SELLER))
+    resposta = pedido.enviar(Cenario())
+    assert resposta.status == 200
+    corpo: dict[str, Any] = resposta.json()
+    assert erros_de_schema_openapi(CONTRATO, SCHEMA_OPORTUNIDADES, corpo) == []
+    return corpo
+
+
+def test_oportunidades_do_assinante_trazem_ocultas_por_ignorar_e_aviso_lista() -> None:
+    corpo = _oportunidades_do_cenario()
+    assert corpo["assinante"] is True
+    assert corpo["ocultas_por_ignorar"] == 0
+    assert isinstance(corpo["aviso_lista"], str) and len(corpo["itens"]) < 5
+
+
+def test_oportunidades_do_nao_assinante_tem_os_campos_novos_nulos() -> None:
+    corpo = _oportunidades_do_cenario(CAB_OUTRO)
+    assert corpo["assinante"] is False
+    assert (corpo["ocultas_por_ignorar"], corpo["aviso_lista"]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    "troca",
+    [{"ocultas_por_ignorar": None}, {"ocultas_por_ignorar": -1}, {"aviso_lista": ""}],
+    ids=["ocultas-nulo", "ocultas-negativo", "aviso-vazio"],
+)
+def test_schema_de_oportunidades_reprova_campos_novos_fora_da_regra(troca: dict[str, Any]) -> None:
+    """Para o assinante, ``ocultas_por_ignorar`` é contagem obrigatória. ``aviso_lista`` não é
+    texto vazio."""
+    corpo = {**_oportunidades_do_cenario(), **troca}
+    assert erros_de_schema_openapi(CONTRATO, SCHEMA_OPORTUNIDADES, corpo) != []
+
+
+def test_schema_de_oportunidades_exige_ocultas_por_ignorar_do_assinante() -> None:
+    corpo = _oportunidades_do_cenario()
+    del corpo["ocultas_por_ignorar"]
+    assert erros_de_schema_openapi(CONTRATO, SCHEMA_OPORTUNIDADES, corpo) != []
+    nao_assinante = _oportunidades_do_cenario(CAB_OUTRO)
+    del nao_assinante["ocultas_por_ignorar"]
+    assert erros_de_schema_openapi(CONTRATO, SCHEMA_OPORTUNIDADES, nao_assinante) == []

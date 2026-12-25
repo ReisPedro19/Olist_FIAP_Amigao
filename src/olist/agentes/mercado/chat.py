@@ -269,7 +269,7 @@ class AnaliseMercado:
 
 
 class FonteMercado(Protocol):
-    """Porta de leitura do ranking vigente do seller. A fábrica real é da tarefa 18.8."""
+    """Porta do ranking vigente do seller. A fábrica real é ``FonteMercadoDoPipeline``."""
 
     def analise(self, seller_id: str) -> AnaliseMercado | None: ...
 
@@ -279,6 +279,43 @@ class FonteMercadoSemAnalise:
 
     def analise(self, seller_id: str) -> AnaliseMercado | None:
         return None
+
+
+class VisaoDoPipeline(Protocol):
+    """O que o chat lê da leitura do Mercado na API (``api.rotas.mercado.VisaoDoChat``): a análise
+    do pipeline (``AnaliseMercado`` de ``pipeline``) e os Cards da lista, na ordem do ranking."""
+
+    @property
+    def analise(self) -> Any: ...
+    @property
+    def cards(self) -> tuple[Card, ...]: ...
+
+
+class FonteMercadoDoPipeline:
+    """Fábrica real da porta (tarefa 18.8): o ranking vigente do assinante, calculado uma vez por
+    ``(Data_Referencia, versao_config)`` e guardado pela API do Mercado. ``ler`` devolve ``None``
+    para quem não assina, sem Data_Referencia ou sem ranking, e o chat responde que ainda não há
+    análise. O chat só lê: não executa ação nem altera o Card."""
+
+    def __init__(
+        self,
+        ler: Callable[[str], VisaoDoPipeline | None],
+        nomes_categoria: Mapping[str, str] | None = None,
+    ) -> None:
+        self._ler = ler
+        self._nomes = dict(nomes_categoria or {})
+
+    def analise(self, seller_id: str) -> AnaliseMercado | None:
+        visao = self._ler(seller_id)
+        if visao is None or visao.analise.ranking is None:
+            return None
+        perfil = visao.analise.perfil
+        return AnaliseMercado(
+            resultado=visao.analise.ranking,
+            cards=visao.cards,
+            perfil=None if perfil is None else perfil.como_dict(),
+            nomes_categoria=self._nomes,
+        )
 
 
 class FonteMercadoSimulada:

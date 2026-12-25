@@ -52,6 +52,8 @@ ACAO_SEGUIR: Final = "seguir"
 ACAO_IGNORAR: Final = "ignorar"
 ACAO_REGISTRAR_INTERESSE: Final = "registrar_interesse"
 ACOES_DO_MERCADO: Final = (ACAO_SEGUIR, ACAO_IGNORAR, ACAO_REGISTRAR_INTERESSE)
+#: Ações que o "desfazer" reverte (18.15): as chaves de ``criar_efeitos_reversao``, na mesma ordem.
+ACOES_REVERSIVEIS_DO_MERCADO: Final[tuple[str, ...]] = (ACAO_IGNORAR,)
 ORIGEM_DO_RASCUNHO: Final = TIPO_CARD
 PREFIXO_RASCUNHO: Final = "rc-"
 VISAO_SELLER: Final = "v_mercado_seller"
@@ -327,7 +329,8 @@ def criar_efeito_reversao_ignorar(*, removedor: RemovedorInteresse) -> EfeitoRev
 
 
 def criar_efeitos_reversao(*, removedor: RemovedorInteresse) -> dict[str, EfeitoReversaoMercado]:
-    """Efeitos de reversão do Mercado por tipo de ação desfeita (só ``ignorar``)."""
+    """Efeitos de reversão do Mercado por tipo de ação desfeita, com as chaves de
+    ``ACOES_REVERSIVEIS_DO_MERCADO`` (só ``ignorar``)."""
     return {ACAO_IGNORAR: criar_efeito_reversao_ignorar(removedor=removedor)}
 
 
@@ -389,6 +392,7 @@ __all__ = [
     "ACAO_REGISTRAR_INTERESSE",
     "ACAO_SEGUIR",
     "ACOES_DO_MERCADO",
+    "ACOES_REVERSIVEIS_DO_MERCADO",
     "ContextoDaReversao",
     "ContextoDoEfeito",
     "EfeitoDoMercado",

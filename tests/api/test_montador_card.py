@@ -481,3 +481,50 @@ def test_confianca_e_n_do_card_sao_validados(montador: MontadorCard) -> None:
 
 def test_violacoes_do_card_valido_e_vazia() -> None:
     assert violacoes_do_card(esperado(amigao_analisado())) == []
+
+
+# ------------------------------------------------------------------- decisoes prontas
+
+
+def _exemplo_do_tipo(tipo: str) -> dict[str, Any]:
+    return next(e for e in EXEMPLOS if e["tipo"] == tipo)
+
+
+DECISAO_PRONTA = {"regra": "score_demanda", "valor": 0.5, "limiar": 0.4, "resultado": "0.2"}
+
+
+@pytest.mark.parametrize("tipo", ["amigao", "review_caso"])
+def test_decisoes_prontas_so_valem_para_o_mercado(
+    montador: MontadorCard, repo: RepositorioLogEmMemoria, tipo: str
+) -> None:
+    """O Amigão tem ``regras_por_tipo`` e o Reviews não entrega decisões prontas: os dois
+    recusam ``EntradaCard.decisoes`` com ``CARD_INVALIDO``."""
+    entrada = entrada_do_exemplo(_exemplo_do_tipo(tipo), decisoes=[DECISAO_PRONTA])
+    erro = levanta_card_invalido(montador, entrada)
+    assert list(erro.detalhes) == [{"campo": "decisoes", "motivo": "decisoes_nao_permitidas"}]
+    assert [e.evento for e in repo.consultar()] == ["card_descartado"]
+
+
+def test_decisoes_prontas_recusadas_se_o_tipo_ganhar_regra(repo: RepositorioLogEmMemoria) -> None:
+    """Tipo com regra registrada calcula as próprias decisões, mesmo o do Mercado."""
+    montador = MontadorCard(
+        LogEstruturado(repo, relogio=lambda: datetime(2018, 8, 20, tzinfo=UTC)),
+        regras_por_tipo={"mercado_oportunidade": REGRAS_AMIGAO},
+    )
+    entrada = entrada_do_exemplo(_exemplo_do_tipo("mercado_oportunidade"), decisoes=[])
+    levanta_card_invalido(montador, entrada)
+
+
+def test_item_de_decisao_que_nao_e_objeto_e_card_invalido(montador: MontadorCard) -> None:
+    entrada = entrada_do_exemplo(
+        _exemplo_do_tipo("mercado_oportunidade"), decisoes=[DECISAO_PRONTA, "score_espaco"]
+    )
+    erro = levanta_card_invalido(montador, entrada)
+    assert list(erro.detalhes) == [{"campo": "decisoes", "motivo": "item_nao_e_objeto"}]
+
+
+def test_decisoes_prontas_do_mercado_entram_no_card(montador: MontadorCard) -> None:
+    entrada = entrada_do_exemplo(
+        _exemplo_do_tipo("mercado_oportunidade"), decisoes=[DECISAO_PRONTA]
+    )
+    assert montador.montar(entrada)["decisoes"] == [DECISAO_PRONTA]
