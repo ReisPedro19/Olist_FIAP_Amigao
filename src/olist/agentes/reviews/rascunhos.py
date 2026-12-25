@@ -33,8 +33,11 @@ from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
 from olist.agentes.reviews.acoes import MOTIVO_CONTATO_BLOQUEADO, ContatoReview
-from olist.agentes.reviews.s6_redator import ResultadoRedacao
-from olist.agentes.reviews.s7_validador import STATUS_CARD_DESCARTADO, ResultadoValidacaoReview
+from olist.agentes.reviews.s6_redator import CANAL_COMENTARIO_PUBLICO, ResultadoRedacao
+from olist.agentes.reviews.s7_validador import (
+    STATUS_CARD_DESCARTADO,
+    ResultadoValidacaoReview,
+)
 from olist.observabilidade.log_estruturado import LogEstruturado
 
 AGENTE: Final = "reviews_alertas"
@@ -69,7 +72,7 @@ class ValidarRascunho(Protocol):
     """Porta do S7 (``validar_rascunho`` com a configuração vigente)."""
 
     def __call__(
-        self, rascunho: Mapping[str, Any], *, order_id: str | None
+        self, rascunho: Mapping[str, Any], *, order_id: str | None, canal: str | None = None
     ) -> ResultadoValidacaoReview: ...
 
 
@@ -147,7 +150,12 @@ class GeradorRascunhos:
         if rascunho_id is None:
             return self._sem_rascunho(contexto, redacao)
         versao = max(redacao.versao or 0, contexto.versao_anterior + 1)
-        validacao = self._validar(redacao.rascunho, order_id=contexto.order_id)
+        if redacao.canal == CANAL_COMENTARIO_PUBLICO:  # sem order_id no texto público (#307)
+            validacao = self._validar(
+                redacao.rascunho, order_id=contexto.order_id, canal=redacao.canal
+            )
+        else:
+            validacao = self._validar(redacao.rascunho, order_id=contexto.order_id)
         rascunho = _rascunho_do_card(rascunho_id, versao, redacao.rascunho, validacao)
         return RascunhoGerado(
             rascunho=rascunho,

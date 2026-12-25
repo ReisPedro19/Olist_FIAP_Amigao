@@ -43,12 +43,15 @@ from typing import Any, Final
 
 from olist.agentes.reviews.s4_roteador_risco import ItemDecisao
 from olist.agentes.reviews.s6_redator import (
+    CANAL_COMENTARIO_PUBLICO,
     CONTEUDOS_PROIBIDOS_S6,
     MAX_FRASES_RESPOSTA,
     MAX_FRASES_RESUMO,
 )
 from olist.llm.gateway import ConfigGuardrails, ConteudoProibido, contar_frases, validar_texto
 
+#: Menor trecho do ``order_id`` que o comentário público não pode conter (prefixo ou sufixo).
+MIN_TRECHO_ORDER_ID: Final = 6
 CHECK_VAZAMENTO_PII: Final = "vazamento_pii"
 CHECK_CARD_ILEGIVEL: Final = "card_ilegivel"
 CHECK_LIMITE_FRASES: Final = "limite_frases"
@@ -190,8 +193,26 @@ def _sem_order_id(texto: str, order_id: str | None) -> str:
     return re.sub(padrao, " ", texto, flags=re.IGNORECASE)
 
 
+def _tem_trecho_do_order_id(texto: str, order_id: str | None) -> bool:
+    """Verdadeiro se o texto traz qualquer trecho de 6 ou mais caracteres do ``order_id``.
+
+    Cobre o valor completo e prefixo ou sufixo de 6 ou mais hexadecimais (comentário público,
+    issue #307). A busca ignora maiúscula. Sem ``order_id``, não há o que comparar.
+    """
+    if not isinstance(order_id, str):
+        return False
+    alvo = order_id.strip().lower()
+    minusculo = texto.lower()
+    n = MIN_TRECHO_ORDER_ID
+    return any(alvo[i : i + n] in minusculo for i in range(max(len(alvo) - n + 1, 0)))
+
+
 def _checks_do_campo(
-    texto: object, campo: str, config: ConfigValidadorReview, order_id: str | None = None
+    texto: object,
+    campo: str,
+    config: ConfigValidadorReview,
+    order_id: str | None = None,
+    canal: str | None = None,
 ) -> tuple[set[str], list[ItemDecisao]]:
     """Checks e decisões de um campo. Valor que não é texto é ilegível."""
     limite = MAX_FRASES_POR_CAMPO[campo]
@@ -199,8 +220,12 @@ def _checks_do_campo(
         item = ItemDecisao(f"{CHECK_CARD_ILEGIVEL}_{campo}", None, None, STATUS_REPROVADO)
         return {CHECK_CARD_ILEGIVEL}, [item]
     base = ConfigGuardrails(emojis_permitidos=True)
-    para_pii = _sem_order_id(texto, order_id)
+    publico = canal == CANAL_COMENTARIO_PUBLICO
+    # Comentário público não mostra order_id, nem completo nem parcial (issue #307).
+    para_pii = texto if publico else _sem_order_id(texto, order_id)
     em_pii = sum(1 for r in _falhas(para_pii, base, campo) if r == _REGRA_PII)
+    if publico and _tem_trecho_do_order_id(texto, order_id):
+        em_pii = max(em_pii, 1)
     proibidos = ConfigGuardrails(
         emojis_permitidos=True,
         termos_proibidos=config.termos_proibidos,
@@ -261,17 +286,20 @@ def validar_rascunho(
     config: ConfigValidadorReview | None = None,
     *,
     order_id: str | None = None,
+    canal: str | None = None,
 ) -> ResultadoValidacaoReview:
     """Valida o rascunho do S6 (``resumo`` e ``resposta``). Campo ausente ou que não é texto é
     ``card_ilegivel``. Só lê: o rascunho não é alterado (Req 14.9).
 
     ``order_id`` é o do caso: suas ocorrências exatas não contam como ``vazamento_pii``, porque o
     S6 o usa como número do pedido (ADR-007). Qualquer outro identificador continua reprovando.
+    Com ``canal="comentario_publico"`` não há exceção: o ``order_id``, inteiro ou em trecho de 6
+    ou mais caracteres, reprova como ``vazamento_pii``.
     """
     cfg = config or ConfigValidadorReview()
     return _montar(
         [
-            _checks_do_campo(rascunho.get(campo), campo, cfg, order_id)
+            _checks_do_campo(rascunho.get(campo), campo, cfg, order_id, canal)
             for campo in (CAMPO_RESUMO, CAMPO_RESPOSTA)
         ]
     )
@@ -283,15 +311,18 @@ def revalidar_texto_editado(
     *,
     campo: str = CAMPO_RESPOSTA,
     order_id: str | None = None,
+    canal: str | None = None,
 ) -> ResultadoValidacaoReview:
     """Revalida o texto editado pelo seller com a mesma regra do rascunho (R-13, Req 41.13).
 
     ``campo`` é ``resposta`` (padrão, limite de 4 frases) ou ``resumo`` (limite de 2).
-    ``order_id`` é o do caso, com o mesmo efeito de ``validar_rascunho``.
+    ``order_id`` e ``canal`` têm o mesmo efeito de ``validar_rascunho``.
     """
     if campo not in MAX_FRASES_POR_CAMPO:
         raise ErroValidador("campo desconhecido")
-    return _montar([_checks_do_campo(texto, campo, config or ConfigValidadorReview(), order_id)])
+    return _montar(
+        [_checks_do_campo(texto, campo, config or ConfigValidadorReview(), order_id, canal)]
+    )
 
 
 __all__ = [

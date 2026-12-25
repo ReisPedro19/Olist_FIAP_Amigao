@@ -44,8 +44,8 @@ templates:
     variaveis: [numero_pedido]
   - id: tpl_avaliacao_publica
     canal: comentario_publico
-    texto: "Agradecemos o retorno. Lamentamos o ocorrido no pedido {numero_pedido} e ficamos à disposição para conversar."
-    variaveis: [numero_pedido]
+    texto: "Agradecemos o retorno. Lamentamos o ocorrido e ficamos à disposição para conversar."
+    variaveis: []
   - id: tpl_elogio_publico
     canal: comentario_publico
     texto: "Agradecemos a avaliação. Ficamos felizes com a sua compra."
