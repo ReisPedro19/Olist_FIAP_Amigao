@@ -341,7 +341,7 @@ test("Feature: olist-frontend-identidade-visual, Property F15: singular só para
 // Contraexemplo original: formatarMoeda(1e21) devolvia "R$ 1e+21", porque `toFixed` usa notação
 // científica a partir de 1e21. A correção formata esses valores com `BigInt`, sem notação científica.
 test(
-  "Feature: olist-frontend-identidade-visual, Property F9: moeda de qualquer valor finito segue R$ 1.234,56 (BUG-FMT-1)",
+  "Feature: olist-frontend-identidade-visual, Regressão da Property F9: moeda de qualquer valor finito segue R$ 1.234,56 (BUG-FMT-1)",
   () => {
     rodar(
       fc.property(
