@@ -49,12 +49,12 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
 ### API_Painel 1.9.0 (tarefa 18.13, conteúdo do relatório semanal: dev-backend, para revisão do arquiteto-python e do product-owner)
-Acréscimos opcionais e um estreitamento em `RelatorioSemanal.conteudo`. O Esquema_Card continua `1.1`. O estreitamento (`additionalProperties: false`) vale como menor pela mesma exceção das versões 1.5.0 e 1.6.0: o único produtor é o servidor, que monta a visão do `conteudo` só com as chaves declaradas, e o `api-simulada.js` do Prototipo envia só `oportunidades`.
+Acréscimos opcionais e um estreitamento em `RelatorioSemanal.conteudo`. O Esquema_Card continua `1.1`. O estreitamento (`additionalProperties: false`) vale como menor pela mesma exceção das versões 1.5.0 e 1.6.0: os produtores são o servidor e o `api-simulada.js` do Prototipo; o segundo envia hoje só `oportunidades`, chave declarada. A tarefa 18.14 fará o simulador enviar os campos novos. O servidor monta a visão do `conteudo` só com as chaves declaradas.
 | Mudança | Onde | Requisitos |
 |---|---|---|
 | `resumo`: lista de até 3 frases pt-BR, por REGRA a partir do ranking (sem LLM), com os guardrails do S4 aplicados como verificação. Linha antiga com `resumo` em texto ganha a lista calculada na leitura | `openapi.yaml` | 17.12, 17.7 |
 | `janela {inicio, fim}`, `data_referencia`, `atingiram_piso` (contagem, nulo quando o S3 não rodou, como em `Oportunidades`), `motivo_lista_vazia` (mesmos três valores de `Oportunidades`) e `aviso_lista` (texto do S4 ou nulo) | `openapi.yaml` | 17.4, 17.5, 42.4, 42.5 |
-| `origem {data_referencia, n_amostra}`: `n_amostra` soma as vendas comparáveis das oportunidades da lista. A de cada oportunidade está na `origem` do Card | `openapi.yaml` | 17.3, 42.8 |
+| `origem {data_referencia, n_amostra}`: `n_amostra` é a base somada das oportunidades mostradas, não a base de `atingiram_piso`. A de cada oportunidade está na `origem` do Card | `openapi.yaml` | 17.3, 42.8 |
 | `explicacoes` (S4) não sai na resposta: fica gravada no `conteudo` para montar o texto dos Cards, que já trazem título, dado-chave, frases, bullets e próximo passo. A 1.8.0 a enviava sem declarar, e nenhum cliente a lê | `openapi.yaml` | 17.2, 17.3 |
 | `conteudo` passa a `additionalProperties: false` | `openapi.yaml` | 46.9 |
 ### API_Painel 1.8.0 (tarefa 18.8, API do Mercado: dev-backend, para revisão do arquiteto-python)

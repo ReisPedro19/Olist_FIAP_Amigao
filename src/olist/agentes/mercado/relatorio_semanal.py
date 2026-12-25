@@ -40,6 +40,10 @@ Qualquer outra frase reprovada sai do resumo, e ``frases_do_resumo`` devolve qua
 ``sem_carga`` ou ``sem_data_referencia`` vira nulo. Com ``amostra_insuficiente`` o 0 fica, porque o
 motivo pode vir do S1 ou do S3. Valor gravado só vale se tiver a forma do contrato: ``origem`` com
 ``data_referencia`` e ``n_amostra``, ``janela`` com ``inicio`` e ``fim`` (B4). Senão é recalculado.
+**Decisões da revisão do #379.** Registradas em ``docs/decisoes/mercado-relatorio-semanal.md`` (R16
+a R21): textos finais do resumo (R16), ``origem.n_amostra`` como base das mostradas (R17), contagem
+de frases descartadas (R18), forma conferida na leitura (R19), explicações fora da resposta e
+produtores do contrato (R20) e ``atingiram_piso`` nulo sem S3 (R21).
 **Log_Estruturado.** Cada execução do S3 grava ``para_log()`` (``mercado_s3_ranking``), sem PII: só
 parâmetros, contagens e códigos. Cada relatório gravado gera ``relatorio_semanal_gravado``, com
 ``frases_descartadas`` (só a contagem, nunca o texto da frase).
@@ -315,7 +319,8 @@ def _conteudo(
         # Req 17.4: o aviso do S4 sobre a lista mostrada. Nulo sem nenhuma (o resumo já diz o
         # motivo), como ``Oportunidades.aviso_lista`` (A24 da 18.8).
         "aviso_lista": aviso_da_lista(len(lista), atingiram_piso or 0) if lista else None,
-        # R17: vendas comparáveis somadas das oportunidades mostradas. A de cada uma vai no Card.
+        # R17: base somada das oportunidades mostradas, não a base de ``atingiram_piso``. A de
+        # cada uma vai no Card.
         "origem": {
             "data_referencia": referencia.isoformat(),
             "n_amostra": sum(int(o["origem"]["n_amostra"]) for o, _ in lista),
