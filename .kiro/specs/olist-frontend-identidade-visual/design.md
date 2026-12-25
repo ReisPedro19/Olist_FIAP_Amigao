@@ -843,7 +843,7 @@ Decisões do usuário sobre o roteiro de aceite. Tabela completa em `docs/deciso
 | A-15 | Aceito agora | 4.8, 4.9 | Indicador de Modo_Simulado fixo também em 360 px e ao rolar. "dados de exemplo" continua fechável | fe 3.4 |
 | A-16 | Adiado, Sprint 2. Resolvido em 2026-12-23: critérios novos 8.10 e 7.10 | 8.2, 8.10, 7.10 | Revisão visual do dado-chave e dos rótulos dos resumos pelo `designer-ux-a11y`. Dado-chave com mais de 20 caracteres usa a escala de título de seção; nome de seção recolhível em caixa de frase, com aparência de controle | fe 3.8, 3.10, 3.11 |
 
-A-05 e A-06 não mudam esta spec: A-05 só corrige o roteiro, e A-06 está na spec principal (17.12, 42.9 e 42.10). As Properties F9 a F15 (formatação, já testadas em `tests/frontend/formatacao.property.test.js`) ainda não estão nesta seção "Correctness Properties". O registro fica na tarefa fe 3.9.
+A-05 e A-06 não mudam esta spec: A-05 só corrige o roteiro, e A-06 está na spec principal (17.12, 42.9 e 42.10).
 
 ## Correctness Properties
 
@@ -895,10 +895,42 @@ Para qualquer Card recebido, o conjunto de botões de ação renderizados no Car
 
 **Validates: Requirements 25.1, 25.8**
 
+### Property F9: Moeda no formato R$ 1.234,56
+Para qualquer valor monetário finito, `formatarMoeda` devolve o prefixo "R$ ", ponto como separador de milhar, vírgula decimal e exatamente 2 casas, e valor negativo leva o sinal antes do "R$". A saída nunca usa notação científica, nem a partir de 1e21 (regressão BUG-FMT-1).
+**Validates: Requirements 3.8**
+
+### Property F10: Round-trip de moeda e de número com vírgula
+Para qualquer valor em centavos, e para qualquer número com até 6 casas decimais, interpretar o texto formatado devolve o valor original, e formatar o valor interpretado devolve o mesmo texto (idempotência). A vírgula é aceita como separador decimal.
+**Validates: Requirements 3.8, 10.8**
+
+### Property F11: Percentual no formato 12,5%
+Para qualquer percentual com 0 a 6 casas decimais, `formatarPercentual` devolve o número com vírgula decimal, a quantidade de casas pedida e o sufixo "%", e interpretar o texto devolve o valor original. O valor de entrada já está em pontos percentuais: 12,5 vira "12,5%", nunca "1.250,0%".
+**Validates: Requirements 3.8**
+
+### Property F12: Data no formato dd/mm/aaaa
+Para qualquer data válida, com ou sem sufixo de hora, `formatarData` devolve "dd/mm/aaaa", e interpretar o texto devolve a data ISO original. O resultado não muda com o fuso do navegador. Data impossível, como 31/02, vira travessão na formatação e `null` na interpretação.
+**Validates: Requirements 3.8**
+
+### Property F13: Nenhuma saída com valor técnico
+Para qualquer entrada, inclusive NaN, Infinity, null, undefined e texto qualquer, nenhuma função de formatação devolve texto com "NaN", "undefined", "null", "Infinity", "Invalid" ou "[object". Valor não numérico vira travessão, e as funções de interpretação devolvem `null` ou um valor finito.
+**Validates: Requirements 3.8**
+
+### Property F14: Data relativa só pela Data_Referencia
+Para qualquer data e qualquer Data_Referencia válida, `formatarDataRelativa` devolve "hoje", "ontem", "amanhã", "há N dias" ou "em N dias" conforme a diferença entre as duas, sem ler a data atual. Quando a Data_Referencia está ausente ou inválida, o resultado é travessão. A leitura de `Date.now` ou de `new Date()` sem argumento faz o teste falhar.
+**Validates: Requirements 3.8 e a regra transversal de uso da Data_Referencia no lugar da data atual**
+
+### Property F15: Singular só para 1
+Para qualquer quantidade inteira q, `formatarQuantidade` e `pluralizar` usam o singular apenas quando |q| = 1 e o plural nos demais casos, inclusive 0.
+**Validates: Requirements 3.8**
+
+### Property F16: Cadastro guiado mostra só o que o rascunho traz
+Para qualquer rascunho recebido pelo cadastro guiado, a tela do Amigão exibe apenas os campos que o rascunho traz. Cada valor entra como texto escapado, nunca como HTML. O código técnico da categoria (quando há `nome_exibicao`) e os identificadores do rascunho e da oportunidade não aparecem.
+**Validates: Requirements 24.3**
+
 ## Testing Strategy
 
 - Propriedades F1 a F7 rodam no back-end com Hypothesis ou fast-check, conforme a decisão D1 da spec principal, com no mínimo 100 iterações e Modo_Simulado.
-- A Property F8 roda no front-end com fast-check sobre o componente `acoes`.
+- A Property F8 roda no front-end com fast-check sobre o componente `acoes`. As Properties F9 a F15 rodam em `tests/frontend/formatacao.property.test.js` e a F16 em `tests/frontend/selo-cadastro-guiado.test.js`, todas com fast-check, no mínimo 100 execuções e sem ler a data atual.
 - Teste de contrato valida todas as respostas contra o Esquema_Card 1.1 e o OpenAPI.
 - O cenário integrado deste documento vira um teste de integração ponta a ponta sobre o Dataset_Olist com uma Data_Referencia fixa.
 - Acessibilidade e identidade visual seguem a estratégia da spec principal (axe, teclado, revisão manual) e o catálogo de componentes do Requisito 21 de front-end.
