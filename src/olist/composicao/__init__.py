@@ -39,13 +39,15 @@ from olist.composicao.chat import montar_config_do_agente, montar_servico_chat
 from olist.composicao.eliminacao import montar_servico_eliminacao
 from olist.composicao.mercado import (
     montar_agente_mercado,
-    montar_efeitos_mercado_da_app,
-    montar_efeitos_reversao_mercado_da_app,
     montar_fonte_mercado,
     montar_orquestrador_mercado,
     montar_pipeline_mercado,
     montar_servico_mercado,
     montar_servico_relatorio_semanal,
+)
+from olist.composicao.mercado_app import (
+    montar_efeitos_mercado_da_app,
+    montar_efeitos_reversao_mercado_da_app,
 )
 from olist.composicao.reviews import (
     montar_efeitos_reviews_da_app,

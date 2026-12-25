@@ -94,10 +94,8 @@ def test_a_reversao_ligada_na_aplicacao_apaga_a_linha_numa_transacao(
     """Req 46.15 e 17.6: a reversão que ``app_do_ambiente`` liga
     (``montar_efeitos_reversao_mercado_da_app``) apaga o interesse ignorado na conexão do processo,
     como o ``ignorar`` da aplicação o gravou."""
-    from olist.composicao.mercado import (
-        ACOES_REVERSIVEIS_DO_MERCADO,
-        montar_efeitos_reversao_mercado_da_app,
-    )
+    from olist.agentes.mercado.acoes import ACOES_REVERSIVEIS_DO_MERCADO
+    from olist.composicao.mercado_app import montar_efeitos_reversao_mercado_da_app
 
     con = armazem._con
     efeitos = ac.criar_efeitos(

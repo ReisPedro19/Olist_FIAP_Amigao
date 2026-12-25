@@ -1,5 +1,5 @@
-"""Montagem do Mercado: pipeline S1 a S4, relatório semanal, agente, ações e API (tarefas 18.6,
-18.7 e 18.8; ADR-008).
+"""Montagem do Mercado: pipeline S1 a S4, relatório semanal, agente e API (tarefas 18.6 e 18.8;
+ADR-008). Os efeitos das ações na aplicação ficam em ``composicao.mercado_app``.
 
 Sem regra de negócio: só constrói e liga por construtor, com os padrões de produção e argumentos
 nomeados para o teste trocar qualquer peça. Limiares, pesos, termos proibidos e prompt vêm da
@@ -16,14 +16,6 @@ from datetime import date, datetime
 from functools import partial
 from typing import Any
 
-from olist.agentes.mercado.acoes import (
-    ACAO_IGNORAR,
-    ACOES_DO_MERCADO,
-    EfeitoDoMercado,
-    ReversaoDoMercado,
-    criar_efeitos,
-    criar_efeitos_reversao,
-)
 from olist.agentes.mercado.agente import AgenteMercado
 from olist.agentes.mercado.cards import campos_dos_cards, explicacoes_do_s4, ranking_guardado
 from olist.agentes.mercado.chat import FonteMercadoDoPipeline
@@ -36,22 +28,20 @@ from olist.agentes.mercado.relatorio_semanal import (
 from olist.api.app import correlacao_aleatoria
 from olist.api.montador_card import MontadorCard
 from olist.api.rotas.mercado import ServicoMercado
-from olist.composicao.acoes import montar_efeitos_mercado, montar_efeitos_reversao_mercado
 from olist.composicao.amigao import Conexao
 from olist.dados.categoria_canonica import ler_nomes
 from olist.dados.estado import (
     ArmazemInteresseMercado,
-    ArmazemRascunhoCadastro,
     ArmazemRelatorioSemanal,
     LinhaRelatorioSemanal,
     carga_id_da_carga,
     data_referencia_da_carga,
 )
 from olist.dados.repositorio import RepositorioDuckDB
-from olist.dados.transacao import em_transacao
+from olist.dados.transacao import com_cursor
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
-from olist.nucleo.acoes import EfeitoAcao, EfeitoReversao, RepositorioCards
+from olist.nucleo.acoes import RepositorioCards
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.orquestrador import Orquestrador
 from olist.observabilidade.log_estruturado import LogEstruturado, agora_utc
@@ -82,7 +72,7 @@ def _fonte_do_cursor(con: Conexao) -> RepositorioDuckDB:
 
 
 def _carga_id(con: Conexao) -> str | None:
-    return carga_id_da_carga(con.cursor())
+    return com_cursor(con, carga_id_da_carga)
 
 
 def montar_pipeline_mercado(
@@ -113,8 +103,12 @@ def montar_pipeline_mercado(
     )
 
 
+def _gravar_no_cursor(linha: LinhaRelatorio, cursor: Any) -> None:
+    ArmazemRelatorioSemanal(cursor).gravar(LinhaRelatorioSemanal(*astuple(linha)))
+
+
 def _gravar_no_estado(con: Conexao, linha: LinhaRelatorio) -> None:
-    ArmazemRelatorioSemanal(con.cursor()).gravar(LinhaRelatorioSemanal(*astuple(linha)))
+    com_cursor(con, partial(_gravar_no_cursor, linha))
 
 
 def montar_servico_relatorio_semanal(
@@ -141,83 +135,6 @@ def montar_agente_mercado(
     return AgenteMercado(relatorio=relatorio, log=log)
 
 
-def _efeito_no_cursor(
-    acao: str,
-    instante: Callable[[], datetime],
-    contexto: Any,
-    cursor: Any,
-) -> EfeitoDoMercado:
-    """Efeito da ação sobre um cursor só: ``interesse_mercado`` e ``rascunho_cadastro`` entram na
-    mesma transação (18.7 e 18.8)."""
-    efeitos = criar_efeitos(
-        gravador=ArmazemInteresseMercado(cursor),
-        gravador_rascunho=ArmazemRascunhoCadastro(cursor),
-        fonte=RepositorioDuckDB(AGENTE_MERCADO, cursor),
-        instante=instante,
-    )
-    return efeitos[acao](contexto)
-
-
-def _efeito_em_transacao(
-    con: Conexao, acao: str, instante: Callable[[], datetime], contexto: Any
-) -> EfeitoDoMercado:
-    return em_transacao(con, partial(_efeito_no_cursor, acao, instante, contexto))
-
-
-def _efeito_da_acao(
-    con: Conexao, instante: Callable[[], datetime], acao: str
-) -> Callable[[Any], EfeitoDoMercado]:
-    return partial(_efeito_em_transacao, con, acao, instante)
-
-
-def montar_efeitos_mercado_da_app(
-    *, con: Conexao, relogio: Callable[[], datetime] = agora_utc
-) -> Mapping[str, EfeitoAcao]:
-    """Efeitos de ``seguir``, ``ignorar`` e ``registrar_interesse`` na porta do Serviço de Ações,
-    cada um numa transação única sobre a conexão do processo (cursor novo por ação)."""
-    por_acao = dict(
-        zip(
-            ACOES_DO_MERCADO,
-            map(partial(_efeito_da_acao, con, relogio), ACOES_DO_MERCADO),
-            strict=True,
-        )
-    )
-    return montar_efeitos_mercado(por_acao)
-
-
-#: Ações do Mercado que o "desfazer" reverte (18.15). Vem do agente, sem literal na raiz.
-ACOES_REVERSIVEIS_DO_MERCADO: tuple[str, ...] = (ACAO_IGNORAR,)
-
-
-def _reversao_no_cursor(acao: str, contexto: Any, cursor: Any) -> ReversaoDoMercado:
-    """Reversão sobre um cursor só, para o ``DELETE`` de ``interesse_mercado`` entrar na
-    transação da ação (18.15)."""
-    efeitos = criar_efeitos_reversao(removedor=ArmazemInteresseMercado(cursor))
-    return efeitos[acao](contexto)
-
-
-def _reversao_em_transacao(con: Conexao, acao: str, contexto: Any) -> ReversaoDoMercado:
-    return em_transacao(con, partial(_reversao_no_cursor, acao, contexto))
-
-
-def _reversao_da_acao(con: Conexao, acao: str) -> Callable[[Any], ReversaoDoMercado]:
-    return partial(_reversao_em_transacao, con, acao)
-
-
-def montar_efeitos_reversao_mercado_da_app(*, con: Conexao) -> Mapping[str, EfeitoReversao]:
-    """Efeito de desfazer ``ignorar`` na porta do Serviço de Ações (18.15): apaga a linha de
-    ``interesse_mercado`` numa transação sobre a conexão do processo (cursor novo por reversão).
-    Quem liga ``montar_efeitos_mercado_da_app`` liga este também, ou a linha fica."""
-    por_acao = dict(
-        zip(
-            ACOES_REVERSIVEIS_DO_MERCADO,
-            map(partial(_reversao_da_acao, con), ACOES_REVERSIVEIS_DO_MERCADO),
-            strict=True,
-        )
-    )
-    return montar_efeitos_reversao_mercado(por_acao)
-
-
 def montar_orquestrador_mercado(
     *,
     configuracao: ConfiguracaoViva,
@@ -234,16 +151,25 @@ def montar_orquestrador_mercado(
 
 
 def _data_da_carga(con: Conexao) -> date | None:
-    """Data_Referencia da carga, ou ``None`` sem carga: o S1 responde ``sem_data_referencia``."""
-    return data_referencia_da_carga(con.cursor())
+    """Data_Referencia da carga, ou ``None`` sem carga: o S1 responde ``sem_data_referencia``.
+    As leituras abaixo usam um cursor próprio, fechado ao fim (``com_cursor``)."""
+    return com_cursor(con, data_referencia_da_carga)
+
+
+def _interesses_no_cursor(seller_id: str, cursor: Any) -> list[dict[str, object]]:
+    return ArmazemInteresseMercado(cursor).listar(seller_id)
 
 
 def _interesses(con: Conexao, seller_id: str) -> list[dict[str, object]]:
-    return ArmazemInteresseMercado(con.cursor()).listar(seller_id)
+    return com_cursor(con, partial(_interesses_no_cursor, seller_id))
+
+
+def _relatorio_no_cursor(seller_id: str, cursor: Any) -> LinhaRelatorioSemanal | None:
+    return ArmazemRelatorioSemanal(cursor).mais_recente(seller_id)
 
 
 def _ultimo_relatorio(con: Conexao, seller_id: str) -> LinhaRelatorioSemanal | None:
-    return ArmazemRelatorioSemanal(con.cursor()).mais_recente(seller_id)
+    return com_cursor(con, partial(_relatorio_no_cursor, seller_id))
 
 
 def montar_servico_mercado(
