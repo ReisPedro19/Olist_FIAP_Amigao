@@ -462,6 +462,71 @@ class ArmazemBloqueio:
         )
 
 
+class ArmazemInteresseMercado:
+    """``interesse_mercado`` (Req 17.6, 17.10). Repetir o mesmo ``id`` não duplica a linha."""
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self._con = con
+
+    def registrar(
+        self,
+        *,
+        id_: str,
+        seller_id: str,
+        categoria: str,
+        uf: str,
+        acao: str,
+        data_referencia: date,
+        ts: datetime,
+    ) -> None:
+        self._con.execute(
+            f"INSERT OR IGNORE INTO {ALIAS_ESTADO}.interesse_mercado VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [id_, seller_id, categoria, uf, acao, data_referencia, _utc_ingenuo(ts)],
+        )
+
+    def listar(self, seller_id: str) -> list[dict[str, object]]:
+        """Linhas do seller, da mais antiga para a mais nova."""
+        cursor = self._con.execute(
+            "SELECT id, seller_id, categoria, uf, acao, data_referencia, ts "  # nosec B608
+            f"FROM {ALIAS_ESTADO}.interesse_mercado WHERE seller_id = ? ORDER BY ts, id",
+            [seller_id],
+        )
+        colunas = [c[0] for c in cursor.description]
+        return [dict(zip(colunas, linha, strict=True)) for linha in cursor.fetchall()]
+
+
+class ArmazemRascunhoCadastro:
+    """``rascunho_cadastro`` (Req 20.11). Repetir o mesmo ``id`` não duplica a linha."""
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self._con = con
+
+    def gravar(
+        self,
+        *,
+        id_: str,
+        seller_id: str,
+        oportunidade_id: str,
+        campos: str,
+        criado_em: datetime,
+    ) -> None:
+        self._con.execute(
+            f"INSERT OR IGNORE INTO {ALIAS_ESTADO}.rascunho_cadastro VALUES (?, ?, ?, ?, ?)",
+            [id_, seller_id, oportunidade_id, campos, _utc_ingenuo(criado_em)],
+        )
+
+    def obter(self, id_: str) -> dict[str, object] | None:
+        cursor = self._con.execute(
+            "SELECT id, seller_id, oportunidade_id, campos, criado_em "  # nosec B608
+            f"FROM {ALIAS_ESTADO}.rascunho_cadastro WHERE id = ?",
+            [id_],
+        )
+        linha = cursor.fetchone()
+        if linha is None:
+            return None
+        return dict(zip([c[0] for c in cursor.description], linha, strict=True))
+
+
 class ArmazemCasoReview:
     """``caso_review``. Quem grava passa o ``chave_id`` lido de ``carga_meta``."""
 
