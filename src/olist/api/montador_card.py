@@ -331,6 +331,10 @@ class EntradaCard:
     parametros: Mapping[str, Any] = field(default_factory=dict)
     sinais_contexto: Sequence[Mapping[str, Any]] = ()
     dado_sensivel: bool = False
+    #: ``decisoes`` já calculadas por Subagente_REGRA (o Mercado: os três fatores do ``score_comb``
+    #: por oportunidade, Req 48.3). Com elas, o Montador não aplica ``regras_por_tipo``: o
+    #: esquema do Card continua conferindo a forma.
+    decisoes: Sequence[Mapping[str, Any]] | None = None
 
 
 def _correlacao_segura(valor: Any) -> str:
@@ -353,8 +357,10 @@ class MontadorCard:
         tipo = entrada.tipo
         try:
             trilha = montar_trilha(entrada.etapas)
-            decisoes = montar_decisoes(
-                self._regras.get(tipo, ()), entrada.etapas, entrada.parametros
+            decisoes = (
+                [dict(d) for d in entrada.decisoes]
+                if entrada.decisoes is not None
+                else montar_decisoes(self._regras.get(tipo, ()), entrada.etapas, entrada.parametros)
             )
         except _FalhaNoCard as falha:
             self._registrar(entrada, EVENTO_CARD_NAO_EMITIDO, "ERRO_INTERNO", [], falha)
