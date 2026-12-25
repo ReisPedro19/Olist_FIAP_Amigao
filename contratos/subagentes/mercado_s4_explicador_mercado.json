@@ -51,15 +51,17 @@
   "examples": [
     {
       "oportunidade_id": "op-cama_mesa_banho-RJ-2018-08-20",
-      "titulo": "Cama, mesa e banho no RJ",
-      "dado_chave": "35 concorrentes e baixa concentração de receita.",
+      "titulo": "Cama, mesa e banho em RJ",
+      "dado_chave": "35 vendedores. Os 10% maiores vendedores ficam com 52% da receita.",
       "frases": [
-        "A categoria tem baixa concentração entre os sellers."
+        "Há 35 vendedores neste par de categoria e UF, e os 10% maiores ficam com 52% da receita.",
+        "A confiança é média, porque há poucas vendas comparáveis. Use como referência: são 120 vendas nos últimos 90 dias."
       ],
       "bullets": [
-        "Avalie seguir a oportunidade."
+        "Por item, a faixa de preço é R$ 70,00 a R$ 120,00 e o frete médio é R$ 18,40.",
+        "Por pedido, o prazo médio de entrega é de 12,5 dias."
       ],
-      "proximo_passo": "Seguir para abrir o cadastro guiado."
+      "proximo_passo": "Siga a oportunidade para abrir o cadastro guiado do Amigão."
     }
   ]
 }

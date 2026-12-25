@@ -61,6 +61,15 @@ FRASES: Final[Mapping[str, tuple[str, ...]]] = {
         "Compare a faixa indicada com o seu custo antes de agir.",
     ),
 }
+#: Variantes neutras do Explicador_Mercado (``explicar``): o Mercado não sugere preço nem cálculo
+#: de preço. Texto fixo, sem número, sem promessa e sem mudança de preço ou estoque.
+_MERCADO_SUBAGENTE: Final = "explicador_mercado"
+FRASES_MERCADO: Final[tuple[str, ...]] = (
+    "Use estes números como ponto de partida para decidir.",
+    "A decisão é sua.",
+    "Você pode avaliar a oportunidade com calma.",
+    "Compare a faixa indicada com o seu custo antes de agir.",
+)
 #: Redator_Review (Reviews S6): o ``resumo`` e o ``complemento`` variam com sentimento e tom do
 #: contexto. Texto fixo, sem número, sem promessa e sem agradecimento (o template já agradece).
 _REDATOR_SUBAGENTE: Final = "redator_review"
@@ -133,8 +142,14 @@ def _tokens(texto: str) -> int:
     return math.ceil(len(texto) / 4)
 
 
-def _frase(tarefa: str, sorteio: _Sorteio, chave: str, deslocamento: int = 0) -> str:
-    pool = FRASES[tarefa]
+def _frase(
+    tarefa: str, sorteio: _Sorteio, chave: str, deslocamento: int = 0, subagente: str = ""
+) -> str:
+    pool = (
+        FRASES_MERCADO
+        if subagente == _MERCADO_SUBAGENTE and tarefa == "explicar"
+        else FRASES[tarefa]
+    )
     return pool[(sorteio.inteiro(chave, len(pool)) + deslocamento) % len(pool)]
 
 
@@ -271,13 +286,18 @@ class _Gerador:
         if ecoado is not None:
             candidatos.append(ecoado)
         if padrao is None:
-            candidatos.append(_frase(self._req.tarefa, self._sorteio, caminho))
+            candidatos.append(
+                _frase(self._req.tarefa, self._sorteio, caminho, 0, self._req.subagente_id)
+            )
         else:
             candidatos.extend(_CANDIDATOS_PADRAO)
         for candidato in candidatos:
             texto = _cortar(candidato, None if maximo is None else int(maximo))
             if len(texto) < minimo:
-                texto = (texto + " " + _frase(self._req.tarefa, self._sorteio, caminho, 1)).strip()
+                proxima = _frase(
+                    self._req.tarefa, self._sorteio, caminho, 1, self._req.subagente_id
+                )
+                texto = (texto + " " + proxima).strip()
             if (padrao is None or re.search(padrao, texto)) and len(texto) >= minimo:
                 return texto
         raise ErroGeracaoSimulada
