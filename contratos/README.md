@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.8.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.9.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -48,6 +48,15 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel 1.9.0 (tarefa 18.13, conteúdo do relatório semanal: dev-backend, para revisão do arquiteto-python e do product-owner)
+Acréscimos opcionais e um estreitamento em `RelatorioSemanal.conteudo`. O Esquema_Card continua `1.1`. O estreitamento (`additionalProperties: false`) vale como menor pela mesma exceção das versões 1.5.0 e 1.6.0: o único produtor é o servidor, que monta a visão do `conteudo` só com as chaves declaradas, e o `api-simulada.js` do Prototipo envia só `oportunidades`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `resumo`: lista de até 3 frases pt-BR, por REGRA a partir do ranking (sem LLM), com os guardrails do S4 aplicados como verificação. Linha antiga com `resumo` em texto ganha a lista calculada na leitura | `openapi.yaml` | 17.12, 17.7 |
+| `janela {inicio, fim}`, `data_referencia`, `atingiram_piso` (contagem, 0 sem S3), `motivo_lista_vazia` (mesmos três valores de `Oportunidades`) e `aviso_lista` (texto do S4 ou nulo) | `openapi.yaml` | 17.4, 17.5, 42.4, 42.5 |
+| `origem {data_referencia, n_amostra}`: `n_amostra` soma as vendas comparáveis das oportunidades da lista. A de cada oportunidade está na `origem` do Card | `openapi.yaml` | 17.3, 42.8 |
+| `explicacoes`: itens no contrato `subagentes/mercado_s4_explicador_mercado.json` (título, dado-chave, frases, bullets e próximo passo) | `openapi.yaml` | 17.2, 17.3 |
+| `conteudo` passa a `additionalProperties: false` | `openapi.yaml` | 46.9 |
 ### API_Painel 1.8.0 (tarefa 18.8, API do Mercado: dev-backend, para revisão do arquiteto-python)
 Um afrouxamento e três acréscimos. O Esquema_Card continua `1.1`. O afrouxamento (`data_referencia` nula) não é só acréscimo: vale como menor pela mesma exceção das versões 1.1.0, 1.2.0 e 1.5.0, porque nenhum cliente consome `Oportunidades` ainda (o Painel é a tarefa 18.9).
 | Mudança | Onde | Requisitos |

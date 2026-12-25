@@ -19,6 +19,7 @@ import duckdb
 import pytest
 
 from olist.agentes.mercado.pipeline import AGENTE_ID
+from olist.agentes.mercado.relatorio_semanal import TEXTO_PERFIL_INCOMPLETO
 from olist.composicao.mercado import montar_pipeline_mercado, montar_servico_relatorio_semanal
 from olist.dados.carga_csv import carregar
 from olist.dados.estado import ArmazemRelatorioSemanal, preparar_estado
@@ -116,6 +117,16 @@ def test_relatorio_real_para_dois_sellers_com_tempo(
     assert completo.perfil_insuficiente is False and incompleto.perfil_insuficiente is True
     conteudo = json.loads(incompleto.conteudo)
     assert conteudo["perfil_insuficiente"] is True
-    assert len(conteudo["oportunidades"]) <= 5
+    assert "oportunidades" not in conteudo
+    assert len(json.loads(incompleto.ranking)["oportunidades"]) <= 5
+    # 18.13 (Req 17.12): resumo em até 3 frases, com o aviso de perfil incompleto por último.
+    assert 1 <= len(conteudo["resumo"]) <= 3
+    assert conteudo["resumo"][-1] == TEXTO_PERFIL_INCOMPLETO
+    cheio_conteudo = json.loads(completo.conteudo)
+    assert 1 <= len(cheio_conteudo["resumo"]) <= 3
+    assert cheio_conteudo["origem"]["data_referencia"] == QUINTA.isoformat()
+    with capsys.disabled():
+        print("conteudo (seller com histórico):")
+        print(json.dumps(cheio_conteudo, ensure_ascii=False, indent=2))
     carga.close()
     estado.close()

@@ -28,9 +28,12 @@ memória (design, "O ranking é calculado uma vez e guardado"). Os Cards ficam n
 **Concorrência.** Uma trava por ``seller_id`` cerca o cálculo da análise e a montagem dos Cards.
 A gravação do Card remontado é condicionada à ``versao_card`` lida (``salvar_se_versao``): uma
 ação do Serviço de Ações que chega no meio não é sobrescrita.
-**Relatório.** Devolve o relatório mais recente do seller assinante. O ``conteudo.oportunidades``
-traz Cards montados na leitura a partir do ranking guardado (R8 de ``mercado-relatorio-semanal``),
-e ``conteudo.perfil_insuficiente`` repete a flag (Req 17.5). Sem relatório, ou sem assinatura
+**Relatório (18.13, Req 17.12, 42.8).** Devolve o relatório mais recente do seller assinante. A
+coluna ``ranking`` é a fonte das oportunidades: ``conteudo.oportunidades`` traz os Cards montados na
+leitura a partir dela (R8 e R15 de ``mercado-relatorio-semanal``). O resto do ``conteudo`` (resumo,
+janela, origem, ``atingiram_piso``, ``aviso_lista``, explicações) vem de ``conteudo_do_relatorio``,
+injetada pela composição, que preenche os campos que uma linha antiga não tem.
+``conteudo.perfil_insuficiente`` repete a flag (Req 17.5). Sem relatório, ou sem assinatura
 vigente, a resposta é 404 ``RECURSO_NAO_ENCONTRADO``.
 **Erros.** Falha de etapa SQL ou REGRA responde 500 ``ERRO_INTERNO`` sem estimativa (R-21). Card
 fora do Esquema_Card responde 500 ``CARD_INVALIDO``. Agente desabilitado responde 409
@@ -150,6 +153,9 @@ ExplicacoesDaAnalise = Callable[[Any], Sequence[Mapping[str, Any]]]
 CamposDosCards = Callable[..., list[dict[str, Any]]]
 #: ``(mostradas, atingiram_piso) -> aviso`` do S4 (``s4_explicador.aviso_da_lista``, Req 17.4).
 AvisoDaLista = Callable[[int, int], str | None]
+#: ``(conteudo gravado, ranking, Data_Referencia, perfil_insuficiente) -> conteudo`` do contrato,
+#: sem ``oportunidades`` (``relatorio_semanal.conteudo_de_leitura``).
+ConteudoDoRelatorio = Callable[[Mapping[str, Any], Mapping[str, Any], date, bool], dict[str, Any]]
 LerInteresses = Callable[[str], Sequence[Mapping[str, Any]]]
 LerRelatorio = Callable[[str], LinhaRelatorioSemanal | None]
 
@@ -212,6 +218,7 @@ class ServicoMercado:
     versao_config: Callable[[], int]
     agente_habilitado: Callable[[], bool]
     modo_simulado: Callable[[], bool]
+    conteudo_do_relatorio: ConteudoDoRelatorio
     #: ``Orquestrador.encaminhar`` do Mercado (``relatorio_semanal`` chega ao ``AgenteMercado``).
     encaminhar: Callable[[Evento, date, str], Any] | None = None
     _guardado: dict[str, tuple[tuple[date | None, int], Any]] = field(
@@ -454,9 +461,14 @@ class ServicoMercado:
         linha = self.ler_relatorio(seller_id)
         if linha is None or not self.analisador.assinante(seller_id, self.data_referencia()):
             raise ErroApi(CodigoErro.RECURSO_NAO_ENCONTRADO, MENSAGEM_SEM_RELATORIO)
-        conteudo: dict[str, Any] = json.loads(linha.conteudo)
         ranking: dict[str, Any] = json.loads(linha.ranking)
-        itens = self._campos(ranking, conteudo.get("explicacoes", []), seller_id)
+        conteudo = self.conteudo_do_relatorio(
+            json.loads(linha.conteudo),
+            ranking,
+            linha.data_referencia,
+            bool(linha.perfil_insuficiente),
+        )
+        itens = self._campos(ranking, conteudo["explicacoes"], seller_id)
         conteudo["oportunidades"] = [
             self._montar(
                 item,
@@ -467,7 +479,6 @@ class ServicoMercado:
             )
             for item in itens
         ]
-        conteudo["perfil_insuficiente"] = bool(linha.perfil_insuficiente)
         return {
             "seller_id": seller_id,
             "data_referencia": linha.data_referencia.isoformat(),

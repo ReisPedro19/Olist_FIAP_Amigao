@@ -1,68 +1,104 @@
-"""Mercado: relatório semanal às quintas-feiras e tabela ``relatorio_semanal`` (tarefa 18.6).
-
-Requisitos: 17.5 (quinta-feira gera o relatório para os assinantes) e 16.19 (``perfil_insuficiente``
-guardada junto do ranking e repetida em ``conteudo``). Property 48. O texto rico do relatório
-(17.12, A-06) é da tarefa 18.13: aqui o ``conteudo`` é o mínimo, com resumo curto em REGRA e o
-ranking.
-
+"""Mercado: relatório semanal às quintas-feiras e tabela ``relatorio_semanal`` (tarefas 18.6 e
+18.13). Requisitos: 17.5 (quinta-feira gera o relatório para os assinantes), 16.19
+(``perfil_insuficiente`` guardada junto do ranking e repetida em ``conteudo``), 17.12 (resumo da
+semana em até 3 frases), 17.2, 17.3 e 17.7 (texto do S4 e guardrails) e 42.8. Property 48.
 **Gatilho.** O Agendador (``nucleo.agendador``) emite ``relatorio_semanal`` quando o dia ISO da
 Data_Referencia é 4. Este módulo confere de novo, pela mesma Data_Referencia (nenhum relógio nem
 data atual), e só gera numa quinta-feira. Em outro dia não grava nada e o relatório mais recente
 continua valendo (design, "Tratamento de erros").
-
 **Execução.** Para cada seller com linha em ``v_mercado_assinatura``, o ``PipelineMercado`` aplica
 o portão de assinatura (R-12) e, se assinante vigente, S1 a S4. Seller não assinante não gera linha.
 Falha de SQL ou de REGRA sobe sem estimativa (R-21): o Orquestrador a traduz em erro interno.
 Como a gravação substitui a linha, repetir a execução depois da falha é seguro.
-
 **Gravação.** Uma linha por ``(seller_id, data_referencia, versao_config)`` no Estado (ADR-007;
 migração ``003_relatorio_semanal.sql``). Gerar de novo a mesma chave substitui a linha pelo mesmo
 resultado (Property 48). Junto do ``conteudo`` vão o ``ranking`` (saída do S3 no contrato), o que
 ``ResultadoRanking.para_log()`` reúne (16.22) e a flag ``perfil_insuficiente``. O JSON é canônico
 (chaves ordenadas), então o mesmo resultado dá o mesmo texto. ``gerado_em`` vem do relógio injetado
 e fica fora da comparação de conteúdo.
-
+**Fonte única das oportunidades (18.13, R15).** A coluna ``ranking`` é a fonte das oportunidades. O
+``conteudo`` gravado não repete a lista do S3: ele guarda o texto da semana (resumo, avisos,
+explicações do S4, origem e janela). Na leitura, ``conteudo_de_leitura`` devolve a visão do
+contrato e a rota troca ``oportunidades`` pelos Cards montados a partir de ``ranking``.
+**Resumo (REGRA, sem LLM; Req 17.12).** Até 3 frases: quantas oportunidades a lista mostra, a
+primeira da lista (título do S4, com o nome legível da categoria e a UF, e o número de vendedores)
+e um aviso, o de perfil incompleto ou, sem ele, o de lista curta. Lista vazia usa o texto do motivo.
+Só entram números do ranking. Cada frase passa pelos guardrails do S4 (``CONTEUDOS_PROIBIDOS_S4``,
+emojis, PII, número fora da entrada, uma frase por item) e por "sem exclamação". A frase da primeira
+da lista reprovada (por exemplo, nome de categoria com data comemorativa) cai na versão sem o nome.
+Qualquer outra frase reprovada sai do resumo.
 **Log_Estruturado.** Cada execução do S3 grava ``para_log()`` (``mercado_s3_ranking``), sem PII: só
 parâmetros, contagens e códigos. Cada relatório gravado gera ``relatorio_semanal_gravado``.
-
 **Privacidade.** Nada aqui toca ``cliente_pseudo``, texto de cliente ou segredo.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Final, Protocol
 
-from olist.agentes.mercado.cards import ranking_guardado
+from olist.agentes.mercado.cards import explicacoes_do_s4, ranking_guardado
 from olist.agentes.mercado.pipeline import AGENTE_ID, AnaliseMercado
-from olist.agentes.mercado.s4_explicador import TEXTO_LISTA_VAZIA
+from olist.agentes.mercado.s3_concorrencia_ranking import TAMANHO_RANKING
+from olist.agentes.mercado.s4_explicador import (
+    CONTEUDOS_PROIBIDOS_S4,
+    TEXTO_LISTA_VAZIA,
+    aviso_da_lista,
+)
+from olist.llm.gateway import ConfigGuardrails, validar_texto
 from olist.observabilidade.log_estruturado import LogEstruturado
 
 #: Quinta-feira no calendário ISO (``date.isoweekday``). Mesmo valor do Agendador (Req 1.5).
 DIA_ISO_DA_QUINTA_FEIRA: Final = 4
 #: Janela do relatório: 7 dias que terminam na Data_Referencia, inclusive (design, 17.5).
 DIAS_DA_JANELA: Final = 7
-
+#: Req 17.12: o resumo da semana tem até 3 frases.
+MAX_FRASES_DO_RESUMO: Final = 3
 EVENTO_RELATORIO_GRAVADO: Final = "relatorio_semanal_gravado"
 EVENTO_RELATORIO_IGNORADO: Final = "relatorio_semanal_ignorado"
 EVENTO_RANKING_S3: Final = "mercado_s3_ranking"
 SUBAGENTE_S3: Final = "concorrencia_ranking"
-
 #: Textos do resumo (REGRA, pt-BR, sem número calculado por modelo). A confirmar com o
-#: ``designer-ux-a11y`` e na 18.13 (``docs/decisoes/mercado-relatorio-semanal.md``).
+#: ``designer-ux-a11y`` (``docs/decisoes/mercado-relatorio-semanal.md``, R9 e R16).
 TEXTO_SEM_CARGA: Final = "Ainda não há dados carregados para sugerir oportunidades."
 TEXTO_SEM_DATA: Final = "Ainda não há uma data de análise definida para sugerir oportunidades."
+TEXTO_SEM_OPORTUNIDADES_MOSTRADAS: Final = "Nesta semana não há oportunidades para mostrar."
 TEXTO_PERFIL_INCOMPLETO: Final = (
     "Seu histórico de vendas ainda está incompleto, e as oportunidades continuam disponíveis."
+)
+#: Lista curta (Req 17.4), em uma frase. A do corte por categoria é a do S4 (M2 do S4).
+TEXTO_LISTA_CURTA_POR_CORTE: Final = (
+    "Outros pares atingiram o mínimo, mas ficaram de fora para mostrar categorias variadas."
+)
+TEXTO_LISTA_CURTA_SEM_OUTROS: Final = (
+    "Nenhum outro par de categoria e UF atingiu o mínimo de vendas comparáveis, "
+    "e não preenchemos a lista com estimativas."
 )
 _TEXTO_POR_MOTIVO: Final = {
     "sem_carga": TEXTO_SEM_CARGA,
     "sem_data_referencia": TEXTO_SEM_DATA,
     "amostra_insuficiente": TEXTO_LISTA_VAZIA,
 }
+#: Guardrails do S4 aplicados como verificação de cada frase do resumo (Req 17.7).
+_GUARDRAILS_DO_RESUMO: Final = ConfigGuardrails(
+    max_frases=1, conteudos_proibidos=CONTEUDOS_PROIBIDOS_S4
+)
+#: Chaves do ``conteudo`` na leitura, na ordem do contrato (``RelatorioSemanal.conteudo``).
+#: ``oportunidades`` (Cards) é acrescentada pela rota.
+CHAVES_DO_CONTEUDO: Final = (
+    "data_referencia",
+    "janela",
+    "resumo",
+    "perfil_insuficiente",
+    "atingiram_piso",
+    "motivo_lista_vazia",
+    "aviso_lista",
+    "origem",
+    "explicacoes",
+)
 
 
 def e_quinta_feira(data_referencia: date) -> bool:
@@ -99,7 +135,6 @@ class AnalisadorDeSellers(Protocol):
     """O que o serviço usa do ``PipelineMercado``."""
 
     def sellers_com_assinatura(self) -> list[str]: ...
-
     def analisar(
         self,
         seller_id: str,
@@ -110,22 +145,98 @@ class AnalisadorDeSellers(Protocol):
     ) -> AnaliseMercado: ...
 
 
-def resumo(analise: AnaliseMercado) -> str:
-    """Resumo curto em REGRA (até 3 frases, Req 17.12): quantas oportunidades vêm no ranking e,
-    se for o caso, que o histórico de vendas está incompleto. Só contagens do S3."""
-    ranking = analise.ranking
-    if ranking is None or not ranking.oportunidades:
-        motivo = analise.motivo_lista_vazia or "amostra_insuficiente"
-        frases = [_TEXTO_POR_MOTIVO.get(motivo, TEXTO_LISTA_VAZIA)]
+# ----------------------------------------------------------------------------------------------
+# Resumo da semana (REGRA, Req 17.12)
+# ----------------------------------------------------------------------------------------------
+def _plural(n: int, singular: str, plural: str) -> str:
+    return f"{n} {singular if n == 1 else plural}"
+
+
+def mostradas(
+    oportunidades: Sequence[Mapping[str, Any]], explicacoes: Sequence[Mapping[str, Any]]
+) -> list[tuple[Mapping[str, Any], Mapping[str, Any]]]:
+    """Pares (oportunidade do S3, explicação do S4) na ordem do ranking. Só as que o S4 explicou:
+    são as que viram Card (``cards.campos_dos_cards``)."""
+    por_id = {str(e["oportunidade_id"]): e for e in explicacoes}
+    return [
+        (o, por_id[str(o["oportunidade_id"])])
+        for o in oportunidades
+        if str(o["oportunidade_id"]) in por_id
+    ]
+
+
+def frase_aprovada(frase: str, entrada: Mapping[str, Any]) -> bool:
+    """Guardrails do S4 sobre a frase da REGRA (Req 17.7): conteúdo proibido (jargão, promessa,
+    canal externo, sazonalidade), emojis, PII, número fora de ``entrada``, uma frase só e sem
+    exclamação."""
+    if "!" in frase:
+        return False
+    return validar_texto(frase, entrada, _GUARDRAILS_DO_RESUMO, campo="resumo").aprovado
+
+
+def _frase_da_primeira(
+    oportunidade: Mapping[str, Any], explicacao: Mapping[str, Any], entrada: Mapping[str, Any]
+) -> str:
+    vendedores = _plural(int(oportunidade["concorrentes"]), "vendedor", "vendedores")
+    titulo = str(explicacao["titulo"]).strip().rstrip(".")
+    com_nome = f"A primeira da lista é {titulo}, com {vendedores}."
+    if titulo and frase_aprovada(com_nome, entrada):
+        return com_nome
+    return f"A primeira da lista tem {vendedores}."
+
+
+def frases_do_resumo(
+    oportunidades: Sequence[Mapping[str, Any]],
+    explicacoes: Sequence[Mapping[str, Any]],
+    *,
+    atingiram_piso: int,
+    motivo_lista_vazia: str | None,
+    perfil_insuficiente: bool,
+) -> list[str]:
+    """Resumo da semana em até 3 frases (Req 17.12), a partir do ranking (contrato do S3) e das
+    explicações do S4. Determinístico: os mesmos dados dão as mesmas frases."""
+    lista = mostradas(oportunidades, explicacoes)
+    n = len(lista)
+    entrada: dict[str, Any] = {"mostradas": n}
+    if not lista:
+        motivo = motivo_lista_vazia or "amostra_insuficiente"
+        frases = [
+            TEXTO_SEM_OPORTUNIDADES_MOSTRADAS
+            if oportunidades
+            else _TEXTO_POR_MOTIVO.get(motivo, TEXTO_LISTA_VAZIA)
+        ]
     else:
-        n = len(ranking.oportunidades)
-        quantas = "1 oportunidade" if n == 1 else f"{n} oportunidades"
-        frases = [f"Nesta semana encontramos {quantas} com vendas comparáveis suficientes."]
-    if analise.perfil_insuficiente:
+        primeira, explicacao = lista[0]
+        entrada["vendedores"] = int(primeira["concorrentes"])
+        quantas = _plural(n, "oportunidade", "oportunidades")
+        frases = [
+            f"Nesta semana encontramos {quantas} com vendas comparáveis suficientes.",
+            _frase_da_primeira(primeira, explicacao, entrada),
+        ]
+    if perfil_insuficiente:
         frases.append(TEXTO_PERFIL_INCOMPLETO)
-    return " ".join(frases)
+    elif 0 < n < TAMANHO_RANKING:
+        frases.append(
+            TEXTO_LISTA_CURTA_POR_CORTE if atingiram_piso > n else TEXTO_LISTA_CURTA_SEM_OUTROS
+        )
+    return [f for f in frases if frase_aprovada(f, entrada)][:MAX_FRASES_DO_RESUMO]
 
 
+def resumo(analise: AnaliseMercado) -> list[str]:
+    """Resumo da semana de uma análise (``frases_do_resumo``)."""
+    ranking = analise.ranking
+    return frases_do_resumo(
+        [] if ranking is None else [o.como_dict() for o in ranking.oportunidades],
+        explicacoes_do_s4(analise),
+        atingiram_piso=0 if ranking is None else ranking.atingiram_piso,
+        motivo_lista_vazia=analise.motivo_lista_vazia,
+        perfil_insuficiente=analise.perfil_insuficiente,
+    )
+
+
+# ----------------------------------------------------------------------------------------------
+# Conteúdo gravado e visão de leitura
+# ----------------------------------------------------------------------------------------------
 def _data(analise: AnaliseMercado) -> date:
     """O relatório só nasce com Data_Referencia (o Agendador a fixa no evento)."""
     if analise.data_referencia is None:
@@ -133,29 +244,99 @@ def _data(analise: AnaliseMercado) -> date:
     return analise.data_referencia
 
 
-def montar_conteudo(analise: AnaliseMercado) -> dict[str, Any]:
-    """``conteudo`` mínimo (17.5): janela de 7 dias, resumo, ranking e ``perfil_insuficiente``.
-
-    A 18.13 enriquece com o resumo final, título e dado-chave no formato do Painel e a origem.
-    ``oportunidades`` traz o contrato do S3 (``como_dict``), e ``explicacoes`` a saída do S4.
-    """
-    ref = _data(analise)
-    ranking = analise.ranking
-    explicacao = analise.explicacao
+def _conteudo(
+    referencia: date,
+    oportunidades: Sequence[Mapping[str, Any]],
+    explicacoes: Sequence[Mapping[str, Any]],
+    *,
+    atingiram_piso: int,
+    motivo_lista_vazia: str | None,
+    perfil_insuficiente: bool,
+) -> dict[str, Any]:
+    lista = mostradas(oportunidades, explicacoes)
     return {
-        "data_referencia": ref.isoformat(),
+        "data_referencia": referencia.isoformat(),
         "janela": {
-            "inicio": (ref - timedelta(days=DIAS_DA_JANELA - 1)).isoformat(),
-            "fim": ref.isoformat(),
+            "inicio": (referencia - timedelta(days=DIAS_DA_JANELA - 1)).isoformat(),
+            "fim": referencia.isoformat(),
         },
-        "resumo": resumo(analise),
-        "perfil_insuficiente": analise.perfil_insuficiente,
-        "atingiram_piso": 0 if ranking is None else ranking.atingiram_piso,
-        "motivo_lista_vazia": analise.motivo_lista_vazia,
-        "oportunidades": [] if ranking is None else [o.como_dict() for o in ranking.oportunidades],
-        "explicacoes": [] if explicacao is None else [e.como_dict() for e in explicacao.itens],
-        "aviso_lista": None if explicacao is None else explicacao.aviso_lista,
+        "resumo": frases_do_resumo(
+            oportunidades,
+            explicacoes,
+            atingiram_piso=atingiram_piso,
+            motivo_lista_vazia=motivo_lista_vazia,
+            perfil_insuficiente=perfil_insuficiente,
+        ),
+        "perfil_insuficiente": perfil_insuficiente,
+        "atingiram_piso": atingiram_piso,
+        "motivo_lista_vazia": motivo_lista_vazia,
+        # Req 17.4: o aviso do S4 sobre a lista mostrada. Nulo sem nenhuma (o resumo já diz o
+        # motivo), como ``Oportunidades.aviso_lista`` (A24 da 18.8).
+        "aviso_lista": aviso_da_lista(len(lista), atingiram_piso) if lista else None,
+        # R17: vendas comparáveis somadas das oportunidades mostradas. A de cada uma vai no Card.
+        "origem": {
+            "data_referencia": referencia.isoformat(),
+            "n_amostra": sum(int(o["origem"]["n_amostra"]) for o, _ in lista),
+        },
+        "explicacoes": [dict(e) for _, e in lista],
     }
+
+
+def montar_conteudo(analise: AnaliseMercado) -> dict[str, Any]:
+    """``conteudo`` gravado na quinta-feira (17.5, 17.12): janela de 7 dias, resumo, avisos,
+    ``atingiram_piso``, origem e as explicações do S4 (título, dado-chave, frases, bullets e
+    próximo passo). As oportunidades ficam só na coluna ``ranking`` (R15)."""
+    ranking = analise.ranking
+    return _conteudo(
+        _data(analise),
+        [] if ranking is None else [o.como_dict() for o in ranking.oportunidades],
+        explicacoes_do_s4(analise),
+        atingiram_piso=0 if ranking is None else ranking.atingiram_piso,
+        motivo_lista_vazia=analise.motivo_lista_vazia,
+        perfil_insuficiente=analise.perfil_insuficiente,
+    )
+
+
+def _tipo_valido(chave: str, valor: Any) -> bool:
+    """O valor gravado tem a forma do contrato (linha antiga pode trazer ``resumo`` em texto)."""
+    if chave == "resumo":
+        return isinstance(valor, list) and all(isinstance(f, str) for f in valor)
+    if chave in ("janela", "origem"):
+        return isinstance(valor, Mapping)
+    if chave == "explicacoes":
+        return isinstance(valor, list)
+    if chave == "atingiram_piso":
+        return isinstance(valor, int) and not isinstance(valor, bool)
+    return True
+
+
+def conteudo_de_leitura(
+    gravado: Mapping[str, Any],
+    ranking: Mapping[str, Any],
+    data_referencia: date,
+    perfil_insuficiente: bool,
+) -> dict[str, Any]:
+    """Visão de ``RelatorioSemanal.conteudo`` (sem ``oportunidades``, que a rota preenche com os
+    Cards montados de ``ranking``). O texto gravado na quinta-feira vale como está. Linha antiga,
+    da 18.6, sem algum campo (``origem``) ou com ``resumo`` em texto, ganha o campo calculado aqui
+    pela mesma REGRA, a partir de ``ranking`` e das explicações gravadas. Chave fora do contrato
+    (a lista ``oportunidades`` do S3 das linhas antigas) não sai. A flag vem da coluna."""
+    explicacoes = gravado.get("explicacoes")
+    piso = ranking.get("atingiram_piso", 0)
+    calculado = _conteudo(
+        data_referencia,
+        list(ranking.get("oportunidades", [])),
+        list(explicacoes) if isinstance(explicacoes, list) else [],
+        atingiram_piso=piso if isinstance(piso, int) else 0,
+        motivo_lista_vazia=ranking.get("motivo_vazio"),
+        perfil_insuficiente=perfil_insuficiente,
+    )
+    visao: dict[str, Any] = {}
+    for chave in CHAVES_DO_CONTEUDO:
+        valor = gravado.get(chave)
+        usar_gravado = chave in gravado and chave != "perfil_insuficiente"
+        visao[chave] = valor if usar_gravado and _tipo_valido(chave, valor) else calculado[chave]
+    return visao
 
 
 def montar_linha(analise: AnaliseMercado, gerado_em: datetime) -> LinhaRelatorio:

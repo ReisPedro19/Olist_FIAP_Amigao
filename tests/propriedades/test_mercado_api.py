@@ -21,6 +21,7 @@ from hypothesis import strategies as st
 from olist.agentes.mercado import s3_concorrencia_ranking as s3
 from olist.agentes.mercado.cards import campos_dos_cards, explicacoes_do_s4, ranking_guardado
 from olist.agentes.mercado.pipeline import AnaliseMercado
+from olist.agentes.mercado.relatorio_semanal import conteudo_de_leitura
 from olist.agentes.mercado.s1_atualidade import ResultadoAtualidade, ResultadoPortao
 from olist.agentes.mercado.s4_explicador import (
     ExplicacaoMercado,
@@ -133,6 +134,7 @@ def _servico(analise: AnaliseMercado) -> ServicoMercado:
         versao_config=lambda: 1,
         agente_habilitado=lambda: True,
         modo_simulado=lambda: True,
+        conteudo_do_relatorio=conteudo_de_leitura,
     )
 
 
