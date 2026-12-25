@@ -1,10 +1,14 @@
-"""Exemplos da reversão de ações ("desfazer") do Amigão, pela aplicação real (tarefa 13.9).
-Requisitos: 46.15 e 2.5 (gate 6.6, A-02). Contrato: ``POST /v1/acoes/{id_acao_revertida}/reversao``
-em ``contratos/openapi.yaml`` 1.3.0.
+"""Exemplos da reversão de ações ("desfazer") do Amigão (13.9) e do Mercado (18.15).
+Requisitos: 46.15, 2.5 e 17.6 (gate 6.6, A-02).
+Contrato: ``POST /v1/acoes/{id_acao_revertida}/reversao`` em ``contratos/openapi.yaml`` 1.3.0.
 A aplicação é a da raiz de composição (``app_do_ambiente`` em ``demo``), com a base pequena do
 Amigão de ``tests/api/test_app_do_ambiente.py``. Cada teste faz o percurso do seller: analisar,
 agir, reverter. O Card é conferido contra o Esquema_Card 1.1 em cada passo. O relógio do Serviço de
 Ações é injetado, sem data atual, e a suíte roda sem rede (``EspiaoDeEnvio``) e sem credenciais.
+O Amigão usa a aplicação real. O Mercado (18.15) usa o Serviço de Ações real, com os efeitos reais
+de ``seguir``, ``ignorar``, ``registrar_interesse`` e de desfazer ``ignorar`` sobre gravadores em
+memória com a chave da tabela ``interesse_mercado`` (seção "Mercado" no fim do arquivo). A
+persistência no DuckDB está em ``tests/dados/test_estado.py``.
 Aqui ficam os exemplos pedidos pela tarefa. As regras de cada erro estão em
 ``tests/nucleo/test_acoes_reversao.py`` e ``tests/api/test_acoes_reversao.py``, e as sequências
 aleatórias na Property 56 (``tests/propriedades/test_acoes.py``).
@@ -22,11 +26,19 @@ import pytest
 import olist.composicao as composicao
 from olist.composicao import app_do_ambiente
 from olist.observabilidade.log_estruturado import EntradaLog
-from tests.api.ambiente_acoes import EspiaoDeEnvio
+from tests.api.ambiente_acoes import (
+    JANELA_REVERSAO,
+    AmbienteDeAcoes,
+    EspiaoDeEnvio,
+    PassoDeAcao,
+    PassoDeReversao,
+)
 from tests.api.apoio_amigao import formulario
 from tests.api.cliente_asgi import ClienteAsgi, Resposta
 from tests.api.contratos import erros_de_esquema
 from tests.api.test_app_do_ambiente import ambiente, ambiente_amigao  # noqa: F401  (fixtures)
+from tests.nucleo.apoio_acoes import MERCADO, exemplo
+from tests.nucleo.apoio_mercado import EfeitosDoMercadoEmMemoria
 
 SELLER = "seller_001"
 OUTRO_SELLER = "seller_002"
@@ -415,3 +427,182 @@ def test_reversao_recusada_nao_deixa_entrada_no_log(sessao: Sessao) -> None:
     recusada(sessao.reverter(ID(0), ID(2), analisado["versao_card"] + 7), 409, "CONFLITO_VERSAO")
     recusada(sessao.reverter(ID(9), ID(3), analisado["versao_card"]), 403, "ACESSO_NEGADO")
     assert sessao.log("reversao_registrada") == []
+
+
+# ------------------------------------------------------------------------------ Mercado (18.15)
+class Mercado:
+    """O seller diante do Mercado: Serviço real e tabela de interesse em memória."""
+
+    def __init__(self, *, interesse_antes: bool = False) -> None:
+        self.efeitos = EfeitosDoMercadoEmMemoria(INICIO)
+        card = exemplo(MERCADO)
+        if interesse_antes:
+            card["corpo"]["status"] = "interesse"
+            card["estado"] = "interesse"
+            card["acoes_permitidas"] = ["seguir", "ignorar", "feedback_util", "feedback_nao_util"]
+        self.ambiente = AmbienteDeAcoes(
+            [card],
+            instante=INICIO,
+            efeitos=self.efeitos.efeitos,
+            efeitos_reversao=self.efeitos.efeitos_reversao,
+        )
+        self.card_id: str = card["card_id"]
+
+    @property
+    def card(self) -> dict[str, Any]:
+        return self.ambiente.card(self.card_id)
+
+    @property
+    def linhas(self) -> dict[str, dict[str, Any]]:
+        return self.efeitos.interesse.linhas
+
+    def agir(self, tipo: str, id_acao: str, *, versao: int | None = None) -> Resposta:
+        versao_card = self.card["versao_card"] if versao is None else versao
+        return self.ambiente.agir(PassoDeAcao(tipo, self.card_id, id_acao, versao_card, {}))
+
+    def reverter(self, id_revertida: str, id_acao: str, versao: int | None = None) -> Resposta:
+        versao_card = self.card["versao_card"] if versao is None else versao
+        return self.ambiente.reverter(PassoDeReversao(id_acao, id_revertida, versao_card))
+
+
+@pytest.fixture
+def mercado() -> Mercado:
+    return Mercado()
+
+
+def test_reverter_ignorar_devolve_a_oportunidade_a_lista_no_estado_anterior(
+    mercado: Mercado,
+) -> None:
+    """Req 46.15, 17.6: o Card volta a ``nova``, com as ``acoes_permitidas`` de antes."""
+    antes = mercado.card
+    assert antes["estado"] == "nova"
+    corpo = aceita(mercado.agir("ignorar", ID(0)))
+    assert corpo["card"]["estado"] == "ignorada"
+    assert corpo["reversao"] == {"reversivel_ate": (INICIO + JANELA_REVERSAO).isoformat()}
+    assert corpo["card"]["acoes_permitidas"] == ["feedback_util", "feedback_nao_util"]
+    r = aceita(mercado.reverter(ID(0), ID(1)))
+    restaurado = confere_card(r["card"])
+    assert r["aceita"] is True and r["id_acao"] == ID(1) and r["id_acao_revertida"] == ID(0)
+    assert restaurado["estado"] == "nova" and restaurado["corpo"]["status"] == "nova"
+    assert restaurado["acoes_permitidas"] == antes["acoes_permitidas"]
+    assert restaurado["versao_card"] == antes["versao_card"] + 2  # a versão nunca volta (A2)
+    assert {**restaurado, "versao_card": antes["versao_card"]} == antes
+    assert restaurado == mercado.card
+
+
+def test_reverter_ignorar_de_uma_oportunidade_em_interesse_volta_a_interesse() -> None:
+    """O estado anterior é o que o Serviço guardou: ``interesse`` volta a ``interesse``."""
+    mercado = Mercado(interesse_antes=True)
+    antes = mercado.card
+    assert antes["estado"] == "interesse"
+    aceita(mercado.agir("ignorar", ID(0)))
+    restaurado = aceita(mercado.reverter(ID(0), ID(1)))["card"]
+    assert restaurado["estado"] == "interesse"
+    assert {**restaurado, "versao_card": antes["versao_card"]} == antes
+
+
+def test_a_linha_de_interesse_do_ignorar_some_na_reversao_e_volta_se_ignorar_de_novo(
+    mercado: Mercado,
+) -> None:
+    """Quem lê ``interesse_mercado`` não vê interesse que o seller desfez (premissa 3 da 18.7)."""
+    aceita(mercado.agir("ignorar", ID(0)))
+    chave = f"{mercado.card_id}|ignorar"
+    assert set(mercado.linhas) == {chave}
+    aceita(mercado.reverter(ID(0), ID(1)))
+    assert mercado.linhas == {}
+    aceita(mercado.agir("ignorar", ID(2)))
+    assert set(mercado.linhas) == {chave}
+
+
+def test_reverter_ignorar_nao_apaga_o_registrar_interesse_do_mesmo_card(mercado: Mercado) -> None:
+    aceita(mercado.agir("registrar_interesse", ID(0)))
+    aceita(mercado.agir("ignorar", ID(1)))
+    chaves = {f"{mercado.card_id}|registrar_interesse", f"{mercado.card_id}|ignorar"}
+    assert set(mercado.linhas) == chaves
+    aceita(mercado.reverter(ID(1), ID(2)))
+    assert set(mercado.linhas) == {f"{mercado.card_id}|registrar_interesse"}
+    assert mercado.card["estado"] == "interesse"
+
+
+@pytest.mark.parametrize("tipo", ["seguir", "registrar_interesse"])
+def test_seguir_e_registrar_interesse_nao_sao_reversiveis(mercado: Mercado, tipo: str) -> None:
+    """Contrato 13.7: no Mercado só ``ignorar`` reverte. Card e tabela ficam como estavam."""
+    corpo = aceita(mercado.agir(tipo, ID(0)))
+    assert "reversao" not in corpo
+    card, linhas = mercado.card, dict(mercado.linhas)
+    r = mercado.reverter(ID(0), ID(1))
+    recusada(r, 422, "ACAO_NAO_PERMITIDA", "acao_nao_reversivel")
+    assert mercado.card == card and mercado.linhas == linhas
+    assert mercado.ambiente.entradas_de_reversao() == []
+
+
+def test_a_segunda_reversao_do_ignorar_e_recusada_e_a_linha_nao_volta(mercado: Mercado) -> None:
+    aceita(mercado.agir("ignorar", ID(0)))
+    aceita(mercado.reverter(ID(0), ID(1)))
+    card, versao = mercado.card, mercado.card["versao_card"]
+    recusada(mercado.reverter(ID(0), ID(2), versao), 422, "ACAO_NAO_PERMITIDA", "acao_ja_revertida")
+    assert mercado.card == card and mercado.linhas == {}
+    assert len(mercado.ambiente.entradas_de_reversao()) == 1
+
+
+def test_reenvio_da_reversao_com_o_mesmo_id_acao_devolve_a_mesma_resposta(
+    mercado: Mercado,
+) -> None:
+    """F3: o reenvio não repete o efeito, nem o log, nem sobe a versão."""
+    aceita(mercado.agir("ignorar", ID(0)))
+    versao = mercado.card["versao_card"]
+    primeira = aceita(mercado.reverter(ID(0), ID(1), versao))
+    aceita(mercado.agir("ignorar", ID(2)))  # outra decisão depois; o reenvio segue idempotente
+    assert mercado.linhas != {}
+    repetida = aceita(mercado.reverter(ID(0), ID(1), versao))
+    assert repetida == primeira
+    assert len(mercado.ambiente.entradas_de_reversao()) == 1
+    assert set(mercado.linhas) == {f"{mercado.card_id}|ignorar"}  # o reenvio não apagou a nova
+
+
+def test_versao_card_antiga_na_reversao_da_conflito_e_nada_muda(mercado: Mercado) -> None:
+    aceita(mercado.agir("ignorar", ID(0)))
+    card, linhas = mercado.card, dict(mercado.linhas)
+    corpo = recusada(
+        mercado.reverter(ID(0), ID(1), card["versao_card"] - 1), 409, "CONFLITO_VERSAO"
+    )
+    assert corpo["detalhes"][0]["card_atual"] == card
+    assert mercado.card == card and mercado.linhas == linhas
+    assert mercado.ambiente.entradas_de_reversao() == []
+
+
+def test_reversao_do_ignorar_vale_ate_o_fim_da_janela(mercado: Mercado) -> None:
+    aceita(mercado.agir("ignorar", ID(0)))
+    mercado.ambiente.avancar(JANELA_REVERSAO + timedelta(seconds=1))
+    recusada(mercado.reverter(ID(0), ID(1)), 422, "ACAO_NAO_PERMITIDA", "janela_vencida")
+    assert set(mercado.linhas) == {f"{mercado.card_id}|ignorar"}
+    assert mercado.card["estado"] == "ignorada"
+
+
+def test_a_reversao_do_ignorar_fica_no_log_sem_pii(mercado: Mercado) -> None:
+    """Req 46.15, 2.5: uma entrada por reversão, com o ator, ids, categoria e UF e nada mais."""
+    aceita(mercado.agir("ignorar", ID(0)))
+    ignorada = mercado.card
+    restaurado = aceita(mercado.reverter(ID(0), ID(1)))["card"]
+    (da_acao,) = mercado.ambiente.entradas()
+    (da_reversao,) = mercado.ambiente.entradas_de_reversao()
+    assert da_acao.acao["tipo"] == "ignorar"
+    corpo = ignorada["corpo"]
+    assert da_reversao.decisao_humana == {"usuario_id": f"seller:{SELLER}", "papel": "seller"}
+    assert da_reversao.agente == "mercado" and da_reversao.correlacao
+    assert da_reversao.acao == {
+        "oportunidade_id": corpo["oportunidade_id"],
+        "categoria": corpo["categoria"],
+        "uf": corpo["uf"],
+        "tipo": "reversao",
+        "id_acao": ID(1),
+        "id_acao_revertida": ID(0),
+        "tipo_desfeito": "ignorar",
+        "card_id": mercado.card_id,
+        "versao_card_anterior": ignorada["versao_card"],
+        "versao_card_nova": restaurado["versao_card"],
+        "estado_anterior": "ignorada",
+        "estado_novo": "nova",
+    }
+    assert da_reversao.resultado == {"aceita": True}
+    assert "cliente_pseudo" not in str((da_reversao.acao, da_reversao.detalhes))

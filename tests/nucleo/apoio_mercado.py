@@ -8,8 +8,8 @@ from datetime import datetime
 from typing import Any
 
 from olist.agentes.mercado import acoes as ac
-from olist.composicao.acoes import montar_efeitos_mercado
-from olist.nucleo.acoes import EfeitoAcao
+from olist.composicao.acoes import montar_efeitos_mercado, montar_efeitos_reversao_mercado
+from olist.nucleo.acoes import EfeitoAcao, EfeitoReversao
 
 
 class GravadorInteresseFalso:
@@ -20,6 +20,11 @@ class GravadorInteresseFalso:
 
     def registrar(self, **linha: Any) -> None:
         self.linhas.setdefault(linha["id_"], linha)
+
+    def remover(self, *, id_: str, seller_id: str) -> None:
+        """Como o ``DELETE`` da tabela: só apaga a linha do seller, e id ausente não é erro."""
+        if self.linhas.get(id_, {}).get("seller_id") == seller_id:
+            del self.linhas[id_]
 
 
 class GravadorRascunhoFalso:
@@ -63,4 +68,7 @@ class EfeitosDoMercadoEmMemoria:
                 fonte=self.fonte,
                 instante=lambda: instante,
             )
+        )
+        self.efeitos_reversao: Mapping[str, EfeitoReversao] = montar_efeitos_reversao_mercado(
+            ac.criar_efeitos_reversao(removedor=self.interesse)
         )

@@ -158,9 +158,19 @@ def test_reversao_publica_card_atualizado_e_permite_decidir_de_novo() -> None:
 
 
 def test_reversao_vem_so_da_tabela_de_reversiveis_e_nao_entra_nas_transicoes() -> None:
-    assert {"aplicar_preco_sugerido", "ajustar_preco", "ignorar_recomendacao"} == ACOES_REVERSIVEIS
-    assert set(REVERSIVEIS) == {"amigao"}
-    with pytest.raises(TransicaoInvalida):  # o Mercado entra na Sprint 5
+    assert {
+        "aplicar_preco_sugerido",
+        "ajustar_preco",
+        "ignorar_recomendacao",
+        "ignorar",  # Mercado (18.15)
+    } == ACOES_REVERSIVEIS
+    assert set(REVERSIVEIS) == {"amigao", "mercado_oportunidade"}
+    assert REVERSIVEIS["mercado_oportunidade"] == {"ignorar"}
+    # ``seguir`` e ``registrar_interesse`` não revertem, e o estado precisa ser o destino de ignorar.
+    for acao_desfeita in ("seguir", "registrar_interesse"):
+        with pytest.raises(TransicaoInvalida):
+            restaurar_estado(exemplo(MERCADO), acao_desfeita=acao_desfeita, estado_anterior="nova")
+    with pytest.raises(TransicaoInvalida):  # o Card está em ``nova``, e não em ``ignorada``
         restaurar_estado(exemplo(MERCADO), acao_desfeita="ignorar", estado_anterior="nova")
 
 
