@@ -1020,7 +1020,7 @@ Legenda:
     - Revisão: engenheiro-dados
     - Depende de: 18.8
     - _Requirements: 16.1, 16.2, 16.4, 16.9, 16.10, 16.11, 16.14, 17.1, 17.8, 17.9_
-  - [ ] 18.13 Conteúdo do relatório semanal (gate 6.6, A-06)
+  - [x] 18.13 Conteúdo do relatório semanal (gate 6.6, A-06)
     - Gravar em `relatorio_semanal` o resumo da semana em até 3 frases, as oportunidades do ranking com título e dado-chave, a quantidade que atingiu o piso combinado e a origem com `data_referencia` e `n_amostra`. Premissa provisória: resumo montado por REGRA a partir do ranking, sem LLM. Entregar o conteúdo na API do Mercado (18.8) e atualizar o OpenAPI.
     - Arquivos: `src/olist/agentes/mercado/relatorio_semanal.py`, `src/olist/api/rotas/mercado.py`, `contratos/openapi.yaml`, `tests/exemplos/test_relatorio_semanal.py`
     - Dono: dev-backend
