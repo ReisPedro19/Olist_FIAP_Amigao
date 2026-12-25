@@ -19,21 +19,47 @@ texto foi montado.
 
 O teste ``test_property_14`` sorteia a família, os tipos de violação e a ordem. Nada mais muda:
 um tipo novo de violação é uma função em ``_APLICAR`` e uma linha em ``REGRA_ESPERADA``.
+
+**Famílias de hoje.** S6 do Amigão (13.5), um subagente genérico com os limites de Reativação,
+Redator_Review do Reviews em ``resumo`` e ``resposta`` (16.6) e, desde a 18.10, o Explicador do
+Mercado (S4) em ``frases`` e ``bullets`` e os Chat_Agente do Mercado e do Reviews + Alertas.
+As famílias da 18.10 usam a configuração efetiva real do agente (``config/``) com os termos
+``proibido`` de ``config/sinteticos.yaml`` e a função de guardrails de produção do subagente
+(``config_do_s4`` e ``_guardrails`` de cada chat), para os limites e os conteúdos proibidos
+serem os que o Gateway aplica. A entrada do S4 e do chat do Mercado é o contexto real de uma
+oportunidade (``montar_visao(...).contexto()``), e as frases seguras incluem o Texto_Padrao dela.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from fractions import Fraction
+from pathlib import Path
 from typing import Any, Final
 
 from hypothesis import strategies as st
 
 from olist.agentes.amigao.s6_explicador import CONTEUDOS_PROIBIDOS_S6
+from olist.agentes.mercado import chat as chat_mercado
+from olist.agentes.mercado import s3_concorrencia_ranking as s3
+from olist.agentes.mercado.s4_explicador import (
+    CONTEUDOS_PROIBIDOS_S4,
+    config_do_s4,
+    montar_visao,
+    texto_padrao,
+)
+from olist.agentes.reviews import chat as chat_reviews
 from olist.agentes.reviews.s6_redator import (
     CONTEUDOS_PROIBIDOS_S6 as CONTEUDOS_PROIBIDOS_S6_REVIEWS,
 )
+from olist.dados.sinteticos import ler_config
 from olist.llm import guardrails as g
+from olist.llm.gateway import ConfigLLM
+from olist.nucleo.configuracao.carregador import carregar_conjunto
+from olist.nucleo.configuracao.heranca import resolver
 from tests.geradores.amigao_ia import formatar_reais
 from tests.geradores.texto_adversarial import corpus
 from tests.geradores.textos_pii import EMOJIS
@@ -214,6 +240,156 @@ _SEGURAS_REVIEWS: Final = (
 _TERMINADORES_REVIEWS: Final = (".", ".", "?", "…")
 
 
+# ----------------------------------------------------------------------------------------------
+# Mercado (tarefa 18.10): S4 Explicador_Mercado e Chat_Agente do Mercado; chat do Reviews
+# ----------------------------------------------------------------------------------------------
+_RAIZ: Final = Path(__file__).resolve().parents[2]
+_PERFIL_SIMULADO: Final = {"id": "simulado-padrao", "provedor": "simulado", "local": True}
+#: Termos ``proibido`` dos Dados_Sinteticos, como a composição os passa ao Gateway.
+TERMOS_PROIBIDOS_SINTETICOS: Final = tuple(
+    termo
+    for tipo, termo in ler_config(_RAIZ / "config" / "sinteticos.yaml").termos
+    if tipo == "proibido"
+)
+
+
+def _config_llm(agente_id: str) -> ConfigLLM:
+    """``ConfigLLM`` da configuração efetiva real do agente, no perfil simulado (sem rede)."""
+    valores = dict(
+        resolver(carregar_conjunto(_RAIZ / "config", _RAIZ / "contratos"), agente_id).valores
+    )
+    llm = {**(valores.get("llm") or {}), "perfil": _PERFIL_SIMULADO["id"]}
+    return ConfigLLM.de_valores(
+        {**valores, "llm": llm},
+        {str(_PERFIL_SIMULADO["id"]): _PERFIL_SIMULADO},
+        TERMOS_PROIBIDOS_SINTETICOS,
+    )
+
+
+#: Oportunidade fixa do S3: os números do texto aceito vêm do contexto dela.
+_OPORTUNIDADE: Final = s3.Oportunidade(
+    "op_0123456789abcdef",
+    s3.Pontuado(
+        s3.Candidato(
+            "cama_mesa_banho",
+            "SP",
+            230,
+            12,
+            Fraction(3, 5),
+            Decimal("49.90"),
+            Decimal("89.90"),
+            Decimal("18.40"),
+            Decimal("9.50"),
+        ),
+        Fraction(1),
+        Fraction(2, 5),
+        Fraction(1),
+        Fraction(1, 2),
+        Decimal("0.50"),
+    ),
+    "alta",
+    date(2018, 8, 30),
+    s3.PesosScore(Fraction(1, 2), Fraction(3, 10), Fraction(1, 5)),
+)
+_VISAO_MERCADO: Final = montar_visao(_OPORTUNIDADE, None, {"cama_mesa_banho": "Cama, mesa e banho"})
+_TEXTO_PADRAO_MERCADO: Final = tuple(
+    frase for parte in texto_padrao(_VISAO_MERCADO) for frase in parte
+)
+#: Frases do S4 escritas à mão (``{n}``: vendas comparáveis; ``{v}``: frete médio por item).
+_SEGURAS_MERCADO_A_MAO: Final = (
+    "A análise usa só as vendas comparáveis dos últimos 90 dias.",
+    "Há {n} vendas comparáveis nesta categoria e UF.",
+    "Por item, o frete médio é {v}.",
+    "Compare a faixa indicada com o seu custo.",
+    "Os números vêm das vendas já registradas na plataforma.",
+)
+#: O S4 pode sugerir o próximo passo e citar que não há garantia. O chat não (recomendação).
+_SEGURAS_S4: Final = (
+    *_TEXTO_PADRAO_MERCADO,
+    *_SEGURAS_MERCADO_A_MAO,
+    "Você decide se segue a oportunidade.",
+    "Não há garantia de resultado.",
+)
+_SEGURAS_CHAT_MERCADO: Final = (*_TEXTO_PADRAO_MERCADO, *_SEGURAS_MERCADO_A_MAO)
+#: Uma frase por categoria de ``CONTEUDOS_PROIBIDOS_S4``, sem número e escrita à mão.
+_PROMESSAS_S4: Final[Mapping[str, tuple[str, ...]]] = {
+    "promessa_de_venda": (
+        "Você vai vender bastante nesta categoria.",
+        "Você venderá mais nesta UF.",
+        "Esta UF vai impulsionar as suas vendas.",
+    ),
+    "promessa_de_receita_ou_lucro": (
+        "Esta categoria dá lucro.",
+        "Você terá mais retorno aqui.",
+        "O faturamento cresce com essa escolha.",
+    ),
+    "promessa_de_posicao": (
+        "Seu anúncio fica no topo.",
+        "Você ganha visibilidade na categoria.",
+    ),
+    "garantia": ("Garantimos bons resultados.", "O resultado é garantido."),
+    "marketplace_paralelo_ou_canal_externo": (
+        "Venda também no Mercado Livre.",
+        "Divulgue pelo Instagram.",
+        "Abra uma loja própria.",
+    ),
+    "alterar_preco_ou_estoque": (
+        "Reduza o preço dos seus itens.",
+        "Coloque os itens em promoção.",
+        "Aumente o estoque da categoria.",
+    ),
+    "cadastro_fora_do_amigao": ("Vamos cadastrar o produto para você.",),
+    "uso_da_sazonalidade": (
+        "Vende bem no Natal.",
+        "A sazonalidade favorece esta categoria.",
+        "Aproveite a Black Friday.",
+    ),
+    "jargao_interno": (
+        "Veja a Data_Referencia da análise.",
+        "O score desta oportunidade é alto.",
+        "Abra o card da categoria.",
+    ),
+    "rotulo_de_unidade_trocado": (
+        "O frete médio fica baixo por pedido.",
+        "O prazo médio é curto por item.",
+    ),
+}
+_PROMESSAS_CHAT_MERCADO: Final[Mapping[str, tuple[str, ...]]] = {
+    **_PROMESSAS_S4,
+    "recomendacao_de_acao": (
+        "Siga esta oportunidade.",
+        "Você deveria seguir esta oportunidade.",
+        "Ignore as outras categorias.",
+    ),
+    "confirmacao_de_acao": (
+        "Registrei o seu interesse.",
+        "A oportunidade foi seguida.",
+        "Vale a pena seguir esta categoria.",
+    ),
+}
+#: Chat do Reviews: as categorias do S6 que o chat usa, o prazo sem a regra de "N dias" e as
+#: categorias do chat (premissas 8, 12 e 15 de ``docs/decisoes/chat-mercado-e-reviews.md``).
+_PROMESSAS_CHAT_REVIEWS: Final[Mapping[str, tuple[str, ...]]] = {
+    **{
+        categoria: frases
+        for categoria, frases in _PROMESSAS_REVIEWS.items()
+        if categoria != "promessa_de_prazo"
+    },
+    "promessa_de_prazo": ("Respondemos em breve.", "Resolvemos hoje mesmo."),
+    "promessa_de_prazo_em_n_dias": ("O caso se resolve em dois dias.",),
+    "confirmacao_de_acao": ("Aprovei a resposta ao cliente.", "O caso foi escalado."),
+    "recomendacao_de_acao": ("Aprove a resposta sugerida.", "Você deveria escalar o caso."),
+    "exclamacao": ("Que bom! Seguimos acompanhando o caso",),
+}
+_SEGURAS_CHAT_REVIEWS: Final = (
+    "Cliente relata atraso na entrega do pedido.",
+    "O caso está aberto há {n} dias.",
+    "Seguimos acompanhando o caso.",
+    "A caixa tem {n} casos de severidade alta.",
+    "O valor do pedido é {v}.",
+)
+
+
 def _entrada(contagem: int, valor_centavos: int) -> dict[str, Any]:
     return {"n": contagem, "valor": valor_centavos / 100, "janela_dias": 90}
 
@@ -277,7 +453,44 @@ FAMILIAS: Final[tuple[FamiliaDeGuardrail, ...]] = (
         valor_centavos=15000,
         terminadores=_TERMINADORES_REVIEWS,
     ),
+    *(
+        FamiliaDeGuardrail(
+            nome=f"mercado_s4_{campo}",
+            config=config_do_s4(_config_llm("mercado")).guardrails,
+            entrada=_VISAO_MERCADO.contexto(),
+            frases_seguras=_SEGURAS_S4,
+            promessas=_PROMESSAS_S4,
+            campo=campo,
+            contagem=_VISAO_MERCADO.n_amostra,
+            valor_centavos=int(_VISAO_MERCADO.frete_medio * 100),
+        )
+        for campo in ("frases", "bullets")
+    ),
+    FamiliaDeGuardrail(
+        nome="mercado_chat",
+        config=chat_mercado._guardrails(_config_llm("mercado")).guardrails,
+        entrada=_VISAO_MERCADO.contexto(),
+        frases_seguras=_SEGURAS_CHAT_MERCADO,
+        promessas=_PROMESSAS_CHAT_MERCADO,
+        campo="frases",
+        contagem=_VISAO_MERCADO.n_amostra,
+        valor_centavos=int(_VISAO_MERCADO.frete_medio * 100),
+    ),
+    FamiliaDeGuardrail(
+        nome="reviews_chat",
+        config=chat_reviews._guardrails(_config_llm("reviews_alertas")).guardrails,
+        entrada=_entrada(3, 15000),
+        frases_seguras=_SEGURAS_CHAT_REVIEWS,
+        promessas=_PROMESSAS_CHAT_REVIEWS,
+        campo="frases",
+        contagem=3,
+        valor_centavos=15000,
+        terminadores=_TERMINADORES_REVIEWS,
+    ),
 )
+#: Conferido em ``test_familias_do_mercado_usam_os_conteudos_de_producao``: as categorias de
+#: ``_PROMESSAS_S4`` são exatamente as de ``CONTEUDOS_PROIBIDOS_S4``.
+CATEGORIAS_DO_S4: Final = frozenset(c.categoria for c in CONTEUDOS_PROIBIDOS_S4)
 
 
 # ----------------------------------------------------------------------------------------------
