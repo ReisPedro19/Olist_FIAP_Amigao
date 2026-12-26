@@ -31,6 +31,7 @@ PADRAO_CLIENTE_PSEUDO: Final = r"^cp1_[0-9a-f]{32}$"
 TABELAS_ELIMINACAO: Final = (
     "caso_review",
     "grupo_reativacao",
+    "reativacao_mensagem",
     "opt_out",
     "feedback",
     "log_estruturado",
@@ -61,6 +62,7 @@ class Anonimizados(BaseModel):
 
     caso_review: int | None = Field(default=None, ge=0)
     grupo_reativacao: int | None = Field(default=None, ge=0)
+    reativacao_mensagem: int | None = Field(default=None, ge=0)
     opt_out: int | None = Field(default=None, ge=0)
     feedback: int | None = Field(default=None, ge=0)
     log_estruturado: int | None = Field(default=None, ge=0)

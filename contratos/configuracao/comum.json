@@ -176,6 +176,7 @@
         "log_estruturado": { "$ref": "#/$defs/dias_retencao" },
         "caso_review": { "$ref": "#/$defs/dias_retencao" },
         "grupo_reativacao": { "$ref": "#/$defs/dias_retencao" },
+        "reativacao_mensagem": { "$ref": "#/$defs/dias_retencao" },
         "opt_out": { "$ref": "#/$defs/dias_retencao" }
       }
     },

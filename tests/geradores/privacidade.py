@@ -404,8 +404,8 @@ def avaliacoes_com_texto_vazio(draw: st.DrawFn) -> dict[str, Any]:
 # Retenção e anonimização (Property 65)
 # ----------------------------------------------------------------------------------------------
 
-TABELAS_DO_BANCO: Final = ("caso_review", "grupo_reativacao", "opt_out")
-TABELAS_DE_RETENCAO: Final = ("log_estruturado", "caso_review", "grupo_reativacao", "opt_out")
+TABELAS_DO_BANCO: Final = ("caso_review", "grupo_reativacao", "reativacao_mensagem", "opt_out")
+TABELAS_DE_RETENCAO: Final = ("log_estruturado", *TABELAS_DO_BANCO)
 #: Períodos de ``grupo_reativacao`` (``versao_regra``): o mesmo cliente pode estar em mais de um.
 PERIODOS_DO_GRUPO: Final = 3
 CAMPOS_DO_LOG_COM_PSEUDONIMO: Final = (
@@ -473,7 +473,14 @@ def cenarios_de_retencao(draw: st.DrawFn) -> CenarioDeRetencao:
     registro = st.builds(
         RegistroDeRetencao,
         tabela=st.sampled_from(
-            ("caso_review", "grupo_reativacao", "opt_out", "log_estruturado", "log_estruturado")
+            (
+                "caso_review",
+                "grupo_reativacao",
+                "reativacao_mensagem",
+                "opt_out",
+                "log_estruturado",
+                "log_estruturado",
+            )
         ),
         titular=titular,
         dias_do_corte=_deslocamentos,

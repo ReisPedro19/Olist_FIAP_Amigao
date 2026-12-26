@@ -33,7 +33,13 @@ from olist.observabilidade.log_estruturado import (
     ManutencaoLogEmMemoria,
     RepositorioLogEmMemoria,
 )
-from tests.dados.estado_util import abrir, inserir_caso, inserir_grupo, inserir_opt_out
+from tests.dados.estado_util import (
+    abrir,
+    inserir_caso,
+    inserir_grupo,
+    inserir_mensagem,
+    inserir_opt_out,
+)
 
 DATA_REF = date(2018, 8, 29)
 PSEUDO = "cp1_" + "9f2c4b7a1d3e5f60a8b9c0d1e2f30415"
@@ -121,15 +127,21 @@ def test_prazo_nulo_nao_expurga_e_avisa(
     inserir_caso(con, "a", PSEUDO, datetime(2010, 1, 1))
     r = executar_expurgo(
         tabelas=tabelas_duckdb(con),
-        prazos={"caso_review": None, "grupo_reativacao": None, "opt_out": None},
+        prazos={
+            "caso_review": None,
+            "grupo_reativacao": None,
+            "reativacao_mensagem": None,
+            "opt_out": None,
+        },
         data_referencia=DATA_REF,
         registro=log,
         correlacao="job-2",
     )
     assert _contar(con, "estado.caso_review") == 1
-    assert r.sem_prazo == ("caso_review", "grupo_reativacao", "opt_out")
+    tabelas = ("caso_review", "grupo_reativacao", "reativacao_mensagem", "opt_out")
+    assert r.sem_prazo == tabelas
     avisos = [e for e in repo_log.consultar() if e.evento == EVENTO_AVISO_PRAZO_NULO]
-    assert [e.detalhes["tabela"] for e in avisos] == ["caso_review", "grupo_reativacao", "opt_out"]
+    assert tuple(e.detalhes["tabela"] for e in avisos) == tabelas
 
 
 def test_prazo_invalido_e_recusado(con: duckdb.DuckDBPyConnection, log: LogEstruturado) -> None:
@@ -211,6 +223,7 @@ def test_eliminacao_anonimiza_conta_e_nao_deixa_o_pseudonimo(
     assert dict(r.anonimizados) == {
         "caso_review": 2,
         "grupo_reativacao": 0,
+        "reativacao_mensagem": 0,
         "opt_out": 1,
         "log_estruturado": 2,
     }
@@ -285,6 +298,7 @@ def test_repetir_a_eliminacao_devolve_contagens_zero(
     assert set(segunda.anonimizados) == {
         "caso_review",
         "grupo_reativacao",
+        "reativacao_mensagem",
         "opt_out",
         "log_estruturado",
     }
@@ -339,6 +353,7 @@ def test_trava_de_subida_por_ambiente() -> None:
         "log_estruturado": 365,
         "caso_review": 365,
         "grupo_reativacao": 365,
+        "reativacao_mensagem": 365,
         "opt_out": 730,
     }
     for ambiente in ("demo", "sandbox"):
@@ -347,6 +362,8 @@ def test_trava_de_subida_por_ambiente() -> None:
         verificar_prazos(ambiente, completos)
         with pytest.raises(ErroPrazoRetencaoAusente):
             verificar_prazos(ambiente, {**completos, "opt_out": None})
+        with pytest.raises(ErroPrazoRetencaoAusente):  # tabela da tarefa 20.3
+            verificar_prazos(ambiente, {**completos, "reativacao_mensagem": None})
         with pytest.raises(ErroPrazoRetencaoAusente):
             verificar_prazos(ambiente, {})
     with pytest.raises(ErroPrazoRetencaoAusente):  # ambiente desconhecido falha fechado
@@ -495,3 +512,71 @@ def test_eliminacao_bloqueia_titular_que_so_existe_no_grupo_reativacao(
         ator="admin-demo",
     )
     assert _contar(con, "estado.bloqueio_contato") == 1
+
+
+# ----------------------------------------------------------------------- reativacao_mensagem
+# Tarefa 20.3 sobre a 9.7 (Req 47.3, 47.4, 47.11): a tabela das mensagens da Reativação entra na
+# rotina pela ``data_referencia`` do Card, e a eliminação anula ``texto_aprovado``.
+def _mensagens(con: duckdb.DuckDBPyConnection) -> list[tuple[object, ...]]:
+    return [
+        tuple(r)
+        for r in con.execute(
+            "SELECT card_id, cliente_pseudo, estado, texto_aprovado, aprovada_em "
+            "FROM estado.reativacao_mensagem ORDER BY card_id"
+        ).fetchall()
+    ]
+
+
+def test_reativacao_mensagem_esta_sob_retencao(con: duckdb.DuckDBPyConnection) -> None:
+    assert "reativacao_mensagem" in {t.nome for t in tabelas_duckdb(con)}
+
+
+def test_expurgo_da_reativacao_mensagem_pela_data_referencia(
+    con: duckdb.DuckDBPyConnection, repo_log: RepositorioLogEmMemoria, log: LogEstruturado
+) -> None:
+    """Req 47.3: corte de 30 dias sobre 2018-08-29 é 2018-07-30, e o dia do corte ainda vale."""
+    inserir_mensagem(con, "r1", PSEUDO, date(2018, 7, 29))
+    inserir_mensagem(con, "r2", PSEUDO, date(2018, 7, 30), estado="rejeitada", texto_aprovado=None)
+    inserir_mensagem(con, "r3", OUTRO, date(2018, 8, 28))
+    r = executar_expurgo(
+        tabelas=tabelas_duckdb(con),
+        prazos={"reativacao_mensagem": 30},
+        data_referencia=DATA_REF,
+        registro=log,
+        correlacao="job-m",
+    )
+    assert r.removidos == {"reativacao_mensagem": 1}
+    assert [m[0] for m in _mensagens(con)] == ["r2", "r3"]
+    (evento,) = [e for e in repo_log.consultar() if e.evento == EVENTO_EXPURGO]
+    assert evento.detalhes["tabela"] == "reativacao_mensagem"
+    assert _contar(con, "estado.bloqueio_contato") == 0
+
+
+def test_eliminacao_anonimiza_a_mensagem_e_apaga_o_texto(
+    con: duckdb.DuckDBPyConnection, log: LogEstruturado
+) -> None:
+    """Req 47.4: pseudônimo trocado por ``anon_``, texto aprovado anulado, estado e datas seguem,
+    e o Titular que só existe na tabela fica bloqueado sem identificação (LGPD 4.4)."""
+    inserir_mensagem(con, "r1", SEM_OPT_IN, date(2018, 8, 1))
+    inserir_mensagem(con, "r2", SEM_OPT_IN, date(2018, 8, 2), estado="contato_confirmado")
+    inserir_mensagem(con, "r3", OUTRO, date(2018, 8, 1))
+    r = eliminar_titular(
+        cliente_pseudo=SEM_OPT_IN,
+        tabelas=tabelas_duckdb(con),
+        data_referencia=DATA_REF,
+        registro=log,
+        correlacao="req-m",
+        ator="admin-demo",
+    )
+    assert r.anonimizados["reativacao_mensagem"] == 2
+    linhas = _mensagens(con)
+    assert SEM_OPT_IN not in json.dumps(linhas, default=str)
+    assert [(m[0], m[2], m[3], m[4]) for m in linhas[:2]] == [
+        ("r1", "aprovada", None, date(2018, 8, 1)),
+        ("r2", "contato_confirmado", None, date(2018, 8, 2)),
+    ]
+    assert all(str(m[1]).startswith("anon_") for m in linhas[:2])
+    assert linhas[2][1] == OUTRO and linhas[2][3] is not None
+    assert con.execute("SELECT * FROM estado.bloqueio_contato").fetchall() == [
+        (hash_bloqueio(SEM_OPT_IN), "0123456789ab")
+    ]

@@ -71,6 +71,7 @@ ESPERADO: dict[tuple[str, str], Any] = {
     ("global", "retencao_dias.log_estruturado"): None,
     ("global", "retencao_dias.caso_review"): None,
     ("global", "retencao_dias.grupo_reativacao"): None,
+    ("global", "retencao_dias.reativacao_mensagem"): None,
     ("global", "retencao_dias.opt_out"): None,
     ("global", "rate_limit.requisicoes_por_minuto"): None,
 }

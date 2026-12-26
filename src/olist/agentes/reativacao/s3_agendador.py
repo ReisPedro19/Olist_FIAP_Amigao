@@ -31,10 +31,12 @@ Data_Referencia).
    dia 1 do mês seguinte (``bloqueado_ate``). O motivo existe só aqui (decisão #193-P1);
 4. sem motivo: janela aberta, a mensagem segue para o S4.
 
-**Limite mensal sem tabela de mensagens.** A tabela ``reativacao_mensagem`` é da tarefa 20.3. Até
-lá, as mensagens chegam pela porta ``ContadorMensagensDoMes`` (injetável, ADR-008). A REGRA da
-contagem (status que contam, mês civil, nada depois da Data_Referencia) é ``contar_no_mes``, aqui,
-e não depende de a porta filtrar. ``ContadorMensagensVazio`` é a ligação padrão até a 20.3.
+**Limite mensal e a tabela de mensagens.** As mensagens chegam pela porta
+``ContadorMensagensDoMes`` (injetável, ADR-008). Desde a tarefa 20.3, ``ContadorMensagensPorFuncao``
+a liga à tabela ``reativacao_mensagem``, em que a ação ``aprovar`` grava ``aprovada_em`` (raiz de
+composição: ``montar_contador_mensagens_reativacao``). A REGRA da contagem (status que contam, mês
+civil, nada depois da Data_Referencia) é ``contar_no_mes``, aqui, e não depende de a porta filtrar.
+``ContadorMensagensVazio`` continua para os testes sobre o dataset sem Estado.
 
 **Grupo_Controle (R-16, 22.11).** O S3 vem depois do Grupo_Controle: ``agendar`` só aceita
 clientes do ``tratamento`` e recusa qualquer outro, para que o controle nunca ganhe agendamento
@@ -48,10 +50,10 @@ carrega pseudônimo.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from typing import Any, Final, Literal, Protocol
+from typing import Any, Final, Literal, Protocol, cast
 
 from olist.agentes.comum.pseudonimo import PADRAO
 from olist.agentes.reativacao.grupo_controle import ResultadoGrupoControle
@@ -152,9 +154,9 @@ class MensagemReativacao:
 
 
 class ContadorMensagensDoMes(Protocol):
-    """Porta das mensagens de reativação já registradas. A 20.3 liga a implementação sobre
-    ``reativacao_mensagem``. A porta pode devolver mensagens de outros meses ou estados: o filtro
-    é da REGRA ``contar_no_mes``."""
+    """Porta das mensagens de reativação já registradas (``ContadorMensagensPorFuncao`` sobre
+    ``reativacao_mensagem``, 20.3). A porta pode devolver mensagens de outros meses ou estados: o
+    filtro é da REGRA ``contar_no_mes``."""
 
     def mensagens(
         self, clientes: Collection[str], *, inicio: date, fim: date
@@ -164,12 +166,35 @@ class ContadorMensagensDoMes(Protocol):
 
 
 class ContadorMensagensVazio:
-    """Ligação padrão até a tarefa 20.3: nenhuma mensagem registrada."""
+    """Nenhuma mensagem registrada (testes sobre o dataset, sem Estado)."""
 
     def mensagens(
         self, clientes: Collection[str], *, inicio: date, fim: date
     ) -> tuple[MensagemReativacao, ...]:
         return ()
+
+
+#: ``(clientes, inicio=, fim=) -> [(cliente_pseudo, estado, aprovada_em)]``. A raiz de composição
+#: liga a ``dados.estado.ArmazemReativacaoMensagem.aprovadas_entre`` (tarefa 20.3).
+LerMensagens = Callable[..., Sequence[tuple[str, str, date | None]]]
+
+
+class ContadorMensagensPorFuncao:
+    """``ContadorMensagensDoMes`` sobre a tabela ``reativacao_mensagem`` (tarefa 20.3). Converte
+    as linhas em ``MensagemReativacao`` sem filtrar: estado desconhecido chega à REGRA
+    ``contar_no_mes``, que falha fechada."""
+
+    def __init__(self, ler: LerMensagens) -> None:
+        self._ler = ler
+
+    def mensagens(
+        self, clientes: Collection[str], *, inicio: date, fim: date
+    ) -> tuple[MensagemReativacao, ...]:
+        linhas = self._ler(sorted(clientes), inicio=inicio, fim=fim)
+        return tuple(
+            MensagemReativacao(cliente_pseudo=p, status=cast(StatusMensagem, e), aprovada_em=a)
+            for p, e, a in linhas
+        )
 
 
 @dataclass

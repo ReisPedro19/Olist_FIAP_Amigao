@@ -14,6 +14,7 @@ from typing import Any
 from olist.agentes.amigao.acoes import EFEITOS as EFEITOS_DO_AMIGAO
 from olist.agentes.amigao.acoes import EfeitoAmigao
 from olist.agentes.mercado.acoes import EfeitoMercado, EfeitoReversaoMercado
+from olist.agentes.reativacao.acoes import EfeitoReativacao
 from olist.agentes.reativacao.s6_validador import ConfigValidadorMensagem
 from olist.agentes.reativacao.s6_validador import (
     revalidar_texto_editado as revalidar_mensagem_editada,
@@ -38,8 +39,9 @@ from olist.nucleo.acoes import (
     ResultadoValidacaoTexto,
     ServicoAcoes,
     ValidadorTexto,
+    efeitos_por_tipo_de_card,
 )
-from olist.nucleo.estados_card import TIPO_REATIVACAO, TIPO_REVIEW
+from olist.nucleo.estados_card import TIPO_AMIGAO, TIPO_MERCADO, TIPO_REATIVACAO, TIPO_REVIEW
 from olist.observabilidade.log_estruturado import LogEstruturado, agora_utc
 
 
@@ -85,6 +87,28 @@ def _resultado_mercado(efeito: EfeitoMercado, contexto: ContextoEfeito) -> Resul
 def montar_efeitos_mercado(efeitos: Mapping[str, EfeitoMercado]) -> Mapping[str, EfeitoAcao]:
     """Efeitos do Mercado (17.6: seguir, ignorar e registrar interesse) na porta do Serviço."""
     return dict(zip(efeitos, map(montar_efeito_mercado, efeitos.values()), strict=True))
+
+
+def montar_efeito_reativacao(efeito: EfeitoReativacao) -> EfeitoAcao:
+    """Adapta o efeito da Reativação à porta ``EfeitoAcao`` (20.3): leva o log, a recusa
+    (``contato_bloqueado``) e os checks do S6 quando a mensagem do Card reprova no ``aprovar``."""
+    return lambda contexto: _resultado_reativacao(efeito, contexto)
+
+
+def _resultado_reativacao(efeito: EfeitoReativacao, contexto: ContextoEfeito) -> ResultadoEfeito:
+    resultado = efeito(contexto)
+    return ResultadoEfeito(
+        detalhes_log=resultado.detalhes_log,
+        recusa=resultado.recusa,
+        texto_reprovado=resultado.texto_reprovado,
+    )
+
+
+def montar_efeitos_reativacao(
+    efeitos: Mapping[str, EfeitoReativacao],
+) -> Mapping[str, EfeitoAcao]:
+    """Efeitos da Reativação (20.3: aprovar, editar, rejeitar, confirmar e opt-out) na porta."""
+    return dict(zip(efeitos, map(montar_efeito_reativacao, efeitos.values()), strict=True))
 
 
 def montar_efeito_reversao_mercado(efeito: EfeitoReversaoMercado) -> EfeitoReversao:
@@ -169,10 +193,13 @@ def montar_servico_acoes(
     efeitos_mercado: Mapping[str, EfeitoAcao] | None = None,
     efeitos_reversao_mercado: Mapping[str, EfeitoReversao] | None = None,
     validador_texto: ValidadorTexto | None = None,
+    efeitos_reativacao: Mapping[str, EfeitoAcao] | None = None,
 ) -> ServicoAcoes:
-    """Serviço de ``POST /v1/acoes`` com os efeitos do Amigão (13.4), do Reviews (17.4) e do
-    Mercado (18.7). ``efeitos_reviews`` e ``efeitos_mercado`` entram com os do Amigão (nenhum tipo
-    de ação se repete) e ``validador_texto`` atende o ``editar`` do Reviews e da Reativação.
+    """Serviço de ``POST /v1/acoes`` com os efeitos do Amigão (13.4), do Reviews (17.4), do
+    Mercado (18.7) e da Reativação (20.3). Os efeitos são escolhidos pelo tipo do Card
+    (``efeitos_por_tipo_de_card``), porque ``aprovar``, ``editar``, ``rejeitar`` e
+    ``registrar_pedido_opt_out`` existem no Reviews e na Reativação. ``validador_texto`` atende o
+    ``editar`` do Reviews e da Reativação.
 
     Sem porta SSE de produção: o publicador registra o evento no Log_Estruturado, sem o Card, e o
     descarta. Sem validador de texto, o ``editar`` com texto falha com ``ERRO_INTERNO``.
@@ -189,11 +216,14 @@ def montar_servico_acoes(
         publicador=PublicadorCardSse(PublicadorEventosDescartado(log, correlacao)),
         log=log,
         instante=instante,
-        efeitos={
-            **montar_efeitos_amigao(),
-            **(efeitos_reviews or {}),
-            **(efeitos_mercado or {}),
-        },
+        efeitos=efeitos_por_tipo_de_card(
+            {
+                TIPO_AMIGAO: montar_efeitos_amigao(),
+                TIPO_REVIEW: efeitos_reviews or {},
+                TIPO_MERCADO: efeitos_mercado or {},
+                TIPO_REATIVACAO: efeitos_reativacao or {},
+            }
+        ),
         validador_texto=validador_texto,
         janela_reversao=janela_reversao,
         efeitos_reversao=efeitos_reversao_mercado,

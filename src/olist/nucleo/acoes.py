@@ -37,7 +37,10 @@ de todas as validações e do esquema do Card novo, e antes do log e da gravaç�
 Nenhuma ação envia nada ao cliente, aplica preço no cadastro ou aprova em lote (Req 2.5, 23.5,
 48.9): o Serviço só registra a decisão do seller. Os efeitos de cada agente (gerar o rascunho do
 caso, gravar ``opt_out``, montar o ``rascunho_cadastro`` do Mercado) entram por ``EfeitoAcao``,
-um por tipo de ação, e rodam depois de todas as validações e antes de gravar.
+um por tipo de ação, e rodam depois de todas as validações e antes de gravar. Quando dois agentes
+têm a mesma ação (``aprovar`` no Reviews e na Reativação), ``efeitos_por_tipo_de_card`` escolhe o
+efeito pelo ``tipo`` do Card (20.3). O efeito pode recusar (``recusa``, 422 ``ACAO_NAO_PERMITIDA``)
+ou reprovar um texto que revalidou (``texto_reprovado``, 422 ``VALIDACAO_TEXTO``).
 **Concorrência.** Duas ações no mesmo Card com a mesma versão são serializadas pela trava do
 ``card_id`` (e pela trava do ``id_acao``, que fecha a corrida de um mesmo ``id_acao`` em Cards
 diferentes). Só a primeira vence, e a outra recebe ``CONFLITO_VERSAO``.
@@ -237,6 +240,10 @@ class ResultadoEfeito:
     #: Motivo de recusa do efeito (código, sem texto livre). Com ele o Serviço responde 422
     #: ``ACAO_NAO_PERMITIDA`` com esse motivo, sem aplicar a ação e sem guardar o ``id_acao``.
     recusa: str | None = None
+    #: Checks reprovados quando o efeito revalidou um texto que não veio no ``payload`` (o
+    #: ``aprovar`` da Reativação sem ``texto_editado`` revalida a mensagem do Card no S6, 20.3).
+    #: Com eles o Serviço responde 422 ``VALIDACAO_TEXTO``, como no texto editado (F5, R-13).
+    texto_reprovado: tuple[str, ...] = ()
 
 
 class EfeitoAcao(Protocol):
@@ -477,6 +484,48 @@ def _checks_seguros(checks: Sequence[str]) -> list[str]:
         dict.fromkeys(c if _PADRAO_CHECK.fullmatch(c) else MOTIVO_TEXTO_PADRAO for c in checks)
     )
     return achados[:LIMITE_DETALHES] or [MOTIVO_TEXTO_PADRAO]
+
+
+def _texto_reprovado(checks: Sequence[str]) -> ErroAcao:
+    """``VALIDACAO_TEXTO`` com um detalhe por check seguro. Nunca repete o texto."""
+    return ErroAcao(
+        CodigoErroAcao.VALIDACAO_TEXTO,
+        "O texto editado não passou na validação.",
+        [{"campo": "texto_editado", "motivo": motivo} for motivo in _checks_seguros(checks)],
+    )
+
+
+class _EfeitoDoTipoDeCard:
+    """Efeito de uma ação que escolhe o agente pelo ``tipo`` do Card (ver
+    ``efeitos_por_tipo_de_card``). Tipo sem efeito para a ação falha fechado."""
+
+    def __init__(self, acao: str, por_tipo: Mapping[str, EfeitoAcao]) -> None:
+        self._acao = acao
+        self._por_tipo = dict(por_tipo)
+
+    def __call__(self, contexto: ContextoEfeito) -> ResultadoEfeito:
+        efeito = self._por_tipo.get(str(contexto.card.get("tipo")))
+        if efeito is None:
+            raise _indisponivel(f"Efeito da ação {self._acao} para este tipo de Card")
+        return efeito(contexto)
+
+
+def efeitos_por_tipo_de_card(
+    por_tipo: Mapping[str, Mapping[str, EfeitoAcao]],
+) -> dict[str, EfeitoAcao]:
+    """Junta os efeitos de cada agente (``tipo de Card -> ação -> efeito``) num efeito por ação
+    que escolhe o agente pelo ``tipo`` do Card (tarefa 20.3).
+
+    ``aprovar``, ``editar``, ``rejeitar`` e ``registrar_pedido_opt_out`` existem no Reviews e na
+    Reativação, com efeitos diferentes. Se a ação tem efeito para algum tipo e o Card é de outro, a
+    ação falha fechada (``ERRO_INTERNO``): um opt-out nunca é aceito sem gravar ``opt_out``. Ação
+    sem efeito em nenhum tipo fica fora do resultado, e o Serviço a aplica sem efeito.
+    """
+    acoes: dict[str, dict[str, EfeitoAcao]] = {}
+    for tipo, efeitos in por_tipo.items():
+        for acao, efeito in efeitos.items():
+            acoes.setdefault(acao, {})[tipo] = efeito
+    return {acao: _EfeitoDoTipoDeCard(acao, tipos) for acao, tipos in acoes.items()}
 
 
 def _indisponivel(o_que: str) -> ErroAcao:
@@ -752,14 +801,7 @@ class ServicoAcoes:
         resultado = self._validador_texto(tipo_card=tipo_card, texto=texto.strip(), card=card)
         if resultado.valida:
             return
-        raise ErroAcao(
-            CodigoErroAcao.VALIDACAO_TEXTO,
-            "O texto editado não passou na validação.",
-            [
-                {"campo": "texto_editado", "motivo": motivo}
-                for motivo in _checks_seguros(resultado.checks)
-            ],
-        )
+        raise _texto_reprovado(resultado.checks)
 
     def _efeito(
         self, card: Card, pedido: PedidoAcao
@@ -785,6 +827,8 @@ class ServicoAcoes:
                 "Esta ação não está disponível: o contato com o cliente está bloqueado.",
                 [{"campo": "tipo", "motivo": resultado.recusa}],
             )
+        if resultado.texto_reprovado:
+            raise _texto_reprovado(resultado.texto_reprovado)
         if pedido.tipo == "gerar_rascunho" and resultado.rascunho is None:
             raise _indisponivel("Geração de rascunho")
         return resultado.rascunho_cadastro, resultado.rascunho, resultado.detalhes_log or {}
@@ -924,4 +968,5 @@ __all__ = [
     "TravasPorChave",
     "ValidadorCard",
     "ValidadorTexto",
+    "efeitos_por_tipo_de_card",
 ]

@@ -69,7 +69,7 @@
       "orcamento_llm": { "unidade": "tokens", "limite": 200000, "periodo": "mensal", "alerta_pct": 80 },
       "max_contexto_tokens": 1500,
       "ia_habilitada": true,
-      "retencao_dias": { "log_estruturado": null, "caso_review": null, "grupo_reativacao": null, "opt_out": null },
+      "retencao_dias": { "log_estruturado": null, "caso_review": null, "grupo_reativacao": null, "reativacao_mensagem": null, "opt_out": null },
       "rate_limit": { "requisicoes_por_minuto": null }
     },
     {
