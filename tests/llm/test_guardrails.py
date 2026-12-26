@@ -254,6 +254,15 @@ def test_funcoes_de_numero() -> None:
     assert numeros_ausentes("São 3 e 4.", numeros_da_entrada([3])) == 1
 
 
+@pytest.mark.parametrize(
+    "texto", ["São ¹ opções.", "Há ₂ casos.", "Veja ③ itens.", "Use \uff15\uff10%."]
+)
+def test_algarismo_sobrescrito_ou_largo_nao_escapa_do_numero_ausente(texto: str) -> None:
+    """Achado da tarefa 20.1: "¹" não casava com ``\\d`` e passava como texto sem número."""
+    assert numeros_ausentes(texto, frozenset()) == 1
+    assert numeros_ausentes(texto, numeros_da_entrada([1, 2, 3, 50])) == 0
+
+
 # --------------------------------------------------------------------------------- esquema
 
 ESQUEMA_SIMPLES = {

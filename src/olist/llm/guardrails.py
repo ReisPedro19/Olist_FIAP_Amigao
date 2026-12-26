@@ -270,9 +270,13 @@ def numeros_da_entrada(entrada: object) -> frozenset[Decimal]:
 
 
 def numeros_ausentes(texto: str, permitidos: frozenset[Decimal]) -> int:
-    """Quantos números do texto não existem na entrada (Req 2.4)."""
+    """Quantos números do texto não existem na entrada (Req 2.4).
+
+    O texto passa por NFKC antes da busca: algarismo sobrescrito, subscrito ou circulado ("¹",
+    "₂", "③") vira o algarismo comum e não escapa da regra (achado da tarefa 20.1).
+    """
     ausentes = 0
-    for token, percentual in _numeros_em_texto(texto):
+    for token, percentual in _numeros_em_texto(unicodedata.normalize("NFKC", texto)):
         valores = {_normalizado(v) for v in valores_do_token(token)}
         if percentual:
             valores |= {_normalizado(v / 100) for v in valores}
