@@ -51,6 +51,34 @@ templates:
     canal: comentario_publico
     texto: "Agradecemos a avaliação. Ficamos felizes com a sua compra."
     variaveis: []
+  # Mensagem de reativação (Req 19.6, tarefa 20.1). O prefixo tpl_reativacao_<tipo da oferta>_
+  # separa estes templates dos de resposta do Reviews. Canais: email, chat e marketplace (sem
+  # comentario_publico: o contato é privado). Sem nome do cliente, sem "!", sem caixa alta, sem
+  # prazo e sem promessa de recompra (Req 19.12). {categoria} e {cupom} vêm do S4 e do S1.
+  - id: tpl_reativacao_cross_sell_email
+    canal: email
+    texto: "Olá, tudo bem? Separamos opções de {categoria} que combinam com a sua última compra. Fique à vontade para conhecer quando quiser."
+    variaveis: [categoria]
+  - id: tpl_reativacao_cross_sell_chat
+    canal: chat
+    texto: "Oi, tudo bem? Que tal conhecer as nossas opções de {categoria}? Elas combinam com a sua última compra."
+    variaveis: [categoria]
+  - id: tpl_reativacao_cross_sell_marketplace
+    canal: marketplace
+    texto: "Olá, temos opções de {categoria} que combinam com a sua última compra. Fique à vontade para conhecer."
+    variaveis: [categoria]
+  - id: tpl_reativacao_cupom_email
+    canal: email
+    texto: "Olá, tudo bem? Para a sua próxima compra de {categoria}, você pode usar um cupom de {cupom} de desconto. Fique à vontade para usar quando quiser."
+    variaveis: [categoria, cupom]
+  - id: tpl_reativacao_cupom_chat
+    canal: chat
+    texto: "Oi, tudo bem? Você tem um cupom de {cupom} de desconto para a sua próxima compra de {categoria}."
+    variaveis: [cupom, categoria]
+  - id: tpl_reativacao_cupom_marketplace
+    canal: marketplace
+    texto: "Olá, você tem um cupom de {cupom} de desconto para usar na sua próxima compra de {categoria}."
+    variaveis: [cupom, categoria]
 
 # Mensagens recebidas do cliente (R-07, Req 1.3). Escolhe `quantidade` pedidos entregues de forma
 # determinística (hash do order_id) e cria uma mensagem para cada, com data igual à Data_Referencia.

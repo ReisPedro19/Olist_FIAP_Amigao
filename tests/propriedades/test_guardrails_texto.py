@@ -8,7 +8,8 @@ Um único teste cobre todo Subagente_IA que escreve texto. O que muda de um suba
 (Reativação) acrescentam a família do seu subagente ali. Hoje há oito famílias: S6 do Amigão,
 um subagente genérico com os limites do Validador de Reativação, Redator_Review (``resumo`` e
 ``resposta``), Explicador do Mercado (``frases`` e ``bullets``) e os chats do Mercado e do
-Reviews. Com oito famílias, a 18.10 subiu o teste para 1000 exemplos (cerca de 125 por família)
+Reviews. A 20.1 acrescentou a nona, o complemento do S5 Redator_Mensagem da Reativação. Com oito
+famílias, a 18.10 subiu o teste para 1000 exemplos (cerca de 125 por família)
 e acrescentou a guarda das frases de cada família, abaixo.
 
 O validador é o real (``olist.llm.guardrails.validar_texto``). O rótulo de cada texto vem da
@@ -77,6 +78,6 @@ def test_familias_do_mercado_cobrem_todas_as_categorias_de_producao() -> None:
     por_nome = {f.nome: f for f in FAMILIAS}
     for nome in ("mercado_s4_frases", "mercado_s4_bullets"):
         assert set(por_nome[nome].promessas) == CATEGORIAS_DO_S4
-    for nome in ("mercado_chat", "reviews_chat"):
+    for nome in ("mercado_chat", "reviews_chat", "reativacao_s5_complemento"):
         familia = por_nome[nome]
         assert set(familia.promessas) == {c.categoria for c in familia.config.conteudos_proibidos}

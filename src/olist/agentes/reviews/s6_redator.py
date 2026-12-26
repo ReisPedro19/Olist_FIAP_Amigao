@@ -56,7 +56,7 @@ from typing import Any, Final
 from jsonschema import Draft202012Validator
 
 from olist.agentes.comum.mascarador_pii import mascarar_texto
-from olist.agentes.comum.templates import CANAIS_TEMPLATE, TemplateAprovado
+from olist.agentes.comum.templates import CANAIS_TEMPLATE, TemplateAprovado, eh_de_reativacao
 from olist.agentes.reviews.s2_enriquecimento import ResultadoEnriquecimento
 from olist.agentes.reviews.s3_classificador import (
     PromptVersionado,
@@ -362,11 +362,13 @@ def escolher_template(
 
     O comentário positivo usa um template de agradecimento: o do canal ou, na falta, o primeiro
     de outro canal. Os demais casos usam um template do canal que não seja de agradecimento.
+    Templates de reativação (``PREFIXO_REATIVACAO``, tarefa 20.1) nunca servem de resposta.
     """
-    do_canal = [t for t in templates if t.canal == canal]
+    proprios = [t for t in templates if not eh_de_reativacao(t)]
+    do_canal = [t for t in proprios if t.canal == canal]
     if positivo:
         return next(
-            (t for t in [*do_canal, *templates] if _eh_elogio(t)),
+            (t for t in [*do_canal, *proprios] if _eh_elogio(t)),
             None,
         )
     return next((t for t in do_canal if not _eh_elogio(t)), None)
