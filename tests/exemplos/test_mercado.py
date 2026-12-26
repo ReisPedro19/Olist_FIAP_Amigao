@@ -1084,6 +1084,16 @@ def test_aviso_da_lista_nao_atribui_a_exclusao_ja_vende_ao_corte(
             id="exposicao-negativa",
         ),
         pytest.param(
+            {"ranking": {"corte_por_categoria": 2.5}},
+            "ranking.corte_por_categoria",
+            id="corte-nao-inteiro",
+        ),
+        pytest.param(
+            {"ranking": {"exposicao_minima": "1"}},
+            "ranking.exposicao_minima",
+            id="exposicao-nao-inteira",
+        ),
+        pytest.param(
             {"ranking": {"pesos": {"demanda": 1.2, "espaco": 0.0, "concorrencia": -0.2}}},
             "ranking.pesos.concorrencia",
             id="peso-negativo",

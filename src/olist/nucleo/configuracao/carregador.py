@@ -62,7 +62,7 @@ _MENSAGENS: Final = {
     "formato_invalido": "O valor não segue o formato esperado.",
     "valor_invalido": "O valor não está entre os permitidos.",
     "itens_repetidos": "A lista não pode ter itens repetidos.",
-    "limiar_invalido": "O limiar está abaixo do mínimo permitido.",
+    "limiar_invalido": "O limiar está fora do intervalo permitido ou não tem o tipo esperado.",
     "provedor_nao_suportado": "O provedor de LLM não é suportado.",
     "segredo_em_configuracao": "O valor parece uma chave de API. Informe só o nome do segredo.",
     "arquivo_ausente": "O arquivo não foi encontrado.",

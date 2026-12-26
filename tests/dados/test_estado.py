@@ -517,3 +517,20 @@ def test_verificar_chave_olha_bloqueio_e_caso(con: duckdb.DuckDBPyConnection) ->
     ArmazemCasoReview(con).gravar(_caso())
     with pytest.raises(ErroChaveDivergente):
         verificar_chave(con, OUTRA_CHAVE_ID)
+
+
+def test_a_vitrine_so_tem_as_macros_que_o_espelho_em_memoria_suporta() -> None:
+    """Guarda do espelho de ``conectar`` sem arquivo de Estado (PR #385): as macros da carga são
+    copiadas para o catálogo em memória repassando os parâmetros por posição, então uma macro nova
+    com valor padrão ou sobrecarregada quebraria o cursor ou a subida. Quem acrescentar uma macro
+    à Vitrine precisa revisar o espelho e atualizar esta lista."""
+    import re
+    from pathlib import Path as _Path
+
+    raiz = _Path(__file__).resolve().parents[2] / "src" / "olist" / "dados"
+    macros = set()
+    for arquivo in raiz.rglob("*.sql"):
+        macros.update(
+            re.findall(r"CREATE\s+(?:OR\s+REPLACE\s+)?MACRO\s+(\w+)", arquivo.read_text(), re.I)
+        )
+    assert macros == {"v_rota_p95"}
