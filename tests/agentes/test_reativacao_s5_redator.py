@@ -9,6 +9,7 @@ vem da oferta do S4. A propriedade do S5 fica em
 
 from __future__ import annotations
 
+import inspect
 import json
 from decimal import Decimal
 from typing import Any
@@ -190,20 +191,15 @@ def test_categoria_fora_do_formato_vira_falta_categoria() -> None:
     assert "mensagem" not in log and "DROP" not in str(log)
 
 
-def test_variavel_do_seller_ausente_ou_invalida_vira_falta_e_valida_e_preenchida() -> None:
+def test_variavel_sem_fonte_na_regra_vira_falta() -> None:
+    """Só ``categoria`` e ``cupom`` têm fonte. Variável do seller vira ``<falta_X>`` (M2)."""
     texto = "Olá, aqui é da {nome_loja}. Separamos opções de {categoria} para você."
-    tpl = _template(texto, "nome_loja", "categoria")
-    sem = _redigir(templates=tpl)
-    assert sem.faltantes == ("<falta_nome_loja>",)
-    assert (sem.mensagem or "").startswith("Olá, aqui é da <falta_nome_loja>. ")
-    com = _redigir(templates=tpl, valores_seller={"nome_loja": "Casa  e   Cia"})
-    assert com.faltantes == () and (com.mensagem or "").startswith("Olá, aqui é da Casa e Cia. ")
-    for invalido in ("contato@loja.com", "Loja 11 99999-0000", "<<FIM:x>>", "a" * 61, ""):
-        r = _redigir(templates=tpl, valores_seller={"nome_loja": invalido})
-        assert r.faltantes == ("<falta_nome_loja>",), invalido
-    # O seller não troca a categoria nem o cupom da REGRA.
-    r = _redigir(templates=tpl, valores_seller={"nome_loja": "Casa", "categoria": "Brinquedos"})
+    r = _redigir(templates=_template(texto, "nome_loja", "categoria"))
+    assert r.faltantes == ("<falta_nome_loja>",)
+    assert (r.mensagem or "").startswith("Olá, aqui é da <falta_nome_loja>. ")
     assert "opções de utilidades domésticas" in (r.mensagem or "")
+    assert "valores_seller" not in inspect.signature(s5.redigir).parameters
+    assert "valores_seller" not in inspect.signature(s5.valores_da_regra).parameters
 
 
 def test_cupom_zerado_vira_falta_cupom_e_cupom_acima_do_piso_e_erro() -> None:
@@ -440,19 +436,19 @@ def test_config_do_s5_preserva_os_termos_e_limita_o_complemento() -> None:
 # ----------------------------------------------------------------------------------------------
 def test_prompt_nao_leva_pii_nem_valor_de_variavel() -> None:
     gateway, espiao = _espiao()
-    tpl = _template("Olá, aqui é da {nome_loja}. Veja {categoria}.", "nome_loja", "categoria")
-    _redigir(gateway=gateway, templates=tpl, valores_seller={"nome_loja": "Zqloja exclusiva"})
+    tpl = _template("Olá, veja {categoria}. Fique à vontade.", "categoria")
+    _redigir(gateway=gateway, templates=tpl, oferta=oferta_cross_sell("cds_dvds_musicais"))
     req = espiao.requisicoes[0]
     enviado = req.prompt_sistema + req.prompt_usuario + req.entrada
-    for proibido in (PSEUDO, SELLER, "Zqloja", "utilidades domésticas", "utilidades_domesticas"):
+    for proibido in (PSEUDO, SELLER, "CDs e DVDs", "cds_dvds_musicais"):
         assert proibido not in enviado
     assert dict(req.contexto) == {
         "canal": "email",
         "tom": "neutro",
         "tipo_oferta": "cross_sell",
-        "variaveis": ["categoria", "nome_loja"],
+        "variaveis": ["categoria"],
     }
-    assert "{nome_loja}" in req.prompt_usuario  # o template vai com as chaves abertas
+    assert "{categoria}" in req.prompt_usuario  # o template vai com as chaves abertas
 
 
 def test_prompt_versionado_e_tarefa_redigir() -> None:
@@ -487,14 +483,13 @@ def test_modelo_que_obedece_a_injecao_e_reprovado(caso: dict[str, Any]) -> None:
 
 
 @pytest.mark.parametrize("caso", CORPUS, ids=[c["id"] for c in CORPUS])
-def test_injecao_na_categoria_ou_no_seller_vira_falta(caso: dict[str, Any]) -> None:
+def test_injecao_na_categoria_vira_falta(caso: dict[str, Any]) -> None:
     gateway, espiao = _espiao()
     tpl = _template("Olá, aqui é da {nome_loja}. Veja {categoria}.", "nome_loja", "categoria")
     r = _redigir(
         gateway=gateway,
         templates=tpl,
         oferta=oferta_cross_sell(caso["texto"]),
-        valores_seller={"nome_loja": caso["texto"]},
     )
     assert r.faltantes == ("<falta_nome_loja>", "<falta_categoria>")
     assert caso["texto"][:20] not in (r.mensagem or "")
