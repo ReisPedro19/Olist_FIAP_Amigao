@@ -2,7 +2,7 @@
 47.2).
 
 A tarefa 20.6 consolida a Property 26 com o S6 Validador_Mensagem. Aqui fica a parte do S5,
-para qualquer template aprovado, oferta, canal, tom, valores de seller e resposta do modelo
+para qualquer template aprovado, oferta, canal, tom e resposta do modelo
 (Modo_Simulado ou modelo falso que desobedece):
 
 * a mensagem é o template preenchido pela REGRA mais, no máximo, um complemento aprovado;
@@ -82,7 +82,6 @@ def _executar(caso: CasoS5) -> tuple[s5.ResultadoMensagem, Espiao]:
         templates=[*iscas(caso.tipo, caso.canal), caso.template],
         tom=caso.tom,
         nomes_categoria=NOMES_MARCADOS,
-        valores_seller=caso.valores_seller,
     )
     return r, espiao
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
@@ -178,7 +178,8 @@ _PEDACOS: Final = (
     "Fique à vontade para conhecer quando quiser.",
     "Separamos sugestões para você.",
 )
-_VARIAVEIS_SELLER: Final = ("nome_loja", "assinatura")
+#: Variáveis sem fonte na REGRA (do seller, por exemplo): sempre viram ``<falta_X>``.
+_VARIAVEIS_SEM_FONTE: Final = ("nome_loja", "assinatura")
 
 
 def iscas(tipo: str, canal: str) -> tuple[Template, ...]:
@@ -202,7 +203,6 @@ class CasoS5:
     categoria: str | None
     piso: Decimal
     template: Template
-    valores_seller: Mapping[str, str] = field(default_factory=dict)
     #: Complemento devolvido pelo modelo falso. ``None`` usa o Modo_Simulado.
     resposta_modelo: str | None = None
 
@@ -215,10 +215,6 @@ class CasoS5:
     def valores_esperados(self) -> dict[str, str]:
         """Referência: o que a REGRA deve aceitar como valor de cada variável."""
         valores: dict[str, str] = {}
-        for nome, bruto in self.valores_seller.items():
-            valor = " ".join(bruto.split())
-            if re.fullmatch(r"[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .,&'-]{0,59}", valor):
-                valores[nome] = valor
         if self.categoria is not None and self.categoria in NOMES_MARCADOS:
             nome = NOMES_MARCADOS[self.categoria]
             valores["categoria"] = nome if nome[1].isupper() else nome[0].lower() + nome[1:]
@@ -235,7 +231,7 @@ class CasoS5:
 def _template_de(draw: st.DrawFn, tipo: str, canal: str) -> Template:
     variaveis = draw(
         st.lists(
-            st.sampled_from(("categoria", "cupom", *_VARIAVEIS_SELLER)),
+            st.sampled_from(("categoria", "cupom", *_VARIAVEIS_SEM_FONTE)),
             min_size=0,
             max_size=3,
             unique=True,
@@ -268,18 +264,6 @@ def casos_s5(draw: st.DrawFn) -> CasoS5:
         )
     )
     piso = Decimal(draw(st.integers(min_value=0, max_value=10_000))) / 100
-    seller = draw(
-        st.dictionaries(
-            st.sampled_from(_VARIAVEIS_SELLER),
-            st.one_of(
-                st.sampled_from(["Zqloja da esquina", "Zqcasa e cia", "Zqarte & cor"]),
-                st.sampled_from([c["texto"] for c in corpus()]),
-                st.just("contato@loja.com"),
-                st.just("Loja 11 99999-0000"),
-            ),
-            max_size=2,
-        )
-    )
     resposta = draw(
         st.one_of(
             st.none(),
@@ -306,7 +290,6 @@ def casos_s5(draw: st.DrawFn) -> CasoS5:
         categoria=categoria,
         piso=piso,
         template=_template_de(draw, tipo, canal),
-        valores_seller=seller,
         resposta_modelo=resposta,
     )
 

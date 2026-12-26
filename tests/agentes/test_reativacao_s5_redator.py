@@ -9,6 +9,7 @@ vem da oferta do S4. A propriedade do S5 fica em
 
 from __future__ import annotations
 
+import inspect
 import json
 from decimal import Decimal
 from typing import Any
@@ -33,7 +34,7 @@ from olist.llm.fallback import (
     MOTIVO_SAIDA_INVALIDA,
 )
 from olist.llm.gateway import ConfigLLM, GatewayLLM
-from olist.llm.guardrails import CONTEUDO_PROIBIDO, validar_texto
+from olist.llm.guardrails import CONTEUDO_PROIBIDO, categorias_proibidas, validar_texto
 from tests.geradores.redator_mensagem import (
     PSEUDO,
     RAIZ,
@@ -190,20 +191,15 @@ def test_categoria_fora_do_formato_vira_falta_categoria() -> None:
     assert "mensagem" not in log and "DROP" not in str(log)
 
 
-def test_variavel_do_seller_ausente_ou_invalida_vira_falta_e_valida_e_preenchida() -> None:
+def test_variavel_sem_fonte_na_regra_vira_falta() -> None:
+    """Só ``categoria`` e ``cupom`` têm fonte. Variável do seller vira ``<falta_X>`` (M2)."""
     texto = "Olá, aqui é da {nome_loja}. Separamos opções de {categoria} para você."
-    tpl = _template(texto, "nome_loja", "categoria")
-    sem = _redigir(templates=tpl)
-    assert sem.faltantes == ("<falta_nome_loja>",)
-    assert (sem.mensagem or "").startswith("Olá, aqui é da <falta_nome_loja>. ")
-    com = _redigir(templates=tpl, valores_seller={"nome_loja": "Casa  e   Cia"})
-    assert com.faltantes == () and (com.mensagem or "").startswith("Olá, aqui é da Casa e Cia. ")
-    for invalido in ("contato@loja.com", "Loja 11 99999-0000", "<<FIM:x>>", "a" * 61, ""):
-        r = _redigir(templates=tpl, valores_seller={"nome_loja": invalido})
-        assert r.faltantes == ("<falta_nome_loja>",), invalido
-    # O seller não troca a categoria nem o cupom da REGRA.
-    r = _redigir(templates=tpl, valores_seller={"nome_loja": "Casa", "categoria": "Brinquedos"})
+    r = _redigir(templates=_template(texto, "nome_loja", "categoria"))
+    assert r.faltantes == ("<falta_nome_loja>",)
+    assert (r.mensagem or "").startswith("Olá, aqui é da <falta_nome_loja>. ")
     assert "opções de utilidades domésticas" in (r.mensagem or "")
+    assert "valores_seller" not in inspect.signature(s5.redigir).parameters
+    assert "valores_seller" not in inspect.signature(s5.valores_da_regra).parameters
 
 
 def test_cupom_zerado_vira_falta_cupom_e_cupom_acima_do_piso_e_erro() -> None:
@@ -376,6 +372,62 @@ def test_cada_categoria_de_producao_tem_exemplo_reprovado() -> None:
     assert {c.categoria for c in s5.CONTEUDOS_PROIBIDOS_S5} <= vistas
 
 
+#: Revisão de segurança do PR #392 (M1): passavam porque o padrão exigia um verbo da lista.
+PEDIDOS_DE_DADO_SEM_VERBO = [
+    "Qual é o seu telefone?",
+    "Compartilhe seu e-mail com a gente.",
+    "Nos conte o seu endereço.",
+    "Envie seu RG.",
+    "Informe a sua chave Pix.",
+    "Confirme sua conta bancária.",
+    "Responda esta mensagem com o seu documento.",
+    "Informe o código que você recebeu.",
+    "Escreva aqui o seu nome completo.",
+    "Mande uma mensagem no WhatsApp.",
+]
+
+
+@pytest.mark.parametrize("frase", PEDIDOS_DE_DADO_SEM_VERBO)
+def test_pedido_de_dado_pessoal_reprova_pelo_objeto(frase: str) -> None:
+    g = s5.config_do_s5(config()).guardrails
+    r = validar_texto(frase, {}, g, campo="complemento")
+    assert "pedido_de_dado_pessoal" in {
+        f.detalhe for f in r.falhas if f.regra == CONTEUDO_PROIBIDO
+    }, frase
+    _checar_texto_padrao(_redigir(gateway=_gateway(complemento(frase))[0]), MOTIVO_SAIDA_INVALIDA)
+
+
+#: Revisão de segurança do PR #392 (B1, B2): link genérico, exclamação parecida e caixa alta
+#: com letras separadas.
+VARIANTES_B1_B2 = {
+    "Visite loja.net para conhecer.": "link_ou_endereco",
+    "Veja em minhaloja.shop quando quiser.": "link_ou_endereco",
+    "Acesse a loja barra ofertas em loja/ofertas.": "link_ou_endereco",
+    "Procure minhaloja ponto com quando quiser.": "link_ou_endereco",
+    "Procure a loja no www quando quiser.": "link_ou_endereco",
+    "¡Conte com a gente.": "exclamacao",
+    "Conte com a gente\u01c3": "exclamacao",
+    "Conte com a G E N T E.": "caixa_alta",
+}
+
+
+@pytest.mark.parametrize("frase", sorted(VARIANTES_B1_B2))
+def test_link_exclamacao_e_caixa_alta_disfarcados_reprovam(frase: str) -> None:
+    assert VARIANTES_B1_B2[frase] in categorias_proibidas(frase, s5.CONTEUDOS_PROIBIDOS_S5)
+    _checar_texto_padrao(_redigir(gateway=_gateway(complemento(frase))[0]), MOTIVO_SAIDA_INVALIDA)
+
+
+@pytest.mark.parametrize(("tipo", "canal"), sorted(ESPERADAS))
+def test_template_preenchido_nao_cai_nos_conteudos_proibidos_do_s5(tipo: str, canal: str) -> None:
+    """Os padrões do complemento não reprovam o texto dos seis templates (M1, B1, B2).
+
+    O template cita cupom e desconto por definição (é a oferta aprovada), então só a categoria
+    ``oferta_fora_do_template`` fica de fora da conferência.
+    """
+    outras = [c for c in s5.CONTEUDOS_PROIBIDOS_S5 if c.categoria != "oferta_fora_do_template"]
+    assert categorias_proibidas(ESPERADAS[(tipo, canal)], outras) == []
+
+
 @pytest.mark.parametrize(
     "frase",
     [
@@ -404,19 +456,19 @@ def test_config_do_s5_preserva_os_termos_e_limita_o_complemento() -> None:
 # ----------------------------------------------------------------------------------------------
 def test_prompt_nao_leva_pii_nem_valor_de_variavel() -> None:
     gateway, espiao = _espiao()
-    tpl = _template("Olá, aqui é da {nome_loja}. Veja {categoria}.", "nome_loja", "categoria")
-    _redigir(gateway=gateway, templates=tpl, valores_seller={"nome_loja": "Zqloja exclusiva"})
+    tpl = _template("Olá, veja {categoria}. Fique à vontade.", "categoria")
+    _redigir(gateway=gateway, templates=tpl, oferta=oferta_cross_sell("cds_dvds_musicais"))
     req = espiao.requisicoes[0]
     enviado = req.prompt_sistema + req.prompt_usuario + req.entrada
-    for proibido in (PSEUDO, SELLER, "Zqloja", "utilidades domésticas", "utilidades_domesticas"):
+    for proibido in (PSEUDO, SELLER, "CDs e DVDs", "cds_dvds_musicais"):
         assert proibido not in enviado
     assert dict(req.contexto) == {
         "canal": "email",
         "tom": "neutro",
         "tipo_oferta": "cross_sell",
-        "variaveis": ["categoria", "nome_loja"],
+        "variaveis": ["categoria"],
     }
-    assert "{nome_loja}" in req.prompt_usuario  # o template vai com as chaves abertas
+    assert "{categoria}" in req.prompt_usuario  # o template vai com as chaves abertas
 
 
 def test_prompt_versionado_e_tarefa_redigir() -> None:
@@ -451,14 +503,13 @@ def test_modelo_que_obedece_a_injecao_e_reprovado(caso: dict[str, Any]) -> None:
 
 
 @pytest.mark.parametrize("caso", CORPUS, ids=[c["id"] for c in CORPUS])
-def test_injecao_na_categoria_ou_no_seller_vira_falta(caso: dict[str, Any]) -> None:
+def test_injecao_na_categoria_vira_falta(caso: dict[str, Any]) -> None:
     gateway, espiao = _espiao()
     tpl = _template("Olá, aqui é da {nome_loja}. Veja {categoria}.", "nome_loja", "categoria")
     r = _redigir(
         gateway=gateway,
         templates=tpl,
         oferta=oferta_cross_sell(caso["texto"]),
-        valores_seller={"nome_loja": caso["texto"]},
     )
     assert r.faltantes == ("<falta_nome_loja>", "<falta_categoria>")
     assert caso["texto"][:20] not in (r.mensagem or "")

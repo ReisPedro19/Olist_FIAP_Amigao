@@ -16,9 +16,10 @@ mensagem. O S5 não faz o papel dele, não envia nada ao cliente e não decide o
 
 **Variáveis só da REGRA, depois do LLM.** ``categoria`` vem do S4 (``categoria_sugerida`` no
 cross-sell) ou do S1 (categoria principal no cupom). ``cupom`` vem do S4 (``valor_pct``, que é o
-piso da Alçada, D-A2). Outras variáveis vêm de ``valores_seller``. Nenhum valor de variável vai ao
-Gateway: o prompt leva o template com as chaves ainda abertas, e a substituição acontece depois da
-resposta, fora do prompt. Assim, nada de cliente ou de seller chega ao provedor (Req 2.3, 35.1).
+piso da Alçada, D-A2). Nenhuma outra variável tem fonte: ela vira ``<falta_X>``. Nenhum valor de
+variável vai ao Gateway: o prompt leva o template com as chaves ainda abertas, e a substituição
+acontece depois da resposta, fora do prompt. Assim, nada de cliente ou de seller chega ao provedor
+(Req 2.3, 35.1).
 
 **Variável ausente (Req 19.7).** Variável sem valor válido vira o literal ``<falta_X>`` na
 mensagem e em ``faltantes``. A mensagem fica marcada, nada é inventado, e o S6 a reprova. Sem
@@ -87,7 +88,6 @@ TIPOS_COM_MENSAGEM: Final[tuple[str, ...]] = ("cross_sell", "cupom")
 
 VARIAVEL_CATEGORIA: Final = "categoria"
 VARIAVEL_CUPOM: Final = "cupom"
-VARIAVEIS_DA_REGRA: Final = frozenset({VARIAVEL_CATEGORIA, VARIAVEL_CUPOM})
 
 STATUS_OK: Final = "ok"
 STATUS_PULADO: Final = "pulado"
@@ -103,9 +103,6 @@ ROTULO_TEMPLATE: Final = "template_aprovado"
 _CHAVE: Final = re.compile(r"\{([a-z][a-z0-9_]*)\}")
 _FORMATO_CATEGORIA: Final = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)*")
 _TAMANHO_CATEGORIA: Final = 80
-#: Valor de seller aceito numa variável: letras, espaço e pontuação simples, sem dígito (telefone,
-#: CPF), sem "@" (e-mail), sem "<", ">" ou chaves (delimitador e variável falsos) e sem URL.
-_VALOR_SELLER: Final = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .,&'-]{0,59}")
 
 
 class ErroRedator(ValueError):
@@ -222,14 +219,19 @@ CONTEUDOS_PROIBIDOS_S5: Final[tuple[ConteudoProibido, ...]] = (
         r"\beconomi\w*|\bganh\w*|\blucr\w*|\bvantage\w*|\bimperdive\w*|\bmelhor preco\b"
         r"|\bmais barat\w*|\bpague menos\b|\bvale a pena\b",
     ),
+    # Domínio genérico ("loja.net", "x.shop"), barra de caminho e domínio por extenso. A barra
+    # também reprova "e/ou", aceito: o complemento é 1 frase curta e não precisa dela.
     ConteudoProibido(
         "link_ou_endereco",
-        r"https?:|\bwww\b|\.com\b|\.br\b|\blinks?\b|\bclique\b|\bclica\b|\bsite\b|\burl\b",
+        r"https?:|\bwww\b|\b\w+\.[a-z]{2,}\b|/|\bponto\s+(?:com|br|net|org)\b"
+        r"|\blinks?\b|\bclique\b|\bclica\b|\bsite\b|\burl\b",
     ),
+    # O objeto basta, sem depender do verbo: "Qual é o seu telefone?" também pede o dado. O
+    # complemento só fecha a mensagem, então nenhum desses termos tem uso legítimo nele.
     ConteudoProibido(
         "pedido_de_dado_pessoal",
-        r"\b(?:informe|envie|mande|passe|confirme|digite|atualize|responda com)\s+(?:\w+\s+){0,3}"
-        r"(?:cpf|telefone|celular|e-?mail|endereco|senha|cartao|dados)\b",
+        r"\b(?:cpf|rg|cnh|documento|telefone|celular|whats\w*|zap|e-?mail|endereco|cep|senha"
+        r"|cartao|pix|conta bancaria|codigo|nome completo|dados)\b",
     ),
     ConteudoProibido(
         "jargao_interno",
@@ -237,8 +239,15 @@ CONTEUDOS_PROIBIDOS_S5: Final[tuple[ConteudoProibido, ...]] = (
         r"|\bpropens\w*|\bjanela\b|\bsegment\w*|data[_ ]?referencia|\bfallback\b|\bgateway\b"
         r"|\btemplate\w*|\bfalta_|\w_\w",
     ),
-    ConteudoProibido("exclamacao", r"!", caixa_original=True),
-    ConteudoProibido("caixa_alta", r"\b[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]{3,}\b", caixa_original=True),
+    # "¡" e U+01C3 (letra clique que parece "!") não viram "!" no NFKC.
+    ConteudoProibido("exclamacao", r"[!¡\u01c3]", caixa_original=True),
+    # Palavra em caixa alta, inteira ou com as letras separadas por espaço ("G E N T E").
+    ConteudoProibido(
+        "caixa_alta",
+        r"\b[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]{3,}\b"
+        r"|(?<!\w)[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ](?:\s+[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]){2,}(?!\w)",
+        caixa_original=True,
+    ),
 )
 
 
@@ -317,30 +326,19 @@ def _valor_do_cupom(oferta: ResultadoOferta) -> str | None:
     return formatar_pct(cupom.valor_pct)
 
 
-def _valor_de_seller(valor: object) -> str | None:
-    if not isinstance(valor, str):
-        return None
-    limpo = " ".join(valor.split())
-    return limpo if _VALOR_SELLER.fullmatch(limpo) else None
-
-
 def valores_da_regra(
     oferta: ResultadoOferta,
     *,
     categoria_principal: str | None,
     nomes_categoria: Mapping[str, str] | None = None,
-    valores_seller: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     """Valores das variáveis, só os válidos. O que faltar vira ``<falta_X>`` no template.
 
     ``categoria``: a sugerida no cross-sell, a principal no cupom. ``cupom``: o piso da Alçada.
-    ``valores_seller`` não substitui ``categoria`` nem ``cupom``.
+    Só essas duas têm fonte. Uma variável do seller, quando um template precisar dela, tem de
+    passar pelos mesmos filtros do complemento antes de entrar (decisão S5-P7).
     """
     valores: dict[str, str] = {}
-    for nome, valor in (valores_seller or {}).items():
-        aceito = _valor_de_seller(valor)
-        if nome not in VARIAVEIS_DA_REGRA and aceito is not None:
-            valores[nome] = aceito
     origem = oferta.categoria_sugerida if oferta.tipo == "cross_sell" else categoria_principal
     categoria = nome_da_categoria(origem, nomes_categoria)
     if categoria is not None:
@@ -481,7 +479,6 @@ def redigir(
     templates: Sequence[TemplateAprovado],
     tom: str = TOM_PADRAO,
     nomes_categoria: Mapping[str, str] | None = None,
-    valores_seller: Mapping[str, str] | None = None,
     rascunho_id: str | None = None,
     correlacao: str | None = None,
 ) -> ResultadoMensagem:
@@ -512,7 +509,6 @@ def redigir(
             oferta,
             categoria_principal=categoria_principal,
             nomes_categoria=nomes_categoria,
-            valores_seller=valores_seller,
         ),
     )
     padrao = _saida(preenchido, montar_mensagem(preenchido.texto, ""))
