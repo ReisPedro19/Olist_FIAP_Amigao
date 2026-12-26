@@ -153,8 +153,13 @@ def _espelhar_carga(con: duckdb.DuckDBPyConnection) -> None:
         alvo = f"{q(esquema)}.{q(nome)}"
         argumentos = ", ".join(q(str(p)) for p in parametros)
         chamada = f"{ALIAS_CARGA}.{alvo}({argumentos})"
-        corpo = f"TABLE SELECT * FROM {chamada}" if tipo == "table_macro" else chamada
-        con.execute(f"CREATE MACRO {ALIAS_MEMORIA}.{alvo}({argumentos}) AS {corpo}")
+        # Nomes vêm do catálogo do DuckDB e passam por _identificador (aspas escapadas).
+        corpo = (
+            f"TABLE SELECT * FROM {chamada}"  # nosec B608
+            if tipo == "table_macro"
+            else chamada
+        )
+        con.execute(f"CREATE MACRO {ALIAS_MEMORIA}.{alvo}({argumentos}) AS {corpo}")  # nosec B608
 
 
 def anexar_estado(con: duckdb.DuckDBPyConnection, arquivo: Path | None, *, criar: bool) -> bool:
