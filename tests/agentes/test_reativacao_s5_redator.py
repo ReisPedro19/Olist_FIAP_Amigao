@@ -397,6 +397,26 @@ def test_pedido_de_dado_pessoal_reprova_pelo_objeto(frase: str) -> None:
     _checar_texto_padrao(_redigir(gateway=_gateway(complemento(frase))[0]), MOTIVO_SAIDA_INVALIDA)
 
 
+#: Revisão de segurança do PR #392 (B1, B2): link genérico, exclamação parecida e caixa alta
+#: com letras separadas.
+VARIANTES_B1_B2 = {
+    "Visite loja.net para conhecer.": "link_ou_endereco",
+    "Veja em minhaloja.shop quando quiser.": "link_ou_endereco",
+    "Acesse a loja barra ofertas em loja/ofertas.": "link_ou_endereco",
+    "Procure minhaloja ponto com quando quiser.": "link_ou_endereco",
+    "Procure a loja no www quando quiser.": "link_ou_endereco",
+    "¡Conte com a gente.": "exclamacao",
+    "Conte com a gente\u01c3": "exclamacao",
+    "Conte com a G E N T E.": "caixa_alta",
+}
+
+
+@pytest.mark.parametrize("frase", sorted(VARIANTES_B1_B2))
+def test_link_exclamacao_e_caixa_alta_disfarcados_reprovam(frase: str) -> None:
+    assert VARIANTES_B1_B2[frase] in categorias_proibidas(frase, s5.CONTEUDOS_PROIBIDOS_S5)
+    _checar_texto_padrao(_redigir(gateway=_gateway(complemento(frase))[0]), MOTIVO_SAIDA_INVALIDA)
+
+
 @pytest.mark.parametrize(("tipo", "canal"), sorted(ESPERADAS))
 def test_template_preenchido_nao_cai_nos_conteudos_proibidos_do_s5(tipo: str, canal: str) -> None:
     """Os padrões do complemento não reprovam o texto dos seis templates (M1, B1, B2).

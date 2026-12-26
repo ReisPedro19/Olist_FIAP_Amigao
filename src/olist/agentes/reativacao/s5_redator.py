@@ -219,9 +219,12 @@ CONTEUDOS_PROIBIDOS_S5: Final[tuple[ConteudoProibido, ...]] = (
         r"\beconomi\w*|\bganh\w*|\blucr\w*|\bvantage\w*|\bimperdive\w*|\bmelhor preco\b"
         r"|\bmais barat\w*|\bpague menos\b|\bvale a pena\b",
     ),
+    # Domínio genérico ("loja.net", "x.shop"), barra de caminho e domínio por extenso. A barra
+    # também reprova "e/ou", aceito: o complemento é 1 frase curta e não precisa dela.
     ConteudoProibido(
         "link_ou_endereco",
-        r"https?:|\bwww\b|\.com\b|\.br\b|\blinks?\b|\bclique\b|\bclica\b|\bsite\b|\burl\b",
+        r"https?:|\bwww\b|\b\w+\.[a-z]{2,}\b|/|\bponto\s+(?:com|br|net|org)\b"
+        r"|\blinks?\b|\bclique\b|\bclica\b|\bsite\b|\burl\b",
     ),
     # O objeto basta, sem depender do verbo: "Qual é o seu telefone?" também pede o dado. O
     # complemento só fecha a mensagem, então nenhum desses termos tem uso legítimo nele.
@@ -236,8 +239,15 @@ CONTEUDOS_PROIBIDOS_S5: Final[tuple[ConteudoProibido, ...]] = (
         r"|\bpropens\w*|\bjanela\b|\bsegment\w*|data[_ ]?referencia|\bfallback\b|\bgateway\b"
         r"|\btemplate\w*|\bfalta_|\w_\w",
     ),
-    ConteudoProibido("exclamacao", r"!", caixa_original=True),
-    ConteudoProibido("caixa_alta", r"\b[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]{3,}\b", caixa_original=True),
+    # "¡" e U+01C3 (letra clique que parece "!") não viram "!" no NFKC.
+    ConteudoProibido("exclamacao", r"[!¡\u01c3]", caixa_original=True),
+    # Palavra em caixa alta, inteira ou com as letras separadas por espaço ("G E N T E").
+    ConteudoProibido(
+        "caixa_alta",
+        r"\b[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]{3,}\b"
+        r"|(?<!\w)[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ](?:\s+[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]){2,}(?!\w)",
+        caixa_original=True,
+    ),
 )
 
 
