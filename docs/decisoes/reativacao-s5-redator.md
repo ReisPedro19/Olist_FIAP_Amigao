@@ -41,7 +41,7 @@ Correções aplicadas antes do merge:
 
 Limitações conhecidas, só registradas:
 
-- **B3.** Oferta, urgência e garantia escritas por paráfrase fora das listas ("leve dois pelo preço de um" sem as palavras da lista, "é a sua chance"), letras separadas por espaço dentro de palavras comuns em minúscula ("g a r a n t i a") e número por extenso fora de `_POR_EXTENSO` passam no complemento. A defesa em camadas é o limite de 1 frase e 120 caracteres, o Texto_Padrao em caso de dúvida e a validação do S6 (20.2).
+- **B3.** Oferta, urgência e garantia escritas por paráfrase fora das listas ("Leve dois e pague um.", "É a sua chance."), letras separadas por espaço em minúscula ("g a r a n t i a") e número por extenso fora de `_POR_EXTENSO` ("Separamos doze opções.") passam no complemento. Conferido em 10df3ff com `categorias_proibidas`. A defesa em camadas é o limite de 1 frase e 120 caracteres, o Texto_Padrao em caso de dúvida e a validação do S6 (20.2).
 - **B4.** Os templates não têm frase de opt-out ("se não quiser mais receber..."). A decisão é do `product-owner` com o `designer-ux-a11y` (D6) e entra quando a Olist fornecer os templates reais.
 - **B5.** O S5 não confere o Opt_In do cliente. A montagem do Card (20.3 e 20.4) precisa barrar o contato sem Opt_In antes de mostrar a mensagem.
 
