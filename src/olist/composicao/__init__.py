@@ -9,7 +9,8 @@ falhar na subida é melhor do que responder 500 depois.
 
 O ADR-008 manda virar pacote ao passar de 300 linhas, e o módulo único chegou a 300. A divisão é
 por agente e por serviço: ``amigao`` (fonte, pipeline e ``ServicoAmigao``), ``acoes`` (Serviço de
-Ações e os efeitos do Amigão), ``chat`` (Chat_Agente de cada agente) e ``eliminacao``. Este
+Ações e os efeitos do Amigão), ``chat`` (Chat_Agente de cada agente), ``barramento`` (a Fila de
+Análise Humana e o Barramento únicos, entregues ao Reviews e ao Amigão) e ``eliminacao``. Este
 ``__init__`` guarda a configuração viva e ``app_do_ambiente``, e reexporta os ``montar_*`` para o
 caminho ``olist.composicao.<nome>`` não mudar. Cada agente novo ganha o seu
 ``montar_servico_<agente>`` num arquivo próprio.
@@ -37,6 +38,7 @@ from olist.composicao.amigao import (
     montar_pipeline_amigao,
     montar_servico_amigao,
 )
+from olist.composicao.barramento import montar_barramento
 from olist.composicao.chat import montar_config_do_agente, montar_servico_chat
 from olist.composicao.eliminacao import montar_servico_eliminacao
 from olist.composicao.mercado import (
@@ -91,6 +93,7 @@ __all__ = [
     "app_do_ambiente",
     "montar_agente_mercado",
     "montar_armazem_historico_amigao",
+    "montar_barramento",
     "montar_config_do_agente",
     "montar_configuracao_viva",
     "montar_efeitos_mercado_da_app",
@@ -162,6 +165,8 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
     criar_politica_contato(con, ambiente, lgpd_md=lgpd_md, avisar=avisar)
     configuracao = montar_configuracao_viva(con, agora_utc)
     repositorio_cards = RepositorioCardsEmMemoria()
+    # Uma só Fila de Análise Humana e um só Barramento para Reviews e Amigão (13.10).
+    fila, barramento = montar_barramento(configuracao, log)
     # Um só Gateway_LLM: o Orcamento_LLM do Amigão conta a análise e o chat juntos.
     gateway = GatewayLLM({"simulado": AdaptadorSimulado()})
     sinteticos = montar_sinteticos()
@@ -214,6 +219,8 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
         servico_acoes=servico_acoes,
         con=con,
         ambiente=ambiente,
+        fila=fila,
+        barramento=barramento,
         fabrica_fonte=fonte_reviews,
         sinteticos=sinteticos,
     )
@@ -231,9 +238,9 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
             log=log,
             repositorio_cards=repositorio_cards,
             pipeline=montar_pipeline_amigao(con=con, gateway=gateway),
-            fabrica_emissor=reviews.barramento.emissor_para,
+            fabrica_emissor=barramento.emissor_para,
             armazem_historico=montar_armazem_historico_amigao(con),
-            padrao_pendente=reviews.fila.padrao_pendente,
+            padrao_pendente=fila.padrao_pendente,
         ),
         servico_chat=montar_servico_chat(
             con=con,

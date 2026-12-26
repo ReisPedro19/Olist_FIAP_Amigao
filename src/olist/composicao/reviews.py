@@ -7,8 +7,8 @@ nomeados para o teste trocar qualquer peça. Três funções, na ordem em que a 
 2. ``montar_efeitos_reviews``: efeitos de ``gerar_rascunho`` (16.4), de ``registrar_pedido_opt_out``
    e do tratamento do caso (16.5), com o contato conferido na hora (#324). Entram em
    ``montar_servico_acoes``.
-3. ``montar_servico_reviews``: abertura de caso (15.4), detector de padrão (15.5), Barramento e
-   Fila de Análise Humana, Agendador, Orquestrador e as rotas de leitura (17.1).
+3. ``montar_servico_reviews``: abertura de caso (15.4), detector de padrão (15.5), Agendador,
+   Orquestrador e as rotas de leitura (17.1). A Fila e o Barramento vêm de ``montar_barramento``.
 
 Os limiares, os termos e o tom vêm da configuração e de ``config/sinteticos.yaml``: nenhum literal
 mora aqui (Req 48.2). O canal padrão do S2 é o de maior peso em ``canal.distribuicao``.
@@ -61,7 +61,7 @@ from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
 from olist.nucleo.acoes import EfeitoAcao, RepositorioCardsEmMemoria, ServicoAcoes
 from olist.nucleo.agendador import Agendador
-from olist.nucleo.analise_humana import FilaAnaliseHumana, RepositorioAnaliseHumanaEmMemoria
+from olist.nucleo.analise_humana import FilaAnaliseHumana
 from olist.nucleo.barramento import Barramento
 from olist.nucleo.casos import ServicoCasos
 from olist.nucleo.composicao_reviews import parametros_da_versao, parametros_vigentes
@@ -222,13 +222,16 @@ def montar_servico_reviews(
     servico_acoes: ServicoAcoes,
     con: Conexao,
     ambiente: str,
+    fila: FilaAnaliseHumana,
+    barramento: Barramento,
     fabrica_fonte: FabricaFonte | None = None,
     sinteticos: ConfigSinteticos | None = None,
     relogio: Callable[[], datetime] = agora_utc,
     modo_simulado: Callable[[], bool] = lambda: True,
     lgpd_md: Path | None = None,
 ) -> ServicoReviews:
-    """``ServicoReviews``: caixa de entrada (17.1), rascunhos (16.4), Fila e varredura diária."""
+    """``ServicoReviews``: caixa de entrada (17.1), rascunhos (16.4), Fila e varredura diária.
+    ``fila`` e ``barramento`` vêm de ``montar_barramento``, os mesmos do Amigão (13.10)."""
     dados = sinteticos if sinteticos is not None else montar_sinteticos()
     fonte = (
         fabrica_fonte
@@ -237,8 +240,6 @@ def montar_servico_reviews(
     )
     parametros = parametros_da_versao(configuracao, termos_por_tipo(dados.termos, "proibido"))
     cards = CardsDeCasos(repositorio_cards)
-    fila = FilaAnaliseHumana(RepositorioAnaliseHumanaEmMemoria(), log, relogio)
-    barramento = Barramento(configuracao, log, fila)
     publicador = PublicadorEventosDescartado(log, correlacao_aleatoria)
     agente = AgenteReviews(
         pipeline=pipeline,
