@@ -70,3 +70,42 @@ Cada mutação desliga um padrão e roda `tests/agentes/test_reativacao_s6_valid
 - **B4, nome próprio e telefone por extenso.** "Fale com a Maria" ou "onze nove oito sete…" não reprovam. Detectar nome próprio pede lista de nomes ou NER, e número por extenso pede um analisador próprio. Os dois ficam para o `seguranca-lgpd` decidir, com o Mascarador_PII.
 - **B7.** Fica registrado, sem correção nesta tarefa, como pede a revisão. O pedido de correção não descreve o achado, então o texto dele fica no relatório do `seguranca-lgpd`.
 - A sequência de letras isoladas junta todas as letras de uma palavra disfarçada, mas não separa palavras com espaço simples ("g a r a n t i a d e …" vira uma palavra só). O S6-P13 reprova esse caso como formato.
+## Revalidação de segurança da 20.2
+A revalidação do `seguranca-lgpd` aprovou com ressalvas e pediu R1 a R4 antes do merge. Os textos citados, com cupom de 10% e Alçada de 10 a 30, passavam no S6 e agora reprovam. Eles estão parametrizados em `tests/agentes/test_reativacao_s6_validador.py` (`R1_DOMINIOS`, `R2_CANAIS`, `R3_DADOS` e `R4_OFERTAS`) e entraram como famílias novas em `tests/geradores/validador_mensagem.py` (Property 26). Os padrões de R1, R2 e R3 são do próprio S6 (`checks_proprios`), sem depender do S5.
+| # | Achado | Correção | Check |
+|---|---|---|---|
+| R1 | Domínio disfarçado | Antes da busca de URL, U+3002, U+FF61 e U+FE12, "(.)", "[.]", "{.}", "(dot)" e " dot " viram "." (`_PONTO_DISFARCADO`). "ponto" seguido de qualquer palavra de 2 a 24 letras reprova, exceto conectivo (`_CONECTIVO`: de, do, da, e, a, o, em, para, por, que e outros), para "ponto de encontro" passar. "barra" seguido de palavra que não é conectivo ("olist barra promo"). Vírgula colada a com, br, net, org, shop, store, site, online, app ou io ("minhaloja,com"). "cama, mesa" tem espaço e passa. Encurtador sem ponto ("tinyurl", "bitly", "bit ly") e "hxxp"/"hxxps" | `url_nao_autorizada` |
+| R2 | Canal fora da plataforma | "privado", "pv", "inbox", "dm", "direct", "mensagem direta", "wpp", `zap\w*` sem limite de palavra à esquerda ("zapzap", "uatizapi"), "face" e "facebook", "tiktok", "signal", "liga", "ligar", "ligue", "liguem", "ligamos", "qr", "google" e "busque/procure/pesquise ... na web/internet" | `url_nao_autorizada` |
+| R3 | Pedido de dado por paráfrase | `_SENSIVEL` ganhou identidade, `cadastr\w*`, contato, "informações pessoais", `localizac\w*`, aniversário, mãe e login. Verbos de pedido novos: atualize, deixe, confirmar e informar. "conta" saiu da janela de 3 palavras do possessivo e vale só colada a ele ("sua conta", "qual a conta") ou depois de verbo de pedido | `termo_proibido` |
+| R4 | Oferta somada | Mais de um percentual no texto reprova (`_MAX_PERCENTUAIS = 1`). `_OFERTA_FORA_DA_ALCADA` ganhou "dobro", "N vezes" (palavra antes de "vezes"), `acumul\w*`, `vitalic\w*`, "para sempre", "segunda/segundo compra, item, unidade, produto ou pedido" e "mais/outro/extra" seguido de número por extenso de dois a cem ("mais quinze") | `cupom_divergente` |
+Mudanças de teste por causa da correção: "Ligue (11) 98765-4321" agora também reprova como `url_nao_autorizada`, e "<falta_categoria ... Leve 60%" também como `cupom_divergente` (segundo percentual). No gerador da Property 26, o número solto passou de "Conte N vezes conosco" para "Separamos N opções", porque "vezes" agora reprova sozinho, e o percentual extra sobre o template de cupom passou a ser `cupom_divergente`.
+### Falsos positivos da revalidação
+- Continuam aprovados: os seis templates com as 73 categorias (`test_as_73_categorias_nos_seis_templates_passam`), `test_textos_legitimos_continuam_aprovados`, "Conte com a gente se precisar de ajuda.", "Fique à vontade para conhecer quando quiser.", "opções de telefonia", "instrumentos musicais", "cama, mesa e banho", "relógios e presentes", "Às vezes vale conhecer..." e "um ponto de encontro" (`test_revalidacao_falsos_positivos_continuam_aprovados`).
+- **Corrigido:** "Sua opinião conta: cupom de 10%." reprovava como `termo_proibido`, porque "conta" caía na janela de 3 palavras depois de "sua". Agora passa.
+- **Documentado, sem correção:** "O cupom de 10% é seu, aproveite na próxima compra de instrumentos musicais." reprova como `promessa_proibida` pelo padrão `prazo_ou_urgencia` do S5 (`\baproveite\b`), que o S6 soma por defesa em profundidade (S6-P8). Os padrões próprios do S6 não reprovam o texto (`test_revalidacao_aproveite_continua_reprovado_pelo_s5`). Tirar "aproveite" só no S6 pediria copiar e editar o padrão do S5, e a decisão sobre "aproveite" como urgência é do S5 (20.1). Falha fechada: o seller reescreve sem "aproveite".
+- Falsos positivos novos aceitos (falha fechada): "ponto" ou "barra" seguido de palavra que não é conectivo ("ponto alto", "barra lateral", "ponto final"), "face" e "liga" como substantivo, "Google" e "Facebook" citados como marca, "mãe" perto de possessivo ("o presente da sua mãe"), "às vezes" passa mas "muitas vezes" reprova, e "segunda compra" mesmo sem oferta.
+### Conferência por mutação da revalidação
+Cada mutação altera `s6_validador.py`, roda as três suítes do S6 (249 testes) e restaura o arquivo.
+| Mutação | Resultado |
+|---|---|
+| R1: desliga `_PONTO_DISFARCADO` | 8 falham |
+| R1: tira só os pontos ideográficos | 5 falham |
+| R1: tira só "(.)" e "[.]" | 2 falham |
+| R1: tira só " dot " | 1 falha |
+| R1: volta "ponto" só com com, br, net e org | 2 falham |
+| R1: volta "barra" só com TLD ou www | 1 falha |
+| R1: tira a vírgula com TLD | 3 falham |
+| R1: tira encurtador sem ponto e "hxxp" | 5 falham |
+| R2: desliga os canais novos e volta `\bzap\b` | 18 falham |
+| R2: volta só `\bzap\b` | 3 falham |
+| R2: tira só "liga/ligue" | 3 falham |
+| R2: tira só "google" | 1 falha |
+| R3: tira os substantivos novos | 10 falham |
+| R3: tira só "conta" colada ao possessivo | 1 falha ("Qual a sua conta?", acrescentado porque a primeira rodada não pegou a mutação) |
+| R3: devolve "conta" à janela do possessivo | 2 falham (falso positivo "Sua opinião conta") |
+| R4: aceita qualquer número de percentuais | 4 falham |
+| R4: tira os termos novos de `_OFERTA_FORA_DA_ALCADA` | 8 falham |
+| R4: "vezes" sem a exceção de "às vezes" | 1 falha (falso positivo) |
+### Só registrados (R5 a R7)
+- **R5, R6 e R7.** Ficam registrados, sem correção nesta tarefa, como pede a revalidação. O pedido de correção não descreve os achados, então o texto deles fica no relatório do `seguranca-lgpd`.
+- Número por extenso fora do padrão "mais/outro/extra + número" ("quinze reais de volta" pega por "reais"; "ganhe quinze" pega pelo S5; "são quinze opções" passa) segue com o B4.

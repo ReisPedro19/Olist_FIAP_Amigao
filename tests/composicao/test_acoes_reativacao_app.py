@@ -10,6 +10,7 @@ Data_Referencia e o instante injetados.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -42,6 +43,7 @@ DATA = date(2018, 8, 21)
 LIBERADO = pseudo(1)
 OUTRO = pseudo(2)
 CONTROLE = pseudo(3)
+SEM_OPT_IN = pseudo(4)  # tratamento sem Opt_In: fora de ``sinteticos_optin``
 TEXTO_LIMPO = "Olá, separamos uma sugestão de cama, mesa e banho para a sua próxima compra."
 COM_PII = TEXTO_LIMPO + " Fale comigo em ana@exemplo.com."
 ATOR = {"usuario_id": f"seller:{SELLER}", "papel": "seller"}
@@ -216,6 +218,35 @@ def test_opt_out_grava_revoga_o_opt_in_e_bloqueia_a_proxima_sugestao(
     assert mundo.linhas() == antes
 
 
+def test_opt_out_de_mensagem_aprovada_anula_o_texto_e_a_confirmacao_e_marcada(
+    con: duckdb.DuckDBPyConnection,
+) -> None:
+    """X3 e X4 da revisão de segurança: o opt-out que leva a linha a ``rejeitada`` anula
+    ``texto_aprovado`` no armazém. A confirmação de outro Card depois do opt-out é aceita e marcada
+    com ``contato_apos_opt_out`` em ``acao_registrada``."""
+    mundo = _mundo(
+        con,
+        card_da_reativacao("r1", LIBERADO),
+        card_da_reativacao("r2", LIBERADO),
+        card_da_reativacao("r3", OUTRO),
+    )
+    mundo.agir("r1", "aprovar")
+    mundo.agir("r2", "aprovar")
+    mundo.agir("r3", "aprovar")
+    mundo.agir("r3", "confirmar_reativacao")
+    mundo.agir("r1", "registrar_pedido_opt_out")
+    mundo.agir("r2", "confirmar_reativacao")
+    linhas = {r[0]: r for r in mundo.linhas()}
+    assert linhas["r1"][3:6] == ("rejeitada", None, DATA)
+    assert linhas["r2"][3] == "contato_confirmado" and linhas["r2"][4] is not None
+    registradas = [e.acao for e in mundo.entradas("acao_registrada")]
+    confirmacoes = [a for a in registradas if a["tipo"] == "confirmar_reativacao"]
+    assert [(a["card_id"], a["contato_apos_opt_out"]) for a in confirmacoes] == [
+        ("r3", False),
+        ("r2", True),
+    ]
+
+
 def test_opt_out_e_mensagem_na_mesma_transacao(con: duckdb.DuckDBPyConnection) -> None:
     """Se a gravação da mensagem falha, o ``opt_out`` também não fica (``em_transacao``)."""
     inserir_mensagem(con, "r1", OUTRO, date(2018, 8, 20), estado="sugerida", texto_aprovado=None)
@@ -239,6 +270,83 @@ def test_cliente_do_controle_e_recusado_e_o_opt_out_vale(con: duckdb.DuckDBPyCon
     mundo.agir("r1", "registrar_pedido_opt_out")
     assert mundo.linhas() == []
     assert [r[0] for r in mundo.opt_outs()] == [CONTROLE]
+
+
+def _app(mundo: Mundo) -> ClienteAsgi:
+    app = criar_app(
+        ambiente="demo",
+        auth_modo="simulado",
+        log=LogEstruturado(RepositorioLogEmMemoria(), relogio=lambda: INSTANTE),
+        sellers_demo=[SELLER],
+    )
+    app.state.servico_acoes = mundo.servico
+    return ClienteAsgi(app)
+
+
+def _post(cliente: ClienteAsgi, card_id: str, tipo: str, payload: dict[str, str]) -> Any:
+    return cliente.post(
+        CAMINHO,
+        json_corpo={
+            "id_acao": "3f1c2d54-8a7e-4b0e-9d6a-000000000001",
+            "tipo": tipo,
+            "card_id": card_id,
+            "versao_card": 3,
+            "payload": payload,
+            "ator": dict(ATOR),
+        },
+        cabecalhos=CABECALHOS,
+    )
+
+
+def _sem_cliente(corpo: bytes, cliente_pseudo: str) -> Any:
+    """Corpo da resposta com o pseudônimo trocado e sem a ``correlacao`` (única por requisição)."""
+    documento = json.loads(corpo.decode("utf-8").replace(cliente_pseudo, "<cliente>"))
+    if isinstance(documento, dict):
+        documento.pop("correlacao", None)
+    return documento
+
+
+@pytest.mark.parametrize(
+    ("tipo", "payload"),
+    [
+        ("aprovar", {}),
+        ("editar", {"texto_editado": TEXTO_LIMPO}),
+        ("rejeitar", {}),
+        ("confirmar_reativacao", {}),
+    ],
+)
+def test_controle_responde_pela_api_como_o_tratamento_sem_opt_in(
+    con: duckdb.DuckDBPyConnection, tipo: str, payload: dict[str, str]
+) -> None:
+    """R-16, Req 22.11, RA-P6 (X1 da revisão de segurança): pela API, o controle (com Opt_In) e o
+    tratamento sem Opt_In recebem o mesmo status e o mesmo corpo nas quatro ações. Nada é gravado
+    para o controle (nem mensagem nem log do Reviews); só ``grupo_controle_contaminado``."""
+    estado = "aprovada" if tipo == "confirmar_reativacao" else "sugerida"
+    tratamento = _mundo(con, card_da_reativacao("rc", SEM_OPT_IN, estado=estado))
+    controle = _mundo(con, card_da_reativacao("rc", CONTROLE, estado=estado))
+    r_tratamento = _post(_app(tratamento), "rc", tipo, payload)
+    linhas_do_tratamento = tratamento.linhas()
+    r_controle = _post(_app(controle), "rc", tipo, payload)
+    assert r_controle.status == r_tratamento.status
+    assert r_controle.status == (422 if tipo in {"aprovar", "editar"} else 200)
+    assert _sem_cliente(r_controle.corpo, CONTROLE) == _sem_cliente(r_tratamento.corpo, SEM_OPT_IN)
+    if r_controle.status == 422:
+        assert r_controle.json()["detalhes"] == [{"campo": "tipo", "motivo": "contato_bloqueado"}]
+    assert "controle" not in r_controle.corpo.decode("utf-8").lower()
+    # Nada do controle no Estado nem no log do Reviews.
+    assert controle.linhas() == linhas_do_tratamento  # a ação do controle não gravou linha
+    assert CONTROLE not in repr(controle.linhas())
+    assert controle.entradas("reativacao_confirmada") == []
+    assert len(tratamento.entradas("reativacao_confirmada")) == (tipo == "confirmar_reativacao")
+    (contaminacao,) = controle.entradas("grupo_controle_contaminado")
+    assert contaminacao.agente == "reativacao"
+    assert contaminacao.detalhes["cliente_pseudo"] == CONTROLE
+    assert contaminacao.detalhes["acao"] == tipo
+    assert tratamento.entradas("grupo_controle_contaminado") == []
+    # O ``acao_registrada`` do aceite é o mesmo nos dois grupos (o log não muda o Painel).
+    assert [e.acao for e in controle.entradas("acao_registrada")] == [
+        e.acao for e in tratamento.entradas("acao_registrada")
+    ]
 
 
 def test_o_armazem_recusa_o_controle_mesmo_sem_o_efeito(con: duckdb.DuckDBPyConnection) -> None:

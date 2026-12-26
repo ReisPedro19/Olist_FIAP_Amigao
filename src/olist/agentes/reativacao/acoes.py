@@ -11,17 +11,25 @@ O Serviço de Ações (``nucleo.acoes``) garante antes ator humano, dono do Card
 efeitos daqui ele grava ``acao_registrada`` no Log_Estruturado (Req 19.17, 43.6, 43.7) e o Card.
 
 **O que cada efeito faz, na ordem: primeiro decide, depois grava.**
-- Grupo_Controle (R-16, 22.11): com o cliente no controle, toda ação, menos o opt-out, é recusada
-  (``contato_bloqueado``) e nada é gravado. O controle nunca ganha linha em
-  ``reativacao_mensagem``.
+- Grupo_Controle (R-16, 22.11, RA-P6): a resposta ao seller nunca revela o grupo. Para o
+  controle, cada ação responde como responderia no tratamento sem Opt_In: ``aprovar`` e
+  ``editar`` são recusados com ``contato_bloqueado`` (o mesmo corpo de quem não tem Opt_In), e
+  ``rejeitar`` e ``confirmar_reativacao`` são aceitos com os mesmos ``detalhes_log``, porque no
+  tratamento eles não conferem contato. Nada é gravado para o controle: nem linha em
+  ``reativacao_mensagem`` nem log do Reviews. O efeito só grava o evento interno
+  ``grupo_controle_contaminado`` no Log_Estruturado (porta ``RegistroContaminacao``), para a
+  análise do experimento saber que um Card do controle chegou ao seller.
 - Contato (21.3, B5 do S5): ``aprovar`` e ``editar`` leem ``v_politica_contato`` na
   Data_Referencia. Opt-out, Opt_In ausente ou vencido e reclamação em aberto recusam
   (``contato_bloqueado``): o Card pode ser mais velho que o opt-out gravado no Reviews.
+  ``confirmar_reativacao`` também lê, mas não recusa: com opt-out gravado, marca
+  ``contato_apos_opt_out`` no ``detalhes_log`` (RA-P4).
 - ``aprovar`` sem ``texto_editado`` revalida a mensagem do Card no S6. Reprovada, o Serviço responde
   ``VALIDACAO_TEXTO`` (Req 19.16, 43.10). Com ``texto_editado``, o Serviço já rodou o S6.
-- Toda ação aceita grava a linha do Card em ``reativacao_mensagem`` com o estado de destino.
-  ``aprovar`` grava ``texto_aprovado`` e ``aprovada_em`` (a Data_Referencia da ação), que o S3 conta
-  no limite mensal (R-17, S3-P6).
+- Toda ação aceita, fora do controle, grava a linha do Card em ``reativacao_mensagem`` com o
+  estado de destino. ``aprovar`` grava ``texto_aprovado`` e ``aprovada_em`` (a Data_Referencia da
+  ação), que o S3 conta no limite mensal (R-17, S3-P6). A linha que vai a ``rejeitada`` perde o
+  ``texto_aprovado`` (minimização; o armazém anula).
 - ``confirmar_reativacao`` (20.12) também registra no log do Reviews + Alertas a entrada
   ``reativacao_confirmada`` com ``cliente_pseudo`` e ``mensagem_id`` (design, "Reativação
   confirmada"), pela porta ``RegistroNoReviews``.
@@ -93,6 +101,9 @@ ORIGEM_PEDIDO_CLIENTE: Final = "cliente"
 MOTIVO_CONTATO_BLOQUEADO: Final = "contato_bloqueado"
 AGENTE_REVIEWS: Final = "reviews_alertas"
 EVENTO_REATIVACAO_CONFIRMADA: Final = "reativacao_confirmada"
+AGENTE_REATIVACAO: Final = "reativacao"
+#: Evento interno: uma ação do seller chegou a um Card de cliente do Grupo_Controle (R-16).
+EVENTO_CONTROLE_CONTAMINADO: Final = "grupo_controle_contaminado"
 _CHAVES_ISENTAS_REVIEWS: Final = frozenset({"mensagem_id", "card_id"})
 
 Bloqueio = Literal["grupo_controle", "opt_out", "sem_opt_in", "reclamacao_em_aberto"]
@@ -278,6 +289,22 @@ class GrupoControle(Protocol):
     def tem_controle(self, cliente_pseudo: str) -> bool: ...
 
 
+class RegistroContaminacao(Protocol):
+    """Registro interno de uma ação do seller sobre um Card do Grupo_Controle (R-16, 22.11)."""
+
+    def grupo_controle_contaminado(
+        self,
+        *,
+        cliente_pseudo: str,
+        mensagem_id: str,
+        card_id: str,
+        seller_id: str,
+        acao: str,
+        recusada: bool,
+        correlacao: str,
+    ) -> None: ...
+
+
 class RegistroNoReviews(Protocol):
     """Log do Reviews + Alertas para a reativação confirmada (Req 20.12)."""
 
@@ -358,6 +385,42 @@ class RegistroNoLogDoReviews:
         )
 
 
+class RegistroContaminacaoNoLog:
+    """``RegistroContaminacao`` sobre o Log_Estruturado: ``agente = reativacao``, ``evento =
+    grupo_controle_contaminado``. Só identificadores (``cliente_pseudo`` já pseudonimizado, coberto
+    pela anonimização do log, Req 47.5), a ação e se ela foi recusada. Sem texto da mensagem.
+    Nunca chega à resposta nem ao Painel."""
+
+    def __init__(self, log: LogEstruturado) -> None:
+        self._log = log
+
+    def grupo_controle_contaminado(
+        self,
+        *,
+        cliente_pseudo: str,
+        mensagem_id: str,
+        card_id: str,
+        seller_id: str,
+        acao: str,
+        recusada: bool,
+        correlacao: str,
+    ) -> None:
+        self._log.registrar(
+            correlacao=correlacao,
+            evento=EVENTO_CONTROLE_CONTAMINADO,
+            agente=AGENTE_REATIVACAO,
+            detalhes={
+                "cliente_pseudo": cliente_pseudo,
+                "mensagem_id": mensagem_id,
+                "card_id": card_id,
+                "seller_id": seller_id,
+                "acao": acao,
+                "recusada": recusada,
+            },
+            chaves_isentas=_CHAVES_ISENTAS_REVIEWS,
+        )
+
+
 # --------------------------------------------------------------------------------------- efeitos
 @dataclass(frozen=True)
 class DependenciasDasAcoes:
@@ -369,6 +432,7 @@ class DependenciasDasAcoes:
     grupo: GrupoControle
     fonte: FonteLeitura
     reviews: RegistroNoReviews
+    contaminacao: RegistroContaminacao
     config_validador: ConfigValidadorMensagem
     instante: Callable[[], datetime]
     data_referencia: Callable[[], date]
@@ -432,6 +496,43 @@ def _texto_da_aprovacao(contexto: ContextoDoEfeito, mensagem: MensagemDoCard) ->
     return mensagem.texto
 
 
+def _detalhes_aceita(
+    d: DependenciasDasAcoes, contexto: ContextoDoEfeito, mensagem: MensagemDoCard, hoje: date
+) -> dict[str, Any]:
+    """``detalhes_log`` da ação aceita. São os mesmos para o tratamento e para o controle (R-16)."""
+    detalhes: dict[str, Any] = {
+        "mensagem_id": mensagem.mensagem_id,
+        "estado_mensagem": ESTADO_DEPOIS[contexto.acao],
+    }
+    if contexto.acao == ACAO_CONFIRMAR:
+        # RA-P4: a confirmação não recusa, mas o log mostra o contato depois do opt-out (X4).
+        bloqueio = verificar_contato(d.fonte, mensagem.cliente_pseudo, hoje)
+        detalhes["contato_apos_opt_out"] = bloqueio == "opt_out"
+    return detalhes
+
+
+def _no_controle(
+    d: DependenciasDasAcoes, contexto: ContextoDoEfeito, mensagem: MensagemDoCard, hoje: date
+) -> EfeitoDaReativacao:
+    """Ação sobre Card do Grupo_Controle (R-16, 22.11, RA-P6). A resposta é a que o tratamento sem
+    Opt_In teria: ``aprovar`` e ``editar`` recusados com ``contato_bloqueado``, ``rejeitar`` e
+    ``confirmar_reativacao`` aceitos com os mesmos ``detalhes_log``. Nada é gravado em
+    ``reativacao_mensagem`` nem no log do Reviews. Só o evento interno de contaminação."""
+    recusada = contexto.acao in ACOES_COM_CONTATO
+    d.contaminacao.grupo_controle_contaminado(
+        cliente_pseudo=mensagem.cliente_pseudo,
+        mensagem_id=mensagem.mensagem_id,
+        card_id=mensagem.card_id,
+        seller_id=contexto.seller_id,
+        acao=contexto.acao,
+        recusada=recusada,
+        correlacao=contexto.correlacao,
+    )
+    if recusada:
+        return _recusa(mensagem, "grupo_controle")
+    return EfeitoDaReativacao(detalhes_log=_detalhes_aceita(d, contexto, mensagem, hoje))
+
+
 def executar_acao(d: DependenciasDasAcoes, contexto: ContextoDoEfeito) -> EfeitoDaReativacao:
     """Efeito de uma ação da Reativação (ver o docstring do módulo). Decide tudo antes de gravar:
     uma recusa ou um texto reprovado não deixa linha nenhuma."""
@@ -441,9 +542,9 @@ def executar_acao(d: DependenciasDasAcoes, contexto: ContextoDoEfeito) -> Efeito
     mensagem = mensagem_do_card(contexto.card)
     if acao == ACAO_OPT_OUT:
         return _registrar_pedido_opt_out(d, contexto, mensagem)
-    if d.grupo.tem_controle(mensagem.cliente_pseudo):
-        return _recusa(mensagem, "grupo_controle")
     hoje = d.data_referencia()
+    if d.grupo.tem_controle(mensagem.cliente_pseudo):
+        return _no_controle(d, contexto, mensagem, hoje)
     if acao in ACOES_COM_CONTATO:
         bloqueio = verificar_contato(d.fonte, mensagem.cliente_pseudo, hoje)
         if bloqueio is not None:
@@ -464,6 +565,7 @@ def executar_acao(d: DependenciasDasAcoes, contexto: ContextoDoEfeito) -> Efeito
         # Sem linha anterior (Card aprovado antes da tabela), a confirmação conta no mês da
         # Data_Referencia da ação: o limite mensal erra para o lado de não preparar outra mensagem.
         aprovada_em = hoje
+    detalhes = _detalhes_aceita(d, contexto, mensagem, hoje)
     _gravar(d, contexto, mensagem, texto_aprovado=texto_aprovado, aprovada_em=aprovada_em)
     if acao == ACAO_CONFIRMAR:
         d.reviews.reativacao_confirmada(
@@ -473,9 +575,7 @@ def executar_acao(d: DependenciasDasAcoes, contexto: ContextoDoEfeito) -> Efeito
             seller_id=contexto.seller_id,
             correlacao=contexto.correlacao,
         )
-    return EfeitoDaReativacao(
-        detalhes_log={"mensagem_id": mensagem.mensagem_id, "estado_mensagem": ESTADO_DEPOIS[acao]}
-    )
+    return EfeitoDaReativacao(detalhes_log=detalhes)
 
 
 def criar_efeitos(dependencias: DependenciasDasAcoes) -> dict[str, EfeitoReativacao]:
@@ -495,8 +595,10 @@ __all__ = [
     "ACAO_REJEITAR",
     "ACOES_COM_CONTATO",
     "ACOES_DA_REATIVACAO",
+    "AGENTE_REATIVACAO",
     "AGENTE_REVIEWS",
     "ESTADO_DEPOIS",
+    "EVENTO_CONTROLE_CONTAMINADO",
     "EVENTO_REATIVACAO_CONFIRMADA",
     "MOTIVO_CONTATO_BLOQUEADO",
     "ORIGEM_PEDIDO_CLIENTE",
@@ -514,6 +616,8 @@ __all__ = [
     "GrupoControle",
     "MensagemDoCard",
     "PayloadDoEfeito",
+    "RegistroContaminacao",
+    "RegistroContaminacaoNoLog",
     "RegistroNoLogDoReviews",
     "RegistroNoReviews",
     "bloqueio_de_contato",

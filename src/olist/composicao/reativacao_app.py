@@ -5,7 +5,8 @@ Sem regra de negócio: cada efeito do agente (``agentes.reativacao.acoes``) roda
 sobre a conexão do processo (``dados.transacao.em_transacao``, cursor novo por ação), como o
 Mercado. ``reativacao_mensagem`` e ``opt_out`` entram na mesma transação: o opt-out deixa as duas
 linhas ou nenhuma. ``v_politica_contato`` (temporária, por conexão) é criada no cursor da ação, e o
-log do Reviews (20.12) é o Log_Estruturado do processo. A configuração do S6 é a mesma do
+log do Reviews (20.12) e o evento ``grupo_controle_contaminado`` (R-16) vão ao Log_Estruturado do
+processo. A configuração do S6 é a mesma do
 ``validador_texto`` do Serviço de Ações.
 """
 
@@ -22,6 +23,7 @@ from olist.agentes.reativacao.acoes import (
     DependenciasDasAcoes,
     EfeitoDaReativacao,
     GravadorMensagemComChave,
+    RegistroContaminacaoNoLog,
     RegistroNoLogDoReviews,
     criar_efeitos,
 )
@@ -114,6 +116,7 @@ def montar_efeitos_reativacao_da_app(
     fabrica = partial(
         DependenciasDasAcoes,
         reviews=RegistroNoLogDoReviews(log),
+        contaminacao=RegistroContaminacaoNoLog(log),
         config_validador=config_validador,
         instante=relogio,
         data_referencia=data_referencia

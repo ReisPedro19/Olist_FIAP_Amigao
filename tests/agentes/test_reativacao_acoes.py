@@ -154,7 +154,11 @@ def test_confirmar_mantem_a_aprovacao_e_registra_no_log_do_reviews() -> None:
         replace(efeitos.dependencias, data_referencia=lambda: date(2018, 9, 2)),
         Contexto(aprovado, "confirmar_reativacao"),
     )
-    assert depois.detalhes_log == {"mensagem_id": "msg-c1", "estado_mensagem": "contato_confirmado"}
+    assert depois.detalhes_log == {
+        "mensagem_id": "msg-c1",
+        "estado_mensagem": "contato_confirmado",
+        "contato_apos_opt_out": False,
+    }
     linha = efeitos.mensagens.linhas["c1"]
     # A data da aprovação decide o mês (S3-P6): confirmar em setembro não muda o agosto.
     assert (linha["estado"], linha["aprovada_em"]) == ("contato_confirmado", DATA_DA_ACAO)
@@ -176,7 +180,23 @@ def test_confirmar_sem_linha_anterior_conta_no_mes_da_acao() -> None:
     efeitos = _efeitos(liberados=[])
     _agir(efeitos, card_da_reativacao("c1", CLIENTE, estado="aprovada"), "confirmar_reativacao")
     assert efeitos.mensagens.linhas["c1"]["aprovada_em"] == DATA_DA_ACAO
-    assert efeitos.politica.leituras == []  # confirmar não confere contato (RA-P4)
+    # RA-P4: confirmar lê a política só para marcar o log; sem Opt_In, não recusa.
+    assert efeitos.politica.leituras == [CLIENTE]
+
+
+def test_confirmar_depois_do_opt_out_marca_o_log_e_nao_recusa() -> None:
+    """X4 da revisão de segurança: o contato confirmado depois de um opt-out fica marcado em
+    ``acao_registrada`` (``contato_apos_opt_out``). A confirmação continua aceita (RA-P4)."""
+    efeitos = _efeitos()
+    _agir(efeitos, card_da_reativacao("c1", CLIENTE), "aprovar")
+    _agir(efeitos, card_da_reativacao("c2", CLIENTE), "registrar_pedido_opt_out")
+    resultado = _agir(
+        efeitos, card_da_reativacao("c1", CLIENTE, estado="aprovada"), "confirmar_reativacao"
+    )
+    assert resultado.recusa is None
+    assert resultado.detalhes_log["contato_apos_opt_out"] is True
+    assert efeitos.mensagens.linhas["c1"]["estado"] == "contato_confirmado"
+    assert [e["mensagem_id"] for e in efeitos.reviews.entradas] == ["msg-c1"]
 
 
 # -------------------------------------------------------------------------------- opt-out
@@ -189,6 +209,17 @@ def test_pedido_de_opt_out_grava_origem_cliente_e_rejeita_a_mensagem() -> None:
         {"cliente_pseudo": CLIENTE, "ts": INSTANTE, "origem": "cliente", "responsavel": SELLER}
     ]
     assert efeitos.mensagens.linhas["c1"]["estado"] == "rejeitada"
+
+
+def test_opt_out_de_mensagem_aprovada_anula_o_texto_aprovado() -> None:
+    """X3 da revisão de segurança (minimização): a linha que vai a ``rejeitada`` perde o texto."""
+    efeitos = _efeitos()
+    _agir(efeitos, card_da_reativacao("c1", CLIENTE), "aprovar")
+    assert efeitos.mensagens.linhas["c1"]["texto_aprovado"] is not None
+    aprovado = card_da_reativacao("c1", CLIENTE, estado="aprovada")
+    _agir(efeitos, aprovado, "registrar_pedido_opt_out")
+    linha = efeitos.mensagens.linhas["c1"]
+    assert (linha["estado"], linha["texto_aprovado"]) == ("rejeitada", None)
 
 
 def test_depois_do_opt_out_outra_mensagem_do_cliente_e_recusada() -> None:
@@ -251,16 +282,56 @@ def test_bloqueio_de_contato_regras_puras() -> None:
 
 
 # --------------------------------------------------------------------------- Grupo_Controle
+def _estado_de(acao: str) -> str:
+    return "aprovada" if acao == "confirmar_reativacao" else "sugerida"
+
+
+def _payload_de(acao: str) -> PayloadAcao:
+    return PayloadAcao(TEXTO_LIMPO) if acao == "editar" else PayloadAcao()
+
+
 @pytest.mark.parametrize("acao", ["aprovar", "editar", "rejeitar", "confirmar_reativacao"])
-def test_cliente_do_grupo_controle_e_recusado_e_nao_ganha_mensagem(acao: str) -> None:
-    """R-16, Req 22.11: o controle nunca recebe mensagem preparada."""
+def test_controle_tem_o_mesmo_efeito_do_tratamento_sem_opt_in(acao: str) -> None:
+    """R-16, Req 22.11, RA-P6 (X1 da revisão de segurança): a resposta não revela o grupo. O
+    controle tem a mesma recusa, ou o mesmo aceite, do tratamento sem Opt_In, e nada é gravado
+    para ele, nem linha de mensagem nem log do Reviews. Só o evento interno de contaminação."""
+    card = card_da_reativacao("c1", CLIENTE, estado=_estado_de(acao))
+    tratamento = _efeitos(liberados=[])
+    no_tratamento = _agir(tratamento, card, acao, _payload_de(acao))
+    controle = _efeitos(liberados=[], controle=[CLIENTE])
+    no_controle = _agir(controle, card, acao, _payload_de(acao))
+    assert (no_controle.recusa, no_controle.texto_reprovado) == (
+        no_tratamento.recusa,
+        no_tratamento.texto_reprovado,
+    )
+    recusada = acao in {"aprovar", "editar"}
+    assert no_controle.recusa == ("contato_bloqueado" if recusada else None)
+    if not recusada:
+        assert no_controle.detalhes_log == no_tratamento.detalhes_log
+    _nada_gravado(controle)
+    assert controle.contaminacao.entradas == [
+        {
+            "cliente_pseudo": CLIENTE,
+            "mensagem_id": "msg-c1",
+            "card_id": "c1",
+            "seller_id": SELLER,
+            "acao": acao,
+            "recusada": recusada,
+            "correlacao": "c-20-3",
+        }
+    ]
+    assert tratamento.contaminacao.entradas == []
+
+
+@pytest.mark.parametrize("acao", ["aprovar", "editar", "rejeitar", "confirmar_reativacao"])
+def test_controle_com_opt_in_valido_tambem_nao_ganha_mensagem(acao: str) -> None:
+    """Com Opt_In válido o controle continua sem linha e sem log do Reviews (Req 22.11)."""
     efeitos = _efeitos(controle=[CLIENTE])
-    estado = "aprovada" if acao == "confirmar_reativacao" else "sugerida"
-    payload = PayloadAcao(TEXTO_LIMPO) if acao == "editar" else PayloadAcao()
-    resultado = _agir(efeitos, card_da_reativacao("c1", CLIENTE, estado=estado), acao, payload)
-    assert resultado.recusa == "contato_bloqueado"
-    assert resultado.detalhes_log["contato_bloqueio"] == "grupo_controle"
+    card = card_da_reativacao("c1", CLIENTE, estado=_estado_de(acao))
+    resultado = _agir(efeitos, card, acao, _payload_de(acao))
+    assert resultado.recusa == ("contato_bloqueado" if acao in {"aprovar", "editar"} else None)
     _nada_gravado(efeitos)
+    assert [e["acao"] for e in efeitos.contaminacao.entradas] == [acao]
 
 
 def test_opt_out_do_cliente_do_controle_grava_so_o_opt_out() -> None:
@@ -268,6 +339,35 @@ def test_opt_out_do_cliente_do_controle_grava_so_o_opt_out() -> None:
     _agir(efeitos, card_da_reativacao("c1", CLIENTE), "registrar_pedido_opt_out")
     assert [r["cliente_pseudo"] for r in efeitos.opt_out.linhas] == [CLIENTE]
     assert efeitos.mensagens.linhas == {}
+    assert efeitos.contaminacao.entradas == []  # o opt-out é direito do cliente, não contamina
+
+
+def test_registro_de_contaminacao_no_log() -> None:
+    repo = RepositorioLogEmMemoria()
+    registro = ac.RegistroContaminacaoNoLog(LogEstruturado(repo, relogio=lambda: INSTANTE))
+    registro.grupo_controle_contaminado(
+        cliente_pseudo=CLIENTE,
+        mensagem_id="a" * 32,
+        card_id="card-reativacao-0001",
+        seller_id=SELLER,
+        acao="rejeitar",
+        recusada=False,
+        correlacao="c-1",
+    )
+    (entrada,) = repo.consultar()
+    assert (entrada.agente, entrada.evento, entrada.correlacao) == (
+        "reativacao",
+        "grupo_controle_contaminado",
+        "c-1",
+    )
+    assert entrada.detalhes == {
+        "cliente_pseudo": CLIENTE,
+        "mensagem_id": "a" * 32,
+        "card_id": "card-reativacao-0001",
+        "seller_id": SELLER,
+        "acao": "rejeitar",
+        "recusada": False,
+    }
 
 
 # -------------------------------------------------------------------------- Card incoerente

@@ -10,6 +10,9 @@ categorias reais e de qualquer Alçada, com ou sem fragmentos que violam um chec
   URL e canal fora da plataforma (A2), número diferente do cupom (M1), prazo e promessa com
   letras isoladas (M2), exclamações, marcador incompleto e HTML (B2, B3 e B5), e frases limpas
   que não podem disparar nada (falsos positivos);
+* e as da revalidação: domínio com ponto disfarçado e encurtador sem ponto (R1), canal fora da
+  plataforma (R2), dado pessoal por paráfrase (R3), segundo percentual e oferta repetida ou sem
+  fim (R4);
 * cada fragmento injetado aparece em ``checks``, e ``excede_300`` aparece exatamente acima de 300;
 * ``motivo`` é o primeiro check na ordem do contrato, ``checks`` não repete, e a saída valida
   contra o contrato do S6;
@@ -70,6 +73,12 @@ def _cupom(caso: CasoS6) -> s6.CupomDaAlcada | None:
 @example(caso_com_fragmento(" Conte 10 vezes conosco.", "cupom_divergente"))
 @example(caso_com_fragmento(" G.a.r.a.n.t.i.d.o.", "promessa_proibida"))
 @example(caso_com_fragmento(" Oi! Tchau!", "formato_proibido"))
+@example(caso_com_fragmento(" Veja minhaloja\u3002com\u3002br.", "url_nao_autorizada", cupom=True))
+@example(caso_com_fragmento(" Fale no zapzap.", "url_nao_autorizada", cupom=True))
+@example(caso_com_fragmento(" Confirme a identidade.", "termo_proibido", cupom=True))
+@example(caso_com_fragmento(" Mais 10 por cento.", "cupom_divergente", cupom=True))
+@example(caso_com_fragmento(" E outro de 10%.", "cupom_divergente", cupom=True))
+@example(caso_com_fragmento(" Separamos 10 opções.", "cupom_divergente"))
 def test_property_26_validador_da_mensagem(caso: CasoS6) -> None:
     cupom = _cupom(caso)
     resultado = s6.validar_mensagem(caso.texto, cupom=cupom, config=CONFIG)

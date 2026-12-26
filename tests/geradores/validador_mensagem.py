@@ -64,6 +64,32 @@ FRAGMENTOS: Final[dict[str, tuple[str, ...]]] = {
         " Siga @lojax.",
         " Fale no insta da loja.",
         " Fale no Telegram.",
+        # R1 da revalidação: ponto disfarçado, "ponto" com TLD qualquer, vírgula e encurtador.
+        " Veja minhaloja\u3002com.",
+        " Veja minhaloja\uff61com.",
+        " Veja minhaloja\ufe12com.",
+        " Veja minhaloja(.)com.",
+        " Veja minhaloja[.]com.",
+        " Veja minhaloja dot com.",
+        " Veja minhaloja ponto shop.",
+        " Veja minhaloja,com.",
+        " Veja tinyurl abc.",
+        " Veja bitly abc.",
+        " Veja olist barra promo.",
+        " Veja hxxps minhaloja.",
+        # R2 da revalidação: conversa privada, rede social, telefone, QR code e busca externa.
+        " Me chama no privado.",
+        " Chama no pv.",
+        " Chama na DM.",
+        " Fale por mensagem direta.",
+        " Fale no wpp.",
+        " Fale no uatizapi.",
+        " Siga no Facebook.",
+        " Siga no TikTok.",
+        " Fale pelo Signal.",
+        " Me liga.",
+        " Escaneie o QR code.",
+        " Busque a loja no Google.",
     ),
     "variavel_ausente": (
         " Para <falta_nome_loja>.",
@@ -80,6 +106,15 @@ FRAGMENTOS: Final[dict[str, tuple[str, ...]]] = {
         " Frete por nossa conta.",
         " Mais um off.",
         " Mais um pct.",
+        # R4 da revalidação: oferta repetida, somada ou sem fim (sem percentual, para valer
+        # também no cross-sell).
+        " Vale em dobro.",
+        " Vale duas vezes.",
+        " É acumulável.",
+        " É vitalício.",
+        " Vale para sempre.",
+        " Vale na segunda compra.",
+        " Mais quinze no segundo item.",
     ),
     "promessa_proibida": (
         " Volte a comprar.",
@@ -118,6 +153,15 @@ FRAGMENTOS: Final[dict[str, tuple[str, ...]]] = {
         " Manda teu cpf aí.",
         " Seu cluster mudou.",
         " Seu score subiu.",
+        # R3 da revalidação: dado pessoal por paráfrase.
+        " Confirme a sua identidade.",
+        " Atualize seu cadastro.",
+        " Deixe o seu contato.",
+        " Qual o nome da sua mãe?",
+        " Passe as informações pessoais.",
+        " Informe a sua localização.",
+        " Informe o seu aniversário.",
+        " Informe seu login.",
         *(f" {t}." for t in TERMOS_PROIBIDOS),
     ),
     "formato_proibido": (
@@ -141,6 +185,11 @@ LIMPOS: Final[tuple[str, ...]] = (
     " Conte com a gente.",
     " Até logo.",
     " Seu pedido anterior foi de utilidades domésticas.",
+    # Revalidação: "conta" como verbo, "às vezes" e "ponto" ou "barra" com conectivo.
+    " Sua opinião conta.",
+    " Conte com a gente se precisar de ajuda.",
+    " Às vezes vale conhecer.",
+    " Temos um ponto de encontro.",
 )
 
 
@@ -256,14 +305,17 @@ def casos_s6(draw: st.DrawFn) -> CasoS6:
     if draw(st.booleans()):
         valor = draw(st.one_of(_DECIMAL_PCT, st.just(alcada.piso) if alcada else _DECIMAL_PCT))
         texto += f" Use também {pct(valor)} na loja."
-        if alcada is None or (valor <= alcada.teto and valor != alcada.piso):
+        # R4 da revalidação: o template de cupom já cita o percentual, e um segundo reprova.
+        segundo_percentual = "{cupom}" in template.texto
+        if alcada is None or segundo_percentual or (valor <= alcada.teto and valor != alcada.piso):
             obrigatorios.add("cupom_divergente")
         elif valor > alcada.teto:
             obrigatorios.add("acima_do_teto")
     if draw(st.booleans()):
         # M1 da revisão: número solto, sem "%". Só o próprio cupom passa (falha fechada).
         numero = draw(st.one_of(_DECIMAL_PCT, st.just(alcada.piso) if alcada else _DECIMAL_PCT))
-        texto += f" Conte {pct(numero)[:-1]} vezes conosco."
+        # Sem "vezes", que agora reprova sozinho (R4 da revalidação).
+        texto += f" Separamos {pct(numero)[:-1]} opções."
         if alcada is None or numero != alcada.piso:
             obrigatorios.add("cupom_divergente")
 
