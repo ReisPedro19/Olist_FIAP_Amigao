@@ -174,20 +174,27 @@ _URL_OU_CANAL: Final = re.compile(
     rf"|\bponto\s+{_TLD_COMUM}\b|\b(?:{_TLD_COMUM}|www)\W+barra\b"
     rf"|\bbarra\W+(?:{_TLD_COMUM}|www)\b|[a-z0-9-]\s+\.\s*[a-z]{{2,24}}\b"
     rf"|\.\s+{_TLD_COMUM}\b(?=\s*(?:[./]|$))"
-    # Perfil, canal fora da plataforma e link em markdown.
+    # Chamada para link, perfil, canal fora da plataforma e link em markdown.
+    r"|\bwww\b|\blinks?\b|\bclique\b|\bclica\b|\bsite\b|\burl\b"
     r"|@\w+|\bwhats\w*|\bzap\b|\binsta(?:gram)?s?\b|\btelegram\w*|\[[^\]]*\]\s*\("
 )
 _DIAS_DA_SEMANA: Final = r"(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)"
 #: M2: prazo e promessa que o S5 não cobre.
 _PROMESSA_S6: Final = re.compile(
     rf"\bate\s+(?:(?:o|a|esta|este|essa|esse|proxim[oa])\s+)?{_DIAS_DA_SEMANA}\b"
-    r"|\bassegur\w*|\breserve\b|\bcompra segura\b|\bentrega rapida\b"
+    r"|\bgarant\w+|\bassegur\w*|\bprometemos\b|\breserve\b|\bcompra segura\b|\bentrega rapida\b"
     r"|\b(?:compre|garanta|aproveite|corra|venha|peca|use|acesse|confira|resgate|ative"
     r"|clique|escolha|leve)\s+(?:\w+\s+)?ja\b"
 )
 #: Duas ou mais letras isoladas, separadas por espaço ou ponto ("c p f", "C.P.F.").
 _LETRAS_ISOLADAS: Final = re.compile(r"(?<!\w)[^\W\d_](?:[\s.]+[^\W\d_](?!\w))+")
 _SEPARADOR_DE_LETRAS: Final = re.compile(r"[\s.]+")
+#: Dentro de uma sequência de letras isoladas, espaço duplo ou ". " separa palavras
+#: ("P A R A  V O C Ê. G a r a n t i m o s" vira "PARA VOCÊ Garantimos").
+_SEPARADOR_DE_PALAVRAS: Final = re.compile(r"\s{2,}|\.\s+")
+#: Três ou mais letras isoladas seguidas são disfarce de palavra e reprovam como formato, mesmo
+#: que a palavra juntada não bata com nenhum padrão ("c p f e o rg" vira "cpfeo"). Falha fechada.
+_LETRAS_DISFARCADAS: Final = re.compile(r"(?<!\w)[^\W\d_](?:[\s.]+[^\W\d_](?!\w)){2,}")
 
 _REGRA_PII: Final = "pii"
 _REGRAS_DE_FORMATO: Final = frozenset({"emoji", "caractere_invisivel"})
@@ -334,7 +341,12 @@ def _categorias(texto: str, conteudos: Iterable[ConteudoProibido]) -> set[str]:
 
 def _colapsar(texto: str) -> str:
     """Junta letras isoladas separadas por espaço ou ponto: "c p f" e "C.P.F." viram "cpf"."""
-    return _LETRAS_ISOLADAS.sub(lambda m: _SEPARADOR_DE_LETRAS.sub("", m.group()), texto)
+
+    def juntar(achado: re.Match[str]) -> str:
+        palavras = _SEPARADOR_DE_PALAVRAS.split(achado.group())
+        return " ".join(_SEPARADOR_DE_LETRAS.sub("", p) for p in palavras)
+
+    return _LETRAS_ISOLADAS.sub(juntar, texto)
 
 
 def _valor_do_numero(bruto: str) -> Decimal | None:
@@ -385,8 +397,21 @@ def _checks_da_oferta(
     return checks
 
 
+def _variantes(texto: str) -> tuple[str, ...]:
+    """O texto como veio e com as letras isoladas juntadas ("c p f", "G.a.r.a.n.t.i.d.o")."""
+    return tuple(dict.fromkeys((texto, _colapsar(texto))))
+
+
+def checks_proprios(texto: str) -> set[str]:
+    """Checks dos padrões do S6 que não dependem do S5 (A1, A2 e M2 da revisão de segurança).
+
+    ``validar_mensagem`` aplica estes padrões junto com os do S5. Exposto para o teste conferir
+    que o S6 reprova sozinho, mesmo que o S5 mude.
+    """
+    return _checks_proprios(normalizar(v) for v in _variantes(texto))
+
+
 def _checks_proprios(normalizados: Iterable[str]) -> set[str]:
-    """Padrões do S6 que não dependem do S5 (A1, A2 e M2 da revisão)."""
     checks: set[str] = set()
     for normalizado in normalizados:
         if _PEDIDO_DE_DADO.search(normalizado):
@@ -409,15 +434,18 @@ def _checks(texto: str, cupom: CupomDaAlcada | None, config: ConfigValidadorMens
         checks.add(CHECK_VARIAVEL_AUSENTE)
     # Os marcadores saem só da busca de jargão, de HTML e de oferta: "<falta_cupom>" não é jargão.
     sem_marcas = _CHAVE_ABERTA.sub(" ", _MARCADOR_FALTA.sub(" ", nfkc))
-    # O texto como veio e com as letras isoladas juntadas ("c p f", "G.a.r.a.n.t.i.d.o").
-    variantes = tuple(dict.fromkeys((sem_marcas, _colapsar(sem_marcas))))
+    variantes = _variantes(sem_marcas)
 
     base = ConfigGuardrails(emojis_permitidos=True)
     if _REGRA_PII in _regras(texto, base):
         checks.add(CHECK_PII)
     if _REGRAS_DE_FORMATO & _regras(texto, ConfigGuardrails(emojis_permitidos=False)):
         checks.add(CHECK_FORMATO)
-    if len(_EXCLAMACAO.findall(nfkc)) > _MAX_EXCLAMACOES or _HTML.search(sem_marcas):
+    if (
+        len(_EXCLAMACAO.findall(nfkc)) > _MAX_EXCLAMACOES
+        or _HTML.search(sem_marcas)
+        or _LETRAS_DISFARCADAS.search(sem_marcas)
+    ):
         checks.add(CHECK_FORMATO)
 
     conteudos = [c for c in CONTEUDOS_PROIBIDOS_S5 if c.categoria in _CHECK_DA_CATEGORIA_S5]
@@ -508,6 +536,7 @@ __all__ = [
     "CupomDaAlcada",
     "ErroValidadorMensagem",
     "ResultadoValidacaoMensagem",
+    "checks_proprios",
     "cupom_do_corpo",
     "cupom_do_s4",
     "revalidar_texto_editado",

@@ -513,3 +513,36 @@ def test_textos_legitimos_continuam_aprovados(texto: str, cupom: s6.CupomDaAlcad
 def test_b3_marcador_sem_fechar_nao_esconde_o_resto_do_texto() -> None:
     resultado = _validar(LIMPA.replace("cama, mesa e banho", "<falta_categoria") + " Leve 60%.")
     assert resultado.checks == (s6.CHECK_ACIMA_DO_TETO, s6.CHECK_VARIAVEL_AUSENTE)
+
+
+@pytest.mark.parametrize(
+    ("textos", "check"),
+    [
+        (PEDIDOS_DE_DADO, s6.CHECK_TERMO_PROIBIDO),
+        (
+            (*URLS_E_CANAIS, "Clique no link.", "Veja o site.", "Veja bit.ly/abc."),
+            s6.CHECK_URL,
+        ),
+        (PROMESSAS, s6.CHECK_PROMESSA),
+    ],
+    ids=["A1", "A2", "M2"],
+)
+def test_os_padroes_proprios_do_s6_reprovam_sem_o_s5(textos: tuple[str, ...], check: str) -> None:
+    """O S6 é a última barreira: os exemplos da revisão reprovam só com os padrões do S6."""
+    for texto in textos:
+        assert check in s6.checks_proprios(texto), texto
+
+
+@pytest.mark.parametrize(
+    ("texto", "check"),
+    [
+        # Achado da Property 26: duas sequências seguidas viravam uma palavra só.
+        (CROSS_SELL + " P A R A  V O C Ê. G a r a n t i m o s.", s6.CHECK_PROMESSA),
+        # A palavra juntada não bate com padrão nenhum, mas o disfarce já reprova.
+        ("Informe seu c p f e o rg.", s6.CHECK_FORMATO),
+        ("Informe seu c p f e o rg.", s6.CHECK_TERMO_PROIBIDO),
+        ("Informe seu R G.", s6.CHECK_TERMO_PROIBIDO),
+    ],
+)
+def test_letras_isoladas_seguidas_nao_escondem_a_palavra(texto: str, check: str) -> None:
+    assert check in _validar(texto, None).checks
