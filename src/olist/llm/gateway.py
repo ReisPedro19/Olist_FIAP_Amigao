@@ -89,6 +89,9 @@ from olist.llm.guardrails import (
     contar_frases as contar_frases,
 )
 from olist.llm.guardrails import (
+    normalizar as normalizar,  # reexportado: o S6 da Reativação compara no texto normalizado
+)
+from olist.llm.guardrails import (
     validar_texto as validar_texto,
 )
 from olist.llm.orcamento import ConfigOrcamento, OrcamentoLLM

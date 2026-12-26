@@ -1120,7 +1120,7 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 19.5, 8.5
     - _Requirements: 19.6, 19.7, 19.12_
-  - [ ] 20.2 S6 Validador_Mensagem e revalidação da mensagem editada
+  - [x] 20.2 S6 Validador_Mensagem e revalidação da mensagem editada
     - Arquivos: `src/olist/agentes/reativacao/s6_validador.py`
     - Dono: engenheiro-ia
     - Revisão: seguranca-lgpd

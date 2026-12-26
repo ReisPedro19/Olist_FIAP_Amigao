@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://olist-amigao.example/contratos/subagentes/reativacao_s6_validador_mensagem.json",
   "title": "Reativação S6 Validador_Mensagem: saída",
-  "description": "Saída do Validador_Mensagem (Subagente_Regra, Req 19.8 e 19.9). Também revalida toda edição do seller (R-13). Mensagem inválida não é exibida para aprovação.",
+  "description": "Saída do Validador_Mensagem (Subagente_Regra, Req 19.8, 19.9 e 43.10). Também revalida toda edição do seller (R-13). Mensagem inválida não é exibida para aprovação. Os quatro primeiros motivos são os do Req 19.8 e 19.9. variavel_ausente, cupom_divergente, promessa_proibida, termo_proibido, formato_proibido e mensagem_vazia são acréscimos da tarefa 20.2 (docs/decisoes/reativacao-s6-validador.md). `checks` lista todos os checks reprovados na ordem do enum, e `motivo` é o primeiro deles.",
   "type": "object",
   "properties": {
     "valida": {
@@ -15,9 +15,15 @@
         "acima_do_teto",
         "pii",
         "url_nao_autorizada",
+        "variavel_ausente",
+        "cupom_divergente",
+        "promessa_proibida",
+        "termo_proibido",
+        "formato_proibido",
+        "mensagem_vazia",
         null
       ],
-      "description": "Motivo da reprovação. Nulo quando válida."
+      "description": "Primeiro check reprovado, na ordem do enum. Nulo quando válida."
     },
     "mensagem": {
       "type": "string",
@@ -27,6 +33,25 @@
       "type": "integer",
       "minimum": 0,
       "description": "Quantidade de caracteres da mensagem."
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "excede_300",
+          "acima_do_teto",
+          "pii",
+          "url_nao_autorizada",
+          "variavel_ausente",
+          "cupom_divergente",
+          "promessa_proibida",
+          "termo_proibido",
+          "formato_proibido",
+          "mensagem_vazia"
+        ]
+      },
+      "uniqueItems": true,
+      "description": "Todos os checks reprovados, na ordem do enum, sem repetição. Vazio quando válida. Opcional para manter compatível a saída anterior; o S6 da tarefa 20.2 sempre o envia."
     }
   },
   "required": [
@@ -52,6 +77,9 @@
         "properties": {
           "motivo": {
             "type": "null"
+          },
+          "checks": {
+            "maxItems": 0
           }
         },
         "required": [
@@ -64,6 +92,9 @@
             "not": {
               "type": "null"
             }
+          },
+          "checks": {
+            "minItems": 1
           }
         },
         "required": [
@@ -77,7 +108,33 @@
       "valida": true,
       "motivo": null,
       "mensagem": "Olá! Que tal conhecer nossas utilidades domésticas?",
-      "caracteres": 52
+      "caracteres": 51
+    },
+    {
+      "valida": true,
+      "motivo": null,
+      "mensagem": "Olá, você tem um cupom de 10% de desconto para usar na sua próxima compra de cama, mesa e banho.",
+      "caracteres": 96,
+      "checks": []
+    },
+    {
+      "valida": false,
+      "motivo": "variavel_ausente",
+      "mensagem": "Olá, você tem um cupom de 10% de desconto para usar na sua próxima compra de <falta_categoria>.",
+      "caracteres": 95,
+      "checks": [
+        "variavel_ausente"
+      ]
+    },
+    {
+      "valida": false,
+      "motivo": "acima_do_teto",
+      "mensagem": "Olá, você tem um cupom de 60% de desconto. Garantimos que você vai voltar a comprar.",
+      "caracteres": 84,
+      "checks": [
+        "acima_do_teto",
+        "promessa_proibida"
+      ]
     }
   ]
 }
