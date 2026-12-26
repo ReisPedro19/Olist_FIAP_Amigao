@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import {
   SEM_VALOR,
   formatarData,
+  formatarDiaMes,
   formatarDataRelativa,
   formatarMoeda,
   formatarNumero,
@@ -152,4 +153,11 @@ test("BUG-FMT-1: valores a partir de 1e21 não saem em notação científica", (
     assert.match(texto, /^-?R\$ \d{1,3}(\.\d{3})*,\d{2}$/, texto);
     assert.equal(interpretarNumero(texto), v, `round-trip de ${v}`);
   }
+});
+
+test("formatarDiaMes: 'dd/mm' a partir da data ISO, com as regras de formatarData (tarefa 18.14)", () => {
+  assert.equal(formatarDiaMes("2018-10-05"), "05/10");
+  assert.equal(formatarDiaMes("2018-10-11T06:00:00+00:00"), "11/10");
+  assert.equal(formatarDiaMes("2018-02-30"), SEM_VALOR);
+  assert.equal(formatarDiaMes(null), SEM_VALOR);
 });

@@ -1029,8 +1029,9 @@ Legenda:
     - Revisão: product-owner, arquiteto-python
     - Depende de: 18.6, 18.8
     - _Requirements: 17.12, 17.2, 17.3, 17.7, 42.8_
-  - [ ] 18.14 Seção "Relatório semanal" com conteúdo e estado sem relatório (gate 6.6, A-06)
+  - [x] 18.14 Seção "Relatório semanal" com conteúdo e estado sem relatório (gate 6.6, A-06)
     - Mostrar o conteúdo da 18.13 e, sem relatório, explicar o que ele traz e que é gerado às quintas-feiras. Atualizar o `api-simulada.js` com um relatório de exemplo.
+    - Resultado (issue #343): data de referência de geração, semana, origem, resumo em lista, aviso de lista curta e Cards só para leitura (fora do `state.js`, descritos como retrato da quinta-feira); texto sem relatório; relatório de exemplo da quinta 2018-10-11 gerado por `scripts/extrair_exemplos.py` com a REGRA do servidor e validado contra `RelatorioSemanal` 1.9.0. Premissas T21 a T27 em `docs/decisoes/mercado-tela.md`. Também mudaram `views/_cards.js`, `i18n/pt-BR.js`, `views/_textos.js`, `lib/formatacao.js`, `views/telas.css`, `dados/exemplo.json` e os testes de navegador do Mercado e das telas.
     - Arquivos: `Prototipo/views/mercado.js`, `Prototipo/api-simulada.js`, `tests/frontend/mercado.test.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y

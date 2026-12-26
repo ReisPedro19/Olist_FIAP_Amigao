@@ -1,8 +1,9 @@
-// Testes da tarefa 18.9 (Req 42.1 a 42.7, 42.11, 42.12, 17.10, 17.11, 16.4, 16.19; FE Req 24.3, 25.1 a 25.3):
-// estados da tela do Mercado, Card da oportunidade, ações e "desfazer" de `ignorar`, cadastro guiado no
-// Amigão e Cards do relatório só para leitura. O comportamento em navegador real (troca de tela, foco e axe)
-// está em axe/mercado-navegador.mjs.
+// Testes das tarefas 18.9 e 18.14 (Req 42.1 a 42.7, 42.9 a 42.12, 17.10, 17.11, 17.12, 16.4, 16.19; FE Req 24.3,
+// 25.1 a 25.3): estados da tela do Mercado, Card da oportunidade, ações e "desfazer" de `ignorar`, cadastro
+// guiado no Amigão e a seção "Relatório semanal" (conteúdo da 1.9.0, Cards só para leitura, estado sem
+// relatório). O comportamento em navegador real (troca de tela, foco e axe) está em axe/mercado-navegador.mjs.
 // Feature: olist-frontend-identidade-visual, Property F8: o Card do Mercado mostra exatamente as ações de `acoes_permitidas`.
+// Feature: olist-ai-agents-marketplace, tarefa 18.14 (propriedade do Painel, sem número na spec): o resumo e o aviso do relatório aparecem como texto, sem HTML.
 // Feature: olist-ai-agents-marketplace, Property 55: cadastro guiado reaproveita campos (lado do Painel: os campos do rascunho aparecem como texto, sem HTML, e o envio leva o id do rascunho).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -33,6 +34,11 @@ async function tela({ api = novaApi(), sellerId = SELLER, contexto } = {}) {
   const dados = await carregarMercado({ api, estado });
   return { api, estado, dados, html: htmlDe(conteudoMercado(dados, { estado, contexto })) };
 }
+/** Parte do HTML antes da seção do relatório (a lista) e a própria seção. */
+const MARCA_RELATORIO = '<section class="tela__secao" aria-labelledby="secao-relatorio">';
+const daLista = (h) => (h.includes(MARCA_RELATORIO) ? h.slice(0, h.indexOf(MARCA_RELATORIO)) : h);
+const doRelatorio = (h) => (h.includes(MARCA_RELATORIO) ? h.slice(h.indexOf(MARCA_RELATORIO)) : "");
+const contarCards = (h) => (h.match(/<article class="card/g) ?? []).length;
 const botoes = (h) => [...h.matchAll(/data-acao="([a-z_]+)"/g)].map((m) => m[1]);
 const pedido = (card, tipo, id) => ({ id_acao: id, tipo, card_id: card.card_id, versao_card: card.versao_card, payload: PAYLOAD, ator: ATOR });
 
@@ -40,23 +46,23 @@ const pedido = (card, tipo, id) => ({ id_acao: id, tipo, card_id: card.card_id, 
 test("lista com 5 oportunidades: sem aviso de perfil, sem aviso de lista curta e com a seção do relatório (Req 42.1, 42.6)", async () => {
   const { html, dados } = await tela();
   assert.equal(dados.ids.length, 5);
-  assert.equal((html.match(/<article class="card/g) ?? []).length, 5);
+  assert.equal(contarCards(daLista(html)), 5);
   assert.ok(!html.includes('data-aviso="perfil-insuficiente"'));
   assert.ok(!html.includes('data-aviso="lista-curta"'));
   assert.ok(!html.includes('data-aviso="ocultas"'));
   assert.ok(!html.includes("atingiram o piso"), "sem `aviso_lista`, a tela não monta texto de piso");
-  assert.ok(html.includes(`>${TEXTOS.mercado.relatorio}<`) && html.includes("Gerado em 17/10/2018."), "seção do relatório como na 6.4");
+  assert.ok(html.includes(`<h2 id="secao-relatorio">${MERCADO.relatorio.titulo}</h2>`), "seção do relatório");
 });
 test("perfil incompleto: o aviso aprovado aparece e os Cards continuam (Req 16.19, D-M4)", async () => {
   const { html } = await tela({ api: novaApi({ cenarioMercado: "perfil_incompleto" }) });
   assert.equal(MERCADO.perfil_insuficiente, "Seu histórico de vendas ainda está incompleto. Por isso não mostramos o valor médio dos seus pedidos. As oportunidades continuam disponíveis.");
   assert.ok(html.includes(`<p class="tela__aviso" role="note" data-aviso="perfil-insuficiente">${MERCADO.perfil_insuficiente}</p>`));
-  assert.equal((html.match(/<article class="card/g) ?? []).length, 5, "nenhum Card escondido");
+  assert.equal(contarCards(daLista(html)), 5, "nenhum Card escondido");
 });
 test("lista curta: mostra `aviso_lista` como veio da API (Req 42.4, 17.4)", async () => {
   const { html, api } = await tela({ api: novaApi({ cenarioMercado: "lista_curta" }) });
   const r = await api.listarOportunidadesMercado({ sellerId: SELLER });
-  assert.equal((html.match(/<article class="card/g) ?? []).length, 3);
+  assert.equal(contarCards(daLista(html)), 3);
   assert.ok(html.includes(`<p class="texto-apoio" data-aviso="lista-curta">${r.aviso_lista}</p>`));
 });
 test("`aviso_lista` em texto: marcação vinda da API não vira HTML", () => {
@@ -71,7 +77,7 @@ for (const [motivo, origem] of [["sem_data_referencia", "S1"], ["sem_carga", "S1
     assert.equal(dados.motivo, motivo);
     assert.ok(html.includes(`data-estado-tela="vazio" data-motivo="${motivo}"`));
     assert.ok(html.includes(MERCADO.motivos_lista_vazia[motivo]));
-    assert.ok(!html.includes("<article"), "sem Cards");
+    assert.ok(!daLista(html).includes("<article"), "sem Cards na lista");
     assert.ok(!html.includes('data-aviso="perfil-insuficiente"'));
   });
 }
@@ -108,7 +114,7 @@ test("parte ignorada: os demais Cards e a quantidade oculta", async () => {
   const api = novaApi();
   await api.enviarAcao(pedido(await api.obterCard(OPORTUNIDADES[0].card_id), "ignorar", "ig-1"));
   const { html } = await tela({ api });
-  assert.equal((html.match(/<article class="card/g) ?? []).length, 4);
+  assert.equal(contarCards(daLista(html)), 4);
   assert.ok(html.includes(MERCADO.ocultas(1)));
   assert.equal(MERCADO.ocultas(1), "1 oportunidade ignorada está oculta até a próxima data de referência.");
   assert.equal(MERCADO.ocultas(3), "3 oportunidades ignoradas estão ocultas até a próxima data de referência.");
@@ -140,16 +146,271 @@ test("Cards do relatório não entram no estado nem ganham ações (A10 da 18.8;
   assert.equal(dados.relatorio.conteudo.oportunidades.length, 5, "o relatório traz também a ignorada");
   assert.deepEqual(estado.cards().map((c) => c.card_id).sort(), dados.ids.slice().sort(), "só os Cards da lista estão no estado");
   assert.equal(estado.card(OPORTUNIDADES[0].card_id), undefined);
-  const secao = html.slice(html.indexOf('aria-labelledby="secao-relatorio"'));
+  const secao = doRelatorio(html);
   assert.ok(!secao.includes("data-acao="), "a seção do relatório não tem botão de ação");
+  for (const c of dados.relatorio.conteudo.oportunidades) assert.equal(estado.card(c.card_id), undefined, `${c.card_id} fora do estado`);
 });
 test("relatório 404 vira 'ainda não gerado'; outro erro chega à tela", async () => {
   const base = novaApi();
   const sem = { ...base, obterRelatorioSemanal: () => Promise.reject(Object.assign(new Error("x"), { status: 404, codigo: "RECURSO_NAO_ENCONTRADO" })) };
   const { html } = await tela({ api: sem });
-  assert.ok(html.includes(TEXTOS.mercado.relatorio_ausente));
+  assert.ok(doRelatorio(html).includes(`<p data-estado-relatorio="ausente">${MERCADO.relatorio.ausente}</p>`));
   const falha = { ...base, obterRelatorioSemanal: () => Promise.reject(Object.assign(new Error("x"), { status: 500, codigo: "ERRO_INTERNO" })) };
   await assert.rejects(carregarMercado({ api: falha, estado: estadoDe() }), (e) => e.codigo === "ERRO_INTERNO");
+});
+
+// ---- Relatório semanal: conteúdo da 1.9.0 e estado sem relatório (tarefa 18.14; Req 42.6, 42.9, 42.10) ----
+/**
+ * Nomes das propriedades de `RelatorioSemanal` em `contratos/openapi.yaml`, lidos do próprio arquivo (o projeto
+ * não tem leitor de YAML no front-end): o bloco do componente, com as chaves pela indentação. Assim o teste
+ * acompanha o contrato, e uma chave nova no simulador sem estar no contrato reprova (`additionalProperties: false`).
+ */
+function chavesDoRelatorioNoContrato() {
+  const linhas = readFileSync(new URL("../../contratos/openapi.yaml", import.meta.url), "utf8").split("\n");
+  const inicio = linhas.indexOf("    RelatorioSemanal:");
+  assert.ok(inicio > 0, "RelatorioSemanal no OpenAPI");
+  const fim = linhas.findIndex((l, i) => i > inicio && /^ {4}\S/.test(l));
+  const bloco = linhas.slice(inicio + 1, fim);
+  const filhos = (de, ate, indent) => {
+    const props = bloco.findIndex((l, i) => i >= de && i < ate && l === `${" ".repeat(indent - 2)}properties:`);
+    const chaves = [];
+    for (let i = props + 1; i < ate && (bloco[i].startsWith(" ".repeat(indent)) || bloco[i] === ""); i++) {
+      const m = new RegExp(`^ {${indent}}([a-z_]+):`).exec(bloco[i]);
+      if (m) chaves.push({ nome: m[1], linha: i });
+    }
+    return chaves;
+  };
+  const topo = filhos(0, bloco.length, 8);
+  const conteudo = topo.find((c) => c.nome === "conteudo");
+  const doConteudo = filhos(conteudo.linha, bloco.length, 12);
+  const sub = (nome) => {
+    const c = doConteudo.find((x) => x.nome === nome);
+    const prox = doConteudo.find((x) => x.linha > c.linha)?.linha ?? bloco.length;
+    return filhos(c.linha, prox, 16).map((x) => x.nome);
+  };
+  const fechados = bloco.filter((l) => /^\s+additionalProperties: false$/.test(l)).length;
+  return { topo: topo.map((c) => c.nome), conteudo: doConteudo.map((c) => c.nome), janela: sub("janela"), origem: sub("origem"), fechados };
+}
+const CONTRATO_RELATORIO = chavesDoRelatorioNoContrato();
+const DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+const ehContagem = (v) => Number.isInteger(v) && v >= 0;
+
+/** Confere a resposta do simulador contra `RelatorioSemanal` (1.9.0): chaves fechadas e tipos. */
+function conferirRelatorio(r) {
+  const k = CONTRATO_RELATORIO;
+  assert.deepEqual(Object.keys(r).sort(), [...k.topo].sort(), "chaves do RelatorioSemanal");
+  assert.match(r.seller_id, /^[A-Za-z0-9_-]+$/);
+  assert.match(r.data_referencia, DATA_ISO);
+  assert.ok(!Number.isNaN(Date.parse(r.gerado_em)) && /[+-]\d{2}:\d{2}$|Z$/.test(r.gerado_em), "gerado_em ISO 8601 com fuso");
+  const c = r.conteudo;
+  assert.deepEqual(Object.keys(c).sort(), [...k.conteudo].sort(), "o simulador envia todas as chaves de `conteudo`, como o servidor (R20)");
+  assert.deepEqual(Object.keys(c.janela).sort(), [...k.janela].sort());
+  assert.deepEqual(Object.keys(c.origem).sort(), [...k.origem].sort());
+  assert.ok(DATA_ISO.test(c.data_referencia) && DATA_ISO.test(c.janela.inicio) && DATA_ISO.test(c.janela.fim) && DATA_ISO.test(c.origem.data_referencia));
+  assert.ok(Array.isArray(c.resumo) && c.resumo.length <= 3 && c.resumo.every((f) => typeof f === "string" && f.length > 0), "resumo: até 3 frases");
+  assert.equal(typeof c.perfil_insuficiente, "boolean");
+  assert.ok(c.atingiram_piso === null || ehContagem(c.atingiram_piso));
+  assert.ok([null, "sem_data_referencia", "sem_carga", "amostra_insuficiente"].includes(c.motivo_lista_vazia));
+  assert.ok(c.aviso_lista === null || (typeof c.aviso_lista === "string" && c.aviso_lista.length > 0));
+  assert.ok(ehContagem(c.origem.n_amostra));
+  assert.ok(Array.isArray(c.oportunidades) && c.oportunidades.every((o) => o.tipo === "mercado_oportunidade" && o.versao_esquema === "1.1" && o.seller_id === r.seller_id));
+  // Coerência que a 18.13 garante no servidor: janela de 7 dias que termina na data de referência e origem somada.
+  assert.equal(c.janela.fim, r.data_referencia);
+  assert.equal((Date.parse(c.janela.fim) - Date.parse(c.janela.inicio)) / 86_400_000, 6);
+  assert.equal(c.origem.n_amostra, c.oportunidades.reduce((t, o) => t + o.corpo.origem.n_amostra, 0));
+}
+
+test("contrato: o bloco RelatorioSemanal do OpenAPI tem as chaves esperadas e os objetos fechados", () => {
+  const k = CONTRATO_RELATORIO;
+  assert.deepEqual(k.topo, ["seller_id", "data_referencia", "gerado_em", "conteudo"]);
+  assert.deepEqual(k.conteudo, ["data_referencia", "janela", "resumo", "perfil_insuficiente", "atingiram_piso", "motivo_lista_vazia", "aviso_lista", "origem", "oportunidades"]);
+  assert.deepEqual(k.janela, ["inicio", "fim"]);
+  assert.deepEqual(k.origem, ["data_referencia", "n_amostra"]);
+  assert.equal(k.fechados, 4, "`additionalProperties: false` no relatório, em `conteudo`, `janela` e `origem`");
+});
+
+for (const cenario of ["normal", "perfil_incompleto", "lista_curta", "amostra_insuficiente"]) {
+  test(`simulador, cenário ${cenario}: a resposta segue RelatorioSemanal da 1.9.0 (Req 42.8, 17.12)`, async () => {
+    conferirRelatorio(await novaApi({ cenarioMercado: cenario }).obterRelatorioSemanal({ sellerId: SELLER }));
+  });
+}
+
+test("simulador: 404 RECURSO_NAO_ENCONTRADO sem relatório (sem carga, sem data de referência, cenário vazio) e para o não assinante", async () => {
+  const casos = [
+    [novaApi({ cenarioMercado: "sem_carga" }), SELLER],
+    [novaApi({ cenarioMercado: "sem_data_referencia" }), SELLER],
+    [novaApi({ cenario: "vazio" }), SELLER],
+    [novaApi(), "seller_002"],
+  ];
+  for (const [api, sellerId] of casos) await assert.rejects(api.obterRelatorioSemanal({ sellerId }), (e) => e.status === 404 && e.codigo === "RECURSO_NAO_ENCONTRADO");
+});
+
+test("simulador: o relatório é o da quinta-feira anterior, coerente com exemplo.json, e as ações sobre a lista não o mudam", async () => {
+  const api = novaApi();
+  const antes = await api.obterRelatorioSemanal({ sellerId: SELLER });
+  assert.equal(antes.data_referencia, "2018-10-11", "quinta-feira mais recente até a Data_Referencia 2018-10-17");
+  assert.equal(new Date(`${antes.data_referencia}T12:00:00Z`).getUTCDay(), 4, "quinta-feira");
+  assert.deepEqual(antes, DADOS.relatorio_semanal);
+  assert.ok(antes.conteudo.oportunidades.every((c) => c.data_referencia === antes.data_referencia), "os Cards são do dia do relatório");
+  assert.ok(antes.conteudo.oportunidades.every((c) => !OPORTUNIDADES.some((o) => o.card_id === c.card_id)), "Cards do relatório separados dos da lista");
+  await api.enviarAcao(pedido(await api.obterCard(OPORTUNIDADES[0].card_id), "ignorar", "ig-rel"));
+  assert.deepEqual(await api.obterRelatorioSemanal({ sellerId: SELLER }), antes, "retrato da quinta-feira");
+});
+
+test("seção: data de referência de geração, semana, origem e resumo como veio, sem `gerado_em` (Req 42.6, 42.9)", async () => {
+  const { html, dados } = await tela();
+  const r = dados.relatorio;
+  const secao = doRelatorio(html);
+  assert.ok(secao.includes(`<dt>${MERCADO.relatorio.data_referencia}</dt><dd data-relatorio="data-referencia">11/10/2018</dd>`));
+  assert.ok(secao.includes(`<dt>${MERCADO.relatorio.semana}</dt><dd data-relatorio="semana">de 05/10 a 11/10</dd>`));
+  assert.ok(secao.includes(`<dt>${MERCADO.relatorio.origem}</dt><dd data-relatorio="origem">1.808 vendas comparáveis nas oportunidades do relatório, até 11/10/2018</dd>`));
+  assert.ok(secao.includes(`<h3 id="relatorio-resumo">${MERCADO.relatorio.resumo}</h3>`));
+  assert.ok(secao.includes(`<ul class="tela__frases" aria-labelledby="relatorio-resumo" data-relatorio="resumo">${r.conteudo.resumo.map((f) => `<li>${f}</li>`).join("")}</ul>`), "uma frase por item, sem reescrever");
+  assert.deepEqual(r.conteudo.resumo, ["Nesta semana encontramos 5 oportunidades com vendas comparáveis suficientes.", "A primeira da lista é Cama, mesa e banho em SP, com 92 concorrentes."]);
+  assert.ok(!secao.includes("Gerado em") && !secao.includes("06:00"), "`gerado_em` não aparece");
+  assert.ok(!secao.includes('data-aviso="lista-curta-relatorio"'), "5 oportunidades: sem aviso de lista curta");
+  assert.ok(!secao.includes(MERCADO.relatorio.ausente));
+});
+
+test("seção: Cards do relatório só para leitura, com o retrato da quinta-feira anunciado ao leitor de tela (Req 42.9)", async () => {
+  const { html, dados, estado } = await tela();
+  const secao = doRelatorio(html);
+  const cards = dados.relatorio.conteudo.oportunidades;
+  assert.equal(contarCards(secao), 5);
+  assert.ok(secao.includes(`<h3 id="relatorio-oportunidades">${MERCADO.relatorio.oportunidades}</h3><p class="texto-apoio" id="relatorio-so-leitura">${MERCADO.relatorio.so_leitura.replaceAll('"', "&quot;")}</p>`));
+  assert.ok(secao.includes('<div class="tela__grade" role="group" aria-labelledby="relatorio-oportunidades" aria-describedby="relatorio-so-leitura" data-relatorio="oportunidades">'));
+  assert.ok(!secao.includes("data-acao=") && !secao.includes("<a "), "sem ações, sem feedback e sem links");
+  const botoes = secao.match(/<button[^>]*>/g) ?? [];
+  assert.equal(botoes.length, cards.length * 2, "só os botões da trilha e das decisões, um de cada por Card");
+  assert.ok(botoes.every((b) => /data-(trilha|decisoes)-botao/.test(b)), "nenhum outro botão na seção");
+  assert.ok(!secao.includes("data-card="), "fora do `data-card`: o controlador de ações e o redesenho não os acham");
+  for (const c of cards) {
+    assert.ok(secao.includes(`data-card-relatorio="${c.card_id}"`) && secao.includes(`id="relatorio-cartao-${c.card_id}-titulo"`));
+    assert.ok(secao.includes(`<h4 class="card__titulo" id="relatorio-cartao-${c.card_id}-titulo">${c.corpo.texto.titulo}</h4>`), "título h4, abaixo do h3");
+    assert.equal(estado.card(c.card_id), undefined, "fora do state.js");
+  }
+  assert.ok(!secao.includes(cards[0].corpo.texto.proximo_passo), "sem o próximo passo, que pede uma ação");
+  assert.ok(secao.includes("Números da oportunidade"), "os números continuam disponíveis");
+  assert.equal(MERCADO.relatorio.so_leitura, 'Estas oportunidades são da quinta-feira em que o relatório foi gerado e servem só para consulta. Para seguir, ignorar ou registrar interesse, use a lista "Oportunidades da semana".');
+  assert.ok(MERCADO.relatorio.so_leitura.includes(`"${TEXTOS.titulos_secao.mercado}"`), "o texto cita o título real da lista");
+});
+
+/** Todos os `id` do HTML, para achar repetidos. */
+const idsDe = (h) => [...h.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+const repetidos = (l) => l.filter((v, i) => l.indexOf(v) !== i);
+test("seção: Cards do relatório com trilha e 'por que esta decisão', ids com prefixo e nenhuma ação (FE Req 23.1, 23.6; T23)", async () => {
+  const { html, dados } = await tela();
+  const secao = doRelatorio(html);
+  for (const c of dados.relatorio.conteudo.oportunidades) {
+    assert.ok(c.trilha.length > 0 && c.decisoes.length > 0, "o exemplo traz trilha e decisões");
+    const ini = secao.indexOf(`data-card-relatorio="${c.card_id}"`);
+    const fim = secao.indexOf("data-card-relatorio=", ini + 1);
+    const doCard = secao.slice(ini, fim === -1 ? undefined : fim);
+    assert.ok(doCard.includes(`data-trilha="relatorio-${c.card_id}"`) && doCard.includes(`aria-controls="trilha-relatorio-${c.card_id}"`), `trilha com prefixo em ${c.card_id}`);
+    assert.ok(doCard.includes(`data-decisoes="relatorio-${c.card_id}"`), `decisões com prefixo em ${c.card_id}`);
+    assert.ok(doCard.includes(CONTROLES.ver_como_foi_calculado) && doCard.includes(CONTROLES.por_que_esta_decisao));
+    assert.equal((doCard.match(/<li class="trilha__etapa"/g) ?? []).length, c.trilha.length, "todas as etapas da trilha do relatório");
+    assert.ok(!doCard.includes("data-acao="), "nenhum botão de ação");
+  }
+  assert.deepEqual(repetidos(idsDe(html)), [], "nenhum id repetido na tela");
+});
+test("seção: com o mesmo `card_id` na lista e no relatório, os ids do Card, da trilha e das decisões não se repetem (T23)", async () => {
+  const estado = estadoDe();
+  const dados = await carregarMercado({ api: novaApi(), estado });
+  const daListaIds = dados.ids.map((i) => estado.card(i));
+  const relatorio = structuredClone(dados.relatorio);
+  relatorio.conteudo.oportunidades = daListaIds.map((c) => structuredClone(c));
+  const h = htmlDe(conteudoMercado({ ...dados, relatorio }, { estado }));
+  assert.ok(daListaIds.every((c) => c.trilha.length > 0 && c.decisoes.length > 0), "os Cards da lista trazem trilha e decisões");
+  assert.ok(h.includes(`aria-controls="trilha-${daListaIds[0].card_id}"`) && h.includes(`aria-controls="trilha-relatorio-${daListaIds[0].card_id}"`));
+  assert.deepEqual(repetidos(idsDe(h)), [], "nenhum id repetido na tela");
+  assert.equal((doRelatorio(h).match(/data-acao=/g) ?? []).length, 0, "o relatório continua sem ações");
+});
+test("seção, perfil incompleto: o aviso vem no resumo e não se repete; os Cards continuam (Req 16.19, R16)", async () => {
+  const { html, dados } = await tela({ api: novaApi({ cenarioMercado: "perfil_incompleto" }) });
+  const secao = doRelatorio(html);
+  assert.equal(dados.relatorio.conteudo.perfil_insuficiente, true);
+  assert.equal(dados.relatorio.conteudo.resumo.at(-1), "Seu histórico de vendas ainda está incompleto, mas as oportunidades continuam disponíveis.");
+  assert.ok(secao.includes(`<li>${dados.relatorio.conteudo.resumo.at(-1)}</li>`));
+  assert.ok(!secao.includes('data-aviso="perfil-insuficiente"') && !secao.includes(MERCADO.perfil_insuficiente), "sem repetir o aviso da lista");
+  assert.equal(contarCards(secao), 5);
+});
+
+test("seção, lista curta: `aviso_lista` como veio, 3 Cards e o resumo com a frase da lista curta (Req 17.4, 42.4)", async () => {
+  const { html, dados } = await tela({ api: novaApi({ cenarioMercado: "lista_curta" }) });
+  const c = dados.relatorio.conteudo;
+  const secao = doRelatorio(html);
+  assert.equal(c.aviso_lista, "Mostramos 3 de 5 oportunidades. 3 pares de categoria e UF atingiram o mínimo de vendas comparáveis. Não preenchemos a lista com estimativas.");
+  assert.ok(secao.includes(`<p class="texto-apoio" data-aviso="lista-curta-relatorio">${c.aviso_lista}</p>`));
+  assert.equal(contarCards(secao), 3);
+  assert.equal(c.resumo.length, 3);
+  assert.ok(secao.includes("1.281 vendas comparáveis nas oportunidades do relatório, até 11/10/2018"));
+});
+
+test("seção, lista vazia por amostra insuficiente: o estado do motivo e o relatório só com o resumo, sem Cards (Req 42.5, 42.6)", async () => {
+  const { html, dados } = await tela({ api: novaApi({ cenarioMercado: "amostra_insuficiente" }) });
+  const secao = doRelatorio(html);
+  assert.ok(daLista(html).includes('data-motivo="amostra_insuficiente"'));
+  assert.deepEqual(dados.relatorio.conteudo.resumo, [ESTADOS_TELA.vazio_mercado]);
+  assert.ok(secao.includes(`<li>${ESTADOS_TELA.vazio_mercado}</li>`));
+  assert.ok(secao.includes("0 vendas comparáveis nas oportunidades do relatório, até 11/10/2018"));
+  assert.equal(contarCards(secao), 0);
+  assert.ok(!secao.includes(MERCADO.relatorio.oportunidades) && !secao.includes("relatorio-so-leitura"), "sem a lista do relatório");
+});
+
+for (const motivo of ["sem_carga", "sem_data_referencia"]) {
+  test(`seção, ${motivo}: sem relatório (404), o texto diz o que ele traz e que é gerado às quintas-feiras (Req 42.10)`, async () => {
+    const { html, dados } = await tela({ api: novaApi({ cenarioMercado: motivo }) });
+    assert.equal(dados.relatorio, null);
+    assert.ok(daLista(html).includes(`data-motivo="${motivo}"`));
+    assert.ok(doRelatorio(html).includes(`<p data-estado-relatorio="ausente">${MERCADO.relatorio.ausente}</p>`));
+    assert.ok(!doRelatorio(html).includes("<dl"));
+  });
+}
+
+test("texto sem relatório: o que o relatório traz e o dia em que é gerado (Req 42.10; termo 'data de referência')", () => {
+  assert.equal(MERCADO.relatorio.ausente, "Ainda não há relatório semanal. Ele traz as oportunidades do seu perfil e quantas vendas comparáveis sustentam cada uma. O relatório é gerado às quintas-feiras.");
+  assert.match(MERCADO.relatorio.ausente, /quintas-feiras/);
+  assert.doesNotMatch(JSON.stringify(MERCADO.relatorio), /dia de referência/);
+  assert.equal(MERCADO.relatorio.data_referencia, "Data de referência do relatório");
+});
+
+test("semana: dd/mm no mesmo ano e datas completas quando a janela cruza o ano; 1 venda no singular", () => {
+  const estado = estadoDe();
+  const relatorio = { seller_id: SELLER, data_referencia: "2019-01-03", gerado_em: "2019-01-03T06:00:00+00:00", conteudo: { data_referencia: "2019-01-03", janela: { inicio: "2018-12-28", fim: "2019-01-03" }, resumo: [], perfil_insuficiente: false, atingiram_piso: null, motivo_lista_vazia: "sem_carga", aviso_lista: null, origem: { data_referencia: "2019-01-03", n_amostra: 1 }, oportunidades: [] } };
+  const h = htmlDe(conteudoMercado({ ids: [], assinante: true, motivo: "sem_carga", perfilInsuficiente: false, ocultas: 0, avisoLista: null, relatorio }, { estado }));
+  assert.ok(h.includes('<dd data-relatorio="semana">de 28/12/2018 a 03/01/2019</dd>'));
+  assert.ok(h.includes('<dd data-relatorio="origem">1 venda comparável nas oportunidades do relatório, até 03/01/2019</dd>'));
+  assert.ok(!h.includes('id="relatorio-resumo"'), "resumo vazio: sem título de resumo");
+});
+
+test("não assinante: a seção do relatório não aparece e o relatório não é pedido (Req 42.11)", async () => {
+  const pedidos = [];
+  const base = novaApi();
+  const api = { ...base, obterRelatorioSemanal: (o) => (pedidos.push(o), base.obterRelatorioSemanal(o)) };
+  const { html } = await tela({ api, sellerId: "seller_002" });
+  assert.equal(pedidos.length, 0);
+  assert.ok(!html.includes('aria-labelledby="secao-relatorio"'));
+});
+
+/** Escape independente do de `lib/elemento.js`, para o oráculo da propriedade. */
+const escaparHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const fraseArbitraria = fc.oneof(fc.string({ minLength: 1, maxLength: 80 }), fc.constantFrom("<b>x</b>", "<img src=x onerror=alert(1)>", "a & b", '"aspas"', "<script>1</script>")).filter((f) => f.length > 0);
+
+test("Propriedade (18.14): o resumo e o aviso do relatório aparecem como texto, na ordem, sem HTML (100 execuções)", () => {
+  // Feature: olist-ai-agents-marketplace, tarefa 18.14: o resumo e o aviso do relatório aparecem como texto, sem HTML.
+  const base = DADOS.relatorio_semanal;
+  fc.assert(
+    fc.property(fc.array(fraseArbitraria, { maxLength: 3 }), fc.option(fraseArbitraria, { nil: null }), (resumo, aviso) => {
+      const relatorio = { ...structuredClone(base), conteudo: { ...structuredClone(base.conteudo), resumo, aviso_lista: aviso } };
+      const h = doRelatorio(htmlDe(conteudoMercado({ ids: [], assinante: true, motivo: null, perfilInsuficiente: false, ocultas: 0, avisoLista: null, relatorio }, { estado: estadoDe() })));
+      // O conteúdo exato entre as tags, escapado: marcação da API não vira elemento.
+      if (resumo.length > 0) assert.ok(h.includes(`data-relatorio="resumo">${resumo.map((f) => `<li>${escaparHtml(f)}</li>`).join("")}</ul>`));
+      else assert.ok(!h.includes('data-relatorio="resumo"'));
+      if (aviso) assert.ok(h.includes(`data-aviso="lista-curta-relatorio">${escaparHtml(aviso)}</p>`));
+    }),
+    { numRuns: 100 },
+  );
 });
 
 // ---- Card da oportunidade ----

@@ -243,7 +243,7 @@ for (const cenario of ["vazio", "erro"]) {
 {
   const p = await abrir("/index.html#/mercado");
   await pronta(p);
-  ok((await p.locator('[data-view="mercado"] .card').count()) === 5, "Mercado: top 5");
+  ok((await p.locator('[data-view="mercado"] section[aria-labelledby="secao-oportunidades"] .card').count()) === 5, "Mercado: top 5 (os Cards do relatório ficam na outra seção)");
   await p.click('[data-card="card-mercado-0001"] [data-acao="seguir"]');
   // Tarefa 18.9 (Req 42.7): seguir abre o Amigão com o cadastro guiado; o Card seguido mantém o link.
   await p.waitForSelector('[data-view="amigao"] .origem-cadastro');

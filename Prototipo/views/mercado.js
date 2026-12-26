@@ -18,15 +18,19 @@
  * o cadastro guiado (Req 42.7, 20.11; FE Req 24.3), com a notificação "o cadastro guiado abriu no Amigão" e o
  * foco no `h1` da tela nova. O Card seguido mantém o link "abrir cadastro guiado".
  *
- * Relatório semanal (Req 42.6): a seção continua como na 6.4 (data de geração ou texto de ausência); o
- * conteúdo é a tarefa 18.14. Os Cards do relatório são só leitura: não entram no `state.js` nem ganham
- * ações (a ação vale sobre o Card da lista de oportunidades).
+ * Relatório semanal (Req 42.6, 42.9, 42.10; tarefa 18.14; OpenAPI 1.9.0, `RelatorioSemanal`): a data de
+ * referência da quinta-feira de geração (`data_referencia`), a semana (`janela`), a origem (`n_amostra` e
+ * data), o resumo como veio (lista de frases, sem reescrever), o aviso de lista curta (`aviso_lista`) e as
+ * oportunidades daquele dia como Cards só para leitura: sem ações, fora do `state.js` e com um texto que
+ * diz que são o retrato da quinta-feira. O perfil incompleto já vem no resumo (R16 da 18.13), então a seção
+ * não repete o aviso. `gerado_em` não aparece: é o instante da execução, não a Data_Referencia (T21).
+ * Sem relatório (404): o que ele traz e que é gerado às quintas-feiras. Não assinante: a tela nem o pede.
  */
 import { ESTADOS_TELA, MERCADO } from "../i18n/pt-BR.js";
 import { el } from "../lib/elemento.js";
-import { formatarData } from "../lib/formatacao.js";
+import { formatarData, formatarDiaMes, formatarQuantidade } from "../lib/formatacao.js";
 import { cascaDaTela } from "./_casca.js";
-import { cardOportunidade } from "./_cards.js";
+import { cardDoRelatorio, cardOportunidade } from "./_cards.js";
 import { estadoAgenteDesabilitado, estadoCarregando, estadoVazio, guardarCards, iniciarTela } from "./_comum.js";
 import { TEXTOS } from "./_textos.js";
 import { comChat } from "./_chat.js";
@@ -63,12 +67,54 @@ export async function carregarMercado({ api, estado }) {
 const estadoDoMotivo = (motivo) =>
   el("div", { class: "tela__estado", "data-estado-tela": "vazio", "data-motivo": motivo }, el("p", {}, MERCADO.motivos_lista_vazia[motivo] ?? ESTADOS_TELA.vazio_mercado));
 
+/** "de 05/10 a 11/10"; com anos diferentes, as datas completas. Só formata o que a API mandou. */
+function textoDaSemana({ inicio, fim }) {
+  const mesmoAno = String(inicio).slice(0, 4) === String(fim).slice(0, 4);
+  const f = mesmoAno ? formatarDiaMes : formatarData;
+  return MERCADO.relatorio.semana_valor(f(inicio), f(fim));
+}
+
+/** Conteúdo do relatório (Req 42.9). Todo texto da API entra como nó de texto (`el`), nunca como HTML. */
+function conteudoDoRelatorio(relatorio) {
+  const t = MERCADO.relatorio;
+  const c = relatorio.conteudo ?? {};
+  const cards = Array.isArray(c.oportunidades) ? c.oportunidades : [];
+  const resumo = Array.isArray(c.resumo) ? c.resumo.filter((f) => typeof f === "string" && f !== "") : [];
+  const origem = c.origem;
+  const vendas = origem ? formatarQuantidade(origem.n_amostra, t.venda_comparavel.singular, t.venda_comparavel.plural) : null;
+  return [
+    el(
+      "dl",
+      { class: "tela__resumo", "data-relatorio": "dados" },
+      el("dt", {}, t.data_referencia),
+      el("dd", { "data-relatorio": "data-referencia" }, formatarData(relatorio.data_referencia)),
+      c.janela ? [el("dt", {}, t.semana), el("dd", { "data-relatorio": "semana" }, textoDaSemana(c.janela))] : null,
+      origem ? [el("dt", {}, t.origem), el("dd", { "data-relatorio": "origem" }, t.origem_valor(vendas, formatarData(origem.data_referencia)))] : null,
+    ),
+    resumo.length > 0
+      ? [el("h3", { id: "relatorio-resumo" }, t.resumo), el("ul", { class: "tela__frases", "aria-labelledby": "relatorio-resumo", "data-relatorio": "resumo" }, resumo.map((f) => el("li", {}, f)))]
+      : null,
+    typeof c.aviso_lista === "string" && c.aviso_lista !== "" ? el("p", { class: "texto-apoio", "data-aviso": "lista-curta-relatorio" }, c.aviso_lista) : null,
+    cards.length > 0
+      ? [
+          el("h3", { id: "relatorio-oportunidades" }, t.oportunidades),
+          el("p", { class: "texto-apoio", id: "relatorio-so-leitura" }, t.so_leitura),
+          el(
+            "div",
+            { class: "tela__grade", role: "group", "aria-labelledby": "relatorio-oportunidades", "aria-describedby": "relatorio-so-leitura", "data-relatorio": "oportunidades" },
+            cards.map((card) => cardDoRelatorio(card)),
+          ),
+        ]
+      : null,
+  ].flat();
+}
+
 const secaoRelatorio = (relatorio) =>
   el(
     "section",
     { class: "tela__secao", "aria-labelledby": "secao-relatorio" },
-    el("h2", { id: "secao-relatorio" }, TEXTOS.mercado.relatorio),
-    el("p", {}, relatorio ? TEXTOS.mercado.relatorio_gerado(formatarData(relatorio.gerado_em)) : TEXTOS.mercado.relatorio_ausente),
+    el("h2", { id: "secao-relatorio" }, MERCADO.relatorio.titulo),
+    relatorio ? conteudoDoRelatorio(relatorio) : el("p", { "data-estado-relatorio": "ausente" }, MERCADO.relatorio.ausente),
   );
 
 /**
@@ -80,7 +126,8 @@ export function conteudoMercado(dados, { estado, contexto } = {}) {
   if (contexto?.agentes?.mercado === false) return estadoAgenteDesabilitado();
   if (!dados.assinante) return estadoVazio(TEXTOS.mercado.nao_assinante, "nao-assinante");
   const cards = dados.ids.map((i) => estado.card(i)).filter(Boolean);
-  if (cards.length === 0 && dados.motivo) return estadoDoMotivo(dados.motivo);
+  // Lista vazia por motivo: o estado do motivo e, abaixo, o relatório mais recente, que não depende da lista (T22).
+  if (cards.length === 0 && dados.motivo) return [estadoDoMotivo(dados.motivo), secaoRelatorio(dados.relatorio)];
   const cadastro = { get: (cardId) => estado.rascunhoCadastro?.(cardId) ?? null };
   const lista =
     cards.length > 0
