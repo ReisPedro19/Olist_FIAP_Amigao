@@ -1015,7 +1015,7 @@ Legenda:
     - Revisão: engenheiro-dados
     - Depende de: 18.8
     - _Requirements: 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.11, 16.12, 16.13, 16.15, 17.2, 17.3, 17.4, 17.5, 17.7, 20.11, 23.2, 42.7_
-  - [ ] 18.11 Testes de exemplo do Mercado
+  - [x] 18.11 Testes de exemplo do Mercado
     - Cobrir atualidade, perfil, métricas sobre fixture, lista vazia, rede bloqueada, concentração igual a 0,675, parâmetros na configuração, campos do card e ausência de escrita em preço e cadastro.
     - Arquivos: `tests/exemplos/test_mercado.py`
     - Dono: qa-testes
