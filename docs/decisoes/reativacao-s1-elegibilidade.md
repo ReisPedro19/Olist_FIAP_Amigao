@@ -16,6 +16,7 @@ A precedência segue o design sem mudança: `ja_comprou_mais_de_uma_vez`, `sem_o
 | P8 | Sinal do tipo certo fora do contrato (sem pseudônimo válido, sem data ou com outro destino) | O S1 levanta erro e o pipeline responde `ERRO_INTERNO` (R-21), para não liberar um cliente que deveria estar bloqueado | Ignorar o sinal | 20.5, R-21 |
 | P9 | Política com mais de uma linha para o mesmo cliente | Combinação fechada: Opt_In só se todas as linhas têm Opt_In, menor validade, e opt-out ou reclamação se qualquer linha tiver | Recusar a execução | 21.1, 21.3 |
 | P10 | `reclamacao_em_aberto` no S1 e no S3 | O S1 devolve o motivo (regra 4) e expõe `reavaliar_na_segunda_janela`, fora do contrato. O agendamento da reavaliação na Segunda_Janela é do S3 (tarefa 19.4) | Deixar só o S3 tratar a reclamação | 18.5, 18.15, 18.16 |
+| P11 | Reclamação em aberto com categoria sem Janela_Tipica (defeito D-19.6-1) | A precedência não muda: o motivo continua `reclamacao_em_aberto`. O S1 expõe `categoria_tem_janela` no resultado (fora do contrato, valor `False` por omissão) e `reavaliar_na_segunda_janela` passa a ser `reclamacao_em_aberto` **e** categoria principal não nula **e** `categoria_tem_janela`. Sem Janela_Tipica não há Segunda_Janela para agendar, então o cliente fica excluído e não segue para o S2 | Fazer o S2 pular o cliente sem erro, o que espalharia a regra entre o S1 e o S2 e mascararia divergência real entre as bases (P4, S2-P6) | 18.5, 18.6, 18.14, 18.15 |
 
 ## Inconsistências encontradas
 
