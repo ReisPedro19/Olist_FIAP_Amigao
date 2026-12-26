@@ -2,8 +2,10 @@
 
 Cada passo é a análise de um Card ``analisado`` (com ``card_id`` às vezes repetido, para a
 idempotência, e ``id_formulario`` às vezes repetido, para a reanálise) ou a decisão humana do item
-pendente de um seller. As chaves vêm de conjuntos pequenos para as rotas se repetirem e o limiar
-ser atingido. Nada aqui lê a data atual: o dia é um deslocamento sobre a Data_Referencia base.
+pendente de um seller. As chaves vêm de conjuntos pequenos para os pares (seller, categoria) se
+repetirem e o limiar ser atingido. A UF de origem varia dentro do mesmo par: ela fica fora da
+chave da contagem e não pode separar as análises. Nada aqui lê a data atual: o dia é um
+deslocamento sobre a Data_Referencia base.
 """
 
 from __future__ import annotations

@@ -63,8 +63,9 @@ class _Envelope:
 
 
 class _Modelo:
-    """Referência da regra do design, sem o código de produção: chave (seller, categoria, UF),
-    formulários distintos de classe alta em ``(dia - janela, dia]``, primeira gravação vale."""
+    """Referência da regra do design, sem o código de produção: chave (seller, categoria), sem a
+    UF de origem, formulários distintos de classe alta em ``(dia - janela, dia]``, primeira
+    gravação vale."""
 
     def __init__(self, limiares: LimiaresPadraoAmigao) -> None:
         self._limiares = limiares
@@ -82,8 +83,7 @@ class _Modelo:
             {
                 o.id_formulario
                 for o in self._linhas.values()
-                if (o.seller_id, o.categoria_canonica, o.uf_origem)
-                == (p.seller_id, p.categoria_canonica, p.uf_origem)
+                if (o.seller_id, o.categoria_canonica) == (p.seller_id, p.categoria_canonica)
                 and o.classe == "alta"
                 and inicio < o.dia <= p.dia
             }

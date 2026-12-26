@@ -57,6 +57,7 @@ from tests.api.contratos import erros_de_esquema
 SELLER = "3442f8959a84dea7ee197c632cb2df15"
 OUTRO_SELLER = "1f50f920176fa81dab994f9023523100"
 OUTRA_CATEGORIA = "moveis_escritorio"
+CHAVE = {"seller_id": SELLER, "categoria_canonica": CATEGORIA}
 
 
 def _id_formulario(n: int) -> str:
@@ -226,17 +227,28 @@ def test_janela_de_30_dias_sobre_a_data_referencia(pilha: Pilha) -> None:
     assert item.sinal["payload"]["evidencias"] == [_id_formulario(n) for n in (2, 3, 4)]
 
 
-def test_outra_rota_ou_outro_seller_nao_somam(pilha: Pilha) -> None:
-    """A chave é (seller, categoria, UF de origem): outra categoria, UF ou seller conta à parte."""
+def test_outra_uf_de_origem_soma(pilha: Pilha) -> None:
+    """A chave é (seller, categoria), como no design: a UF de origem não separa a contagem."""
+    pilha.analisar(1)
+    pilha.analisar(2, uf_vendedor="RJ")
+    assert pilha.fila.listar() == []
+    pilha.analisar(3, uf_vendedor="MG")
+    (item,) = pilha.fila.listar()
+    assert item.sinal["payload"]["evidencias"] == [_id_formulario(n) for n in (1, 2, 3)]
+    ufs = {linha["uf_origem"] for linha in pilha.armazem.da_chave(**CHAVE)}
+    assert ufs == {"SP", "RJ", "MG"}  # a UF continua gravada, para auditoria
+
+
+def test_outra_categoria_ou_outro_seller_nao_somam(pilha: Pilha) -> None:
+    """Outra categoria ou outro seller conta à parte."""
     pilha.analisar(1)
     pilha.analisar(2)
     pilha.analisar(3, categoria=OUTRA_CATEGORIA)
-    pilha.analisar(4, uf_vendedor="RJ")
-    pilha.analisar(5, seller_id=OUTRO_SELLER)
+    pilha.analisar(4, seller_id=OUTRO_SELLER)
     assert pilha.fila.listar() == []
-    pilha.analisar(6)
+    pilha.analisar(5)
     (item,) = pilha.fila.listar()
-    assert item.sinal["payload"]["evidencias"] == [_id_formulario(n) for n in (1, 2, 6)]
+    assert item.sinal["payload"]["evidencias"] == [_id_formulario(n) for n in (1, 2, 5)]
 
 
 def test_risco_medio_nao_soma(pilha: Pilha) -> None:
@@ -246,10 +258,7 @@ def test_risco_medio_nao_soma(pilha: Pilha) -> None:
     pilha.analisar(3, prob_pct=RISCO_MEDIO)
     pilha.analisar(4)
     assert pilha.fila.listar() == []
-    assert (
-        len(pilha.armazem.da_rota(seller_id=SELLER, categoria_canonica=CATEGORIA, uf_origem="SP"))
-        == 4
-    )
+    assert len(pilha.armazem.da_chave(**CHAVE)) == 4
     pilha.analisar(5)
     assert len(pilha.fila.listar()) == 1
 
@@ -275,7 +284,7 @@ def test_o_mesmo_card_gravado_de_novo_nao_conta_nem_reavalia(pilha: Pilha) -> No
     envelope = _envelope_de(card)
     for _ in range(2):
         historico(card, id_formulario=_id_formulario(1), envelope=envelope)
-    linhas = pilha.armazem.da_rota(seller_id=SELLER, categoria_canonica=CATEGORIA, uf_origem="SP")
+    linhas = pilha.armazem.da_chave(**CHAVE)
     assert [linha["card_id"] for linha in linhas] == [card["card_id"]]
     assert len(pilha.eventos(EVENTO_AVALIADO)) == 1
 
@@ -369,8 +378,8 @@ def test_seller_fora_do_formato_nao_e_gravado_nem_registrado(pilha: Pilha) -> No
     assert all("seller_001" not in str(r) for r in recusas)
     assert pilha.eventos(EVENTO_AVALIADO) == []
     assert pilha.fila.listar() == []
-    rota = {"seller_id": "seller_001", "categoria_canonica": CATEGORIA, "uf_origem": "SP"}
-    assert len(pilha.armazem.da_rota(**rota)) == 0
+    chave = {"seller_id": "seller_001", "categoria_canonica": CATEGORIA}
+    assert len(pilha.armazem.da_chave(**chave)) == 0
 
 
 def test_falha_do_historico_nao_derruba_o_card() -> None:
@@ -389,10 +398,7 @@ def test_falha_do_historico_nao_derruba_o_card() -> None:
 def test_card_invalido_nao_entra_no_historico(pilha: Pilha) -> None:
     card = pilha.analisar(1, preco=0)
     assert card["corpo"]["estado"] == "invalido"
-    assert (
-        len(pilha.armazem.da_rota(seller_id=SELLER, categoria_canonica=CATEGORIA, uf_origem="SP"))
-        == 0
-    )
+    assert len(pilha.armazem.da_chave(**CHAVE)) == 0
 
 
 # ------------------------------------------------------------------------------ Estado (DuckDB)
@@ -417,7 +423,7 @@ def test_historico_no_estado_conta_e_emite(armazem_estado: ArmazemAnaliseRiscoAm
     assert pilha.fila.listar() == []
     pilha.analisar(3)
     assert pilha.fila.listar()[0].sinal["payload"]["contagem"] == 3
-    linhas = armazem_estado.da_rota(seller_id=SELLER, categoria_canonica=CATEGORIA, uf_origem="SP")
+    linhas = armazem_estado.da_chave(**CHAVE)
     assert len(linhas) == 4
     assert set(linhas[0]) == {
         "card_id",
@@ -443,9 +449,7 @@ def test_estado_recusa_o_mesmo_card_id(armazem_estado: ArmazemAnaliseRiscoAmigao
     }
     assert armazem_estado.registrar(**linha) is True
     assert armazem_estado.registrar(**{**linha, "classe": "baixa"}) is False
-    (gravada,) = armazem_estado.da_rota(
-        seller_id=SELLER, categoria_canonica=CATEGORIA, uf_origem="SP"
-    )
+    (gravada,) = armazem_estado.da_chave(**CHAVE)
     assert gravada["classe"] == "alta"
 
 

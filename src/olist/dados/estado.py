@@ -577,16 +577,14 @@ class ArmazemAnaliseRiscoAmigao:
             ).fetchall()
         return bool(linhas)
 
-    def da_rota(
-        self, *, seller_id: str, categoria_canonica: str, uf_origem: str
-    ) -> list[dict[str, object]]:
-        """Linhas do seller na rota (categoria e UF de origem), por data e ``card_id``."""
+    def da_chave(self, *, seller_id: str, categoria_canonica: str) -> list[dict[str, object]]:
+        """Linhas de ``(seller_id, categoria_canonica)``, de qualquer UF, por data e ``card_id``."""
         with self._con.cursor() as cursor:
             resultado = cursor.execute(
                 f"SELECT {self._COLUNAS} FROM {ALIAS_ESTADO}.analise_risco_amigao "  # nosec B608
-                "WHERE seller_id = ? AND categoria_canonica = ? AND uf_origem = ? "
+                "WHERE seller_id = ? AND categoria_canonica = ? "
                 "ORDER BY data_referencia, card_id",
-                [seller_id, categoria_canonica, uf_origem],
+                [seller_id, categoria_canonica],
             )
             colunas = [c[0] for c in resultado.description]
             return [dict(zip(colunas, linha, strict=True)) for linha in resultado.fetchall()]

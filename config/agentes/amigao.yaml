@@ -28,7 +28,7 @@ sinais:
   validade_risco_logistico_alto_dias: 90
   validade_atendimento_recentemente_aberto_dias: 30
 
-# padrao_recorrente (R-10, F-D3): 3 análises de risco alto em 30 dias para o mesmo (seller, categoria, UF de origem). Provisório (<definir>).
+# padrao_recorrente (R-10, F-D3): 3 análises de risco alto em 30 dias para o mesmo (seller, categoria). Provisório (<definir>).
 # Contagem por id_formulario distinto, sobre a tabela analise_risco_amigao do Estado (tarefa 13.10, docs/decisoes/amigao-padrao-recorrente.md).
 padrao_recorrente:
   janela_dias: 30

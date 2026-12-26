@@ -11,8 +11,8 @@ tabela ``analise_risco_amigao``, migração 006). Sem texto livre, sem preço e 
 A escolha entre tabela própria e leitura dos Cards está em
 ``docs/decisoes/amigao-padrao-recorrente.md``.
 
-**Regra (design, "Regra de padrão recorrente", F-D3).** Para a rota da análise, a chave
-``(seller_id, categoria_canonica, uf_origem)``, conta os formulários distintos com
+**Regra (design, "Regra de padrão recorrente", F-D3).** Para a chave da análise,
+``(seller_id, categoria_canonica)``, conta os formulários distintos com
 ``classe = "alta"`` e Data_Referencia em ``(Data_Referencia - janela_dias, Data_Referencia]``. O
 padrão existe com ``contagem >= limiar_analises_risco_alto``. Os dois limiares vêm do bloco
 ``padrao_recorrente`` da configuração do Amigão (``LimiaresPadraoAmigao.de_configuracao``), lidos
@@ -24,14 +24,15 @@ gravada, mas conta uma vez, porque a contagem é por ``id_formulario`` distinto.
 
 **Sinal.** ``padrao_recorrente`` com ``origem = amigao``, ``destino = humano``, ``dimensao =
 seller``, ``valor = seller_id``, ``contagem``, ``janela_dias``, ``limiar`` e ``evidencias`` (os
-``id_formulario`` em ordem). O contrato só admite uma dimensão por sinal, então a categoria e a UF
-de origem da rota vão ao log, não ao payload. O Barramento completa o envelope e manda o sinal à
+``id_formulario`` em ordem). O contrato só admite uma dimensão por sinal, então a categoria vai
+ao log, não ao payload. A UF de origem é gravada e vai ao log só para auditoria: ela não entra
+na chave da contagem. O Barramento completa o envelope e manda o sinal à
 Fila de Análise Humana, sem acionar agente (Req 20.7). Antes de emitir, ``padrao_pendente``
 consulta a Fila: com item pendente do mesmo padrão, não há emissão (R-10).
 
 **Log (Req 48.10, 20.3).** Cada análise de risco alto gravada gera ``padrao_recorrente_avaliado``
 com ``decisoes``. A emissão gera ``padrao_recorrente_emitido`` e, com o item criado na Fila,
-``log_de_jornada_amigao``: a entrada do log do Amigão com o ``item_id``, a rota e a contagem. O
+``log_de_jornada_amigao``: a entrada do log do Amigão com o ``item_id``, a chave e a contagem. O
 ``seller_id`` vai isento da omissão de 32 hexadecimais, e por isso todo campo é validado antes:
 fora do formato, nada é gravado nem emitido e o log registra só o motivo.
 
@@ -128,7 +129,7 @@ class LimiaresPadraoAmigao:
 
 @dataclass(frozen=True)
 class AnaliseRisco:
-    """Uma linha do histórico. Só identificadores, rota, classe e Data_Referencia."""
+    """Uma linha do histórico. Só identificadores, categoria, UF de origem, classe e data."""
 
     card_id: str
     id_formulario: str
@@ -212,7 +213,7 @@ def na_janela(dia: date, data_referencia: date, janela_dias: int) -> bool:
 
 @dataclass(frozen=True)
 class AvaliacaoPadraoAmigao:
-    """Resultado da regra para uma rota."""
+    """Resultado da regra para uma chave ``(seller_id, categoria_canonica)``."""
 
     seller_id: str
     contagem: int
@@ -254,7 +255,7 @@ def avaliar(
     limiares: LimiaresPadraoAmigao,
     data_referencia: date,
 ) -> AvaliacaoPadraoAmigao:
-    """Conta os formulários distintos de risco alto da rota na janela. Função pura."""
+    """Conta os formulários distintos de risco alto da chave na janela. Função pura."""
     formularios = sorted(
         {
             a.id_formulario
@@ -283,9 +284,11 @@ class ArmazemHistorico(Protocol):
         """Grava e devolve se a linha é nova (``False`` com o ``card_id`` já gravado)."""
         ...
 
-    def da_rota(
-        self, *, seller_id: str, categoria_canonica: str, uf_origem: str
-    ) -> Sequence[Mapping[str, object]]: ...
+    def da_chave(
+        self, *, seller_id: str, categoria_canonica: str
+    ) -> Sequence[Mapping[str, object]]:
+        """As linhas de ``(seller_id, categoria_canonica)``, de qualquer UF de origem."""
+        ...
 
 
 class ArmazemHistoricoEmMemoria:
@@ -320,15 +323,13 @@ class ArmazemHistoricoEmMemoria:
             }
             return True
 
-    def da_rota(
-        self, *, seller_id: str, categoria_canonica: str, uf_origem: str
-    ) -> list[dict[str, object]]:
+    def da_chave(self, *, seller_id: str, categoria_canonica: str) -> list[dict[str, object]]:
         with self._trava:
             linhas = [
                 dict(linha)
                 for linha in self._linhas.values()
-                if (linha["seller_id"], linha["categoria_canonica"], linha["uf_origem"])
-                == (seller_id, categoria_canonica, uf_origem)
+                if (linha["seller_id"], linha["categoria_canonica"])
+                == (seller_id, categoria_canonica)
             ]
         return sorted(
             linhas, key=lambda linha: (str(linha["data_referencia"]), str(linha["card_id"]))
@@ -406,10 +407,8 @@ class HistoricoPadraoAmigao:
             return ResultadoHistorico("sem_risco_alto")
 
         limiares = self._limiares(envelope.versao_config)
-        linhas = self._armazem.da_rota(
-            seller_id=analise.seller_id,
-            categoria_canonica=analise.categoria_canonica,
-            uf_origem=analise.uf_origem,
+        linhas = self._armazem.da_chave(
+            seller_id=analise.seller_id, categoria_canonica=analise.categoria_canonica
         )
         avaliacao = avaliar(
             [AnaliseRisco.de_linha(linha) for linha in linhas],
