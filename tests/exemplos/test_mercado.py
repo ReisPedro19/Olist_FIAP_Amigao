@@ -1055,32 +1055,57 @@ def test_aviso_da_lista_nao_atribui_a_exclusao_ja_vende_ao_corte(
     assert rs.TEXTO_LISTA_CURTA_POR_CORTE not in conteudo["resumo"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Defeito (Req 16.14, 16.15; dono dev-backend, nucleo.configuracao.carregador, com o "
-        "esquema do arquiteto-python): limiar fora de 0 a 1, corte < 1, exposição < 0 e peso "
-        "negativo saem com fora_do_intervalo, e o requisito pede o motivo limiar_invalido."
-    ),
-)
 @pytest.mark.parametrize(
-    "mudanca",
+    ("mudanca", "campo"),
     [
-        pytest.param({"ranking": {"limiar_concentracao": 1.5}}, id="limiar-acima-de-1"),
-        pytest.param({"ranking": {"corte_por_categoria": 0}}, id="corte-zero"),
-        pytest.param({"ranking": {"exposicao_minima": -1}}, id="exposicao-negativa"),
+        pytest.param(
+            {"ranking": {"limiar_concentracao": 1.5}},
+            "ranking.limiar_concentracao",
+            id="limiar-acima-de-1",
+        ),
+        pytest.param(
+            {"ranking": {"limiar_concentracao": -0.1}},
+            "ranking.limiar_concentracao",
+            id="limiar-negativo",
+        ),
+        pytest.param(
+            {"ranking": {"corte_por_categoria": 0}}, "ranking.corte_por_categoria", id="corte-zero"
+        ),
+        pytest.param(
+            {"ranking": {"corte_por_categoria": 6}},
+            "ranking.corte_por_categoria",
+            id="corte-acima-de-5",
+        ),
+        pytest.param(
+            {"ranking": {"exposicao_minima": -1}},
+            "ranking.exposicao_minima",
+            id="exposicao-negativa",
+        ),
         pytest.param(
             {"ranking": {"pesos": {"demanda": 1.2, "espaco": 0.0, "concorrencia": -0.2}}},
+            "ranking.pesos.concorrencia",
             id="peso-negativo",
+        ),
+        pytest.param(
+            {"ranking": {"confianca_n_alta": 0}}, "ranking.confianca_n_alta", id="n-alta-zero"
+        ),
+        pytest.param(
+            {"sazonalidade": {"limiar_media": 0, "limiar_alta": 0.4}},
+            "sazonalidade.limiar_media",
+            id="sazonalidade-zero",
         ),
     ],
 )
-def test_defeito_parametro_fora_do_intervalo_nao_sai_como_limiar_invalido(
-    tmp_path: Path, mudanca: Mapping[str, Any]
+def test_parametro_fora_do_intervalo_sai_como_limiar_invalido(
+    tmp_path: Path, mudanca: Mapping[str, Any], campo: str
 ) -> None:
+    """Req 16.14, 16.15, 16.18 (defeito achado na 18.11, corrigido): os parâmetros do ranking e
+    da sazonalidade do Mercado fora do intervalo do esquema saem com ``limiar_invalido``, pelo
+    ``x-motivo-rejeicao`` do esquema, e não com ``fora_do_intervalo``."""
     with pytest.raises(ErroConfiguracao) as erro:
         _configuracao(_pasta_config(tmp_path, mudanca))
     assert {v.motivo for v in erro.value.violacoes} == {"limiar_invalido"}
+    assert campo in {v.campo for v in erro.value.violacoes}
 
 
 @pytest.mark.xfail(

@@ -29,3 +29,13 @@ Tarefas afetadas: 18.3 (código e testes), 18.4 (parâmetro e validação), 18.5
 | 15 | `receita_topo` e `receita_total` voltam do DuckDB como `Decimal` (`DECIMAL(18, 6)` somado). A conversão para `Fraction` é exata. Um `float` (outra fonte) entra pelo texto mais curto (`repr`), para 0,675 não virar 0,67500000000000004. Um teste confere o tipo no banco real | 16.11 |
 | 16 | `omitidas_por_corte` conta os itens do ranking completo que o percurso do corte pulou antes de a lista chegar a 5. Com a lista menor que 5, o percurso leu tudo e o número é o total omitido. `motivo_inclusao` é `exposicao` para o item que entrou pela etapa de exposição mínima e `ranking` para os demais. Os dois são internos (`ResultadoRanking.para_log()`), fora do contrato do S3 | 16.12, 16.13, 16.22 |
 | 17 | O campo `score` do corpo do Card de Mercado vai de 0 a 1 (`maximum: 1`), como no contrato do S3. Os exemplos com 7.42 passaram a 0.74 | 16.6, 16.15 |
+
+## Correção do defeito achado na 18.11 (Req 16.14, 16.15, 16.18)
+
+Registrada pelo `dev-backend`, com autorização do responsável da sprint, como correção mínima no Serviço de Configuração e no esquema do `arquiteto-python`.
+
+| # | Decisão | Critério |
+|---|---|---|
+| 18 | Defeito: na configuração, `ranking.limiar_concentracao` fora de 0 a 1, `ranking.corte_por_categoria` menor que 1, `ranking.exposicao_minima` menor que 0 e peso negativo saíam com `fora_do_intervalo`, e o requisito pede `limiar_invalido`. O mesmo ocorria com `ranking.confianca_n_alta` menor que 1 e com `sazonalidade.limiar_alta` e `sazonalidade.limiar_media` menores ou iguais a 0. Decisão: esses nove campos de `contratos/configuracao/configuracao_agente.json` ganharam `"x-motivo-rejeicao": "limiar_invalido"`, o mesmo mecanismo que `limites.amostra_minima` já usava (`carregador._converter`). O intervalo do esquema não mudou, e nenhum outro campo mudou de motivo (`llm.temperatura` continua `fora_do_intervalo`). Como em `amostra_minima`, a anotação vale para qualquer falha de esquema do campo, inclusive de tipo, o que bate com `ParametrosRanking.de_valores` (premissa 14), que já recusa bool e não número com `limiar_invalido`. Alternativa descartada: relaxar o esquema e validar em `regras.py`, porque duplicaria o intervalo fora da fonte única dos esquemas | 16.14, 16.15, 16.18 |
+
+Teste: `tests/exemplos/test_mercado.py::test_parametro_fora_do_intervalo_sai_como_limiar_invalido` (antes `xfail` estrito, agora com oito casos, inclusive corte acima de 5, `confianca_n_alta` igual a 0 e `sazonalidade.limiar_media` igual a 0). A tabela de motivos de `contratos/configuracao/README.md` ganhou a linha correspondente.

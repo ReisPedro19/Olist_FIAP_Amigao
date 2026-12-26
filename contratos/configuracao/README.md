@@ -60,6 +60,7 @@ O Serviço de Configuração (`src/olist/nucleo/configuracao`, tarefas 7.x) apli
 | Ids de `perfis` únicos | `perfil_duplicado` (tarefa 7.2) | 31.4 |
 | Varredura de todos os valores do arquivo por padrão de chave de API (o esquema cobre só os campos de texto livre e de referência) | `segredo_em_configuracao` | 32.3 |
 | Falha de `minimum` em `limites.amostra_minima` | `limiar_invalido` | 29.6 |
+| Qualquer falha de esquema (intervalo ou tipo) em `ranking.limiar_concentracao`, `ranking.corte_por_categoria`, `ranking.exposicao_minima`, `ranking.pesos.demanda`, `ranking.pesos.espaco`, `ranking.pesos.concorrencia`, `ranking.confianca_n_alta`, `sazonalidade.limiar_alta` e `sazonalidade.limiar_media` do Mercado. Vem de `x-motivo-rejeicao` nesses campos de `configuracao_agente.json`, como em `limites.amostra_minima`, e os outros campos continuam com `fora_do_intervalo` (correção do defeito achado na 18.11) | `limiar_invalido` | 16.14, 16.15, 16.18 |
 | Provedor fora do `enum` | `provedor_nao_suportado` | 31.7 |
 | Chave presente em `llm`, `prompt`, `guardrails` etc. de subagente SQL ou REGRA | `llm_nao_permitido` | 29.5 |
 | Segredo referenciado ausente no Cofre_Segredos | perfil `indisponivel` | 32.6 |

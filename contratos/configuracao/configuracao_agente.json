@@ -226,14 +226,16 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "default": 0.675
+          "default": 0.675,
+          "x-motivo-rejeicao": "limiar_invalido"
         },
         "corte_por_categoria": {
           "description": "Máximo de oportunidades da mesma Categoria_Canonica no ranking. Padrão 2 (Req 16.12). O máximo 5 vem do tamanho do ranking (Req 16.6).",
           "type": "integer",
           "minimum": 1,
           "maximum": 5,
-          "default": 2
+          "default": 2,
+          "x-motivo-rejeicao": "limiar_invalido"
         },
         "pesos": {
           "description": "Pesos do score_comb do ranking (Req 16.6, 16.15): soma ponderada de demanda (volume de pedidos do par, min-max de 0 a 1), espaço de entrada (1 menos concentracao_top10pct) e concorrência (1 menos o número de concorrentes, min-max de 0 a 1). Padrão 0,5, 0,3 e 0,2, provisório até a Olist decidir a D4. Cada peso vai de 0 a 1 e a soma tem de ser 1. O JSON Schema não expressa a soma: o Serviço de Configuração rejeita pesos negativos ou de soma diferente de 1 com o motivo `limiar_invalido` (design, tabela de erros).",
@@ -241,9 +243,9 @@
           "additionalProperties": false,
           "required": ["demanda", "espaco", "concorrencia"],
           "properties": {
-            "demanda": { "type": "number", "minimum": 0, "maximum": 1 },
-            "espaco": { "type": "number", "minimum": 0, "maximum": 1 },
-            "concorrencia": { "type": "number", "minimum": 0, "maximum": 1 }
+            "demanda": { "type": "number", "minimum": 0, "maximum": 1, "x-motivo-rejeicao": "limiar_invalido" },
+            "espaco": { "type": "number", "minimum": 0, "maximum": 1, "x-motivo-rejeicao": "limiar_invalido" },
+            "concorrencia": { "type": "number", "minimum": 0, "maximum": 1, "x-motivo-rejeicao": "limiar_invalido" }
           },
           "default": { "demanda": 0.5, "espaco": 0.3, "concorrencia": 0.2 }
         },
@@ -252,13 +254,15 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5,
-          "default": 1
+          "default": 1,
+          "x-motivo-rejeicao": "limiar_invalido"
         },
         "confianca_n_alta": {
           "description": "n_amostra a partir do qual a confiança da oportunidade é alta (Req 16.8, 16.20). Padrão 200. Abaixo disso e a partir de limites.amostra_minima a confiança é media. O esquema só exige inteiro maior ou igual a 1: o Serviço de Configuração rejeita valor menor que limites.amostra_minima com o motivo `limiar_invalido`. Só vale para agente=mercado.",
           "type": "integer",
           "minimum": 1,
-          "default": 200
+          "default": 200,
+          "x-motivo-rejeicao": "limiar_invalido"
         }
       }
     },
@@ -405,13 +409,15 @@
           "description": "Amplitude relativa acima deste valor classifica a sazonalidade como `alta`. Padrão 0,4 (Req 16.3). Exige `limiar_media` menor que `limiar_alta`.",
           "type": "number",
           "exclusiveMinimum": 0,
-          "default": 0.4
+          "default": 0.4,
+          "x-motivo-rejeicao": "limiar_invalido"
         },
         "limiar_media": {
           "description": "Amplitude relativa a partir deste valor, até `limiar_alta` inclusive, classifica a sazonalidade como `media`. Abaixo dele é `baixa`. Padrão 0,2 (Req 16.3).",
           "type": "number",
           "exclusiveMinimum": 0,
-          "default": 0.2
+          "default": 0.2,
+          "x-motivo-rejeicao": "limiar_invalido"
         }
       }
     },
