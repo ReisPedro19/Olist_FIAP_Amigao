@@ -31,3 +31,11 @@ SELECT
     op.order_id,
     op.payment_value
 FROM order_payments AS op;
+
+-- Alçada do cupom por seller (Req 19.2, 19.3, 19.5, 19.15; D-A2, D5), para o S4 Oferta. Lê a tabela
+-- sintética sinteticos_cupom, então roda ao fim de gravar_sinteticos. Por seller, sem cliente e
+-- sem PII. piso e teto estão na unidade de valor_pct, de 0 a 100 (decisão #193-P10). A coluna
+-- origem fica exposta para o S4 conferir que a Alçada veio só dos Dados_Sinteticos (19.15).
+CREATE OR REPLACE VIEW v_reativacao_cupom AS
+SELECT seller_id, piso, teto, disponiveis, origem
+FROM sinteticos_cupom;

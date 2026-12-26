@@ -59,6 +59,7 @@ VISOES_POR_AGENTE: Final[dict[str, tuple[str, ...]]] = {
         "v_reativacao_pedido",
         "v_reativacao_item",
         "v_reativacao_pagamento",
+        "v_reativacao_cupom",
         "v_politica_contato",
     ),
 }
