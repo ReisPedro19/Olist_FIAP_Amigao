@@ -715,7 +715,8 @@ def _referencia(
 def test_propriedade_score_ordem_e_formula(
     universo: list[s3.Candidato], pesos: s3.PesosScore
 ) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 22: ranking do Modulo_Mercado.
+    """Apoio à Property 22 (teste em propriedades/test_mercado.py).
+    ranking do Modulo_Mercado.
     Score em [0, 1], igual à soma ponderada de referência (arredondada a 2 casas), ordem por score
     decrescente com desempate por maior volume e menor concentração."""
     pontuados = s3.pontuar(universo, pesos)
@@ -740,7 +741,8 @@ def test_propriedade_score_ordem_e_formula(
 def test_propriedade_ordem_nao_depende_da_ordem_de_entrada(
     universo: list[s3.Candidato], pesos: s3.PesosScore, semente: Any
 ) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 22: ordenação estável e determinística."""
+    """Apoio à Property 22 (teste em propriedades/test_mercado.py).
+    ordenação estável e determinística."""
     embaralhado = list(universo)
     semente.shuffle(embaralhado)
     assert s3.pontuar(universo, pesos) == s3.pontuar(embaralhado, pesos)
@@ -751,7 +753,8 @@ def test_propriedade_ordem_nao_depende_da_ordem_de_entrada(
 def test_propriedade_exclusao_ja_vende(
     universo: list[s3.Candidato], pesos: s3.PesosScore, dados: st.DataObject
 ) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 22: exclui as categorias que o assinante já
+    """Apoio à Property 22 (teste em propriedades/test_mercado.py).
+    exclui as categorias que o assinante já
     vende na mesma UF. Mix vazio não exclui. O min-max só vê o universo que sobra."""
     pares = [(c.categoria, c.uf) for c in universo]
     mix = dados.draw(st.lists(st.sampled_from(pares), unique=True)) if pares else []
@@ -770,7 +773,8 @@ def test_propriedade_exclusao_ja_vende(
     constante=st.integers(0, 10_000),
 )
 def test_propriedade_minmax(valores: list[int], constante: int) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 22: min-max em [0, 1], com mínimo 0 e máximo 1
+    """Apoio à Property 22 (teste em propriedades/test_mercado.py).
+    min-max em [0, 1], com mínimo 0 e máximo 1
     quando há amplitude, e tudo 0 quando max = min."""
     normal = s3.minmax(valores)
     assert all(0 <= v <= 1 for v in normal)
@@ -790,7 +794,8 @@ def test_propriedade_minmax(valores: list[int], constante: int) -> None:
     )
 )
 def test_propriedade_pesos_so_validos_com_soma_um_e_sem_negativos(pesos: list[Fraction]) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 22: pesos não negativos de soma 1 (16.15)."""
+    """Apoio à Property 22 (teste em propriedades/test_mercado.py).
+    pesos não negativos de soma 1 (16.15)."""
     valido = all(p >= 0 for p in pesos) and sum(pesos) == 1
     if valido:
         s3.PesosScore(*pesos)
@@ -802,7 +807,8 @@ def test_propriedade_pesos_so_validos_com_soma_um_e_sem_negativos(pesos: list[Fr
 @settings(max_examples=ITERACOES, deadline=None)
 @given(n=st.integers(0, 2000), piso=st.integers(1, 100), extra=st.integers(0, 300))
 def test_propriedade_confianca_monotona(n: int, piso: int, extra: int) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 22: a confiança nunca cai quando n sobe."""
+    """Apoio à Property 22 (teste em propriedades/test_mercado.py).
+    a confiança nunca cai quando n sobe."""
     p = s3.ParametrosRanking(piso, PESOS, 2, 1, LIMIAR, n_confianca_alta=piso + extra)
     ordem = {"baixa": 0, "media": 1, "alta": 2}
     assert ordem[s3.classificar_confianca(n, p)] <= ordem[s3.classificar_confianca(n + 1, p)]

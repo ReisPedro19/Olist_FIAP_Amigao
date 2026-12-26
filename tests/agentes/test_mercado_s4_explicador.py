@@ -20,6 +20,8 @@ import yaml
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+from olist.agentes.mercado import chat as chat_mercado
+from olist.agentes.mercado import relatorio_semanal as rs
 from olist.agentes.mercado import s3_concorrencia_ranking as s3
 from olist.agentes.mercado import s4_explicador as s4
 from olist.dados.categoria_canonica import ler_nomes
@@ -39,7 +41,13 @@ from olist.llm.fallback import (
     MOTIVO_SAIDA_INVALIDA,
 )
 from olist.llm.gateway import ConfigLLM, GatewayLLM
-from olist.llm.guardrails import numeros_ausentes, numeros_da_entrada, tem_emoji, validar_texto
+from olist.llm.guardrails import (
+    categorias_proibidas,
+    numeros_ausentes,
+    numeros_da_entrada,
+    tem_emoji,
+    validar_texto,
+)
 from tests.relogio import DATA_REFERENCIA_PADRAO
 
 PERFIL = {"id": "simulado-padrao", "provedor": "simulado", "local": True}
@@ -811,3 +819,167 @@ def test_valor_medio_dos_pedidos_do_contexto_nao_e_barrado() -> None:
     gateway, _ = _gateway(_json(["O valor médio dos seus pedidos é R$ 154,90."], ["Avalie."]))
     e = _explicar(gateway=gateway, ticket=Decimal("154.90"))
     assert not e.texto_padrao, e.motivo_degradacao
+
+
+# ----------------------------------------------------------------------------------------------
+# Promessa de venda, receita ou lucro em qualquer tempo verbal (Req 17.7, defeito da 18.10)
+# ----------------------------------------------------------------------------------------------
+def _largura_total(texto: str) -> str:
+    """Troca as letras ASCII pelas de largura total (U+FF21 em diante), que o NFKC desfaz."""
+    return "".join(chr(ord(c) + 0xFEE0) if c.isascii() and c.isalpha() else c for c in texto)
+
+
+_CATEGORIAS_DE_PROMESSA = frozenset(
+    {"promessa_de_venda", "promessa_de_receita_ou_lucro", "garantia"}
+)
+
+
+@pytest.mark.parametrize(
+    ("frase", "categoria"),
+    [
+        ("Com isso você vende mais.", "promessa_de_venda"),
+        ("Você VENDE MAIS aqui.", "promessa_de_venda"),
+        ("Você vende bem nesta UF.", "promessa_de_venda"),
+        ("Suas vendas vão crescer nesta UF.", "promessa_de_venda"),
+        ("As vendas crescem nesta UF.", "promessa_de_venda"),
+        ("Os pedidos vão aumentar.", "promessa_de_venda"),
+        ("Os pedidos aumentarão.", "promessa_de_venda"),
+        ("Os pedidos devem melhorar.", "promessa_de_venda"),
+        ("Suas vendas vão disparar.", "promessa_de_venda"),
+        ("Você terá mais pedidos.", "promessa_de_venda"),
+        ("Isso traz mais clientes.", "promessa_de_venda"),
+        ("Com isso, mais vendas para você.", "promessa_de_venda"),
+        ("Esta UF dobra as suas vendas.", "promessa_de_venda"),
+        ("A receita vai subir.", "promessa_de_receita_ou_lucro"),
+        ("Sua receita crescerá.", "promessa_de_receita_ou_lucro"),
+        ("O lucro vai dobrar.", "promessa_de_receita_ou_lucro"),
+        ("A margem melhora nesta UF.", "promessa_de_receita_ou_lucro"),
+        ("Isso garante mais receita.", "promessa_de_receita_ou_lucro"),
+        ("Você vai ganhar mais.", "promessa_de_receita_ou_lucro"),
+        ("O resultado é garantido.", "garantia"),
+        ("Com certeza vale a pena.", "garantia"),
+        ("Certamente dá certo.", "garantia"),
+        # NFKC (largura total), acento e caixa
+        (_largura_total("Com isso você vende mais."), "promessa_de_venda"),
+        ("A RECEITA VAI SUBIR.", "promessa_de_receita_ou_lucro"),
+        ("Os pedidos aumentarao.", "promessa_de_venda"),
+    ],
+)
+def test_promessa_em_qualquer_tempo_verbal_e_reprovada(frase: str, categoria: str) -> None:
+    """Req 17.7: presente, perífrase ("vai crescer"), futuro e "mais vendas" como resultado."""
+    guardrails = s4.config_do_s4(_config()).guardrails
+    assert categoria in categorias_proibidas(frase, guardrails.conteudos_proibidos), frase
+
+
+def _visoes() -> list[s4.VisaoOportunidade]:
+    visoes = []
+    for confianca in ("alta", "media", "baixa"):
+        for n_amostra in (1, 30, 120):
+            for concorrentes in (1, 2, 35):
+                for ticket in (None, Decimal("154.90")):
+                    op = _oportunidade(
+                        confianca=confianca, n_amostra=n_amostra, concorrentes=concorrentes
+                    )
+                    visoes.append(s4.montar_visao(op, ticket, NOMES))
+    return visoes
+
+
+def _textos_legitimos_do_s4() -> list[str]:
+    """Textos da REGRA e do Texto_Padrao gerados pelas funções reais do S4 e do relatório."""
+    textos: list[str] = []
+    for v in _visoes():
+        frases, bullets = s4.texto_padrao(v)
+        textos += [*frases, *bullets, v.dado_chave, v.titulo, v.proximo_passo]
+        textos += [a.texto for a in s4.afirmacoes_obrigatorias(v)]
+    for mostradas in range(0, 6):
+        for piso in range(mostradas, mostradas + 3):
+            aviso = s4.aviso_da_lista(mostradas, piso)
+            if aviso is not None:
+                textos.append(aviso)
+    textos += [
+        s4.TEXTO_LISTA_VAZIA,
+        s4.AVISO_PERFIL_INCOMPLETO,
+        s4.PROXIMO_PASSO_SEGUIR,
+        s4.PROXIMO_PASSO_INTERESSE,
+        rs.TEXTO_SEM_CARGA,
+        rs.TEXTO_SEM_DATA,
+        rs.TEXTO_SEM_OPORTUNIDADES_MOSTRADAS,
+        rs.TEXTO_PROXIMO_RELATORIO,
+        rs.TEXTO_PERFIL_INCOMPLETO,
+        rs.TEXTO_PERFIL_INCOMPLETO_SEM_LISTA,
+        rs.TEXTO_LISTA_CURTA_POR_CORTE,
+        rs.TEXTO_LISTA_CURTA_SEM_OUTROS,
+    ]
+    return list(dict.fromkeys(textos))
+
+
+#: Respostas fixas do chat do Mercado (REGRA, fora do Gateway). Citam o "Card" da tela, por isso
+#: só a promessa é conferida nelas.
+_TEXTOS_FIXOS_DO_CHAT: tuple[str, ...] = (
+    *chat_mercado.SEM_ANALISE,
+    *chat_mercado.INDISPONIVEL,
+    *chat_mercado.SUBSTITUIDA,
+    *(f for fixas in chat_mercado.RESPOSTAS_FIXAS.values() for f in fixas),
+)
+
+
+def _resumos() -> list[rs.ResumoDaSemana]:
+    """``frases_do_resumo`` em todos os ramos: lista vazia por motivo, curta, cheia e perfil."""
+    resumos = []
+    for n in range(0, 6):
+        ops = [
+            {
+                "oportunidade_id": f"op_{i:016x}",
+                "concorrentes": 1 + 10 * i,
+                "origem": {"n_amostra": 40},
+            }
+            for i in range(n)
+        ]
+        exs = [
+            {"oportunidade_id": f"op_{i:016x}", "titulo": f"{NOMES['cama_mesa_banho']} em RJ"}
+            for i in range(n)
+        ]
+        for piso in (n, n + 2):
+            for perfil in (False, True):
+                for motivo in (None, "sem_carga", "sem_data_referencia", "amostra_insuficiente"):
+                    resumos.append(
+                        rs.frases_do_resumo(
+                            ops,
+                            exs,
+                            atingiram_piso=piso,
+                            motivo_lista_vazia=motivo,
+                            perfil_insuficiente=perfil,
+                        )
+                    )
+                # S3 com itens e nenhum explicado pelo S4
+                resumos.append(
+                    rs.frases_do_resumo(
+                        ops,
+                        [],
+                        atingiram_piso=piso,
+                        motivo_lista_vazia=None,
+                        perfil_insuficiente=perfil,
+                    )
+                )
+    return resumos
+
+
+@pytest.mark.parametrize("texto", _textos_legitimos_do_s4())
+def test_textos_legitimos_nao_caem_nos_conteudos_proibidos_do_s4(texto: str) -> None:
+    """Falso positivo: REGRA e Texto_Padrao do S4 e do relatório passam (Req 17.7)."""
+    assert categorias_proibidas(texto, s4.CONTEUDOS_PROIBIDOS_S4) == [], texto
+
+
+@pytest.mark.parametrize("texto", _TEXTOS_FIXOS_DO_CHAT)
+def test_respostas_fixas_do_chat_do_mercado_nao_sao_promessa(texto: str) -> None:
+    """O chat do Mercado herda os padrões do S4: as respostas fixas não viram promessa."""
+    assert not set(categorias_proibidas(texto, s4.CONTEUDOS_PROIBIDOS_S4)) & (
+        _CATEGORIAS_DE_PROMESSA
+    ), texto
+
+
+def test_resumo_do_relatorio_nao_descarta_frase_da_regra() -> None:
+    """Toda frase da REGRA do resumo semanal passa nos guardrails do S4 (nenhum descarte)."""
+    for r in _resumos():
+        assert r.descartadas == 0, r.frases
+        assert r.frases

@@ -1006,10 +1006,11 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 18.8, fe 4.4
     - _Requirements: 42.1, 42.2, 42.3, 42.4, 42.5, 42.6, 42.7, 42.11, 42.12, 17.11, 16.17, 16.18, 16.19_
-  - [ ] 18.10 Testes de propriedade do Mercado: Properties 22, 23, 48, 52 e 55
+  - [x] 18.10 Testes de propriedade do Mercado: Properties 22, 23, 48, 52 e 55
     - A Property 22 cobre a fórmula do `score_comb` (min-max, pesos e universo). Ampliar o teste da Property 14 com os geradores do S4.
-    - Property 66 (decisões explicadas no Card): dona a atribuir. O teste do S3 (`test_decisoes_gravam_os_tres_fatores`) é só o Ex 48.3, parcial da Property 66. Decidir se a 18.10 acrescenta a Property 66 do Mercado ou se a 10.7 a cobre com o gerador do Mercado.
-    - Arquivos: `tests/propriedades/test_mercado.py`
+    - Property 66 (decisões explicadas no Card), decisão da 18.10 (issue #113): o trecho do Mercado fica com a 18.10, em `tests/propriedades/test_mercado_api.py::test_property_66_decisoes_do_card_de_mercado`. O teste da 10.7 (`test_api_cards.py`) monta `decisoes` pelas `RegraDecisao` do Montador, e o Mercado as recebe prontas do S3 (A4 de `docs/decisoes/mercado-api.md`), então o gerador do Mercado não cabe em `CENARIOS_DE_DECISAO` sem mudar aquele teste. A 18.10 reforçou o teste: `limiar` igual a `ranking.pesos` da `versao_config` do Card (histórico de edições gravado pelo Serviço de Configuração) e LLM trocado pelas saídas adversariais de `tests/geradores/decisoes.py`. O `test_decisoes_gravam_os_tres_fatores` continua como Ex 48.3.
+    - Resultado (issue #113): um teste por Property em `tests/propriedades/test_mercado.py`. As 22 e 52 rodam o `s3.ranking` real sobre linhas do SQL sorteadas, perfil com mix e a configuração efetiva lida por `ParametrosRanking.de_valores`, contra um oráculo em frações exatas (universo, min-max com max = min, pesos de soma 1, meio para cima a 2 casas, desempate completo do 16.7 com categoria e UF, confiança e sazonalidade nos limiares, `baixa_concentracao` exata, corte e exposição). A 23 (movida de `test_mercado_api.py`) varia a Data_Referencia e confere também o S3 e o relatório semanal. A 48 junta os três testes de `test_mercado_relatorio_semanal.py` (que ficam como apoio) com rankings não vazios e relógio que anda. A 55 foi movida de `test_mercado_acoes.py` sem mudança. Geradores novos em `tests/geradores/mercado.py`. Property 14: famílias `mercado_s4_frases`, `mercado_s4_bullets`, `mercado_chat` e `reviews_chat` em `tests/geradores/guardrails_texto.py`, teste em 1000 exemplos e guarda das frases de cada família. Defeito para o `engenheiro-ia`: `CONTEUDOS_PROIBIDOS_S4` deixa passar promessa de venda no presente e com "crescer", "subir" e "aumentar" (Req 17.7), registrado em `test_s4_reprova_promessa_de_venda_ou_receita` com `xfail(strict=True)`.
+    - Arquivos: `tests/propriedades/test_mercado.py`, `tests/geradores/mercado.py`, `tests/geradores/guardrails_texto.py`, `tests/propriedades/test_guardrails_texto.py`, `tests/propriedades/test_mercado_api.py`, `tests/propriedades/test_mercado_acoes.py`, `tests/propriedades/test_mercado_relatorio_semanal.py`, `tests/agentes/test_mercado_s3_concorrencia_ranking.py`, `tests/agentes/test_mercado_vies.py`
     - Dono: qa-testes
     - Revisão: engenheiro-dados
     - Depende de: 18.8
@@ -1420,7 +1421,7 @@ Properties acrescentadas na revisão do feedback da Fase 2:
 |---|---|---|
 | 64 Texto de terceiro nunca é instrução | 8.9 | 8.10 |
 | 65 Retenção e anonimização | 11.3 | 9.7 |
-| 66 Decisões explicadas no Card | 10.7 (geradores de cada agente entram nas sprints 3 a 6) | 10.2, 12.x, 15.3, 18.3, 19.5 |
+| 66 Decisões explicadas no Card | 10.7 (geradores de cada agente entram nas sprints 3 a 6); trecho do Mercado na 18.10 (`test_mercado_api.py`) | 10.2, 12.x, 15.3, 18.3, 19.5 |
 | 67 Ordenação da caixa, da fila e dos destaques | 21.6 | 17.1, 20.4, 21.3 |
 | 68 Ordem fixa de eventos do Orquestrador | 9.5 | 9.1, 9.3, 9.6 |
 

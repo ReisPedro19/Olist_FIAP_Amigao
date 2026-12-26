@@ -1,27 +1,25 @@
-"""Propriedades das ações do Mercado (tarefa 18.7): Property 55 e o trecho do Mercado da 56.
-Requisitos: 17.6, 17.10, 20.11, 20.13 (Property 55) e 17.6, 17.10, 23.5 (Property 56). Tudo roda
-em Modo_Simulado, sem rede, sem credenciais e com o instante injetado. Cada propriedade é um único
-teste com no mínimo 100 exemplos. As Properties 56 e F2 a F5 também rodam sobre o cenário
-``mercado`` de ``tests/geradores/acoes.py`` (``tests/propriedades/test_acoes.py``). A Property 66
-(``decisoes``) é do Card, não das ações, e fica com a tarefa 18.10.
-O oráculo da 55 compara o rascunho com os campos sorteados do Card e do seller. O da 56 usa o
-diagrama de estados do design (``nova`` e ``interesse``), não a tabela de produção.
+"""Propriedades das ações do Mercado (tarefa 18.7): o trecho do Mercado da Property 56.
+Requisitos: 17.6, 17.10 e 23.5. Tudo roda em Modo_Simulado, sem rede, sem credenciais e com o
+instante injetado, com no mínimo 100 exemplos. As Properties 56 e F2 a F5 também rodam sobre o
+cenário ``mercado`` de ``tests/geradores/acoes.py`` (``tests/propriedades/test_acoes.py``).
+A Property 55 (cadastro guiado) foi para ``tests/propriedades/test_mercado.py`` na tarefa 18.10,
+que reaproveita ``oportunidades``, ``_pedido``, ``sellers`` e os conjuntos de campos daqui. A
+Property 66 (``decisoes``) é do Card, e o trecho do Mercado está em ``test_mercado_api.py``.
+O oráculo da 56 usa o diagrama de estados do design (``nova`` e ``interesse``), não a tabela de
+produção.
 """
 
 from __future__ import annotations
 
-import json
 from datetime import date
 from typing import Any
 
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
-from olist.api.app import carregar_contrato
 from olist.api.montador_card import violacoes_do_card
 from olist.nucleo.acoes import ErroAcao, PedidoAcao
 from olist.nucleo.estados_card import PayloadAcao
-from tests.api.contratos import erros_de_componente
 from tests.geradores.ufs import ufs
 from tests.nucleo.apoio_acoes import INSTANTE, MERCADO, SELLER, USUARIO, UUIDS, exemplo, montar
 from tests.nucleo.apoio_mercado import EfeitosDoMercadoEmMemoria
@@ -84,56 +82,6 @@ def _pedido(tipo: str, card: dict[str, Any], seller: str, n: int, versao: int) -
         seller_id=seller,
         correlacao="c-prop-0187",
     )
-
-
-@settings(max_examples=100, deadline=None, suppress_health_check=SEM_LENTIDAO)
-@given(card=oportunidades(), seller=sellers, uf_seller=ufs)
-def test_property_55_cadastro_guiado_reaproveita_exatamente_os_campos(
-    card: dict[str, Any], seller: str, uf_seller: str
-) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 55: Cadastro guiado reaproveita campos.
-
-    Para qualquer oportunidade seguida e qualquer seller, o ``rascunho_cadastro`` tem a categoria
-    da oportunidade, a UF do vendedor igual ao seller_state do seller, a origem com o id da
-    oportunidade, a UF de destino e a faixa da oportunidade, e preço, peso e medidas nulos. O
-    Mercado só lê ``v_mercado_seller`` e só grava ``interesse_mercado`` e ``rascunho_cadastro``.
-    """
-    card["seller_id"] = seller
-    montagem = EfeitosDoMercadoEmMemoria(INSTANTE, uf_seller)
-    m = montar(cards=[card], efeitos=dict(montagem.efeitos))
-    resposta = m.servico.registrar(_pedido("seguir", card, seller, 0, card["versao_card"]))
-
-    corpo = card["corpo"]
-    rascunho = resposta["rascunho_cadastro"]
-    assert set(rascunho) <= CAMPOS_DO_RASCUNHO
-    assert rascunho["categoria"] == corpo["categoria"]
-    assert rascunho["uf_vendedor"] == uf_seller
-    assert rascunho["uf_destino_oportunidade"] == corpo["uf"]
-    assert rascunho["origem"] == {
-        "tipo": "mercado_oportunidade",
-        "oportunidade_id": corpo["oportunidade_id"],
-    }
-    assert rascunho["referencia_faixa"] == {
-        "p25": corpo["metricas"]["preco_p25"],
-        "p75": corpo["metricas"]["preco_p75"],
-        "data_referencia": corpo["origem"]["data_referencia"],
-    }
-    assert rascunho.get("nome_exibicao") == corpo.get("nome_exibicao")
-    assert all(rascunho[campo] is None for campo in CAMPOS_DE_CADASTRO)
-    assert erros_de_componente(carregar_contrato(), "RascunhoCadastro", rascunho) == []
-    # o que foi gravado é o mesmo rascunho, e nada mais além do interesse
-    (gravado,) = montagem.rascunhos.linhas.values()
-    assert json.loads(gravado["campos"]) == rascunho
-    assert gravado["oportunidade_id"] == corpo["oportunidade_id"]
-    assert [x["acao"] for x in montagem.interesse.linhas.values()] == ["seguir"]
-    assert montagem.fonte.leituras == [
-        ("v_mercado_seller", ("seller_id", "seller_state"), {"seller_id": seller})
-    ]
-    # o Card guarda só a mudança de estado: nenhum campo de preço ou cadastro aparece nele
-    novo = resposta["card"]
-    assert novo["estado"] == "seguida"
-    assert set(novo["corpo"]) == set(corpo)
-    assert novo["corpo"]["metricas"] == corpo["metricas"]
 
 
 passos = st.lists(

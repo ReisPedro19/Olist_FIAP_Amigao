@@ -185,25 +185,65 @@ def esquema_do_modelo() -> Mapping[str, Any]:
 #: acento, minúsculas). O S4 descreve concorrência, concentração, preço, frete e prazo, então
 #: "concorrente" e "receita" como fato não são proibidos, só a promessa. Termos da lista
 #: ``proibido`` de ``config/sinteticos.yaml`` entram por ``termos_proibidos`` da configuração.
+#: A promessa vale em qualquer tempo verbal (Req 17.7, defeito da 18.10): presente ("você vende
+#: mais", "as vendas crescem"), perífrase ("vão crescer"), futuro simples ("crescerá") e "mais
+#: vendas" como resultado. "Mais vendas comparáveis" e "da receita" (fato do S3) não são promessa.
+_CRESCER: Final = (
+    r"(?:cresc(?:e|em|er)|aument(?:a|am|ar)|sob(?:e|em)|subir|melhor(?:a|am|ar)|dobr(?:a|am|ar)"
+    r"|triplic(?:a|am|ar)|multiplic(?:a|am|ar)|dispar(?:a|am|ar)|decol(?:a|am|ar)"
+    r"|explod(?:e|em|ir))"
+)
+_CRESCER_NO_FUTURO: Final = (
+    r"\b(?:crescer|aumentar|subir|melhorar|dobrar|triplicar|multiplicar|disparar|decolar"
+    r"|explodir)(?:a|ao)\b"
+)
+_PERIFRASE: Final = r"(?:vai|vao|ira|irao|deve|devem|tende a|tendem a|podera|poderao)"
+_RESULTADO: Final = (
+    r"(?:ter|tera|terao|teria|teriam|ganha|ganham|ganhar|ganhara|consegue|conseguem|conseguir"
+    r"|conseguira|recebe|recebem|receber|recebera|traz|trazem|trazer|trara|gera|geram|gerar"
+    r"|gerara|dara|rende|rendem|render|rendera|garante|garantem|garantir|significa|resulta em"
+    r"|resultar em|leva a|levar a)"
+)
+_MAIS_VENDAS: Final = r"mais\s+(?:vendas|pedidos|clientes|compradores)\b(?!\s+comparave)"
+_MAIS_RECEITA: Final = r"mais\s+(?:receita|faturamento|lucro|renda|dinheiro)\b"
+_COM_ISSO: Final = r"\b(?:com isso|assim|dessa forma|desse jeito|desta forma|deste jeito)\b"
+_RECEITA: Final = r"(?:receitas?|faturamentos?|lucros?|rendas?|margem|margens|ganhos?)"
 CONTEUDOS_PROIBIDOS_S4: Final[tuple[ConteudoProibido, ...]] = (
     ConteudoProibido(
         "promessa_de_venda",
         r"\b(vai|vao|ira|irao|podera|conseguira)\s+(?:\w+\s+){0,2}vender\b"
         r"|\bvender(a|ao|emos)\b|\bvender mais\b|\bvendas?\s+(garantid|certa|assegurad)\w*"
-        r"|\b(aument|eleva|impulsion|dispar|acelera)\w*\s+(?:\w+\s+){0,2}vendas\b",
+        r"|\b(aument|eleva|impulsion|dispar|acelera|multiplic|dobr|turbin|alavanc)\w*"
+        r"\s+(?:\w+\s+){0,2}(vendas|pedidos)\b"
+        # presente: "você vende mais", "vendem bem"
+        r"|\bvend(?:e|es|em|emos)\s+(?:\w+\s+)?(?:mais|muito|bem|bastante|melhor)\b"
+        # perífrase e futuro simples: "vão crescer", "vai aumentar", "crescerá"
+        rf"|\b{_PERIFRASE}\s+(?:\w+\s+)?{_CRESCER}\b|{_CRESCER_NO_FUTURO}"
+        # presente com vendas ou pedidos como sujeito: "as vendas crescem"
+        rf"|\b(?:vendas|pedidos|clientes|compradores)\s+(?:\w+\s+){{0,2}}{_CRESCER}\b"
+        # "mais vendas" como resultado: "você terá mais pedidos", "com isso, mais vendas"
+        rf"|\b{_RESULTADO}\s+(?:\w+\s+){{0,2}}?{_MAIS_VENDAS}"
+        rf"|{_COM_ISSO}[^.;!?]{{0,40}}\b{_MAIS_VENDAS}",
     ),
     ConteudoProibido(
         "promessa_de_receita_ou_lucro",
         r"\b(lucr\w+|ganh\w+|ganho\w*|rentab\w+|rentav\w+|faturamento|faturar)\b"
         r"|\bmais dinheiro\b|\bretornos?\b"
-        r"|\b(aument|eleva|gera|garant|traz|render)\w*\s+(?:\w+\s+){0,3}(receita|faturamento)\b",
+        r"|\b(aument|eleva|gera|garant|traz|render)\w*\s+(?:\w+\s+){0,3}(receita|faturamento)\b"
+        # receita como sujeito, no presente, na perífrase ou no futuro: "a receita vai subir"
+        rf"|\b{_RECEITA}\s+(?:\w+\s+){{0,2}}(?:{_PERIFRASE}\s+)?{_CRESCER}\b"
+        rf"|\b{_RECEITA}\s+(?:\w+\s+){{0,2}}{_CRESCER_NO_FUTURO}"
+        rf"|\b{_RESULTADO}\s+(?:\w+\s+){{0,2}}?{_MAIS_RECEITA}"
+        rf"|{_COM_ISSO}[^.;!?]{{0,40}}\b{_MAIS_RECEITA}",
     ),
     ConteudoProibido(
         "promessa_de_posicao",
         r"\b(posic\w+|topo|lider\w*|destaque|visibilidade)\b"
         r"|\bprimeiro lugar\b|\bmais visivel\b",
     ),
-    ConteudoProibido("garantia", r"\bgarant\w+", negavel=True),
+    ConteudoProibido(
+        "garantia", r"\bgarant\w+|\bcom (?:toda )?certeza\b|\bcertamente\b", negavel=True
+    ),
     ConteudoProibido(
         "marketplace_paralelo_ou_canal_externo",
         r"\b(mercado[\s_-]?livre|mercadolivre|olx|tik[\s_-]?tok|telegram|shopee|amazon|magalu"

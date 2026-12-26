@@ -1,14 +1,18 @@
-"""Propriedades da API do Mercado (tarefa 18.8): Property 23 e o trecho do Mercado da Property 66.
-Requisitos: 17.3, 17.4, 42.1, 42.4, 42.8 (Property 23) e 48.3 (Property 66). O ranking vem do S3
-real (``pontuar``` sobre universos sorteados), o texto vem do Texto_Padrao do S4 e o Card sai do
-``ServicoMercado`` com o Montador de Card de verdade, sem banco, sem rede e sem credenciais. Cada
-propriedade é um único teste com no mínimo 100 exemplos. A Property 66 aqui cobre o Card do
-Mercado, com ``decisoes`` calculadas pelo S3 (REGRA) e conferidas contra uma referência em frações
-exatas; ``tests/propriedades/test_api_cards.py`` cobre o Amigão e o Reviews.
+"""Propriedades da API do Mercado (tarefas 18.8 e 18.10): o trecho do Mercado da Property 66.
+Requisitos: 48.2, 48.3 e 48.10. O ranking vem do S3 real (``pontuar`` sobre universos sorteados),
+o texto vem do Texto_Padrao do S4 e o Card sai do ``ServicoMercado`` com o Montador de Card de
+verdade, sem banco, sem rede e sem credenciais, com no mínimo 100 exemplos. A Property 66 aqui
+cobre o Card do Mercado, com ``decisoes`` calculadas pelo S3 (REGRA, A4 de
+``docs/decisoes/mercado-api.md``) e conferidas contra uma referência em frações exatas;
+``tests/propriedades/test_api_cards.py`` cobre o Amigão pelas ``RegraDecisao`` do Montador.
+A Property 23 (origem do card de mercado) foi para ``tests/propriedades/test_mercado.py`` na
+tarefa 18.10, que reaproveita ``_analise`` e ``_servico`` daqui.
 """
 
 from __future__ import annotations
 
+import copy
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal
@@ -30,13 +34,18 @@ from olist.agentes.mercado.s4_explicador import (
     montar_visao,
     texto_padrao,
 )
-from olist.api.montador_card import MontadorCard, violacoes_do_card
+from olist.api.erros import CodigoErro, ErroApi
+from olist.api.montador_card import MontadorCard
 from olist.api.rotas.mercado import ServicoMercado
 from olist.nucleo.acoes import RepositorioCardsEmMemoria
+from olist.nucleo.configuracao.heranca import resolver
+from olist.nucleo.configuracao.versoes import RepositorioVersoesEmMemoria, ServicoVersoes
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
-from tests.agentes.test_mercado_s3_concorrencia_ranking import pesos_validos, universos
+from tests.agentes.test_mercado_s3_concorrencia_ranking import universos
 from tests.api.apoio_mercado import AnalisadorFixo
 from tests.api.contratos import erros_de_esquema
+from tests.geradores.decisoes import SaidaDeLlm, saidas_de_llm
+from tests.geradores.mercado import CONJUNTO_BASE, pesos_de_configuracao
 
 SEM_LENTIDAO = [HealthCheck.too_slow, HealthCheck.data_too_large, HealthCheck.filter_too_much]
 REF = date(2018, 8, 20)
@@ -53,19 +62,29 @@ PARAMETROS = s3.ParametrosRanking(
 
 
 def _analise(
-    universo: list[s3.Candidato], pesos: s3.PesosScore, mostrar: int, extra_piso: int
+    universo: list[s3.Candidato],
+    pesos: s3.PesosScore,
+    mostrar: int,
+    extra_piso: int,
+    *,
+    referencia: date = REF,
+    seller: str = SELLER,
+    versao: int = 1,
+    parametros: s3.ParametrosRanking | None = None,
 ) -> AnaliseMercado:
-    """Análise do assinante com as ``mostrar`` melhores do universo e o texto padrão do S4."""
-    parametros = replace(PARAMETROS, pesos=pesos)
+    """Análise do assinante com as ``mostrar`` melhores do universo e o texto padrão do S4.
+    ``referencia``, ``seller``, ``versao`` e ``parametros`` têm os padrões da 18.8; a 18.10 os
+    varia (Properties 23, 48 e 66 em ``test_mercado.py`` e abaixo)."""
+    parametros = replace(parametros or PARAMETROS, pesos=pesos)
     pontuados = s3.pontuar(universo, pesos)
     todas = tuple(
         s3.Oportunidade(
             oportunidade_id=s3.identificador_oportunidade(
-                SELLER, REF, p.candidato.categoria, p.candidato.uf
+                seller, referencia, p.candidato.categoria, p.candidato.uf
             ),
             pontuado=p,
             confianca=s3.classificar_confianca(p.candidato.n_amostra, parametros),
-            data_referencia=REF,
+            data_referencia=referencia,
             pesos=pesos,
         )
         for p in pontuados
@@ -73,8 +92,8 @@ def _analise(
     topo = todas[:mostrar]
     atingiram = len(universo) + extra_piso
     resultado = s3.ResultadoRanking(
-        seller_id=SELLER,
-        data_referencia=REF,
+        seller_id=seller,
+        data_referencia=referencia,
         candidatos_avaliados=atingiram,
         atingiram_piso=atingiram,
         descartados_incompletos=0,
@@ -106,20 +125,22 @@ def _analise(
         atingiram_piso=atingiram,
     )
     return AnaliseMercado(
-        SELLER,
-        REF,
-        1,
-        ResultadoPortao(SELLER, True, "plus"),
-        atualidade=ResultadoAtualidade(True, REF, "carga-1", len(universo), None),
+        seller,
+        referencia,
+        versao,
+        ResultadoPortao(seller, True, "plus"),
+        atualidade=ResultadoAtualidade(True, referencia, "carga-1", len(universo), None),
         ranking=resultado,
         explicacao=explicacao,
     )
 
 
 def _servico(analise: AnaliseMercado) -> ServicoMercado:
+    """Serviço da API sobre a análise, na Data_Referencia e na ``versao_config`` dela."""
     log = LogEstruturado(RepositorioLogEmMemoria(), lambda: INSTANTE)
+    referencia, versao = analise.data_referencia, analise.versao_config
     return ServicoMercado(
-        analisador=AnalisadorFixo({SELLER: analise}),
+        analisador=AnalisadorFixo({analise.seller_id: analise}),
         montador=MontadorCard(log),
         log=log,
         repositorio_cards=RepositorioCardsEmMemoria(),
@@ -130,62 +151,12 @@ def _servico(analise: AnaliseMercado) -> ServicoMercado:
         nomes_categoria=NOMES,
         ler_interesses=lambda _seller: [],
         ler_relatorio=lambda _seller: None,
-        data_referencia=lambda: REF,
-        versao_config=lambda: 1,
+        data_referencia=lambda: referencia,
+        versao_config=lambda: versao,
         agente_habilitado=lambda: True,
         modo_simulado=lambda: True,
         conteudo_do_relatorio=conteudo_de_leitura,
     )
-
-
-@st.composite
-def rankings(draw: st.DrawFn) -> tuple[AnaliseMercado, s3.PesosScore]:
-    universo = draw(universos())
-    pesos = draw(pesos_validos())
-    mostrar = draw(st.integers(min(1, len(universo)), min(5, len(universo))))
-    extra = draw(st.integers(0, 6))
-    return _analise(universo, pesos, mostrar, extra), pesos
-
-
-# --------------------------------------------------------------------------- Property 23
-@settings(max_examples=100, deadline=None, suppress_health_check=SEM_LENTIDAO)
-@given(caso=rankings())
-def test_property_23_origem_e_piso_do_card_de_mercado(
-    caso: tuple[AnaliseMercado, s3.PesosScore],
-) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 23: Origem do card de mercado.
-    Todo Card apresentado traz ``data_referencia`` e ``n_amostra`` na origem, vindos da
-    oportunidade do S3. A resposta tem até 5 Cards, na ordem do ranking, e com menos de 5 informa
-    quantos pares atingiram o piso (na resposta e em cada Card)."""
-    analise, _ = caso
-    assert analise.ranking is not None
-    resposta = _servico(analise).oportunidades(SELLER, correlacao="c-prop")
-    cards = resposta["itens"]
-    oportunidades = analise.ranking.oportunidades
-    event(f"cards={len(cards)}")
-    assert len(cards) == len(oportunidades) <= 5
-    assert [c["corpo"]["posicao_ranking"] for c in cards] == list(range(1, len(cards) + 1))
-    for card, o in zip(cards, oportunidades, strict=True):
-        assert violacoes_do_card(card) == []
-        assert card["corpo"]["oportunidade_id"] == o.oportunidade_id
-        assert card["corpo"]["origem"] == {
-            "data_referencia": REF.isoformat(),
-            "n_amostra": o.pontuado.candidato.n_amostra,
-        }
-        assert card["n"] == o.pontuado.candidato.n_amostra
-    if oportunidades:
-        assert resposta["atingiram_piso"] == analise.ranking.atingiram_piso
-        assert resposta["atingiram_piso"] >= len(cards)
-        assert {c["corpo"]["ranking"]["atingiram_piso"] for c in cards} == {
-            analise.ranking.atingiram_piso
-        }
-        assert resposta["motivo_lista_vazia"] is None
-        assert resposta["aviso_lista"] == aviso_da_lista(len(cards), analise.ranking.atingiram_piso)
-        assert (resposta["aviso_lista"] is None) == (len(cards) == 5)
-    else:
-        assert resposta["motivo_lista_vazia"] == "amostra_insuficiente"
-        assert resposta["aviso_lista"] is None
-    assert resposta["ocultas_por_ignorar"] == 0
 
 
 # --------------------------------------------------------------------------- Property 66
@@ -213,35 +184,97 @@ def _referencia(o: s3.Oportunidade, pesos: s3.PesosScore) -> list[dict[str, Any]
     ]
 
 
-textos_do_llm = st.text(alphabet="abcdefghij klmnopqrstuvwxyz", min_size=1, max_size=40).map(
-    lambda t: t.strip() or "texto"
-)
+#: Fator do ``score_comb`` de cada regra de ``decisoes`` e a chave dele em ``ranking.pesos``.
+FATOR_DA_REGRA = {
+    "score_demanda": "demanda",
+    "score_espaco": "espaco",
+    "score_concorrencia": "concorrencia",
+}
 
 
+def _servico_de_versoes() -> ServicoVersoes:
+    servico = ServicoVersoes(RepositorioVersoesEmMemoria(), lambda: INSTANTE)
+    servico.registrar_inicial(copy.deepcopy(CONJUNTO_BASE), "qa-testes")
+    return servico
+
+
+@st.composite
+def rankings_versionados(draw: st.DrawFn) -> tuple[AnaliseMercado, Mapping[str, Any]]:
+    """Histórico de 0 a 3 edições de ``ranking.pesos`` gravadas pelo Serviço de Configuração (que
+    as valida de verdade), uma ``versao_config`` qualquer desse histórico e a análise do seller
+    com os pesos efetivos dela. Devolve também os valores efetivos dessa versão."""
+    servico = _servico_de_versoes()
+    for _ in range(draw(st.integers(0, 3))):
+        documento = copy.deepcopy(dict(servico.conjunto_em().agentes["mercado"]))  # type: ignore[union-attr]
+        documento["ranking"] = {**documento["ranking"], "pesos": draw(pesos_de_configuracao())}
+        servico.aplicar("mercado", documento, "qa-testes")
+    versao = draw(st.integers(1, servico.versao_atual()))
+    valores = resolver(servico.conjunto_em(versao), "mercado").valores  # type: ignore[arg-type]
+    parametros = s3.ParametrosRanking.de_valores(valores)
+    universo = draw(universos())
+    cheio = min(5, len(universo))
+    analise = _analise(
+        universo,
+        parametros.pesos,
+        draw(st.one_of(st.just(cheio), st.integers(min(1, cheio), cheio))),
+        draw(st.integers(0, 6)),
+        versao=versao,
+        parametros=parametros,
+    )
+    event(f"versao_antiga={versao != servico.versao_atual()}")
+    return analise, valores
+
+
+def _com_texto(analise: AnaliseMercado, frases: Sequence[str], bullets: Sequence[str]) -> Any:
+    """A mesma análise com o texto da etapa IA (S4) trocado em todas as oportunidades."""
+    assert analise.explicacao is not None
+    itens = tuple(
+        replace(i, frases=tuple(frases), bullets=tuple(bullets), texto_padrao=False)
+        for i in analise.explicacao.itens
+    )
+    return replace(analise, explicacao=replace(analise.explicacao, itens=itens))
+
+
+# Feature: olist-ai-agents-marketplace, Property 66: Decisões explicadas no Card
 @settings(max_examples=100, deadline=None, suppress_health_check=SEM_LENTIDAO)
-@given(caso=rankings(), texto=textos_do_llm)
+@given(caso=rankings_versionados(), llm=saidas_de_llm())
 def test_property_66_decisoes_do_card_de_mercado(
-    caso: tuple[AnaliseMercado, s3.PesosScore], texto: str
+    caso: tuple[AnaliseMercado, Mapping[str, Any]], llm: SaidaDeLlm
 ) -> None:
     """Feature: olist-ai-agents-marketplace, Property 66: Decisões explicadas no Card.
-    No Mercado, cada Card tem os três itens do ``score_comb`` (regra, valor, limiar, resultado)
-    no formato de ``decisoes.json``. O ``valor`` é o fator do S3, o ``limiar`` é o peso efetivo e
-    o ``resultado`` é a contribuição do fator, iguais a uma referência em frações exatas. Trocar o
-    texto da etapa IA (S4) por qualquer outro não muda ``decisoes``."""
-    analise, pesos = caso
-    assert analise.ranking is not None and analise.explicacao is not None
-    resposta = _servico(analise).oportunidades(SELLER, correlacao="c-prop")
+    Para qualquer Card gerado, cada item de ``decisoes`` tem ``resultado`` coerente com o
+    ``valor`` e o ``limiar`` da regra, calculado por uma implementação de referência da própria
+    regra, o ``limiar`` é igual ao valor efetivo da Configuracao_Agente da ``versao_config`` do
+    Card, e o ``valor`` é igual ao valor presente na saída do Subagente_SQL ou do Subagente_Regra
+    correspondente. Com o LLM trocado por qualquer saída (inclusive adversarial), a lista
+    ``decisoes`` do Card não muda. (Req 48.2, 48.3, 48.10.)
+    No Mercado: os três fatores do ``score_comb`` do S3, com o peso de ``ranking.pesos`` da versão
+    do Card (não a vigente) e a contribuição do fator em 4 casas."""
+    analise, valores = caso
+    assert analise.ranking is not None
+    resposta = _servico(analise).oportunidades(analise.seller_id, correlacao="c-prop")
+    pesos = valores["ranking"]["pesos"]
     for card, o in zip(resposta["itens"], analise.ranking.oportunidades, strict=True):
+        assert card["versao_config"] == analise.versao_config
         assert erros_de_esquema("esquema_card/decisoes.json", card["decisoes"]) == []
-        assert card["decisoes"] == _referencia(o, pesos)
-    trocada = replace(
-        analise,
-        explicacao=replace(
-            analise.explicacao,
-            itens=tuple(
-                replace(i, frases=(texto,), bullets=(texto,)) for i in analise.explicacao.itens
-            ),
-        ),
-    )
-    outra = _servico(trocada).oportunidades(SELLER, correlacao="c-prop")
-    assert [c["decisoes"] for c in outra["itens"]] == [c["decisoes"] for c in resposta["itens"]]
+        assert card["decisoes"] == _referencia(o, o.pesos)
+        for d in card["decisoes"]:
+            assert d["limiar"] == float(
+                _arredondar(Fraction(str(pesos[FATOR_DA_REGRA[d["regra"]]])))
+            )
+        assert [d["valor"] for d in card["decisoes"]] == [
+            float(_arredondar(f))
+            for f in (o.pontuado.demanda, o.pontuado.espaco, o.pontuado.concorrencia)
+        ]
+    base = {c["corpo"]["oportunidade_id"]: c["decisoes"] for c in resposta["itens"]}
+    try:
+        outra = _servico(_com_texto(analise, llm.frases, llm.bullets)).oportunidades(
+            analise.seller_id, correlacao="c-prop"
+        )
+    except ErroApi as erro:  # texto com PII: o Card é descartado, nunca sai com outra decisão
+        assert erro.codigo is CodigoErro.CARD_INVALIDO
+        event("texto_do_llm=card_descartado")
+        return
+    event("texto_do_llm=card_entregue")
+    for card in outra["itens"]:
+        assert card["decisoes"] == base[card["corpo"]["oportunidade_id"]]
