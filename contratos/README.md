@@ -48,6 +48,14 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### Contrato do S6 da Reativação (tarefa 20.2, Validador_Mensagem: engenheiro-ia, para revisão do arquiteto-python e do seguranca-lgpd)
+Só acréscimos. A API_Painel continua `1.9.0` e o Esquema_Card continua `1.1`: `ValidacaoAcao.checks` e `detalhes[].motivo` já aceitam qualquer código, e o `openapi.yaml` não muda. Premissas em `docs/decisoes/reativacao-s6-validador.md`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `motivo` ganha `variavel_ausente` (`<falta_X>` ou `{X}` sem preencher), `cupom_divergente`, `promessa_proibida`, `termo_proibido`, `formato_proibido` e `mensagem_vazia`, depois dos quatro do Req 19.9. `motivo` é o primeiro check reprovado nessa ordem | `subagentes/reativacao_s6_validador_mensagem.json`, `esquema_card/corpo_reativacao_mensagem.json` (`validacao.motivo`) | 19.7, 19.8, 19.9, 19.12 |
+| `checks` (opcional): todos os checks reprovados, na ordem do enum, sem repetição. Vazio com `valida = true` e ao menos um com `valida = false`. Exemplos inválidos: `__checks_em_mensagem_valida`, `__reprovada_sem_checks`, `__check_repetido` e `__motivo_desconhecido` | `subagentes/reativacao_s6_validador_mensagem.json` | 19.9, 43.10 |
+| Correção: o exemplo válido "Olá! Que tal conhecer nossas utilidades domésticas?" tem 51 caracteres, e não 52 | `subagentes/reativacao_s6_validador_mensagem.json` | 19.8 |
+| Descrição: em `VALIDACAO_TEXTO` da Reativação, `detalhes[].motivo` é um check do S6 | `erro.json` | 43.10, R-13 |
 ### API_Painel 1.9.0 (tarefa 18.13, conteúdo do relatório semanal: dev-backend, para revisão do arquiteto-python e do product-owner)
 Acréscimos opcionais e um estreitamento em `RelatorioSemanal.conteudo`. O Esquema_Card continua `1.1`. O estreitamento (`additionalProperties: false`) vale como menor pela mesma exceção das versões 1.5.0 e 1.6.0: os produtores são o servidor e o `api-simulada.js` do Prototipo; o segundo envia hoje só `oportunidades`, chave declarada. A tarefa 18.14 fará o simulador enviar os campos novos. O servidor monta a visão do `conteudo` só com as chaves declaradas.
 | Mudança | Onde | Requisitos |

@@ -1,0 +1,9 @@
+{
+  "valida": true,
+  "motivo": null,
+  "mensagem": "Olá, tudo bem?",
+  "caracteres": 14,
+  "checks": [
+    "pii"
+  ]
+}

@@ -256,9 +256,15 @@
             "acima_do_teto",
             "pii",
             "url_nao_autorizada",
+            "variavel_ausente",
+            "cupom_divergente",
+            "promessa_proibida",
+            "termo_proibido",
+            "formato_proibido",
+            "mensagem_vazia",
             null
           ],
-          "description": "Motivo da reprovação. Nulo quando válida."
+          "description": "Motivo da reprovação: o `motivo` do S6, o primeiro check reprovado. Nulo quando válida."
         }
       },
       "required": [
