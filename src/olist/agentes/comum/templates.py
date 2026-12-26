@@ -13,6 +13,11 @@ from typing import Final, Protocol, runtime_checkable
 #: Canais de resposta com template (Req 14.5). Igual a ``dados.sinteticos.CANAIS_TEMPLATE``.
 CANAIS_TEMPLATE: Final[tuple[str, ...]] = ("email", "chat", "marketplace", "comentario_publico")
 
+#: Marca, no ``id``, os templates da mensagem de reativação (Req 19.6). O template não tem campo
+#: de finalidade, então o prefixo separa os da Reativação dos de resposta do Reviews: o Reviews
+#: nunca usa um template de reativação, e a Reativação só usa os dela (tarefa 20.1).
+PREFIXO_REATIVACAO: Final = "tpl_reativacao_"
+
 
 @runtime_checkable
 class TemplateAprovado(Protocol):
@@ -31,4 +36,9 @@ class TemplateAprovado(Protocol):
     def variaveis(self) -> tuple[str, ...]: ...
 
 
-__all__ = ["CANAIS_TEMPLATE", "TemplateAprovado"]
+def eh_de_reativacao(template: TemplateAprovado) -> bool:
+    """O template é de mensagem de reativação (``id`` com ``PREFIXO_REATIVACAO``)."""
+    return template.id.startswith(PREFIXO_REATIVACAO)
+
+
+__all__ = ["CANAIS_TEMPLATE", "PREFIXO_REATIVACAO", "TemplateAprovado", "eh_de_reativacao"]

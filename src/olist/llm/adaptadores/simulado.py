@@ -103,6 +103,24 @@ _COMPLEMENTO_REDATOR_NEGATIVO: Final[Mapping[str, str]] = {
     "formal": "Seguimos acompanhando o caso e permanecemos à disposição para esclarecimentos.",
     "neutro": "Seguimos acompanhando o caso.",
 }
+#: Redator_Mensagem da Reativação (S5, tarefa 20.1): o ``complemento`` fecha a mensagem no tom do
+#: contexto. Texto fixo e neutro: sem número, sem promessa de recompra, sem oferta, sem prazo, sem
+#: "!" e sem caixa alta. Não cabendo no ``maxLength`` do esquema, o complemento fica vazio.
+_REDATOR_MENSAGEM_SUBAGENTE: Final = "redator_mensagem"
+_COMPLEMENTO_MENSAGEM: Final[Mapping[str, tuple[str, ...]]] = {
+    "neutro": (
+        "Se tiver alguma dúvida, estamos à disposição.",
+        "Conte com a gente se precisar de ajuda.",
+    ),
+    "formal": (
+        "Permanecemos à disposição para qualquer esclarecimento.",
+        "Agradecemos a sua atenção.",
+    ),
+    "informal": (
+        "Qualquer dúvida, é só chamar a gente.",
+        "Obrigado pela atenção e conte com a gente.",
+    ),
+}
 _CANDIDATOS_PADRAO: Final = ("simulado", "item_simulado", "<falta_simulado>")
 _MAX_FRASES_SEM_ESQUEMA: Final = 2
 
@@ -295,6 +313,9 @@ class _Gerador:
         padrao = _primeiro(partes, "pattern")
         minimo = int(_primeiro(partes, "minLength") or 0)
         maximo = _primeiro(partes, "maxLength")
+        mensagem = self._complemento_da_mensagem(nome, caminho, maximo)
+        if mensagem is not None:
+            return mensagem
         redator = self._texto_do_redator(nome, caminho)
         if redator is not None:
             return _cortar(redator, None if maximo is None else int(maximo))
@@ -318,6 +339,16 @@ class _Gerador:
             if (padrao is None or re.search(padrao, texto)) and len(texto) >= minimo:
                 return texto
         raise ErroGeracaoSimulada
+
+    def _complemento_da_mensagem(self, nome: str | None, caminho: str, maximo: Any) -> str | None:
+        """Complemento do Redator_Mensagem pelo tom, ou vazio sem espaço. Outros: ``None``."""
+        if self._req.subagente_id != _REDATOR_MENSAGEM_SUBAGENTE or nome != "complemento":
+            return None
+        pool = _COMPLEMENTO_MENSAGEM.get(
+            str(self._req.contexto.get("tom")), _COMPLEMENTO_MENSAGEM["neutro"]
+        )
+        frase = pool[self._sorteio.inteiro(caminho, len(pool))]
+        return frase if maximo is None or len(frase) <= int(maximo) else ""
 
     def _texto_do_redator(self, nome: str | None, caminho: str) -> str | None:
         """Resumo e complemento do Redator_Review por sentimento e tom. Outros: ``None``."""
