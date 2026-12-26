@@ -35,6 +35,12 @@ quatro primeiros são os do Req 19.8 e 19.9. Os demais são acréscimos da 20.2 
   termos ``proibido`` de ``config/sinteticos.yaml``.
 - ``formato_proibido``: emoji, caractere invisível, caixa alta ou "!" repetido (Req 19.6).
 - ``mensagem_vazia``: texto vazio ou só com espaços.
+
+**Padrões próprios e falha fechada (revisão de segurança da 20.2).** O S6 é a última barreira
+antes de o seller aprovar a mensagem. Além dos padrões do S5, ele tem os seus (``checks_proprios``):
+pedido de dado pessoal, URL e canal fora da plataforma, prazo e promessa, sobre o texto
+normalizado e sobre a versão com as letras isoladas juntadas ("c p f"). Todo número tem de ser o
+cupom da Alçada. Detalhes em ``docs/decisoes/reativacao-s6-validador.md``.
 """
 
 from __future__ import annotations
