@@ -14,18 +14,24 @@ Três operações, todas registradas no Log_Estruturado:
 
 Bloqueio de contato sem identificação (LGPD 4.4). Tanto o expurgo quanto a eliminação de
 ``opt_out`` gravam antes, em ``bloqueio_contato``, só o SHA-256 do pseudônimo anterior. A eliminação
-grava o hash sempre que o Titular existe em alguma tabela (``caso_review``, ``opt_out`` ou
-``sinteticos_optin``), por ``TabelaBloqueio``. O expurgo ignora pseudônimos ``anon_...``. A visão
-``v_politica_contato`` consulta essa tabela, então o cliente não volta à fila da Reativação.
+grava o hash sempre que o Titular existe em alguma tabela (``caso_review``, ``grupo_reativacao``,
+``opt_out`` ou ``sinteticos_optin``), por ``TabelaBloqueio``. O expurgo ignora pseudônimos
+``anon_...``. A visão ``v_politica_contato`` consulta essa tabela, então o cliente não volta à fila
+da Reativação.
 
 Camadas (ADR-003): este módulo só importa ``observabilidade``. O log chega por duas portas,
 ``RegistroLog`` (anexar a operação) e ``ManutencaoLog`` (reescrever o próprio log, Req 47.5),
 e cada tabela é uma ``TabelaRetencao`` que fala em tipos primitivos (ADR-006). A API recebe o
 serviço pronto por injeção e não importa este módulo.
 
-Fora do escopo desta entrega, por não terem DDL ainda: ``grupo_reativacao`` (o design não tem
-coluna de data), ``feedback``, ``card_estado`` e ``acao_registrada`` (LGPD PEND-3). Eles entram
-como mais uma ``EspecTabela`` ou outra ``TabelaRetencao`` quando existirem. A eliminação do
+``grupo_reativacao`` (migração 007, tarefa 19.3) entra pela coluna ``data_referencia`` (DATE, a
+Data_Referencia da primeira atribuição): o corte compara datas, então o dia do corte não vence.
+A anonimização troca o pseudônimo por ``anon_<32 hex>``, que o CHECK da tabela aceita. O mesmo
+descartável vale para todas as linhas do Titular, e a chave primária continua única porque cada
+linha dele é de um período diferente (versão da regra, proporção e ``segredo_id``).
+Fora do escopo desta entrega, por não terem DDL ainda: ``feedback``, ``card_estado`` e
+``acao_registrada`` (LGPD PEND-3). Eles entram como mais uma ``EspecTabela`` ou outra
+``TabelaRetencao`` quando existirem. A eliminação do
 Titular anula ``caso_review.order_id`` (achado 26): o ``order_id`` é público no dataset e leva ao
 cliente. Ela também reescreve ``caso_review.id`` (``caso-<tipo>-<order_id>``) para
 ``caso-<tipo>-eliminado-<n>``, na mesma transação (PEND-4). Nas demais camadas ele mantém o
@@ -146,6 +152,7 @@ ESPECIFICACOES: Final = (
         colunas_a_anular=("order_id",),
         reescreve_id_por_tipo=True,
     ),
+    EspecTabela("grupo_reativacao", coluna_data="data_referencia", coluna_pseudo="cliente_pseudo"),
     EspecTabela(
         "opt_out", coluna_data="ts", coluna_pseudo="cliente_pseudo", preserva_bloqueio=True
     ),

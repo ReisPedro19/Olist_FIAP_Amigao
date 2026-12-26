@@ -69,3 +69,23 @@ def inserir_caso(
         "'avaliacao', NULL)",
         [id_, order_id, pseudo, chave_id, estado, estado, aberto_em],
     )
+
+
+def inserir_grupo(
+    con: duckdb.DuckDBPyConnection,
+    pseudo: str,
+    data_referencia: date,
+    *,
+    versao_regra: str = "gc1",
+    grupo: str = "controle",
+    proporcao_controle: str = "0.1000",
+    segredo_id: str = "abcdef012345",
+    chave_id: str = CHAVE_ID,
+) -> None:
+    """Uma atribuição em ``grupo_reativacao`` (migração 007). Mesmo cliente e mesmo período não
+    duplicam: a chave primária inclui o período, e a primeira atribuição vale."""
+    con.execute(
+        "INSERT OR IGNORE INTO estado.grupo_reativacao VALUES "
+        "(?, ?, ?, ?, CAST(? AS DECIMAL(5, 4)), ?, ?)",
+        [pseudo, chave_id, grupo, versao_regra, proporcao_controle, segredo_id, data_referencia],
+    )

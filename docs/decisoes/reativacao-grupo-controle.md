@@ -21,9 +21,14 @@ Com o mesmo sal, aumentar a proporção só move clientes do tratamento para o c
 
 ## Pendências
 
-- **Retenção e eliminação (dev-backend, revisão `seguranca-lgpd`).** `grupo_reativacao` agora tem DDL e coluna de data, mas ainda não está em `ESPECIFICACOES` de `src/olist/dados/retencao.py` (dono `dev-backend`, tarefa 9.7). Enquanto não estiver, `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao` não anonimiza esta tabela. A mudança é uma linha: `EspecTabela("grupo_reativacao", coluna_data="data_referencia", coluna_pseudo="cliente_pseudo")`, e mais o ajuste dos testes que hoje exigem que a resposta não cite `grupo_reativacao` (`tests/api/test_titulares.py`, `tests/propriedades/test_privacidade.py`). Nenhum código grava nesta tabela até o pipeline da Reativação (Sprint 6), então ela começa vazia.
+- **Retenção e eliminação: fechada (dev-backend, revisão `seguranca-lgpd`; Req 47.3, 47.4, 47.11, 22.6; tarefa 9.7, Property 65).** `ESPECIFICACOES` de `src/olist/dados/retencao.py` inclui `EspecTabela("grupo_reativacao", coluna_data="data_referencia", coluna_pseudo="cliente_pseudo")`.
+  - Expurgo: vence a linha com `data_referencia < Data_Referencia - retencao_dias.grupo_reativacao`. A coluna é DATE e o corte compara datas, então o dia do corte não vence. Prazo `null` (`<definir>`) não expurga e avisa no log. Expirar uma atribuição não grava bloqueio.
+  - Eliminação do Titular: troca `cliente_pseudo` por `anon_<32 hex>`, aceito pelo CHECK da migração 007, em todas as linhas do Titular. O mesmo descartável vale para os vários períodos, e a chave primária continua única porque o período de cada linha não muda. Grupo, período e data ficam, então a contagem agregada do período não muda.
+  - Bloqueio: `TabelaBloqueio` usa as tabelas presentes de `ESPECIFICACOES` como fontes, então o Titular que só aparece em `grupo_reativacao` também ganha o hash em `bloqueio_contato`.
+  - A resposta de `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao` passa a citar `grupo_reativacao`. Testes: `tests/dados/test_retencao.py`, `tests/api/test_titulares.py`, Property 65 em `tests/propriedades/test_privacidade.py`.
+  - Premissa: depois da eliminação, o Titular continua no Dataset_Olist com o mesmo `cliente_pseudo`. O bloqueio faz `v_politica_contato` marcar opt-out, o S1 o exclui e o S2 não o segmenta, então uma nova execução não o grava de novo em `grupo_reativacao` (GC-P9).
 - **Raiz de composição.** O serviço `GrupoControleReativacao` recebe o armazém, o Log_Estruturado, o Cofre_Segredos e a função `chave_id` por injeção (ADR-008). A ligação no pipeline da Reativação, entre o S2 e o S3, é da tarefa do pipeline.
-- **`docs/governanca/lgpd.md`** descreve `grupo_reativacao` com os desfechos. O texto deve ser atualizado pelo `seguranca-lgpd` quando as colunas de desfecho existirem.
+- **`docs/governanca/lgpd.md`** (seção 4.2 e ROPA F-05) descreve a retenção e a eliminação de `grupo_reativacao`. Os desfechos entram no texto, pelo `seguranca-lgpd`, quando as colunas existirem.
 
 ## Medição no Dataset_Olist
 

@@ -404,8 +404,10 @@ def avaliacoes_com_texto_vazio(draw: st.DrawFn) -> dict[str, Any]:
 # Retenção e anonimização (Property 65)
 # ----------------------------------------------------------------------------------------------
 
-TABELAS_DO_BANCO: Final = ("caso_review", "opt_out")
-TABELAS_DE_RETENCAO: Final = ("log_estruturado", "caso_review", "opt_out")
+TABELAS_DO_BANCO: Final = ("caso_review", "grupo_reativacao", "opt_out")
+TABELAS_DE_RETENCAO: Final = ("log_estruturado", "caso_review", "grupo_reativacao", "opt_out")
+#: Períodos de ``grupo_reativacao`` (``versao_regra``): o mesmo cliente pode estar em mais de um.
+PERIODOS_DO_GRUPO: Final = 3
 CAMPOS_DO_LOG_COM_PSEUDONIMO: Final = (
     "detalhes",
     "acao",
@@ -427,7 +429,9 @@ class RegistroDeRetencao:
     ``dias_do_corte`` é a distância da data do registro ao corte (``Data_Referencia -
     retencao_dias`` da tabela): negativo está vencido, zero é o dia do corte, positivo está dentro
     do prazo. ``titular`` indexa a lista de pseudônimos. ``campo`` só vale para o log e diz onde o
-    pseudônimo aparece.
+    pseudônimo aparece. ``periodo`` só vale para ``grupo_reativacao`` e escolhe a ``versao_regra``
+    (``gc<periodo + 1>``): o mesmo Titular em períodos diferentes vira linhas diferentes, e no
+    mesmo período a primeira atribuição vale (chave primária da migração 007).
     """
 
     tabela: str
@@ -437,6 +441,7 @@ class RegistroDeRetencao:
     sem_data: bool
     campo: str
     segundo_titular: int | None
+    periodo: int = 0
 
 
 @dataclass(frozen=True)
@@ -467,7 +472,9 @@ def cenarios_de_retencao(draw: st.DrawFn) -> CenarioDeRetencao:
     titular = st.integers(min_value=0, max_value=n - 1)
     registro = st.builds(
         RegistroDeRetencao,
-        tabela=st.sampled_from(("caso_review", "opt_out", "log_estruturado", "log_estruturado")),
+        tabela=st.sampled_from(
+            ("caso_review", "grupo_reativacao", "opt_out", "log_estruturado", "log_estruturado")
+        ),
         titular=titular,
         dias_do_corte=_deslocamentos,
         segundos_do_dia=st.sampled_from((0, 43_200, 86_399)).flatmap(
@@ -476,6 +483,7 @@ def cenarios_de_retencao(draw: st.DrawFn) -> CenarioDeRetencao:
         sem_data=st.sampled_from((False,) * 9 + (True,)),
         campo=st.sampled_from(CAMPOS_DO_LOG_COM_PSEUDONIMO),
         segundo_titular=st.one_of(st.none(), st.none(), titular),
+        periodo=st.integers(min_value=0, max_value=PERIODOS_DO_GRUPO - 1),
     )
     registros = tuple(draw(st.lists(registro, min_size=1, max_size=24)))
     return CenarioDeRetencao(

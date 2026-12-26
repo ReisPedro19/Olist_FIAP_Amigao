@@ -24,7 +24,7 @@ from olist.observabilidade.log_estruturado import (
 )
 from tests.api.cliente_asgi import ClienteAsgi
 from tests.api.contratos import erros_de_componente, erros_de_esquema
-from tests.dados.estado_util import abrir, inserir_caso, inserir_opt_out
+from tests.dados.estado_util import abrir, inserir_caso, inserir_grupo, inserir_opt_out
 
 RAIZ = Path(__file__).resolve().parents[2]
 DATA_REF = date(2018, 8, 29)
@@ -44,6 +44,10 @@ def con() -> Iterator[duckdb.DuckDBPyConnection]:
     inserir_caso(c, "k1", PSEUDO, datetime(2018, 8, 1), estado="resolvido", order_id="1" * 32)
     inserir_caso(c, "k2", OUTRO, datetime(2018, 8, 2), estado="resolvido", order_id="2" * 32)
     inserir_opt_out(c, PSEUDO, datetime(2018, 8, 5))
+    # Grupo_Controle da Reativação (tarefa 19.3): o Titular em dois períodos e o outro em um.
+    inserir_grupo(c, PSEUDO, date(2018, 8, 1), versao_regra="gc1")
+    inserir_grupo(c, PSEUDO, date(2018, 8, 20), versao_regra="gc2", grupo="tratamento")
+    inserir_grupo(c, OUTRO, date(2018, 8, 1), versao_regra="gc1")
     yield c
     c.close()
 
@@ -77,8 +81,9 @@ def cliente(con: duckdb.DuckDBPyConnection, repo: RepositorioLogEmMemoria) -> Cl
 def _titular_no_banco(con: duckdb.DuckDBPyConnection) -> int:
     linha = con.execute(
         "SELECT (SELECT count(*) FROM estado.caso_review WHERE cliente_pseudo = ?) "
+        "+ (SELECT count(*) FROM estado.grupo_reativacao WHERE cliente_pseudo = ?) "
         "+ (SELECT count(*) FROM estado.opt_out WHERE cliente_pseudo = ?)",
-        [PSEUDO, PSEUDO],
+        [PSEUDO, PSEUDO, PSEUDO],
     ).fetchone()
     assert linha is not None
     return int(linha[0])
@@ -97,12 +102,14 @@ def test_administrador_elimina_e_a_resposta_segue_o_contrato(
         "data_referencia": "2018-08-29",
         "anonimizados": {
             "caso_review": 1,
+            "grupo_reativacao": 2,
             "opt_out": 1,
             "log_estruturado": 0,
         },
-        "total": 2,
+        "total": 4,
     }
-    assert not {"grupo_reativacao", "feedback"} & set(corpo["anonimizados"])
+    # feedback ainda não tem DDL: a resposta não o cita (Req 47.4, achado 28).
+    assert "feedback" not in corpo["anonimizados"]
     assert PSEUDO not in r.corpo.decode()
     assert _titular_no_banco(con) == 0
     # A operação entra no log com a correlação da requisição, o ator e a Data_Referencia.
@@ -171,7 +178,7 @@ def test_seller_recebe_403_e_nada_muda(
     r = cliente.post(_caminho(PSEUDO), cabecalhos=SELLER)
     assert (r.status, r.json()["codigo"]) == (403, "ACESSO_NEGADO")
     assert erros_de_esquema("erro.json", r.json()) == []
-    assert _titular_no_banco(con) == 2
+    assert _titular_no_banco(con) == 4
     (entrada,) = [e for e in repo.consultar() if e.evento == "api_erro"]
     assert entrada.detalhes["rota"] == "/v1/admin/titulares/{cliente_pseudo}/eliminacao"
     assert PSEUDO not in json.dumps([e.__dict__ for e in repo.consultar()], default=str)
@@ -180,7 +187,7 @@ def test_seller_recebe_403_e_nada_muda(
 def test_sem_identidade_recebe_401(cliente: ClienteAsgi, con: duckdb.DuckDBPyConnection) -> None:
     r = cliente.post(_caminho(PSEUDO))
     assert (r.status, r.json()["codigo"]) == (401, "NAO_AUTENTICADO")
-    assert _titular_no_banco(con) == 2
+    assert _titular_no_banco(con) == 4
 
 
 @pytest.mark.parametrize(
@@ -216,3 +223,30 @@ def test_a_rota_e_o_esquema_batem_com_o_contrato(cliente: ClienteAsgi) -> None:
     assert rota["operationId"] == "eliminar_titular"
     assert rota["x-papeis"] == ["administrador"]
     assert set(rota["responses"]) == {"200", "400", "401", "403", "429", "500"}
+
+
+def test_grupo_reativacao_e_anonimizado_e_o_titular_so_do_grupo_fica_bloqueado(
+    cliente: ClienteAsgi, con: duckdb.DuckDBPyConnection, repo: RepositorioLogEmMemoria
+) -> None:
+    """Req 47.4, 47.11, 22.6: o Titular que só aparece no Grupo_Controle (sem Opt_In, caso ou
+    opt-out) é anonimizado nessa tabela e ganha o bloqueio sem identificação."""
+    so_grupo = "cp1_" + "fedcba9876543210fedcba9876543210"
+    inserir_grupo(con, so_grupo, date(2018, 8, 1), versao_regra="gc1")
+    inserir_grupo(con, so_grupo, date(2018, 8, 20), versao_regra="gc2")
+    r = cliente.post(_caminho(so_grupo), cabecalhos=ADMIN)
+    assert r.status == 200
+    assert r.json()["anonimizados"]["grupo_reativacao"] == 2
+    assert r.json()["total"] == 2
+    linhas = con.execute(
+        "SELECT cliente_pseudo, versao_regra FROM estado.grupo_reativacao "
+        "WHERE cliente_pseudo NOT IN (?, ?) ORDER BY versao_regra",
+        [PSEUDO, OUTRO],
+    ).fetchall()
+    assert [v for _, v in linhas] == ["gc1", "gc2"]
+    assert len({p for p, _ in linhas}) == 1 and str(linhas[0][0]).startswith("anon_")
+    assert con.execute(
+        "SELECT count(*) FROM estado.bloqueio_contato WHERE hash_pseudo = ?",
+        [hash_bloqueio(so_grupo)],
+    ).fetchone() == (1,)
+    textos = r.corpo.decode() + json.dumps([e.__dict__ for e in repo.consultar()], default=str)
+    assert so_grupo not in textos
