@@ -485,16 +485,16 @@ export const MERCADO = {
   // da API como texto; aqui só os rótulos e o estado sem relatório. Termo único "data de referência" (T20).
   relatorio: {
     titulo: "Relatório semanal",
-    ausente: "Ainda não há relatório semanal. Ele resume as oportunidades do seu perfil e as vendas comparáveis da semana. O relatório é gerado às quintas-feiras.",
-    data_referencia: "Data de referência",
+    ausente: "Ainda não há relatório semanal. Ele traz as oportunidades do seu perfil e quantas vendas comparáveis sustentam cada uma. O relatório é gerado às quintas-feiras.",
+    data_referencia: "Data de referência do relatório",
     semana: "Semana",
     semana_valor: (de, ate) => `de ${de} a ${ate}`,
     origem: "Origem",
-    origem_valor: (vendas, data) => `${vendas} até ${data}`,
+    origem_valor: (vendas, data) => `${vendas} nas oportunidades do relatório, até ${data}`,
     venda_comparavel: { singular: "venda comparável", plural: "vendas comparáveis" },
     resumo: "Resumo da semana",
     oportunidades: "Oportunidades do relatório",
-    so_leitura: "Retrato da quinta-feira em que o relatório foi gerado, só para consulta. Para seguir, ignorar ou registrar interesse, use as oportunidades da semana.",
+    so_leitura: "Estas oportunidades são da quinta-feira em que o relatório foi gerado e servem só para consulta. Para seguir, ignorar ou registrar interesse, use a lista \"Oportunidades da semana\".",
   },
 };
 // ---- Mensagens de erro: o que aconteceu e o que fazer (FE Req 14.4) ----

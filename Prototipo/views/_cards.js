@@ -249,9 +249,12 @@ export function cardOportunidade(c, { cadastro } = {}) {
 
 /**
  * Card do relatório semanal (Req 42.9; tarefa 18.14): retrato da quinta-feira, só para leitura. Sem
- * ações, sem "útil", sem cadastro guiado e sem trilha (os botões da trilha deixariam a seção interativa,
- * e a trilha do mesmo Card está na lista). O id ganha o prefixo `relatorio-` para não repetir o do Card
- * da lista quando o `card_id` coincide. Fica fora de `data-card`: o redesenho e o foco das ações não o acham.
+ * ações, sem "útil" e sem cadastro guiado. Tem a trilha ("ver como foi calculado") e "por que esta
+ * decisão" (FE Req 23.1, 23.6; T23): o relatório é o retrato de outra execução, e a trilha do Card da
+ * lista não explica este. Os ids do Card, da trilha e das decisões ganham o prefixo `relatorio-` para não
+ * repetir os do Card da lista quando o `card_id` coincide (`transparenciaDoCard` gera os ids a partir do
+ * `card_id`). Fica fora de `data-card`: o redesenho e o foco das ações não o acham. Os botões da trilha e
+ * das decisões são ligados por delegação na área da tela (`ligarTrilhas` e `ligarDecisoes` em `_comum.js`).
  */
 export function cardDoRelatorio(c) {
   return seguro(c, () => {
@@ -271,6 +274,7 @@ export function cardDoRelatorio(c) {
         feedback: false,
       }),
       metricasDaOportunidade(corpo.metricas),
+      trilhaDoCard({ ...c, card_id: `relatorio-${c.card_id}` }),
     );
   });
 }

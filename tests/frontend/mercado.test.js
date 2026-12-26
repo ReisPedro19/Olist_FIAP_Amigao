@@ -263,7 +263,7 @@ test("seção: data de referência de geração, semana, origem e resumo como ve
   const secao = doRelatorio(html);
   assert.ok(secao.includes(`<dt>${MERCADO.relatorio.data_referencia}</dt><dd data-relatorio="data-referencia">11/10/2018</dd>`));
   assert.ok(secao.includes(`<dt>${MERCADO.relatorio.semana}</dt><dd data-relatorio="semana">de 05/10 a 11/10</dd>`));
-  assert.ok(secao.includes(`<dt>${MERCADO.relatorio.origem}</dt><dd data-relatorio="origem">1.808 vendas comparáveis até 11/10/2018</dd>`));
+  assert.ok(secao.includes(`<dt>${MERCADO.relatorio.origem}</dt><dd data-relatorio="origem">1.808 vendas comparáveis nas oportunidades do relatório, até 11/10/2018</dd>`));
   assert.ok(secao.includes(`<h3 id="relatorio-resumo">${MERCADO.relatorio.resumo}</h3>`));
   assert.ok(secao.includes(`<ul class="tela__frases" aria-labelledby="relatorio-resumo" data-relatorio="resumo">${r.conteudo.resumo.map((f) => `<li>${f}</li>`).join("")}</ul>`), "uma frase por item, sem reescrever");
   assert.deepEqual(r.conteudo.resumo, ["Nesta semana encontramos 5 oportunidades com vendas comparáveis suficientes.", "A primeira da lista é Cama, mesa e banho em SP, com 92 concorrentes."]);
@@ -277,9 +277,12 @@ test("seção: Cards do relatório só para leitura, com o retrato da quinta-fei
   const secao = doRelatorio(html);
   const cards = dados.relatorio.conteudo.oportunidades;
   assert.equal(contarCards(secao), 5);
-  assert.ok(secao.includes(`<h3 id="relatorio-oportunidades">${MERCADO.relatorio.oportunidades}</h3><p class="texto-apoio" id="relatorio-so-leitura">${MERCADO.relatorio.so_leitura}</p>`));
+  assert.ok(secao.includes(`<h3 id="relatorio-oportunidades">${MERCADO.relatorio.oportunidades}</h3><p class="texto-apoio" id="relatorio-so-leitura">${MERCADO.relatorio.so_leitura.replaceAll('"', "&quot;")}</p>`));
   assert.ok(secao.includes('<div class="tela__grade" role="group" aria-labelledby="relatorio-oportunidades" aria-describedby="relatorio-so-leitura" data-relatorio="oportunidades">'));
-  assert.ok(!secao.includes("data-acao=") && !secao.includes("<button") && !secao.includes("<a "), "sem ações, sem feedback e sem links");
+  assert.ok(!secao.includes("data-acao=") && !secao.includes("<a "), "sem ações, sem feedback e sem links");
+  const botoes = secao.match(/<button[^>]*>/g) ?? [];
+  assert.equal(botoes.length, cards.length * 2, "só os botões da trilha e das decisões, um de cada por Card");
+  assert.ok(botoes.every((b) => /data-(trilha|decisoes)-botao/.test(b)), "nenhum outro botão na seção");
   assert.ok(!secao.includes("data-card="), "fora do `data-card`: o controlador de ações e o redesenho não os acham");
   for (const c of cards) {
     assert.ok(secao.includes(`data-card-relatorio="${c.card_id}"`) && secao.includes(`id="relatorio-cartao-${c.card_id}-titulo"`));
@@ -288,9 +291,41 @@ test("seção: Cards do relatório só para leitura, com o retrato da quinta-fei
   }
   assert.ok(!secao.includes(cards[0].corpo.texto.proximo_passo), "sem o próximo passo, que pede uma ação");
   assert.ok(secao.includes("Números da oportunidade"), "os números continuam disponíveis");
-  assert.equal(MERCADO.relatorio.so_leitura, "Retrato da quinta-feira em que o relatório foi gerado, só para consulta. Para seguir, ignorar ou registrar interesse, use as oportunidades da semana.");
+  assert.equal(MERCADO.relatorio.so_leitura, 'Estas oportunidades são da quinta-feira em que o relatório foi gerado e servem só para consulta. Para seguir, ignorar ou registrar interesse, use a lista "Oportunidades da semana".');
+  assert.ok(MERCADO.relatorio.so_leitura.includes(`"${TEXTOS.titulos_secao.mercado}"`), "o texto cita o título real da lista");
 });
 
+/** Todos os `id` do HTML, para achar repetidos. */
+const idsDe = (h) => [...h.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+const repetidos = (l) => l.filter((v, i) => l.indexOf(v) !== i);
+test("seção: Cards do relatório com trilha e 'por que esta decisão', ids com prefixo e nenhuma ação (FE Req 23.1, 23.6; T23)", async () => {
+  const { html, dados } = await tela();
+  const secao = doRelatorio(html);
+  for (const c of dados.relatorio.conteudo.oportunidades) {
+    assert.ok(c.trilha.length > 0 && c.decisoes.length > 0, "o exemplo traz trilha e decisões");
+    const ini = secao.indexOf(`data-card-relatorio="${c.card_id}"`);
+    const fim = secao.indexOf("data-card-relatorio=", ini + 1);
+    const doCard = secao.slice(ini, fim === -1 ? undefined : fim);
+    assert.ok(doCard.includes(`data-trilha="relatorio-${c.card_id}"`) && doCard.includes(`aria-controls="trilha-relatorio-${c.card_id}"`), `trilha com prefixo em ${c.card_id}`);
+    assert.ok(doCard.includes(`data-decisoes="relatorio-${c.card_id}"`), `decisões com prefixo em ${c.card_id}`);
+    assert.ok(doCard.includes(CONTROLES.ver_como_foi_calculado) && doCard.includes(CONTROLES.por_que_esta_decisao));
+    assert.equal((doCard.match(/<li class="trilha__etapa"/g) ?? []).length, c.trilha.length, "todas as etapas da trilha do relatório");
+    assert.ok(!doCard.includes("data-acao="), "nenhum botão de ação");
+  }
+  assert.deepEqual(repetidos(idsDe(html)), [], "nenhum id repetido na tela");
+});
+test("seção: com o mesmo `card_id` na lista e no relatório, os ids do Card, da trilha e das decisões não se repetem (T23)", async () => {
+  const estado = estadoDe();
+  const dados = await carregarMercado({ api: novaApi(), estado });
+  const daListaIds = dados.ids.map((i) => estado.card(i));
+  const relatorio = structuredClone(dados.relatorio);
+  relatorio.conteudo.oportunidades = daListaIds.map((c) => structuredClone(c));
+  const h = htmlDe(conteudoMercado({ ...dados, relatorio }, { estado }));
+  assert.ok(daListaIds.every((c) => c.trilha.length > 0 && c.decisoes.length > 0), "os Cards da lista trazem trilha e decisões");
+  assert.ok(h.includes(`aria-controls="trilha-${daListaIds[0].card_id}"`) && h.includes(`aria-controls="trilha-relatorio-${daListaIds[0].card_id}"`));
+  assert.deepEqual(repetidos(idsDe(h)), [], "nenhum id repetido na tela");
+  assert.equal((doRelatorio(h).match(/data-acao=/g) ?? []).length, 0, "o relatório continua sem ações");
+});
 test("seção, perfil incompleto: o aviso vem no resumo e não se repete; os Cards continuam (Req 16.19, R16)", async () => {
   const { html, dados } = await tela({ api: novaApi({ cenarioMercado: "perfil_incompleto" }) });
   const secao = doRelatorio(html);
@@ -309,7 +344,7 @@ test("seção, lista curta: `aviso_lista` como veio, 3 Cards e o resumo com a fr
   assert.ok(secao.includes(`<p class="texto-apoio" data-aviso="lista-curta-relatorio">${c.aviso_lista}</p>`));
   assert.equal(contarCards(secao), 3);
   assert.equal(c.resumo.length, 3);
-  assert.ok(secao.includes("1.281 vendas comparáveis até 11/10/2018"));
+  assert.ok(secao.includes("1.281 vendas comparáveis nas oportunidades do relatório, até 11/10/2018"));
 });
 
 test("seção, lista vazia por amostra insuficiente: o estado do motivo e o relatório só com o resumo, sem Cards (Req 42.5, 42.6)", async () => {
@@ -318,7 +353,7 @@ test("seção, lista vazia por amostra insuficiente: o estado do motivo e o rela
   assert.ok(daLista(html).includes('data-motivo="amostra_insuficiente"'));
   assert.deepEqual(dados.relatorio.conteudo.resumo, [ESTADOS_TELA.vazio_mercado]);
   assert.ok(secao.includes(`<li>${ESTADOS_TELA.vazio_mercado}</li>`));
-  assert.ok(secao.includes("0 vendas comparáveis até 11/10/2018"));
+  assert.ok(secao.includes("0 vendas comparáveis nas oportunidades do relatório, até 11/10/2018"));
   assert.equal(contarCards(secao), 0);
   assert.ok(!secao.includes(MERCADO.relatorio.oportunidades) && !secao.includes("relatorio-so-leitura"), "sem a lista do relatório");
 });
@@ -334,10 +369,10 @@ for (const motivo of ["sem_carga", "sem_data_referencia"]) {
 }
 
 test("texto sem relatório: o que o relatório traz e o dia em que é gerado (Req 42.10; termo 'data de referência')", () => {
-  assert.equal(MERCADO.relatorio.ausente, "Ainda não há relatório semanal. Ele resume as oportunidades do seu perfil e as vendas comparáveis da semana. O relatório é gerado às quintas-feiras.");
+  assert.equal(MERCADO.relatorio.ausente, "Ainda não há relatório semanal. Ele traz as oportunidades do seu perfil e quantas vendas comparáveis sustentam cada uma. O relatório é gerado às quintas-feiras.");
   assert.match(MERCADO.relatorio.ausente, /quintas-feiras/);
   assert.doesNotMatch(JSON.stringify(MERCADO.relatorio), /dia de referência/);
-  assert.equal(MERCADO.relatorio.data_referencia, "Data de referência");
+  assert.equal(MERCADO.relatorio.data_referencia, "Data de referência do relatório");
 });
 
 test("semana: dd/mm no mesmo ano e datas completas quando a janela cruza o ano; 1 venda no singular", () => {
@@ -345,7 +380,7 @@ test("semana: dd/mm no mesmo ano e datas completas quando a janela cruza o ano; 
   const relatorio = { seller_id: SELLER, data_referencia: "2019-01-03", gerado_em: "2019-01-03T06:00:00+00:00", conteudo: { data_referencia: "2019-01-03", janela: { inicio: "2018-12-28", fim: "2019-01-03" }, resumo: [], perfil_insuficiente: false, atingiram_piso: null, motivo_lista_vazia: "sem_carga", aviso_lista: null, origem: { data_referencia: "2019-01-03", n_amostra: 1 }, oportunidades: [] } };
   const h = htmlDe(conteudoMercado({ ids: [], assinante: true, motivo: "sem_carga", perfilInsuficiente: false, ocultas: 0, avisoLista: null, relatorio }, { estado }));
   assert.ok(h.includes('<dd data-relatorio="semana">de 28/12/2018 a 03/01/2019</dd>'));
-  assert.ok(h.includes('<dd data-relatorio="origem">1 venda comparável até 03/01/2019</dd>'));
+  assert.ok(h.includes('<dd data-relatorio="origem">1 venda comparável nas oportunidades do relatório, até 03/01/2019</dd>'));
   assert.ok(!h.includes('id="relatorio-resumo"'), "resumo vazio: sem título de resumo");
 });
 
