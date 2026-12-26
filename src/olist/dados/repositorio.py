@@ -53,6 +53,8 @@ CONSULTAS_POR_AGENTE: Mapping[str, Mapping[str, str]] = {
     },
     "reativacao": {
         "reativacao_elegibilidade": "reativacao_elegibilidade.sql",
+        "reativacao_segmentacao_categoria": "reativacao_segmentacao_categoria.sql",
+        "reativacao_segmentacao_cliente": "reativacao_segmentacao_cliente.sql",
     },
     "reviews_alertas": {
         "reviews_detector_atraso": "reviews_detector_atraso.sql",
