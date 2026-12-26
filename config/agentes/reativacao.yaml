@@ -17,7 +17,8 @@ grupo_controle:
   segredo_experimento_ref: REATIVACAO_SALT
 
 # Oferta do S4 (Req 19.1, 19.2, D-A1, D-A2): cross-sell com coocorrência n >= 30; sem ele, cupom no
-# piso da Alçada dos Dados_Sinteticos. Provisório (D24).
+# piso da Alçada dos Dados_Sinteticos. Provisório (D24). n = Clientes Únicos que compraram a
+# categoria principal e, em pedido posterior, a categoria sugerida (docs/decisoes/reativacao-s4-oferta.md).
 oferta:
   coocorrencia_minima: 30
   cupom: piso_da_alcada
