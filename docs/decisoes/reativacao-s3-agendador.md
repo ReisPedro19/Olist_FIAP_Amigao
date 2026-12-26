@@ -28,7 +28,7 @@ O módulo `src/olist/agentes/reativacao/s3_agendador.py` é um Subagente_Regra. 
 
 ## Pendências
 
-- **20.3:** ligar `ContadorMensagensDoMes` à tabela `reativacao_mensagem`, com `aprovada_em` gravado pela ação `aprovar` (Data_Referencia da ação).
+- **20.3 (feito):** `ContadorMensagensPorFuncao` liga `ContadorMensagensDoMes` à tabela `reativacao_mensagem` (migração 008), com `aprovada_em` gravado pela ação `aprovar` (Data_Referencia da ação). A raiz de composição expõe `montar_contador_mensagens_reativacao`; o pipeline da 20.4 a recebe. Premissas em `docs/decisoes/reativacao-acoes.md`.
 - **Pipeline da Reativação:** montar `EntradaAgendador.de_etapas(s1, s2)` para os clientes do tratamento e encaminhar ao S3 os bloqueados por reclamação (`reavaliar_na_segunda_janela`), como já pede a P10 da 19.1.
 - **20.4 (fila, D-A3):** a ordem "abertura da janela mais próxima" usa `proximo_disparo` dos agendados e a abertura da janela vigente dos que seguem (`ultima_compra + janela(k)[0]`).
 - **19.6:** consolidar nas Properties 25, 27 e 51 os testes de propriedade desta tarefa (`tests/agentes/test_reativacao_s3_agendador.py`).
