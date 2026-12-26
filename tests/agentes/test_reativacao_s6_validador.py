@@ -370,6 +370,9 @@ URLS_E_CANAIS = (
     "Cupom de 10%, fale no insta @lojax.",
     "Cupom de 10%, escreva para mailto:loja",
     "Cupom de 10%, ligue em tel:loja",
+    # Domínio sem caminho nem perfil: só o domínio genérico do S6 pega (conferência por mutação).
+    "Use o cupom de 10% em loja.shop",
+    "Use o cupom de 10% em minhaloja.com.br",
 )
 NUMEROS_COM_CUPOM = (
     "Cupom: 20 de desconto.",
