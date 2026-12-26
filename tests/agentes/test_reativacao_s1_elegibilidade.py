@@ -356,7 +356,8 @@ def test_data_referencia_anterior_muda_a_contagem(cenario: tuple[Path, Path]) ->
 
 
 def test_nota_de_avaliacao_nao_altera_nada(tmp_path: Path) -> None:
-    """Req 18.13, Property 58: trocar todas as notas não muda nenhuma saída do S1."""
+    """Req 18.13, exemplo de apoio à Property 58:
+    trocar todas as notas não muda nenhuma saída do S1."""
     alto = _montar(tmp_path / "a", {u: 5 for _, u, *_ in PEDIDOS})
     baixo = _montar(tmp_path / "b", {u: 1 for _, u, *_ in PEDIDOS})
     a = {p: r.como_dict() for p, r in _avaliar(alto).items()}
@@ -498,12 +499,35 @@ def _regras(f: s1.FatosCliente, ref: date, ativo: bool) -> dict[str, bool]:
     }
 
 
-# Feature: olist-ai-agents-marketplace, Property 24: Para qualquer cliente e conjunto de dados, o
+# Apoio à Property 24 (teste em propriedades/test_reativacao_deterministico.py).
+# Para qualquer cliente e conjunto de dados, o
 # Modulo_Reativacao devolve elegível ou um único motivo de exclusão, igual à primeira regra que
 # casa na ordem ja_comprou_mais_de_uma_vez, sem_opt_in, opt_in_expirado, reclamacao_em_aberto,
 # categoria_sem_janela, atendimento_recentemente_aberto (Req 18.2 a 18.7, 21.3).
+def _reclamacao(categoria: str | None, tem_janela: bool) -> s1.FatosCliente:
+    """Cliente de uma compra, com Opt_In válido em 2018-08-20 e reclamação em aberto."""
+    return s1.FatosCliente(
+        cliente_pseudo="cp1_" + "a" * 32,
+        n_pedidos=1,
+        categoria_principal=categoria,
+        categoria_tem_janela=tem_janela,
+        tem_politica=True,
+        opt_in=True,
+        opt_in_validade=date(2019, 1, 1),
+        opt_out=False,
+        reclamacao_em_aberto=True,
+    )
+
+
+REF_RECLAMACAO = date(2018, 8, 20)
+
+
 @settings(max_examples=300)
 @given(fatos=FATOS, ref=DATAS, ativo=st.booleans())
+# D-19.6-1: a reclamação com e sem Janela_Tipica é rara no sorteio, então entra sempre.
+@example(fatos=_reclamacao("beleza_saude", True), ref=REF_RECLAMACAO, ativo=False)
+@example(fatos=_reclamacao("beleza_saude", False), ref=REF_RECLAMACAO, ativo=False)
+@example(fatos=_reclamacao(None, True), ref=REF_RECLAMACAO, ativo=False)
 def test_propriedade_precedencia_dos_motivos(
     fatos: s1.FatosCliente, ref: date, ativo: bool
 ) -> None:
@@ -519,9 +543,14 @@ def test_propriedade_precedencia_dos_motivos(
     assert (r.detalhe == "opt_out") is (
         esperado == "sem_opt_in" and fatos.opt_out and fatos.tem_politica
     )
+    # D-19.6-1: só há Segunda_Janela para a reclamação quando a categoria tem Janela_Tipica.
+    assert r.reavaliar_na_segunda_janela is (
+        esperado == "reclamacao_em_aberto" and not regras["categoria_sem_janela"]
+    )
 
 
-# Feature: olist-ai-agents-marketplace, Property 24 (Req 18.7, 20.5, 20.14): um sinal
+# Apoio à Property 24 (teste em propriedades/test_reativacao_deterministico.py).
+# (Req 18.7, 20.5, 20.14): um sinal
 # atendimento_recentemente_aberto gerado em d exclui o cliente exatamente quando
 # d <= Data_Referencia <= d + validade, e só o cliente do sinal.
 @settings(max_examples=200)
@@ -590,7 +619,8 @@ CATEGORIAS = st.sampled_from(["a_cat", "b_cat", "c_cat"])
 PRECOS = st.integers(min_value=1, max_value=50).map(lambda v: Decimal(v))
 
 
-# Feature: olist-ai-agents-marketplace, Property 24 (Req 18.8): para clientes com várias
+# Apoio à Property 24 (teste em propriedades/test_reativacao_deterministico.py).
+# (Req 18.8): para clientes com várias
 # categorias, a categoria principal é a de maior gasto nos últimos 12 meses (empate pela ordem
 # alfabética; sem gasto na janela, o maior gasto do histórico até a Data_Referencia, premissa P3).
 @settings(max_examples=100, deadline=None)
@@ -697,6 +727,37 @@ def test_propriedade_politica_com_varias_linhas_e_falha_fechada(
     )
     assert (resultado.motivo_exclusao is None) == seguro, (linhas, resultado.motivo_exclusao)
     _validar(resultado.como_dict())
+
+
+@pytest.mark.parametrize(
+    ("categoria", "tem_janela", "reavalia"),
+    [
+        ("beleza_saude", True, True),
+        ("beleza_saude", False, False),
+        (None, False, False),
+        (None, True, False),
+    ],
+    ids=["com_janela", "categoria_sem_janela", "sem_categoria", "sem_categoria_com_marca"],
+)
+def test_reclamacao_so_reavalia_com_janela_tipica(
+    categoria: str | None, tem_janela: bool, reavalia: bool
+) -> None:
+    """D-19.6-1 (Req 18.5, 18.6): a precedência não muda (o motivo continua
+    ``reclamacao_em_aberto``), mas só a categoria com Janela_Tipica tem Segunda_Janela."""
+    r = s1.decidir(
+        _reclamacao(categoria, tem_janela), data_referencia=REF_RECLAMACAO, atendimento_ativo=False
+    )
+    assert r.motivo_exclusao == "reclamacao_em_aberto" and not r.elegivel
+    assert r.categoria_tem_janela is reavalia
+    assert r.reavaliar_na_segunda_janela is reavalia
+    assert "categoria_tem_janela" not in r.como_dict()
+
+
+def test_sem_categoria_tem_janela_nao_reavalia() -> None:
+    """Falha fechada (D-19.6-1): resultado montado sem ``categoria_tem_janela`` não reavalia."""
+    r = s1.ResultadoElegibilidade("cp1_" + "a" * 32, False, "reclamacao_em_aberto", "beleza_saude")
+    assert not r.categoria_tem_janela
+    assert not r.reavaliar_na_segunda_janela
 
 
 def test_data_referencia_com_hora_e_recusada() -> None:

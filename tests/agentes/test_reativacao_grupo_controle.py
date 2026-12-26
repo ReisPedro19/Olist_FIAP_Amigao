@@ -393,7 +393,8 @@ SAIS = st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789-_", min_size=32, m
 LIMIARES = st.integers(min_value=0, max_value=10_000)
 
 
-# Feature: olist-ai-agents-marketplace, Property 49: Atribuição determinística do Grupo_Controle
+# Apoio à Property 49 (teste em propriedades/test_reativacao_deterministico.py).
+# Atribuição determinística do Grupo_Controle
 # (Req 22.6, 22.9, 22.10, 22.11). Para qualquer conjunto de clientes, sal e proporção, o grupo
 # de cada cliente é ``controle`` exatamente quando HMAC(sal, cliente) mod 10000 < limiar, não
 # depende da ordem nem de quem mais está no lote, é o mesmo em duas execuções do mesmo período
@@ -446,7 +447,8 @@ def test_propriedade_atribuicao_deterministica(clientes: list[str], sal: str, li
     )
 
 
-# Feature: olist-ai-agents-marketplace, Property 49: Atribuição determinística do Grupo_Controle
+# Apoio à Property 49 (teste em propriedades/test_reativacao_deterministico.py).
+# Atribuição determinística do Grupo_Controle
 # (Req 22.9). Para qualquer população de pelo menos 10.000 clientes, qualquer sal e qualquer
 # proporção configurada, a fração atribuída ao controle fica a até 2 pontos percentuais da
 # proporção configurada.
@@ -468,7 +470,8 @@ def test_propriedade_proporcao_observada(semente: int, sal: str, proporcao: floa
     assert abs(fracao - proporcao) <= 0.02
 
 
-# Feature: olist-ai-agents-marketplace, Property 49: Atribuição determinística do Grupo_Controle
+# Apoio à Property 49 (teste em propriedades/test_reativacao_deterministico.py).
+# Atribuição determinística do Grupo_Controle
 # (Req 22.10). Para qualquer sal e quaisquer duas proporções p1 <= p2, todo cliente de controle
 # com p1 continua no controle com p2 (o balde do cliente não muda com a proporção).
 @settings(max_examples=100, deadline=None)

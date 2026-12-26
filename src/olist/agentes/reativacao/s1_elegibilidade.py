@@ -148,12 +148,20 @@ class ResultadoElegibilidade:
     motivo_exclusao: Motivo | None
     categoria_principal: str | None
     detalhe: Detalhe | None = None
+    categoria_tem_janela: bool = False
 
     @property
     def reavaliar_na_segunda_janela(self) -> bool:
         """``reclamacao_em_aberto`` bloqueia só a janela vigente (18.5): o S3 agenda a reavaliação
-        na Segunda_Janela, em vez de tratar o cliente como excluído definitivo."""
-        return self.motivo_exclusao == "reclamacao_em_aberto"
+        na Segunda_Janela, em vez de tratar o cliente como excluído definitivo. Só há Segunda_Janela
+        quando a categoria principal existe e tem Janela_Tipica (18.6, D-19.6-1). Sem ela, o
+        cliente continua excluído por ``reclamacao_em_aberto`` (a precedência não muda) e não segue
+        para o S2. ``categoria_tem_janela`` vale ``False`` por omissão: na dúvida, não reavalia."""
+        return (
+            self.motivo_exclusao == "reclamacao_em_aberto"
+            and self.categoria_principal is not None
+            and self.categoria_tem_janela
+        )
 
     def como_dict(self) -> dict[str, Any]:
         return {
@@ -202,6 +210,7 @@ def decidir(
         motivo_exclusao=motivo,
         categoria_principal=fatos.categoria_principal,
         detalhe=detalhe,
+        categoria_tem_janela=fatos.categoria_principal is not None and fatos.categoria_tem_janela,
     )
 
 

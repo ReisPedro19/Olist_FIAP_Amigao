@@ -55,8 +55,12 @@ def _validar(saida: Mapping[str, Any]) -> None:
     assert not erros, [e.message for e in erros]
 
 
-def _eleg(pseudo: str, categoria: str | None, motivo: Any = None) -> ResultadoElegibilidade:
-    return ResultadoElegibilidade(pseudo, motivo is None, motivo, categoria)
+def _eleg(
+    pseudo: str, categoria: str | None, motivo: Any = None, *, tem_janela: bool = True
+) -> ResultadoElegibilidade:
+    return ResultadoElegibilidade(
+        pseudo, motivo is None, motivo, categoria, categoria_tem_janela=tem_janela
+    )
 
 
 # Cenário (Data_Referencia 2018-08-20; coorte = primeira compra até 2018-05-22 = REF - 90):
@@ -229,8 +233,27 @@ def test_reclamacao_em_aberto_e_segmentada(banco: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("categoria", "tem_janela"),
+    [("beleza_saude", False), (None, False), (None, True)],
+    ids=["categoria_sem_janela", "sem_categoria", "sem_categoria_com_marca"],
+)
+def test_reclamacao_sem_janela_tipica_nao_e_segmentavel(
+    banco: Path, categoria: str | None, tem_janela: bool
+) -> None:
+    """D-19.6-1 (Req 18.5, 18.6, 18.14): o bloqueado por reclamação sem categoria principal ou
+    sem Janela_Tipica não tem Segunda_Janela. Ele não é segmentável, e o filtro por
+    ``segmentavel`` deixa o resto do lote seguir sem ``ErroSegmentacao``."""
+    sem = _eleg(_p("x"), categoria, "reclamacao_em_aberto", tem_janela=tem_janela)
+    assert not sem.reavaliar_na_segunda_janela
+    assert not s2.segmentavel(sem)
+    lote = [sem, _eleg(_p("y"), "beleza_saude")]
+    assert list(_segmentar(banco, [r for r in lote if s2.segmentavel(r)])) == [_p("y")]
+
+
+@pytest.mark.parametrize(
     "cliente",
     [
+        _eleg("cp1_" + "0" * 32, "beleza_saude", "reclamacao_em_aberto", tem_janela=False),
         _eleg("cp1_" + "0" * 32, "beleza_saude", "sem_opt_in"),
         _eleg("cp1_" + "0" * 32, "beleza_saude", "categoria_sem_janela"),
         _eleg("cp1_" + "0" * 32, None),
@@ -278,7 +301,8 @@ def test_data_referencia_obrigatoria_e_sem_hora() -> None:
 
 
 def test_nota_de_avaliacao_nao_altera_nada(tmp_path: Path) -> None:
-    """Req 18.13, Property 58: trocar todas as notas não muda cluster, score nem Janela_Tipica."""
+    """Req 18.13, exemplo de apoio à Property 58:
+    trocar todas as notas não muda cluster, score nem Janela_Tipica."""
     clientes = [_eleg(_p(u), c) for u, c in CLIENTES_EXEMPLO]
     alto = _segmentar(_montar(tmp_path / "a", 5), clientes)
     baixo = _segmentar(_montar(tmp_path / "b", 1), clientes)
@@ -579,7 +603,8 @@ def _com_exemplos(f: Any) -> Any:
     return f
 
 
-# Feature: olist-ai-agents-marketplace, Property 25 (Req 18.9, 18.10, 18.11): para qualquer
+# Apoio à Property 25 (teste em propriedades/test_reativacao_deterministico.py).
+# (Req 18.9, 18.10, 18.11): para qualquer
 # conjunto de compras e Data_Referencia, a coorte da categoria são os Clientes Únicos com primeira
 # compra até Data_Referencia - 90 dias, a recompra é outra compra entre 30 e 90 dias depois, a
 # Janela_Tipica é round(p25) e round(p75) dos dias até a segunda compra, coorte menor que a
@@ -610,7 +635,8 @@ def test_propriedade_janela_tipica_e_coorte(compras: list[Compra]) -> None:
             assert 0.0 <= score <= 1.0
 
 
-# Feature: olist-ai-agents-marketplace, Property 25 (Req 18.9; cluster RFM): para qualquer
+# Apoio à Property 25 (teste em propriedades/test_reativacao_deterministico.py).
+# (Req 18.9; cluster RFM): para qualquer
 # conjunto de compras, a recência, a frequência e o valor (soma de payment_value) de cada cliente e
 # a mediana exata do valor da base batem com a referência, o cluster é "recente" quando a recência
 # não passa do fim da Janela_Tipica e "alto" quando o valor é maior ou igual à mediana, e o
@@ -674,7 +700,8 @@ def test_propriedade_rfm(compras: list[Compra]) -> None:
         _validar(r.como_dict())
 
 
-# Feature: olist-ai-agents-marketplace, Property 24 e 25 (Req 18.6, 18.9; premissa P4 da 19.1):
+# Apoio às Properties 24 e 25 (teste em propriedades/test_reativacao_deterministico.py).
+# (Req 18.6, 18.9; premissa P4 da 19.1):
 # para qualquer conjunto de compras, a categoria principal tem Janela_Tipica no S1 exatamente
 # quando o S2 calcula a Janela_Tipica dela (n_janela > 0), então o S1 nunca libera um cliente cuja
 # janela o S2 não consegue calcular.

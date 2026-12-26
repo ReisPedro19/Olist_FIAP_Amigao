@@ -689,7 +689,8 @@ def test_propriedade_oferta_regra(
     teto: Decimal,
     disponiveis: int,
 ) -> None:
-    # Feature: olist-ai-agents-marketplace, Property 27: Oferta, Alçada e limite mensal
+    # Apoio à Property 27 (teste em propriedades/test_reativacao_deterministico.py).
+    # Oferta, Alçada e limite mensal
     # (parte da oferta, critérios 19.1 a 19.3 e 19.5; a 19.6 consolida com o limite mensal do S3)
     alcada = s4.Alcada("s1", piso, teto, disponiveis)
     entrada = s4.EntradaOferta(CLIENTE_A, "principal", "s1")
@@ -862,7 +863,8 @@ def test_propriedade_oferta_sobre_o_sql(
     teto: Decimal,
     disponiveis: int,
 ) -> None:
-    # Feature: olist-ai-agents-marketplace, Property 27: Oferta, Alçada e limite mensal
+    # Apoio à Property 27 (teste em propriedades/test_reativacao_deterministico.py).
+    # Oferta, Alçada e limite mensal
     # (parte da oferta, 19.1 a 19.3 e 19.5, com a coocorrência do SQL contra a referência)
     alcada = Cupom(piso, teto, disponiveis)
     con = _memoria(compras, alcada)
