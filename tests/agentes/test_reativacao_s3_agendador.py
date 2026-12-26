@@ -434,7 +434,8 @@ def _k_ref(dias: int, inicio: int, fim: int) -> int | None:
     return k
 
 
-# Feature: olist-ai-agents-marketplace, Property 25: Para qualquer cliente elegível e
+# Apoio à Property 25 (teste em propriedades/test_reativacao_deterministico.py).
+# Para qualquer cliente elegível e
 # Data_Referencia, se a Janela_Tipica ainda não abriu, o disparo é agendado para a abertura e não
 # há envio imediato (Req 18.12). Junto, a parte de cálculo da Property 51 (Req 18.14): a janela k
 # é [inicio + (k-1)·D, fim + (k-1)·D] com D = fim - inicio + 1, e as janelas consecutivas não se
@@ -475,7 +476,8 @@ def _abertura(k: int, inicio: int, fim: int) -> int:
     return inicio + (k - 1) * (fim - inicio + 1)
 
 
-# Feature: olist-ai-agents-marketplace, Property 51: Para qualquer Janela_Tipica com
+# Apoio à Property 51 (teste em propriedades/test_reativacao_deterministico.py).
+# Para qualquer Janela_Tipica com
 # abre_em_dias <= encerra_em_dias, qualquer k >= 1 e qualquer sequência de estados da reclamação
 # (aberta ou resolvida) na abertura de cada janela, nenhuma mensagem nem cupom é preparado em
 # janela na qual a reclamação está aberta, e a primeira reavaliação de elegibilidade ocorre na
@@ -557,7 +559,8 @@ def _cenario_limite(draw: st.DrawFn) -> tuple[date, int, list[s3.MensagemReativa
     return ref, draw(st.integers(1, 4)), draw(_mensagens(ref)), draw(st.booleans())
 
 
-# Feature: olist-ai-agents-marketplace, Property 27 (parte do limite mensal, Req 19.4, 19.13,
+# Apoio à Property 27 (teste em propriedades/test_reativacao_deterministico.py).
+# (parte do limite mensal, Req 19.4, 19.13,
 # 19.14; R-17): para qualquer cliente elegível com a janela aberta, qualquer histórico de
 # mensagens aprovadas e qualquer frequencia_mensal_max >= 1, o cliente cuja contagem de mensagens
 # em aprovada ou contato_confirmado no mês civil da Data_Referencia é maior ou igual a

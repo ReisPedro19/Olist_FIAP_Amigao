@@ -356,7 +356,8 @@ def test_data_referencia_anterior_muda_a_contagem(cenario: tuple[Path, Path]) ->
 
 
 def test_nota_de_avaliacao_nao_altera_nada(tmp_path: Path) -> None:
-    """Req 18.13, Property 58: trocar todas as notas não muda nenhuma saída do S1."""
+    """Req 18.13, exemplo de apoio à Property 58:
+    trocar todas as notas não muda nenhuma saída do S1."""
     alto = _montar(tmp_path / "a", {u: 5 for _, u, *_ in PEDIDOS})
     baixo = _montar(tmp_path / "b", {u: 1 for _, u, *_ in PEDIDOS})
     a = {p: r.como_dict() for p, r in _avaliar(alto).items()}
@@ -498,7 +499,8 @@ def _regras(f: s1.FatosCliente, ref: date, ativo: bool) -> dict[str, bool]:
     }
 
 
-# Feature: olist-ai-agents-marketplace, Property 24: Para qualquer cliente e conjunto de dados, o
+# Apoio à Property 24 (teste em propriedades/test_reativacao_deterministico.py).
+# Para qualquer cliente e conjunto de dados, o
 # Modulo_Reativacao devolve elegível ou um único motivo de exclusão, igual à primeira regra que
 # casa na ordem ja_comprou_mais_de_uma_vez, sem_opt_in, opt_in_expirado, reclamacao_em_aberto,
 # categoria_sem_janela, atendimento_recentemente_aberto (Req 18.2 a 18.7, 21.3).
@@ -521,7 +523,8 @@ def test_propriedade_precedencia_dos_motivos(
     )
 
 
-# Feature: olist-ai-agents-marketplace, Property 24 (Req 18.7, 20.5, 20.14): um sinal
+# Apoio à Property 24 (teste em propriedades/test_reativacao_deterministico.py).
+# (Req 18.7, 20.5, 20.14): um sinal
 # atendimento_recentemente_aberto gerado em d exclui o cliente exatamente quando
 # d <= Data_Referencia <= d + validade, e só o cliente do sinal.
 @settings(max_examples=200)
@@ -590,7 +593,8 @@ CATEGORIAS = st.sampled_from(["a_cat", "b_cat", "c_cat"])
 PRECOS = st.integers(min_value=1, max_value=50).map(lambda v: Decimal(v))
 
 
-# Feature: olist-ai-agents-marketplace, Property 24 (Req 18.8): para clientes com várias
+# Apoio à Property 24 (teste em propriedades/test_reativacao_deterministico.py).
+# (Req 18.8): para clientes com várias
 # categorias, a categoria principal é a de maior gasto nos últimos 12 meses (empate pela ordem
 # alfabética; sem gasto na janela, o maior gasto do histórico até a Data_Referencia, premissa P3).
 @settings(max_examples=100, deadline=None)
