@@ -861,15 +861,18 @@ class ArmazemReativacaoMensagem:
     ) -> None:
         """Insere ou atualiza a linha do Card. Em ``texto_aprovado`` e ``aprovada_em`` vale o
         primeiro valor gravado: confirmar o contato num mês seguinte não muda o mês da aprovação
-        (S3-P6). Levanta ``ErroMensagemReativacao`` (nada muda) se o cliente está no
-        Grupo_Controle ou se o ``card_id`` já tem outro seller ou outro cliente."""
+        (S3-P6). A linha que vai a ``rejeitada`` (opt-out de mensagem aprovada) perde o
+        ``texto_aprovado``: o texto não tem mais uso (minimização, Req 21.4). Levanta
+        ``ErroMensagemReativacao`` (nada muda) se o cliente está no Grupo_Controle ou se o
+        ``card_id`` já tem outro seller ou outro cliente."""
         linhas = self._con.execute(
             f"INSERT INTO {ALIAS_ESTADO}.reativacao_mensagem ({_COLUNAS_MENSAGEM}) "  # nosec B608
             "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS ("
             f"SELECT 1 FROM {ALIAS_ESTADO}.grupo_reativacao "
             "WHERE cliente_pseudo = ? AND grupo = 'controle') "
             "ON CONFLICT (card_id) DO UPDATE SET estado = excluded.estado, "
-            "texto_aprovado = coalesce(texto_aprovado, excluded.texto_aprovado), "
+            "texto_aprovado = CASE WHEN excluded.estado = 'rejeitada' THEN NULL "
+            "ELSE coalesce(texto_aprovado, excluded.texto_aprovado) END, "
             "aprovada_em = coalesce(aprovada_em, excluded.aprovada_em) "
             "WHERE seller_id = excluded.seller_id AND cliente_pseudo = excluded.cliente_pseudo "
             "RETURNING card_id",

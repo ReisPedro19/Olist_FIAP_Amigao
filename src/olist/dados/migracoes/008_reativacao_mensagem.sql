@@ -4,7 +4,8 @@
 -- que o seller aprovou, já validado pelo S6 (sem PII, sem URL, até 300 caracteres). A Plataforma
 -- não envia a mensagem: o seller contata o cliente fora dela (Req 19.11).
 -- Uma linha por Card (card_id). Cada ação aceita regrava estado; em texto_aprovado e aprovada_em
--- vale o primeiro valor gravado (o do aprovar), e eles não voltam a nulo. aprovada_em é a Data_Referencia da ação aprovar, e o S3
+-- vale o primeiro valor gravado (o do aprovar). A exceção é a linha que vai a rejeitada (opt-out de
+-- mensagem aprovada): o armazém anula texto_aprovado (minimização). aprovada_em é a Data_Referencia da ação aprovar, e o S3
 -- conta as linhas aprovada e contato_confirmado pelo mês civil dela (R-17, S3-P6).
 -- data_referencia é a do Card (geração da mensagem), nunca a data atual, e é a data da retenção.
 -- O Grupo_Controle nunca ganha linha aqui: o armazém só insere quando o cliente não está no

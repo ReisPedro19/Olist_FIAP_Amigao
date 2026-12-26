@@ -3,8 +3,10 @@ das tabelas ``reativacao_mensagem``, ``opt_out``, ``grupo_reativacao`` e da vis�
 ``v_politica_contato``, e os Cards de partida.
 
 ``MensagensEmMemoria`` repete o armazém de ``dados.estado``: recusa cliente do Grupo_Controle,
-recusa Card de outro seller ou cliente, guarda o primeiro ``texto_aprovado`` e a primeira
-``aprovada_em`` e exige ``aprovada_em`` nos estados que contam no limite mensal (CHECK da 008).
+recusa Card de outro seller ou cliente, guarda o primeiro ``texto_aprovado`` (anulado quando a
+linha vai a ``rejeitada``) e a primeira ``aprovada_em`` e exige ``aprovada_em`` nos estados que
+contam no limite mensal (CHECK da 008). ``ContaminacaoEmMemoria`` guarda os eventos
+``grupo_controle_contaminado``.
 ``PoliticaEmMemoria`` lê o opt-out gravado pelo efeito, como a visão lê ``estado.opt_out``.
 """
 
@@ -63,7 +65,10 @@ class MensagensEmMemoria:
             linha = {
                 **atual,
                 "estado": linha["estado"],
-                "texto_aprovado": _primeiro(atual["texto_aprovado"], linha["texto_aprovado"]),
+                # ``rejeitada`` anula o texto (minimização, X3 da revisão de segurança).
+                "texto_aprovado": None
+                if linha["estado"] == "rejeitada"
+                else _primeiro(atual["texto_aprovado"], linha["texto_aprovado"]),
                 "aprovada_em": _primeiro(atual["aprovada_em"], linha["aprovada_em"]),
             }
         if linha["estado"] in ESTADOS_QUE_CONTAM and linha["aprovada_em"] is None:
@@ -150,6 +155,14 @@ class ReviewsEmMemoria:
         self.entradas.append(dict(entrada))
 
 
+@dataclass
+class ContaminacaoEmMemoria:
+    entradas: list[dict[str, Any]] = field(default_factory=list)
+
+    def grupo_controle_contaminado(self, **entrada: Any) -> None:
+        self.entradas.append(dict(entrada))
+
+
 class EfeitosDaReativacaoEmMemoria:
     """Efeitos reais da Reativação sobre portas em memória, prontos para ``ServicoAcoes``."""
 
@@ -168,12 +181,14 @@ class EfeitosDaReativacaoEmMemoria:
         for cliente in liberados:
             self.politica.liberar(cliente)
         self.reviews = ReviewsEmMemoria()
+        self.contaminacao = ContaminacaoEmMemoria()
         self.dependencias = ac.DependenciasDasAcoes(
             mensagens=self.mensagens,
             opt_out=self.opt_out,
             grupo=self.grupo,
             fonte=self.politica,
             reviews=self.reviews,
+            contaminacao=self.contaminacao,
             config_validador=CONFIG_S6,
             instante=lambda: instante,
             data_referencia=data_referencia,

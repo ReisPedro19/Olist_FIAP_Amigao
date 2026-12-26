@@ -11,8 +11,14 @@ em memória (``tests/nucleo/apoio_reativacao.py``) e o S6 real como validador do
 **Oráculo.** Um modelo independente da produção: a tabela de destino do design de front-end
 (``DESTINO_DO_DESIGN``), a ordem de validação do contrato (ciclo de vida, payload, texto editado,
 efeito) e o veredito do S6 sobre o texto. Depois de cada passo o modelo e as portas precisam bater:
-linhas de ``reativacao_mensagem``, ``opt_out``, entradas do log do Reviews, ``acao_registrada`` e o
-estado de cada Card. Ao fim, a contagem do limite mensal do S3 sobre a tabela é a do modelo.
+linhas de ``reativacao_mensagem``, ``opt_out``, entradas do log do Reviews, ``acao_registrada`` (com
+os campos do efeito), o evento interno ``grupo_controle_contaminado`` e o estado de cada Card. Ao
+fim, a contagem do limite mensal do S3 sobre a tabela é a do modelo.
+
+**Grupo_Controle (R-16, RA-P6, X1 da revisão de segurança).** No modelo o controle responde como o
+tratamento sem Opt_In: ``aprovar`` e ``editar`` recusados com ``contato_bloqueado``, ``rejeitar`` e
+``confirmar_reativacao`` aceitos, sem linha e sem log do Reviews. A segunda propriedade compara,
+passo a passo, a resposta de um cliente do controle com a de um gêmeo do tratamento sem Opt_In.
 Sem rede (espião de envio), sem credenciais e com o instante injetado.
 """
 
@@ -154,7 +160,27 @@ class Modelo:
     linhas: dict[str, dict[str, Any]] = field(default_factory=dict)
     opt_out: set[str] = field(default_factory=set)
     reviews: list[dict[str, str]] = field(default_factory=list)
+    contaminacao: list[tuple[str, str, bool]] = field(default_factory=list)
+    #: Campos do efeito em cada ``acao_registrada``, na ordem.
+    detalhes: list[dict[str, Any]] = field(default_factory=list)
     aceitas: int = 0
+
+
+#: Campos que o Serviço de Ações põe em ``acao_registrada``; o resto vem do efeito.
+CAMPOS_DO_SERVICO = frozenset(
+    {
+        "tipo",
+        "id_acao",
+        "card_id",
+        "versao_card_anterior",
+        "versao_card_nova",
+        "estado_anterior",
+        "estado_novo",
+        "texto_editado",
+        "feedback",
+    }
+)
+ACOES_COM_EFEITO_NO_CONTROLE = frozenset({"aprovar", "editar", "rejeitar", "confirmar_reativacao"})
 
 
 def _payload(passo: Passo) -> PayloadAcao:
@@ -196,7 +222,10 @@ def _esperado(
     if passo.acao in {"feedback_util", "registrar_pedido_opt_out"}:
         return "aceita", None
     if cliente.controle:
-        return "ACAO_NAO_PERMITIDA", "contato_bloqueado"
+        # Como o tratamento sem Opt_In: só ``aprovar`` e ``editar`` conferem contato (RA-P6).
+        if passo.acao in {"aprovar", "editar"}:
+            return "ACAO_NAO_PERMITIDA", "contato_bloqueado"
+        return "aceita", None
     pseudo_ = str(corpo["cliente_pseudo"])
     if passo.acao in {"aprovar", "editar"} and _bloqueado(cliente, pseudo_, modelo, passo.dia):
         return "ACAO_NAO_PERMITIDA", "contato_bloqueado"
@@ -212,8 +241,10 @@ def _esperado(
 def _aplicar(passo: Passo, card: Mapping[str, Any], cliente: Cliente, modelo: Modelo) -> None:
     card_id = str(card["card_id"])
     pseudo_ = str(card["corpo"]["cliente_pseudo"])
+    mensagem_id = str(card["corpo"]["mensagem_id"])
     modelo.aceitas += 1
     if passo.acao == "feedback_util":
+        modelo.detalhes.append({})
         return
     modelo.versao[card_id] += 1
     destino = DESTINO_DO_DESIGN[(TIPO, modelo.estado[card_id])][passo.acao]
@@ -222,14 +253,25 @@ def _aplicar(passo: Passo, card: Mapping[str, Any], cliente: Cliente, modelo: Mo
     if texto is not None:
         modelo.texto[card_id] = texto.strip()
     if passo.acao == "registrar_pedido_opt_out":
+        modelo.detalhes.append({"mensagem_id": mensagem_id, "opt_out_origem": "cliente"})
         modelo.opt_out.add(pseudo_)
-        if cliente.controle:
-            return  # o controle nunca ganha linha de mensagem
+    else:
+        detalhes: dict[str, Any] = {"mensagem_id": mensagem_id, "estado_mensagem": destino}
+        if passo.acao == "confirmar_reativacao":
+            # X4: o contato confirmado depois de um opt-out fica marcado no log.
+            detalhes["contato_apos_opt_out"] = pseudo_ in modelo.opt_out or (
+                cliente.contato == "opt_out"
+            )
+        modelo.detalhes.append(detalhes)
+    if cliente.controle:
+        return  # o controle nunca ganha linha de mensagem nem log do Reviews (R-16)
     linha = modelo.linhas.setdefault(
         card_id,
         {"cliente_pseudo": pseudo_, "texto_aprovado": None, "aprovada_em": None},
     )
     linha["estado"] = destino
+    if destino == "rejeitada":
+        linha["texto_aprovado"] = None  # X3: minimização
     if passo.acao == "aprovar":
         linha["texto_aprovado"] = modelo.texto[card_id]
         linha["aprovada_em"] = passo.dia
@@ -315,6 +357,12 @@ def _conferir(mundo: Mundo, modelo: Modelo, controle: set[str]) -> None:
         assert (atual["estado"], atual["versao_card"]) == (estado, modelo.versao[card_id])
     acoes = [e for e in mundo.repo_log.consultar() if e.evento == "acao_registrada"]
     assert len(acoes) == modelo.aceitas
+    assert [
+        {k: v for k, v in e.acao.items() if k not in CAMPOS_DO_SERVICO} for e in acoes
+    ] == modelo.detalhes
+    assert [
+        (e["cliente_pseudo"], e["acao"], e["recusada"]) for e in mundo.efeitos.contaminacao.entradas
+    ] == modelo.contaminacao
 
 
 # Feature: olist-ai-agents-marketplace, Property 56: Toda ação é registrada e nenhuma envia.
@@ -389,6 +437,18 @@ def test_acoes_da_reativacao_gravam_so_o_que_o_modelo_manda(cenario: Cenario) ->
                 )
             event(f"{passo.acao}: {esperado[0]} {esperado[1] or ''}".strip())
             assert obtido == esperado, (passo, esperado, obtido)
+            chegou_ao_efeito = esperado in {
+                ("aceita", None),
+                ("ACAO_NAO_PERMITIDA", "contato_bloqueado"),
+            }
+            if cliente.controle and passo.acao in ACOES_COM_EFEITO_NO_CONTROLE and chegou_ao_efeito:
+                modelo.contaminacao.append(
+                    (
+                        str(card["corpo"]["cliente_pseudo"]),
+                        passo.acao,
+                        passo.acao in {"aprovar", "editar"},
+                    )
+                )
             if esperado[0] == "aceita":
                 _aplicar(passo, card, cliente, modelo)
             _conferir(mundo, modelo, controle)
@@ -418,3 +478,110 @@ def test_acoes_da_reativacao_gravam_so_o_que_o_modelo_manda(cenario: Cenario) ->
                 p = linha["cliente_pseudo"]
                 esperado_mes[p] = esperado_mes.get(p, 0) + 1
         assert contagem == esperado_mes, fim
+
+
+# --------------------------------------------------------------------------- controle x tratamento
+@dataclass(frozen=True)
+class Gemeos:
+    """Um Card de um cliente do controle e o mesmo Card de um gêmeo do tratamento sem Opt_In."""
+
+    contato_controle: str
+    contato_tratamento: str
+    estado: str
+    piso: float
+    passos: tuple[Passo, ...]
+
+
+@st.composite
+def gemeos(draw: st.DrawFn) -> Gemeos:
+    passo = st.builds(
+        Passo,
+        card=st.just(0),
+        acao=st.sampled_from((*ACOES, "feedback_util")),
+        texto=st.one_of(st.none(), st.none(), TEXTOS_VALIDOS, TEXTOS_INVALIDOS),
+        versao_ok=st.sampled_from((True,) * 9 + (False,)),
+        dia=st.sampled_from(DIAS),
+    )
+    return Gemeos(
+        contato_controle=draw(st.sampled_from(CONTATOS)),
+        contato_tratamento=draw(st.sampled_from(("sem_opt_in", "vencido"))),
+        estado=draw(st.sampled_from(("sugerida", "aprovada"))),
+        piso=draw(st.sampled_from((10.0, 10.0, 5.0))),
+        passos=tuple(draw(st.lists(passo, min_size=1, max_size=4))),
+    )
+
+
+def _resposta_sem_cliente(mundo: Mundo, pedido: PedidoAcao, cliente_pseudo: str) -> Any:
+    """``("aceita", resposta)`` ou ``(codigo, mensagem, detalhes)``, com o pseudônimo trocado."""
+    try:
+        saida: Any = ("aceita", mundo.servico.registrar(pedido))
+    except ErroAcao as erro:
+        saida = (erro.codigo.value, erro.mensagem, erro.detalhes)
+    return json.loads(json.dumps(saida, default=str).replace(cliente_pseudo, "<cliente>"))
+
+
+# Feature: olist-ai-agents-marketplace, Property 56: Toda ação é registrada e nenhuma envia.
+# Feature: olist-frontend-identidade-visual, Property F2: Ações seguem o ciclo de vida.
+@settings(max_examples=200, suppress_health_check=[HealthCheck.too_slow])
+@given(caso=gemeos())
+@example(  # X1: ``rejeitar`` aceito nos dois grupos, com o controle com Opt_In válido
+    caso=Gemeos("liberado", "sem_opt_in", "sugerida", 10.0, (Passo(0, "rejeitar", None, True),))
+)
+@example(  # X1: ``aprovar`` recusado e ``confirmar_reativacao`` aceito nos dois grupos
+    caso=Gemeos(
+        "liberado",
+        "vencido",
+        "aprovada",
+        10.0,
+        (Passo(0, "confirmar_reativacao", None, True),),
+    )
+)
+@example(
+    caso=Gemeos(
+        "liberado",
+        "sem_opt_in",
+        "sugerida",
+        10.0,
+        (Passo(0, "aprovar", None, True), Passo(0, "editar", FRASES_SEGURAS[0], True)),
+    )
+)
+def test_controle_responde_como_o_tratamento_sem_opt_in(caso: Gemeos) -> None:
+    """R-16, Req 22.11, RA-P6 (X1): em cada passo, o cliente do controle (com qualquer política de
+    contato) recebe a mesma resposta (código, mensagem, detalhes, Card) que um gêmeo do tratamento
+    sem Opt_In ou com Opt_In vencido. O controle nunca ganha linha nem log do Reviews."""
+    mundos = []
+    for controle, contato in ((True, caso.contato_controle), (False, caso.contato_tratamento)):
+        cenario = Cenario(
+            clientes=(Cliente(controle=controle, contato=contato),),
+            cards=((0, caso.estado, caso.piso),),
+            passos=caso.passos,
+        )
+        mundos.append(_mundo(cenario)[0])
+    controle, tratamento = mundos
+    cliente = pseudo(10)  # ``_mundo`` dá o mesmo pseudônimo aos dois; o grupo é que muda
+    assert controle.efeitos.grupo.controle == {cliente}
+    assert tratamento.efeitos.grupo.controle == set()
+    espiao = EspiaoDeEnvio()
+    with espiao.ativo():
+        for n, passo in enumerate(caso.passos):
+            respostas = []
+            for mundo in (controle, tratamento):
+                mundo.dia[0] = passo.dia
+                atual = mundo.cards.obter("card-reativacao-0000")
+                assert atual is not None
+                pedido = PedidoAcao(
+                    id_acao=f"3f1c2d54-8a7e-4b0e-9d6a-{n:012d}",
+                    tipo=passo.acao,
+                    card_id="card-reativacao-0000",
+                    versao_card=int(atual["versao_card"]) + (0 if passo.versao_ok else 1),
+                    payload=_payload(passo),
+                    usuario_id=USUARIO,
+                    seller_id=SELLER,
+                    correlacao="c-20-3",
+                )
+                respostas.append(_resposta_sem_cliente(mundo, pedido, cliente))
+            event(f"{passo.acao}: {respostas[1][0]}")
+            assert respostas[0] == respostas[1], (passo, respostas)
+    assert espiao.chamadas == []
+    assert controle.efeitos.mensagens.linhas == {}
+    assert controle.efeitos.reviews.entradas == []
