@@ -115,6 +115,12 @@ _URL_EXTRA: Final = ConteudoProibido(
     r"\b[a-z0-9-]+\.(?:net|org|io|ly|me|app|shop|store|online|link|site|gl|co)\b"
     r"|\bbit\.ly\b|\bwa\.me\b",
 )
+#: Número por extenso a partir de dois. "um" e "uma" ficam de fora ("um cupom").
+_NUMERO_POR_EXTENSO: Final = (
+    r"(?:dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze"
+    r"|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta"
+    r"|setenta|oitenta|noventa|cem|cento)"
+)
 #: Oferta que a Alçada não cobre (S6-P6, M1 da revisão). Sobre o texto normalizado, sem acento.
 #: Sem "presente", que o S5 proíbe no complemento: a categoria "relógios e presentes" entra no
 #: template.
@@ -122,7 +128,12 @@ _OFERTA_FORA_DA_ALCADA: Final = ConteudoProibido(
     "oferta_fora_da_alcada",
     r"r\$|\breais\b|\bbrindes?\b|\bgratis\b|\bgratuit\w*|\bcashback\b|\bvouchers?\b"
     r"|\bbonus\b|\bcreditos?\b|\bmetade do preco\b|\boff\b|\bpct\b|\bfree\b"
-    r"|\bleve\s+\S+\s+pague\b|\bpor nossa conta\b",
+    r"|\bleve\s+\S+\s+pague\b|\bpor nossa conta\b"
+    # R4 da revalidação: oferta repetida, somada ou sem fim e número por extenso somado ao cupom.
+    # "às vezes" passa: o "vezes" só reprova depois de outra palavra ("duas vezes").
+    r"|\bdobro\b|\b(?!as\s)\w+\s+vezes\b|\bacumul\w*|\bvitalic\w*|\bpara sempre\b"
+    r"|\bsegund[oa]s?\s+(?:compras?|itens|item|unidades?|produtos?|pedidos?)\b"
+    rf"|\b(?:mais|outros?|outras?|extras?)\s+{_NUMERO_POR_EXTENSO}\b",
 )
 #: Menção a cupom ou desconto: só cabe quando a oferta do Card é cupom.
 _MENCAO_A_CUPOM: Final = ConteudoProibido(
@@ -140,6 +151,7 @@ _HTML: Final = re.compile(r"<\s*[a-z/!]", re.IGNORECASE)
 _PERCENTUAL: Final = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:%|por\s*cento\b)", re.IGNORECASE)
 #: "%" ou "por cento" que sobra depois de tirar os percentuais com número ("dez por cento"): não
 #: dá para conferir com a Alçada, então reprova.
+_MAX_PERCENTUAIS: Final = 1
 _PERCENTUAL_SEM_NUMERO: Final = re.compile(r"%|\bpor\s*cento\b", re.IGNORECASE)
 #: Exclamação depois de NFKC: "!", "¡" e U+01C3 (letra clique que parece "!"). Mais de uma no texto
 #: inteiro reprova (B2 da revisão). Uma só continua aceita (S6-P5).
@@ -156,20 +168,35 @@ _PCT_MAXIMO: Final = Decimal(100)
 # Padrões próprios do S6 (revisão de segurança da 20.2). Rodam sobre o texto normalizado
 # (``normalizar``: minúsculas, sem acento, sem invisível, homóglifos trocados) e sobre a versão com
 # as letras isoladas juntadas ("c p f", "C.P.F.", "G a r a n t i m o s"). Não dependem do S5.
+#: "conta" fica fora da janela do possessivo ("Sua opinião conta" é verbo) e entra só colada a
+#: ele ou depois de verbo de pedido (``_CONTA``).
 _SENSIVEL: Final = (
-    r"(?:cpf|rg|cnh|documentos?|telefones?|celular(?:es)?|numeros?|whats\w*|zap|e-?mails?"
-    r"|enderecos?|ceps?|senhas?|cartao|cartoes|pix|chaves?|contas?|agencias?|codigos?|dados"
-    r"|nascimento|nome completo)"
+    r"(?:cpf|rg|cnh|documentos?|telefones?|celular(?:es)?|numeros?|whats\w*|zap\w*|e-?mails?"
+    r"|enderecos?|ceps?|senhas?|cartao|cartoes|pix|chaves?|agencias?|codigos?|dados"
+    r"|nascimento|nome completo"
+    # R3 da revalidação: dado pessoal por paráfrase.
+    r"|identidade|cadastr\w*|contatos?|informac\w*\s+pessoa\w*|localizac\w*|aniversarios?"
+    r"|mae|login)"
 )
+_CONTA: Final = r"contas?"
 #: Até 3 palavras entre o gatilho e o substantivo sensível.
 _ATE_3_PALAVRAS: Final = r"(?:[\W_]+\w+){0,3}?[\W_]+"
 #: A1: pedido de dado pessoal, por possessivo ou interrogativo e por verbo de pedido.
 _PEDIDO_DE_DADO: Final = re.compile(
     r"\b(?:seu|sua|teu|tua|seus|suas|qual|quais|me|nos)" + _ATE_3_PALAVRAS + _SENSIVEL + r"\b"
+    r"|\b(?:sua|suas|tua|tuas|qual|quais)\s+(?:as?\s+)?" + _CONTA + r"\b"
     r"|\b(?:informe|envie|mande|manda|passe|passa|compartilhe|diga|conte|preencha|responda"
-    r"|confirme|digite)" + _ATE_3_PALAVRAS + _SENSIVEL + r"\b"
+    r"|confirme|digite|atualize|deixe|confirmar|informar)"
+    + _ATE_3_PALAVRAS
+    + rf"(?:{_SENSIVEL}|{_CONTA})\b"
 )
 _TLD_COMUM: Final = r"(?:com|br|net|org)"
+#: TLD que reprova colado depois de vírgula ("minhaloja,com"). "cama, mesa" tem espaço e passa.
+_TLD_DE_VIRGULA: Final = r"(?:com|br|net|org|shop|store|site|online|app|io)"
+#: Conectivo depois de "ponto" ou "barra" que não forma domínio ("ponto de encontro").
+_CONECTIVO: Final = (
+    r"(?:de|do|da|dos|das|e|a|o|as|os|em|no|na|nos|nas|para|pra|por|pelo|pela|que|ou|se|um|uma)"
+)
 #: A2: URL, domínio e canal fora da plataforma.
 _URL_OU_CANAL: Final = re.compile(
     # Domínio genérico, caminho, IPv4 e esquema ("javascript:", "mailto:", "tel:").
@@ -177,12 +204,24 @@ _URL_OU_CANAL: Final = re.compile(
     r"|\b[a-z][a-z0-9+.-]{1,15}:(?=\S)"
     r"|\b(?:javascript|vbscript|data|mailto|tel|sms|https?|ftp|file|whatsapp|intent)\s*:"
     # Domínio por extenso ou com espaço ("olist ponto com", "olist . com", "olist com barra").
-    rf"|\bponto\s+{_TLD_COMUM}\b|\b(?:{_TLD_COMUM}|www)\W+barra\b"
-    rf"|\bbarra\W+(?:{_TLD_COMUM}|www)\b|[a-z0-9-]\s+\.\s*[a-z]{{2,24}}\b"
-    rf"|\.\s+{_TLD_COMUM}\b(?=\s*(?:[./]|$))"
+    # R1 da revalidação: "ponto" ou "barra" seguido de palavra que não é conectivo ("loja ponto
+    # shop", "olist barra promo"), vírgula colada a TLD ("loja,com") e encurtador sem ponto.
+    rf"|\bponto\s+(?!{_CONECTIVO}\b)[a-z]{{2,24}}\b|\b(?:{_TLD_COMUM}|www)\W+barra\b"
+    rf"|\bbarra\s+(?!{_CONECTIVO}\b)[a-z0-9-]+|[a-z0-9-]\s+\.\s*[a-z]{{2,24}}\b"
+    rf"|\.\s+{_TLD_COMUM}\b(?=\s*(?:[./]|$))|[a-z0-9-],(?:{_TLD_DE_VIRGULA})\b"
+    r"|\btinyurl\b|\bbit\s?ly\b|\bhxxps?\b"
     # Chamada para link, perfil, canal fora da plataforma e link em markdown.
     r"|\bwww\b|\blinks?\b|\bclique\b|\bclica\b|\bsite\b|\burl\b"
-    r"|@\w+|\bwhats\w*|\bzap\b|\binsta(?:gram)?s?\b|\btelegram\w*|\[[^\]]*\]\s*\("
+    r"|@\w+|\bwhats\w*|zap\w*|\binsta(?:gram)?s?\b|\btelegram\w*|\[[^\]]*\]\s*\("
+    # R2 da revalidação: conversa privada, rede social, telefone, QR code e busca externa.
+    r"|\bprivado\b|\bpv\b|\binbox\b|\bdm\b|\bdirect\b|\bmensage(?:m|ns)\s+diretas?\b"
+    r"|\bwpp\b|\bface(?:book)?\b|\btiktok\b|\bsignal\b|\blig(?:a|ar|ue|uem|amos)\b|\bqr\b"
+    r"|\bgoogle\b|\b(?:busque|procure|pesquise)\b[^.!?]{0,60}\b(?:no|na)\s+(?:web|internet)\b"
+)
+#: R1 da revalidação: ponto disfarçado. Os pontos ideográficos (U+3002, U+FF61 e U+FE12), "(.)",
+#: "[.]", "(dot)" e " dot " viram "." antes da busca de URL.
+_PONTO_DISFARCADO: Final = re.compile(
+    r"[\u3002\uff61\ufe12]|\s*[(\[{]\s*(?:\.|dot|ponto)\s*[)\]}]\s*|\s+dot\s+"
 )
 _DIAS_DA_SEMANA: Final = r"(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)"
 #: M2: prazo e promessa que o S5 não cobre.
@@ -389,6 +428,9 @@ def _checks_da_oferta(
     sem_nomes = _sem_nomes_de_categoria(sem_marcas, nomes_com_numero)
     if _PERCENTUAL_SEM_NUMERO.search(_PERCENTUAL.sub(" ", sem_nomes)):
         checks.add(CHECK_CUPOM_DIVERGENTE)
+    # R4 da revalidação: a oferta tem um cupom, então o texto cita no máximo um percentual.
+    if len(_PERCENTUAL.findall(sem_nomes)) > _MAX_PERCENTUAIS:
+        checks.add(CHECK_CUPOM_DIVERGENTE)
     if any(_categorias(v, (_OFERTA_FORA_DA_ALCADA,)) for v in variantes):
         checks.add(CHECK_CUPOM_DIVERGENTE)
     if cupom is None and any(_categorias(v, (_MENCAO_A_CUPOM,)) for v in variantes):
@@ -422,7 +464,9 @@ def _checks_proprios(normalizados: Iterable[str]) -> set[str]:
     for normalizado in normalizados:
         if _PEDIDO_DE_DADO.search(normalizado):
             checks.add(CHECK_TERMO_PROIBIDO)
-        if _URL_OU_CANAL.search(normalizado):
+        if _URL_OU_CANAL.search(normalizado) or _URL_OU_CANAL.search(
+            _PONTO_DISFARCADO.sub(".", normalizado)
+        ):
             checks.add(CHECK_URL)
         if _PROMESSA_S6.search(normalizado):
             checks.add(CHECK_PROMESSA)
