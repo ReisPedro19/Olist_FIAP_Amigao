@@ -431,6 +431,43 @@ def test_conectar_compartilha_uma_instancia_com_o_banco_somente_leitura(tmp_path
         c.close()
 
 
+def test_conectar_sem_arquivo_de_estado_mostra_a_carga_a_todo_cursor(tmp_path: Path) -> None:
+    """Defeito achado na 18.11: sem arquivo de Estado, o ``USE carga`` valia só para a conexão,
+    e um ``cursor()`` novo voltava ao catálogo em memória. O espelho da carga resolve tabela,
+    visão, visão em esquema próprio e macro (de tabela e escalar) em todo cursor, e a carga
+    continua sem aceitar escrita."""
+    banco = tmp_path / "o.duckdb"
+    base = duckdb.connect(str(banco))
+    base.execute(
+        "CREATE TABLE t (x INTEGER); INSERT INTO t VALUES (1), (2); "
+        "CREATE VIEW v_t AS SELECT x * 10 AS y FROM t; "
+        'CREATE SCHEMA extra; CREATE VIEW extra."v com aspas""" AS SELECT 7 AS z; '
+        "CREATE MACRO m_tabela(a) AS TABLE SELECT x + a AS s FROM t; "
+        "CREATE MACRO m_escalar(a, b) AS a * b"
+    )
+    base.close()
+    c = conectar(banco, None, "demo")
+    try:
+        cursor = c.cursor()
+        try:
+            assert cursor.execute("SELECT sum(x) FROM t").fetchall() == [(3,)]
+            assert cursor.execute("SELECT sum(y) FROM v_t").fetchall() == [(30,)]
+            assert cursor.execute('SELECT z FROM extra."v com aspas"""').fetchall() == [(7,)]
+            assert cursor.execute("SELECT sum(s) FROM m_tabela(5)").fetchall() == [(13,)]
+            assert cursor.execute("SELECT m_escalar(3, 4)").fetchall() == [(12,)]
+            assert cursor.execute("SELECT count(*) FROM estado.estado_migracao").fetchone()
+            with pytest.raises(duckdb.Error):
+                cursor.execute("INSERT INTO t VALUES (3)")  # a carga continua somente leitura
+            with pytest.raises(duckdb.Error):
+                cursor.execute("INSERT INTO carga.t VALUES (3)")
+        finally:
+            cursor.close()
+        assert c.execute("SELECT current_database()").fetchall() == [("carga",)]
+        assert c.execute("SELECT sum(y) FROM v_t").fetchall() == [(30,)]
+    finally:
+        c.close()
+
+
 def test_pasta_do_ambiente(tmp_path: Path) -> None:
     assert pasta_do_ambiente(tmp_path, {}) == tmp_path / "estado"
     assert pasta_do_ambiente(tmp_path, {"OLIST_ESTADO_DIR": "outro"}) == tmp_path / "outro"

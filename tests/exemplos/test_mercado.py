@@ -7,7 +7,7 @@ Cada teste percorre o caminho de produção, montado como em ``olist.composicao.
   assinaturas sintéticas do relatório semanal;
 - a conexão única do processo (``conectar``): a carga somente leitura e o Estado migrado num
   arquivo temporário, porque os efeitos das ações leem ``v_mercado_seller`` e gravam no Estado
-  pela mesma conexão (sem arquivo, a composição perde a carga no cursor: ver o último xfail);
+  pela mesma conexão (o caso sem arquivo de Estado tem teste próprio no fim do arquivo);
 - a configuração viva lida de um ``config/`` de teste (cópia do real, com o ``mercado.yaml``
   alterado só no que o teste diz), validada pelo Serviço de Configuração;
 - ``montar_pipeline_mercado`` (S1 a S4) com o Gateway_LLM em Modo_Simulado,
@@ -18,8 +18,10 @@ A Data_Referencia, o identificador da carga, o instante e o relógio de interval
 Nada lê a data atual, e o bloqueio de sockets do ``tests/conftest.py`` vale para a sessão.
 
 Os valores esperados das métricas e do perfil são calculados à mão no próprio teste, a partir das
-vendas da fixture, sem passar pelo SQL. Os ``xfail(strict=True)`` no fim do arquivo registram
-defeitos achados nesta tarefa. A correção é do agente dono do código.
+vendas da fixture, sem passar pelo SQL. Os testes no fim do arquivo eram ``xfail(strict=True)``
+dos defeitos achados nesta tarefa. Os três foram corrigidos (registro em ``docs/decisoes``:
+``mercado-s4-explicador.md``, ``mercado-s3-ranking.md`` e ``mercado-api.md``) e viraram testes
+de regressão.
 """
 
 from __future__ import annotations
@@ -1025,7 +1027,7 @@ def test_i_acoes_nao_escrevem_em_preco_nem_em_cadastro(montar_ambiente: MontarAm
         ambiente.con.execute("UPDATE products SET product_weight_g = 1")
 
 
-# ============================================================== defeitos achados (xfail strict)
+# ======================================== regressões dos defeitos achados na 18.11 (corrigidos)
 
 
 def test_aviso_da_lista_nao_atribui_a_exclusao_ja_vende_ao_corte(
@@ -1108,18 +1110,12 @@ def test_parametro_fora_do_intervalo_sai_como_limiar_invalido(
     assert campo in {v.campo for v in erro.value.violacoes}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=duckdb.CatalogException,
-    reason=(
-        "Defeito (dono engenheiro-dados, dados.estado.conectar): sem arquivo de Estado a carga é "
-        "anexada com USE carga, mas o cursor novo (con.cursor(), usado pela composição) volta ao "
-        "catálogo em memória e não acha v_mercado_assinatura."
-    ),
-)
-def test_defeito_conectar_sem_arquivo_de_estado_perde_a_carga_no_cursor(
+def test_conectar_sem_arquivo_de_estado_mantem_a_carga_no_cursor(
     tmp_path: Path,
 ) -> None:
+    """Defeito achado na 18.11, corrigido: sem arquivo de Estado, ``conectar`` espelha a carga no
+    catálogo em memória, e o cursor novo da composição (``con.cursor()``) acha
+    ``v_mercado_assinatura`` e as outras visões sem qualificar."""
     banco = _carga(tmp_path / "carga", _cenario())
     configuracao = _configuracao(_pasta_config(tmp_path))
     con = conectar(banco, None, "demo")

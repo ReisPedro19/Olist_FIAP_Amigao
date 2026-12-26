@@ -39,6 +39,9 @@ import duckdb
 from olist.dados.visoes import SQL_POLITICA_COM_ESTADO, SQL_POLITICA_SEM_ESTADO, ler_sql
 
 ALIAS_ESTADO: Final = "estado"
+#: Alias da carga anexada quando não há arquivo de Estado, e o catálogo padrão da instância.
+ALIAS_CARGA: Final = "carga"
+ALIAS_MEMORIA: Final = "memory"
 NOME_ARQUIVO: Final = "olist_estado.duckdb"
 VARIAVEL_PASTA: Final = "OLIST_ESTADO_DIR"
 PASTA_PADRAO: Final = "estado"
@@ -109,6 +112,49 @@ def arquivo_do_estado(pasta: Path) -> Path:
 
 def _literal(caminho: Path) -> str:
     return "'" + str(caminho).replace("'", "''") + "'"
+
+
+def _identificador(nome: str) -> str:
+    return '"' + nome.replace('"', '""') + '"'
+
+
+def _espelhar_carga(con: duckdb.DuckDBPyConnection) -> None:
+    """Cria no catálogo em memória uma visão por tabela ou visão da carga e uma macro por macro.
+
+    Sem arquivo de Estado, a conexão é em memória e a carga entra anexada como ``carga``. O
+    ``USE carga`` vale só para ``con``: um ``con.cursor()`` novo volta ao catálogo em memória
+    (o ``search_path`` do DuckDB não aceita ``SET GLOBAL``) e não acharia ``v_mercado_assinatura``
+    nem as outras visões. Com o espelho, todo cursor resolve os mesmos nomes sem qualificar
+    (correção do defeito achado na 18.11). A carga é somente leitura, então o conjunto de objetos
+    não muda enquanto a conexão vive, e escrever por uma visão do espelho continua recusado.
+    """
+    q = _identificador
+    objetos = con.execute(
+        "SELECT schema_name, table_name FROM duckdb_tables() "
+        "WHERE database_name = ? AND NOT internal "
+        "UNION ALL SELECT schema_name, view_name FROM duckdb_views() "
+        "WHERE database_name = ? AND NOT internal ORDER BY ALL",
+        [ALIAS_CARGA, ALIAS_CARGA],
+    ).fetchall()
+    macros = con.execute(
+        "SELECT DISTINCT schema_name, function_name, function_type, parameters "
+        "FROM duckdb_functions() WHERE database_name = ? AND NOT internal "
+        "AND function_type IN ('macro', 'table_macro') ORDER BY ALL",
+        [ALIAS_CARGA],
+    ).fetchall()
+    for esquema in sorted({str(e) for e, _ in objetos} | {str(m[0]) for m in macros}):
+        con.execute(f"CREATE SCHEMA IF NOT EXISTS {ALIAS_MEMORIA}.{q(esquema)}")
+    for esquema, nome in objetos:
+        alvo = f"{q(esquema)}.{q(nome)}"
+        con.execute(
+            f"CREATE VIEW {ALIAS_MEMORIA}.{alvo} AS SELECT * FROM {ALIAS_CARGA}.{alvo}"  # nosec B608
+        )
+    for esquema, nome, tipo, parametros in macros:
+        alvo = f"{q(esquema)}.{q(nome)}"
+        argumentos = ", ".join(q(str(p)) for p in parametros)
+        chamada = f"{ALIAS_CARGA}.{alvo}({argumentos})"
+        corpo = f"TABLE SELECT * FROM {chamada}" if tipo == "table_macro" else chamada
+        con.execute(f"CREATE MACRO {ALIAS_MEMORIA}.{alvo}({argumentos}) AS {corpo}")
 
 
 def anexar_estado(con: duckdb.DuckDBPyConnection, arquivo: Path | None, *, criar: bool) -> bool:
@@ -267,8 +313,9 @@ def conectar(
         # arquivo de Estado (demo e testes), a conexão é em memória e a carga entra anexada como
         # READ_ONLY, o que mantém a escrita nela impossível.
         con = duckdb.connect(":memory:")
-        con.execute(f"ATTACH {_literal(banco)} AS carga (READ_ONLY)")
-        con.execute("USE carga")
+        con.execute(f"ATTACH {_literal(banco)} AS {ALIAS_CARGA} (READ_ONLY)")
+        _espelhar_carga(con)
+        con.execute(f"USE {ALIAS_CARGA}")
     else:
         con = duckdb.connect(str(banco), read_only=True)
     try:
