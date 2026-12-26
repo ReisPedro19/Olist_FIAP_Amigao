@@ -314,7 +314,7 @@ Legenda:
     - Revisão: designer-ux-a11y, seguranca-lgpd
     - Depende de: 2.8, 2.9, principal 2.5, principal 16.5
     - _Requirements: 25.8_
-  - [ ] 4.11 Testes de exemplo de `decisoes`, aviso de dado sensível e opt-out (Sprint 6)
+  - [x] 4.11 Testes de exemplo de `decisoes`, aviso de dado sensível e opt-out (Sprint 6)
     - Verificar que o Painel exibe exatamente os valores recebidos em `decisoes` sem recalcular, que o aviso aparece só com `dado_sensivel` verdadeiro e que a ação de opt-out pede confirmação e envia um `id_acao` reutilizado em nova tentativa.
     - Arquivos: `tests/frontend/decisoes.test.js`, `tests/frontend/opt-out.test.js`
     - Dono: qa-testes

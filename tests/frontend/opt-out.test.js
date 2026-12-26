@@ -1,15 +1,17 @@
-// Tarefa fe 4.10 (FE Req 25.8, 12.4; principal 16.5, Req 21.4, 21.9): ação "registrar pedido de opt-out do
+// Tarefas fe 4.10 e fe 4.11 (FE Req 25.8, 12.4; principal 16.5, Req 21.4, 21.9): ação "registrar pedido de opt-out do
 // cliente" com confirmação. API simulada e controlador reais. O modal e o foco no navegador estão em
 // axe/opt-out-navegador.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import fc from "fast-check";
 import { acoesDoCard, criarControladorDeAcoes, VARIANTE_DA_ACAO } from "../../Prototipo/components/acoes.js";
 import { opcoesDaConfirmacao, requerConfirmacao } from "../../Prototipo/components/modal.js";
 import { criarApiSimulada } from "../../Prototipo/api-simulada.js";
 import { ACAO_CONCLUIDA, ACOES } from "../../Prototipo/i18n/pt-BR.js";
 import { paraHtml } from "../../Prototipo/lib/elemento.js";
 import { criarEstado } from "../../Prototipo/state.js";
+import { cardCaso, cardMensagem } from "../../Prototipo/views/_cards.js";
 const DADOS = JSON.parse(readFileSync(new URL("../../Prototipo/dados/exemplo.json", import.meta.url), "utf8"));
 const ACAO = "registrar_pedido_opt_out";
 const embrulhar = (nos) => ({ tag: "div", attrs: {}, filhos: nos.filter(Boolean) });
@@ -128,4 +130,118 @@ test("a API simulada recusa a ação quando o contato já está bloqueado e repe
   const b = await m.simulada.enviarAcao(pedido);
   assert.deepEqual(b, a);
   await assert.rejects(m.simulada.enviarAcao({ ...pedido, id_acao: "id-outro", versao_card: a.card.versao_card }), (e) => e.status === 422 && e.codigo === "ACAO_NAO_PERMITIDA");
+});
+
+// ---- Tarefa fe 4.11 (FE Req 25.8, 25.4, 12.4): confirmação e `id_acao` do opt-out nas duas telas ----
+const CARDS_COM_OPT_OUT = ["card-review-0001", "card-reativacao-0001"];
+/** Erros que deixam o resultado desconhecido (rede, tempo esgotado, 5xx): pedem nova tentativa com o mesmo id. */
+const erroTransitorioArb = fc.oneof(
+  fc.constant({ status: 0, codigo: "SEM_CONEXAO" }),
+  fc.constant({ status: 0, codigo: "TEMPO_ESGOTADO" }),
+  fc.integer({ min: 500, max: 599 }).map((status) => ({ status, codigo: "ERRO_INTERNO" })),
+);
+/** Como `montar`, com a lista de falhas que a API devolve antes de passar o pedido à simulada, e o modal programável. */
+function montarComFalhas(falhas, respostasDoModal = []) {
+  const simulada = criarApiSimulada({ dados: structuredClone(DADOS) });
+  const pedidos = [];
+  const fila = [...falhas];
+  const api = {
+    obterCard: (id) => simulada.obterCard(id),
+    async enviarAcao(pedido) {
+      pedidos.push(structuredClone(pedido));
+      const f = fila.shift();
+      if (f) throw Object.assign(new Error(f.codigo), { detalhes: [], ...f });
+      return simulada.enviarAcao(pedido);
+    },
+  };
+  const estado = criarEstado();
+  const modais = [];
+  const respostas = [...respostasDoModal];
+  let n = 0;
+  const controlador = criarControladorDeAcoes({
+    api,
+    estado,
+    confirmar: async (o) => (modais.push(o), respostas.length ? respostas.shift() : true),
+    notificar: () => {},
+    ator: () => ({ usuario_id: "seller:seller_001", papel: "seller" }),
+    gerarId: () => `id-${++n}`,
+  });
+  const carregar = async (id) => {
+    estado.aplicarCard(await simulada.obterCard(id));
+    return estado.card(id);
+  };
+  return { estado, controlador, pedidos, modais, carregar };
+}
+test("Reviews e Reativação: o modal de confirmação abre antes do envio, com o texto do opt-out e o rótulo da ação (Req 25.8, 12.4)", async () => {
+  for (const id of CARDS_COM_OPT_OUT) {
+    const m = montarComFalhas([], [false, true]);
+    const c = await m.carregar(id);
+    assert.equal((await m.controlador.executar({ card: c, acao: ACAO })).resultado, "cancelada", id);
+    assert.equal(m.pedidos.length, 0, `${id}: nada vai à API antes de confirmar`);
+    assert.equal((await m.controlador.executar({ card: c, acao: ACAO })).resultado, "concluida", id);
+    assert.equal(m.modais.length, 2);
+    for (const o of m.modais) {
+      assert.equal(o.titulo, "Parar de contatar este cliente?");
+      assert.equal(o.texto, "A Plataforma deixará de sugerir contato a esse cliente.");
+      assert.equal(o.rotuloConfirmar, ACOES[ACAO].rotulo);
+      assert.equal(o.destrutivo, false);
+    }
+    assert.equal(m.pedidos.length, 1);
+    assert.equal(m.pedidos[0].tipo, ACAO, "o tipo enviado é `registrar_pedido_opt_out`, nunca `opt_out`");
+  }
+});
+test("telas: o botão de opt-out aparece no Card do caso e no Card da mensagem quando permitido (Req 25.8)", () => {
+  const ctx = { checks: new Map(), textoEditado: null };
+  for (const [id, desenhar] of [["card-review-0001", cardCaso], ["card-reativacao-0001", cardMensagem]]) {
+    const c = DADOS.cards.find((x) => x.card_id === id);
+    assert.ok(c.acoes_permitidas.includes(ACAO), id);
+    const h = paraHtml(desenhar(c, ctx));
+    assert.equal((h.match(/data-acao="registrar_pedido_opt_out"/g) ?? []).length, 1, id);
+    const tag = h.match(new RegExp(`<button[^>]*data-acao="${ACAO}"[^>]*>`))[0];
+    assert.match(tag, /class="[^"]*\bbotao--secundario\b/, `${id}: botão secundário (Req 25.8)`);
+    assert.ok(!/data-acao="opt_out"/.test(h), `${id}: \`opt_out\` não é ação do Card`);
+  }
+});
+test("qualquer sequência de falhas transitórias reenvia o mesmo id_acao até concluir; a próxima intenção usa outro (Req 25.4, 25.8, 100+ execuções)", async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.constantFrom(...CARDS_COM_OPT_OUT), fc.array(erroTransitorioArb, { maxLength: 5 }), async (id, falhas) => {
+      const m = montarComFalhas(falhas);
+      const c = await m.carregar(id);
+      const resultados = [];
+      for (let i = 0; i <= falhas.length; i++) resultados.push((await m.controlador.executar({ card: c, acao: ACAO })).resultado);
+      assert.deepEqual(resultados, [...falhas.map(() => "tentar_de_novo"), "concluida"]);
+      assert.equal(m.modais.length, falhas.length + 1, "cada tentativa passa pela confirmação");
+      assert.equal(m.pedidos.length, falhas.length + 1);
+      assert.deepEqual(new Set(m.pedidos.map((p) => p.id_acao)), new Set(["id-1"]), "mesmo id_acao em todas as tentativas");
+      for (const p of m.pedidos) assert.deepEqual([p.tipo, p.card_id, p.versao_card, p.payload], [ACAO, id, c.versao_card, { texto_editado: null, preco: null }]);
+      assert.equal(m.estado.card(id).versao_card, c.versao_card + 1, "o efeito acontece uma vez");
+      // Nova intenção, no outro Card: id novo.
+      const outroId = CARDS_COM_OPT_OUT.find((x) => x !== id);
+      await m.controlador.executar({ card: await m.carregar(outroId), acao: ACAO });
+      assert.equal(m.pedidos.at(-1).id_acao, "id-2");
+    }),
+    { numRuns: 100 },
+  );
+});
+test("cancelar a confirmação entre tentativas não descarta o id_acao pendente (Req 25.4, 25.8)", async () => {
+  const m = montarComFalhas([{ status: 0, codigo: "SEM_CONEXAO" }], [true, false, true]);
+  const c = await m.carregar("card-reativacao-0001");
+  assert.equal((await m.controlador.executar({ card: c, acao: ACAO })).resultado, "tentar_de_novo");
+  assert.equal((await m.controlador.executar({ card: c, acao: ACAO })).resultado, "cancelada");
+  assert.equal((await m.controlador.executar({ card: c, acao: ACAO })).resultado, "concluida");
+  assert.deepEqual(m.pedidos.map((p) => p.id_acao), ["id-1", "id-1"], "o servidor pode ter processado a primeira; a nova tentativa repete o id");
+});
+test("resposta definitiva (409 ou 422) encerra a ação: a nova tentativa é outra intenção, com id_acao novo (Req 25.4, 25.5, 25.8)", async () => {
+  for (const definitivo of [
+    { status: 409, codigo: "CONFLITO_VERSAO" },
+    { status: 422, codigo: "ACAO_NAO_PERMITIDA" },
+  ]) {
+    const m = montarComFalhas([definitivo]);
+    const c = await m.carregar("card-review-0001");
+    const r = await m.controlador.executar({ card: c, acao: ACAO });
+    assert.notEqual(r.resultado, "tentar_de_novo", definitivo.codigo);
+    const atual = m.estado.card("card-review-0001");
+    assert.equal((await m.controlador.executar({ card: atual, acao: ACAO })).resultado, "concluida", definitivo.codigo);
+    assert.deepEqual(m.pedidos.map((p) => p.id_acao), ["id-1", "id-2"], definitivo.codigo);
+  }
 });
