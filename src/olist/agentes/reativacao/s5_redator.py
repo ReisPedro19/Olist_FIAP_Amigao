@@ -226,10 +226,12 @@ CONTEUDOS_PROIBIDOS_S5: Final[tuple[ConteudoProibido, ...]] = (
         "link_ou_endereco",
         r"https?:|\bwww\b|\.com\b|\.br\b|\blinks?\b|\bclique\b|\bclica\b|\bsite\b|\burl\b",
     ),
+    # O objeto basta, sem depender do verbo: "Qual é o seu telefone?" também pede o dado. O
+    # complemento só fecha a mensagem, então nenhum desses termos tem uso legítimo nele.
     ConteudoProibido(
         "pedido_de_dado_pessoal",
-        r"\b(?:informe|envie|mande|passe|confirme|digite|atualize|responda com)\s+(?:\w+\s+){0,3}"
-        r"(?:cpf|telefone|celular|e-?mail|endereco|senha|cartao|dados)\b",
+        r"\b(?:cpf|rg|cnh|documento|telefone|celular|whats\w*|zap|e-?mail|endereco|cep|senha"
+        r"|cartao|pix|conta bancaria|codigo|nome completo|dados)\b",
     ),
     ConteudoProibido(
         "jargao_interno",

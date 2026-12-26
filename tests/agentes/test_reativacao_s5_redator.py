@@ -33,7 +33,7 @@ from olist.llm.fallback import (
     MOTIVO_SAIDA_INVALIDA,
 )
 from olist.llm.gateway import ConfigLLM, GatewayLLM
-from olist.llm.guardrails import CONTEUDO_PROIBIDO, validar_texto
+from olist.llm.guardrails import CONTEUDO_PROIBIDO, categorias_proibidas, validar_texto
 from tests.geradores.redator_mensagem import (
     PSEUDO,
     RAIZ,
@@ -374,6 +374,42 @@ def test_cada_categoria_de_producao_tem_exemplo_reprovado() -> None:
         r = validar_texto(frase, {}, g, campo="complemento")
         vistas |= {f.detalhe for f in r.falhas if f.regra == CONTEUDO_PROIBIDO}
     assert {c.categoria for c in s5.CONTEUDOS_PROIBIDOS_S5} <= vistas
+
+
+#: Revisão de segurança do PR #392 (M1): passavam porque o padrão exigia um verbo da lista.
+PEDIDOS_DE_DADO_SEM_VERBO = [
+    "Qual é o seu telefone?",
+    "Compartilhe seu e-mail com a gente.",
+    "Nos conte o seu endereço.",
+    "Envie seu RG.",
+    "Informe a sua chave Pix.",
+    "Confirme sua conta bancária.",
+    "Responda esta mensagem com o seu documento.",
+    "Informe o código que você recebeu.",
+    "Escreva aqui o seu nome completo.",
+    "Mande uma mensagem no WhatsApp.",
+]
+
+
+@pytest.mark.parametrize("frase", PEDIDOS_DE_DADO_SEM_VERBO)
+def test_pedido_de_dado_pessoal_reprova_pelo_objeto(frase: str) -> None:
+    g = s5.config_do_s5(config()).guardrails
+    r = validar_texto(frase, {}, g, campo="complemento")
+    assert "pedido_de_dado_pessoal" in {
+        f.detalhe for f in r.falhas if f.regra == CONTEUDO_PROIBIDO
+    }, frase
+    _checar_texto_padrao(_redigir(gateway=_gateway(complemento(frase))[0]), MOTIVO_SAIDA_INVALIDA)
+
+
+@pytest.mark.parametrize(("tipo", "canal"), sorted(ESPERADAS))
+def test_template_preenchido_nao_cai_nos_conteudos_proibidos_do_s5(tipo: str, canal: str) -> None:
+    """Os padrões do complemento não reprovam o texto dos seis templates (M1, B1, B2).
+
+    O template cita cupom e desconto por definição (é a oferta aprovada), então só a categoria
+    ``oferta_fora_do_template`` fica de fora da conferência.
+    """
+    outras = [c for c in s5.CONTEUDOS_PROIBIDOS_S5 if c.categoria != "oferta_fora_do_template"]
+    assert categorias_proibidas(ESPERADAS[(tipo, canal)], outras) == []
 
 
 @pytest.mark.parametrize(
