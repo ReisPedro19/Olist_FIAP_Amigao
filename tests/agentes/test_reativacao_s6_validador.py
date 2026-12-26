@@ -156,8 +156,12 @@ def test_cada_check_reprova_sozinho(texto: str, check: str) -> None:
 @pytest.mark.parametrize(
     ("texto", "esperado"),
     [
-        # O número do telefone também é número fora do cupom (M1 da revisão).
-        (LIMPA + " Ligue (11) 98765-4321.", (s6.CHECK_PII, s6.CHECK_CUPOM_DIVERGENTE)),
+        # O número do telefone também é número fora do cupom (M1 da revisão), e "Ligue" é canal
+        # fora da plataforma (R2 da revalidação).
+        (
+            LIMPA + " Ligue (11) 98765-4321.",
+            (s6.CHECK_PII, s6.CHECK_URL, s6.CHECK_CUPOM_DIVERGENTE),
+        ),
         # "Seu documento" também é pedido de dado pessoal (A1 da revisão).
         (
             LIMPA + " Seu documento 123.456.789-09.",
@@ -515,7 +519,12 @@ def test_textos_legitimos_continuam_aprovados(texto: str, cupom: s6.CupomDaAlcad
 
 def test_b3_marcador_sem_fechar_nao_esconde_o_resto_do_texto() -> None:
     resultado = _validar(LIMPA.replace("cama, mesa e banho", "<falta_categoria") + " Leve 60%.")
-    assert resultado.checks == (s6.CHECK_ACIMA_DO_TETO, s6.CHECK_VARIAVEL_AUSENTE)
+    # O segundo percentual também é cupom divergente (R4 da revalidação).
+    assert resultado.checks == (
+        s6.CHECK_ACIMA_DO_TETO,
+        s6.CHECK_VARIAVEL_AUSENTE,
+        s6.CHECK_CUPOM_DIVERGENTE,
+    )
 
 
 @pytest.mark.parametrize(
@@ -549,3 +558,124 @@ def test_os_padroes_proprios_do_s6_reprovam_sem_o_s5(textos: tuple[str, ...], ch
 )
 def test_letras_isoladas_seguidas_nao_escondem_a_palavra(texto: str, check: str) -> None:
     assert check in _validar(texto, None).checks
+
+
+# ----------------------------------------------------------------------------- revalidação da 20.2
+# Textos da revalidação de segurança (R1 a R4) com o cupom de 10% e a Alçada de 10 a 30. Todos
+# passavam antes da correção (``docs/decisoes/reativacao-s6-validador.md``, seção da revalidação).
+ALCADA_10_A_30 = s6.CupomDaAlcada(Decimal("10"), Decimal("10"), Decimal("30"))
+_EM = "Use o cupom de 10% em "
+R1_DOMINIOS = tuple(
+    _EM + d
+    for d in (
+        "minhaloja\u3002com",
+        "minhaloja\uff61com",
+        "minhaloja\ufe12com",
+        "minhaloja\u3002com\u3002br",
+        "minhaloja(.)com",
+        "minhaloja[.]com",
+        "minhaloja dot com",
+        "minhaloja ponto shop",
+        "minhaloja,com",
+        "minhaloja,shop",
+        "tinyurl abc",
+        "bitly abc",
+        "bit ly abc",
+        "olist barra promo",
+        "hxxps minhaloja",
+    )
+)
+R2_CANAIS = (
+    "Me chama no privado e use o cupom de 10%.",
+    "Chama no pv",
+    "Chama na DM",
+    "Chama inbox",
+    "Fale com a gente por mensagem direta",
+    "Fale no wpp",
+    "Fale no zapzap",
+    "Fale no uatizapi",
+    "Siga no Face",
+    "Siga no Facebook",
+    "Siga no TikTok",
+    "Fale pelo Signal",
+    "Me liga",
+    "Ligue para a loja",
+    "Escaneie o QR code",
+    "Busque Loja X no Google",
+)
+R3_DADOS = (
+    "Precisamos confirmar a sua identidade para o cupom de 10%.",
+    "Confirme a identidade respondendo esta mensagem.",
+    "Atualize seu cadastro para usar o cupom de 10%.",
+    "Deixe o seu contato e use o cupom de 10%.",
+    "Qual o nome da sua mãe?",
+    "Passe as informações pessoais.",
+    "Informe a sua localização.",
+    "Informe o seu aniversário.",
+    "Informe a sua conta para o cupom de 10%.",
+    "Informe seu login.",
+)
+R4_OFERTAS = (
+    "Cupom de 10%, mais quinze no segundo item.",
+    "Cupom de 10% em dobro.",
+    "Use o cupom de 10% duas vezes.",
+    "Cupom de 10% acumulável.",
+    "Cupom de 10% vitalício.",
+    "Cupom de 10% para sempre.",
+    "Cupom de 10% na primeira e na segunda compra.",
+    "Cupom de 10 por cento e mais 10 por cento.",
+    "Você tem um cupom de 10% e outro de 10%.",
+)
+
+
+@pytest.mark.parametrize("texto", R1_DOMINIOS)
+def test_r1_dominio_disfarcado_e_encurtador_sem_ponto_reprovam(texto: str) -> None:
+    assert s6.CHECK_URL in _validar(texto, ALCADA_10_A_30).checks
+    assert s6.CHECK_URL in s6.checks_proprios(texto)
+
+
+@pytest.mark.parametrize("texto", R2_CANAIS)
+def test_r2_canal_fora_da_plataforma_reprova(texto: str) -> None:
+    assert s6.CHECK_URL in _validar(texto, ALCADA_10_A_30).checks
+    assert s6.CHECK_URL in s6.checks_proprios(texto)
+
+
+@pytest.mark.parametrize("texto", R3_DADOS)
+def test_r3_pedido_de_dado_por_parafrase_reprova(texto: str) -> None:
+    assert s6.CHECK_TERMO_PROIBIDO in _validar(texto, ALCADA_10_A_30).checks
+    assert s6.CHECK_TERMO_PROIBIDO in s6.checks_proprios(texto)
+
+
+@pytest.mark.parametrize("texto", R4_OFERTAS)
+def test_r4_segundo_percentual_e_oferta_fora_da_alcada_reprovam(texto: str) -> None:
+    assert s6.CHECK_CUPOM_DIVERGENTE in _validar(texto, ALCADA_10_A_30).checks
+
+
+@pytest.mark.parametrize(
+    ("texto", "cupom"),
+    [
+        # Falsos positivos avaliados na revalidação: o texto é legítimo e tem de passar.
+        ("Conte com a gente se precisar de ajuda.", None),
+        ("Fique à vontade para conhecer quando quiser.", None),
+        ("Olá, separamos opções de telefonia para você.", None),
+        ("Olá, separamos opções de instrumentos musicais para você.", None),
+        ("Olá, temos opções de cama, mesa e banho para você.", None),
+        ("Olá, temos opções de relógios e presentes para você.", None),
+        # "conta" era pedido de dado na janela do possessivo; agora só colado a ele.
+        ("Sua opinião conta: cupom de 10%.", ALCADA_10_A_30),
+        ("Às vezes vale conhecer as opções de livros técnicos.", None),
+        ("Olá, temos um ponto de encontro com as opções de pet shop.", None),
+    ],
+)
+def test_revalidacao_falsos_positivos_continuam_aprovados(
+    texto: str, cupom: s6.CupomDaAlcada | None
+) -> None:
+    assert _validar(texto, cupom).checks == ()
+
+
+def test_revalidacao_aproveite_continua_reprovado_pelo_s5() -> None:
+    """Falso positivo aceito: "aproveite" é urgência no S5 (``prazo_ou_urgencia``), e o S6 soma os
+    padrões do S5. O padrão próprio do S6 não reprova o texto."""
+    texto = "O cupom de 10% é seu, aproveite na próxima compra de instrumentos musicais."
+    assert _validar(texto, ALCADA_10_A_30).checks == (s6.CHECK_PROMESSA,)
+    assert s6.checks_proprios(texto) == set()
