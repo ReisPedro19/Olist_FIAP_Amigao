@@ -7,14 +7,19 @@ resultado do agente pelo ``ResultadoEfeito`` do Serviço mora aqui.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
 from olist.agentes.amigao.acoes import EFEITOS as EFEITOS_DO_AMIGAO
 from olist.agentes.amigao.acoes import EfeitoAmigao
 from olist.agentes.mercado.acoes import EfeitoMercado, EfeitoReversaoMercado
+from olist.agentes.reativacao.s6_validador import ConfigValidadorMensagem
+from olist.agentes.reativacao.s6_validador import (
+    revalidar_texto_editado as revalidar_mensagem_editada,
+)
 from olist.agentes.reviews.acoes import EfeitoReview
+from olist.agentes.reviews.pipeline import termos_por_tipo
 from olist.agentes.reviews.s7_validador import ConfigValidadorReview, revalidar_texto_editado
 from olist.api.montador_card import violacoes_do_card
 from olist.api.publicador_descartado import PublicadorEventosDescartado
@@ -33,7 +38,7 @@ from olist.nucleo.acoes import (
     ServicoAcoes,
     ValidadorTexto,
 )
-from olist.nucleo.estados_card import TIPO_REVIEW
+from olist.nucleo.estados_card import TIPO_REATIVACAO, TIPO_REVIEW
 from olist.observabilidade.log_estruturado import LogEstruturado, agora_utc
 
 
@@ -106,16 +111,34 @@ def _order_id_do_caso(card: Mapping[str, Any]) -> str | None:
     return valor if isinstance(valor, str) and valor else None
 
 
-def montar_validador_texto(config: ConfigValidadorReview) -> ValidadorTexto:
-    """Validador do texto editado por ``tipo_card`` (R-13, Req 41.13). O S7 atende o Reviews.
-    Tipo sem validador ligado levanta ``LookupError``: o Serviço responde ``ERRO_INTERNO``, e o
-    texto não passa sem validação."""
+def montar_config_validador_mensagem(termos: Iterable[tuple[str, str]]) -> ConfigValidadorMensagem:
+    """Configuração do S6 da Reativação: os termos ``proibido`` de ``sinteticos_termos``
+    (``config/sinteticos.yaml``), os mesmos do S7 do Reviews (Req 13.6, 19.12)."""
+    return ConfigValidadorMensagem.de_listas(termos_proibidos=termos_por_tipo(termos, "proibido"))
+
+
+def _corpo(card: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    corpo = card.get("corpo")
+    return corpo if isinstance(corpo, Mapping) else None
+
+
+def montar_validador_texto(
+    config: ConfigValidadorReview,
+    config_reativacao: ConfigValidadorMensagem | None = None,
+) -> ValidadorTexto:
+    """Validador do texto editado por ``tipo_card`` (R-13, Req 41.13, 43.10). O S7 atende o
+    Reviews e o S6 atende a Reativação, com o cupom da oferta gravada no corpo do Card. Tipo sem
+    validador ligado (inclusive a Reativação sem ``config_reativacao``) levanta ``LookupError``: o
+    Serviço responde ``ERRO_INTERNO``, e o texto não passa sem validação."""
 
     def validar(*, tipo_card: str, texto: str, card: Mapping[str, Any]) -> ResultadoValidacaoTexto:
-        if tipo_card != TIPO_REVIEW:
-            raise LookupError("sem validador de texto para este tipo de Card")
-        resultado = revalidar_texto_editado(texto, config, order_id=_order_id_do_caso(card))
-        return ResultadoValidacaoTexto(valida=resultado.aprovado, checks=resultado.checks)
+        if tipo_card == TIPO_REVIEW:
+            resultado = revalidar_texto_editado(texto, config, order_id=_order_id_do_caso(card))
+            return ResultadoValidacaoTexto(valida=resultado.aprovado, checks=resultado.checks)
+        if tipo_card == TIPO_REATIVACAO and config_reativacao is not None:
+            mensagem = revalidar_mensagem_editada(texto, _corpo(card), config_reativacao)
+            return ResultadoValidacaoTexto(valida=mensagem.valida, checks=mensagem.checks)
+        raise LookupError("sem validador de texto para este tipo de Card")
 
     return validar
 
@@ -141,7 +164,7 @@ def montar_servico_acoes(
 ) -> ServicoAcoes:
     """Serviço de ``POST /v1/acoes`` com os efeitos do Amigão (13.4), do Reviews (17.4) e do
     Mercado (18.7). ``efeitos_reviews`` e ``efeitos_mercado`` entram com os do Amigão (nenhum tipo
-    de ação se repete) e ``validador_texto`` atende o ``editar`` do Reviews.
+    de ação se repete) e ``validador_texto`` atende o ``editar`` do Reviews e da Reativação.
 
     Sem porta SSE de produção: o publicador registra o evento no Log_Estruturado, sem o Card, e o
     descarta. Sem validador de texto, o ``editar`` com texto falha com ``ERRO_INTERNO``.

@@ -26,7 +26,11 @@ from datetime import datetime
 from pathlib import Path
 
 from olist.api.app import Aplicacao, correlacao_aleatoria, criar_app
-from olist.composicao.acoes import montar_servico_acoes, montar_validador_texto
+from olist.composicao.acoes import (
+    montar_config_validador_mensagem,
+    montar_servico_acoes,
+    montar_validador_texto,
+)
 from olist.composicao.amigao import (
     EVENTO_SINAL_DESCARTADO,
     VISAO_CATEGORIAS,
@@ -209,7 +213,10 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
         ),
         efeitos_mercado=montar_efeitos_mercado_da_app(con=con),
         efeitos_reversao_mercado=montar_efeitos_reversao_mercado_da_app(con=con),
-        validador_texto=montar_validador_texto(pipeline_reviews.config_validador),
+        validador_texto=montar_validador_texto(
+            pipeline_reviews.config_validador,
+            montar_config_validador_mensagem(sinteticos.termos),
+        ),
     )
     reviews = montar_servico_reviews(
         configuracao=configuracao,

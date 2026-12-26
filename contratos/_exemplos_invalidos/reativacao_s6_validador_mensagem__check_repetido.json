@@ -1,0 +1,10 @@
+{
+  "valida": false,
+  "motivo": "pii",
+  "mensagem": "Fale em fulano@exemplo.com.",
+  "caracteres": 27,
+  "checks": [
+    "pii",
+    "pii"
+  ]
+}
