@@ -613,6 +613,8 @@ R3_DADOS = (
     "Informe a sua localização.",
     "Informe o seu aniversário.",
     "Informe a sua conta para o cupom de 10%.",
+    # Sem verbo de pedido: só o possessivo colado a "conta" pega (conferência por mutação).
+    "Qual a sua conta? Use o cupom de 10%.",
     "Informe seu login.",
 )
 R4_OFERTAS = (
