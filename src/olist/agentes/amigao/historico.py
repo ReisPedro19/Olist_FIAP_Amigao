@@ -81,6 +81,8 @@ _CHAVES_ISENTAS: Final = frozenset({"seller_id"})
 
 #: As 27 UFs (as mesmas do S4).
 UFS: Final = frozenset(UFS_DESTINO)
+#: Formato do ``card_id`` gerado pelo Amigão (``composicao/amigao.py``, ``api/rotas/amigao.py``).
+_RE_CARD_ID: Final = re.compile(r"card-amigao-[0-9a-f]{16}")
 _RE_SELLER: Final = re.compile(r"[0-9a-f]{32}")
 _RE_CATEGORIA: Final = re.compile(r"[a-z0-9]+(_[a-z0-9]+)*")
 _RE_UUID: Final = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
@@ -188,8 +190,8 @@ def analise_do_card(
 
 def motivo_recusa(analise: AnaliseRisco) -> str | None:
     """Motivo (sem o valor) quando um campo da linha foge do formato do contrato."""
-    if not analise.card_id.strip():
-        return "card_id_ausente"
+    if _RE_CARD_ID.fullmatch(analise.card_id) is None:
+        return "card_id_formato_invalido"
     if _RE_UUID.fullmatch(analise.id_formulario) is None:
         return "id_formulario_formato_invalido"
     if _RE_SELLER.fullmatch(analise.seller_id) is None:

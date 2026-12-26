@@ -24,9 +24,11 @@ from olist.agentes.amigao.historico import (
     EVENTO_FALHOU,
     EVENTO_JORNADA,
     EVENTO_RECUSADO,
+    AnaliseRisco,
     ArmazemHistorico,
     ArmazemHistoricoEmMemoria,
     LimiaresPadraoAmigao,
+    motivo_recusa,
 )
 from olist.api.rotas.amigao import ServicoAmigao
 from olist.composicao import montar_pipeline_amigao, montar_servico_amigao
@@ -456,6 +458,8 @@ def test_estado_recusa_o_mesmo_card_id(armazem_estado: ArmazemAnaliseRiscoAmigao
 @pytest.mark.parametrize(
     ("campo", "valor"),
     [
+        ("card_id", "card-amigao-0001"),
+        ("card_id", "joao@exemplo.com"),
         ("seller_id", "joao@exemplo.com"),
         ("id_formulario", "nao-e-uuid"),
         ("uf_origem", "sp"),
@@ -485,3 +489,29 @@ def test_limiares_invalidos_sao_recusados() -> None:
         LimiaresPadraoAmigao(janela_dias=30, limiar_analises_risco_alto=0)
     with pytest.raises(ValueError, match="janela_dias"):
         LimiaresPadraoAmigao(janela_dias=True, limiar_analises_risco_alto=3)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "card_id",
+    [
+        "",
+        "card-amigao-0001",
+        "card-amigao-000000000000000G",
+        "card-mercado-0000000000000001",
+        "card-amigao-0000000000000001\n",
+        "joao@exemplo.com",
+    ],
+)
+def test_card_id_fora_do_formato_e_recusado_antes_do_estado(card_id: str) -> None:
+    """Segurança B1: o ``card_id`` segue o formato do gerador, como o ``CHECK`` da migração 006."""
+    analise = AnaliseRisco(
+        card_id=card_id,
+        id_formulario=_id_formulario(1),
+        seller_id=SELLER,
+        categoria_canonica=CATEGORIA,
+        uf_origem="SP",
+        classe="alta",
+        data_referencia=DATA_REFERENCIA,
+    )
+    assert motivo_recusa(analise) == "card_id_formato_invalido"
+    assert motivo_recusa(replace(analise, card_id="card-amigao-00000000000000ff")) is None
