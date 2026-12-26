@@ -51,6 +51,9 @@ CONSULTAS_POR_AGENTE: Mapping[str, Mapping[str, str]] = {
         "mercado_perfil_sazonalidade": "mercado_perfil_sazonalidade.sql",
         "mercado_concorrencia_ranking": "mercado_concorrencia_ranking.sql",
     },
+    "reativacao": {
+        "reativacao_elegibilidade": "reativacao_elegibilidade.sql",
+    },
     "reviews_alertas": {
         "reviews_detector_atraso": "reviews_detector_atraso.sql",
         "reviews_pedidos_por_dimensao": "reviews_pedidos_por_dimensao.sql",
