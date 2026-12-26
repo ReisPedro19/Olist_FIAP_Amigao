@@ -53,7 +53,7 @@ from jsonschema import Draft202012Validator
 
 from olist.agentes.reativacao.s4_oferta import ResultadoOferta
 from olist.agentes.reativacao.s5_redator import CONTEUDOS_PROIBIDOS_S5, LIMITE_CARACTERES
-from olist.llm.gateway import ConfigGuardrails, ConteudoProibido, validar_texto
+from olist.llm.gateway import ConfigGuardrails, ConteudoProibido, normalizar, validar_texto
 
 _RAIZ_REPO: Final = Path(__file__).resolve().parents[4]
 CONTRATO_S6: Final = (
@@ -109,26 +109,85 @@ _URL_EXTRA: Final = ConteudoProibido(
     r"\b[a-z0-9-]+\.(?:net|org|io|ly|me|app|shop|store|online|link|site|gl|co)\b"
     r"|\bbit\.ly\b|\bwa\.me\b",
 )
-#: Oferta que a Alçada não cobre (S6-P6). Sobre o texto normalizado, sem acento. Sem "presente",
-#: que o S5 proíbe no complemento: a categoria "relógios e presentes" entra no template.
+#: Oferta que a Alçada não cobre (S6-P6, M1 da revisão). Sobre o texto normalizado, sem acento.
+#: Sem "presente", que o S5 proíbe no complemento: a categoria "relógios e presentes" entra no
+#: template.
 _OFERTA_FORA_DA_ALCADA: Final = ConteudoProibido(
     "oferta_fora_da_alcada",
     r"r\$|\breais\b|\bbrindes?\b|\bgratis\b|\bgratuit\w*|\bcashback\b|\bvouchers?\b"
-    r"|\bbonus\b|\bcreditos?\b|\bmetade do preco\b",
+    r"|\bbonus\b|\bcreditos?\b|\bmetade do preco\b|\boff\b|\bpct\b|\bfree\b"
+    r"|\bleve\s+\S+\s+pague\b|\bpor nossa conta\b",
 )
 #: Menção a cupom ou desconto: só cabe quando a oferta do Card é cupom.
 _MENCAO_A_CUPOM: Final = ConteudoProibido(
     "mencao_a_cupom", r"\bcupo(?:m|ns)\b|\bdescont\w*|\bpromoc\w*|\bliquidac\w*|\babatiment\w*"
 )
 
-_MARCADOR_FALTA: Final = re.compile(r"<\s*falta_[^<>\s]*\s*>", re.IGNORECASE)
-_CHAVE_ABERTA: Final = re.compile(r"\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\}")
+#: Marcador de variável ausente, mesmo incompleto ou com espaço ("<falta_x>", "< falta x",
+#: "<falta_x"), e qualquer chave ``{...}`` (B3 da revisão).
+#: O marcador vai só até o fim da palavra: um "<falta_x" sem fechar não esconde o resto do texto.
+_MARCADOR_FALTA: Final = re.compile(r"<\s*falta[\s_]+[^<>\s]*(?:\s*>)?", re.IGNORECASE)
+_CHAVE_ABERTA: Final = re.compile(r"\{[^{}]*\}")
+#: Marcação HTML ou XML ("<a", "</", "<!--", B5 da revisão). Roda sem os marcadores ``<falta_X>``.
+_HTML: Final = re.compile(r"<\s*[a-z/!]", re.IGNORECASE)
 #: Percentual escrito com número: "10%", "7,5 %", "10 por cento".
 _PERCENTUAL: Final = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:%|por\s*cento\b)", re.IGNORECASE)
 #: "%" ou "por cento" que sobra depois de tirar os percentuais com número ("dez por cento"): não
 #: dá para conferir com a Alçada, então reprova.
 _PERCENTUAL_SEM_NUMERO: Final = re.compile(r"%|\bpor\s*cento\b", re.IGNORECASE)
-_EXCLAMACAO_REPETIDA: Final = re.compile(r"!\s*!")
+#: Exclamação depois de NFKC: "!", "¡" e U+01C3 (letra clique que parece "!"). Mais de uma no texto
+#: inteiro reprova (B2 da revisão). Uma só continua aceita (S6-P5).
+_EXCLAMACAO: Final = re.compile("[!\u00a1\u01c3]")
+_MAX_EXCLAMACOES: Final = 1
+#: Número escrito com algarismos (qualquer sistema Unicode, depois de NFKC) e o sufixo que o torna
+#: percentual. Falha fechada (M1 da revisão): todo número tem de ser o cupom da Alçada.
+_NUMERO: Final = re.compile(r"\d+(?:[.,]\d+)*")
+_SUFIXO_PERCENTUAL: Final = re.compile(r"\s*(?:%|por\s*cento\b|pct\b)", re.IGNORECASE)
+#: Faixa aceita para ``valor_pct``, ``piso`` e ``teto`` no corpo do Card (B6 da revisão).
+_PCT_MINIMO: Final = Decimal(0)
+_PCT_MAXIMO: Final = Decimal(100)
+
+# Padrões próprios do S6 (revisão de segurança da 20.2). Rodam sobre o texto normalizado
+# (``normalizar``: minúsculas, sem acento, sem invisível, homóglifos trocados) e sobre a versão com
+# as letras isoladas juntadas ("c p f", "C.P.F.", "G a r a n t i m o s"). Não dependem do S5.
+_SENSIVEL: Final = (
+    r"(?:cpf|rg|cnh|documentos?|telefones?|celular(?:es)?|numeros?|whats\w*|zap|e-?mails?"
+    r"|enderecos?|ceps?|senhas?|cartao|cartoes|pix|chaves?|contas?|agencias?|codigos?|dados"
+    r"|nascimento|nome completo)"
+)
+#: Até 3 palavras entre o gatilho e o substantivo sensível.
+_ATE_3_PALAVRAS: Final = r"(?:[\W_]+\w+){0,3}?[\W_]+"
+#: A1: pedido de dado pessoal, por possessivo ou interrogativo e por verbo de pedido.
+_PEDIDO_DE_DADO: Final = re.compile(
+    r"\b(?:seu|sua|teu|tua|seus|suas|qual|quais|me|nos)" + _ATE_3_PALAVRAS + _SENSIVEL + r"\b"
+    r"|\b(?:informe|envie|mande|manda|passe|passa|compartilhe|diga|conte|preencha|responda"
+    r"|confirme|digite)" + _ATE_3_PALAVRAS + _SENSIVEL + r"\b"
+)
+_TLD_COMUM: Final = r"(?:com|br|net|org)"
+#: A2: URL, domínio e canal fora da plataforma.
+_URL_OU_CANAL: Final = re.compile(
+    # Domínio genérico, caminho, IPv4 e esquema ("javascript:", "mailto:", "tel:").
+    r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}\b|/|\b\d{1,3}(?:\.\d{1,3}){3}\b"
+    r"|\b[a-z][a-z0-9+.-]{1,15}:(?=\S)"
+    r"|\b(?:javascript|vbscript|data|mailto|tel|sms|https?|ftp|file|whatsapp|intent)\s*:"
+    # Domínio por extenso ou com espaço ("olist ponto com", "olist . com", "olist com barra").
+    rf"|\bponto\s+{_TLD_COMUM}\b|\b(?:{_TLD_COMUM}|www)\W+barra\b"
+    rf"|\bbarra\W+(?:{_TLD_COMUM}|www)\b|[a-z0-9-]\s+\.\s*[a-z]{{2,24}}\b"
+    rf"|\.\s+{_TLD_COMUM}\b(?=\s*(?:[./]|$))"
+    # Perfil, canal fora da plataforma e link em markdown.
+    r"|@\w+|\bwhats\w*|\bzap\b|\binsta(?:gram)?s?\b|\btelegram\w*|\[[^\]]*\]\s*\("
+)
+_DIAS_DA_SEMANA: Final = r"(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)"
+#: M2: prazo e promessa que o S5 não cobre.
+_PROMESSA_S6: Final = re.compile(
+    rf"\bate\s+(?:(?:o|a|esta|este|essa|esse|proxim[oa])\s+)?{_DIAS_DA_SEMANA}\b"
+    r"|\bassegur\w*|\breserve\b|\bcompra segura\b|\bentrega rapida\b"
+    r"|\b(?:compre|garanta|aproveite|corra|venha|peca|use|acesse|confira|resgate|ative"
+    r"|clique|escolha|leve)\s+(?:\w+\s+)?ja\b"
+)
+#: Duas ou mais letras isoladas, separadas por espaço ou ponto ("c p f", "C.P.F.").
+_LETRAS_ISOLADAS: Final = re.compile(r"(?<!\w)[^\W\d_](?:[\s.]+[^\W\d_](?!\w))+")
+_SEPARADOR_DE_LETRAS: Final = re.compile(r"[\s.]+")
 
 _REGRA_PII: Final = "pii"
 _REGRAS_DE_FORMATO: Final = frozenset({"emoji", "caractere_invisivel"})
@@ -145,10 +204,17 @@ class ConfigValidadorMensagem:
     (``config/sinteticos.yaml``), passado pela raiz de composição. Nada literal aqui."""
 
     termos_proibidos: tuple[str, ...] = ()
+    #: Nomes de categoria com algarismo ("Casa e conforto (linha 2)", de
+    #: ``config/categorias_nome.yaml``). O algarismo deles não conta como número da oferta (M1).
+    #: Sem a lista, a mensagem com esse nome reprova (falha fechada).
+    nomes_com_numero: tuple[str, ...] = ()
 
     @classmethod
-    def de_listas(cls, *, termos_proibidos: Iterable[str] = ()) -> ConfigValidadorMensagem:
-        return cls(tuple(termos_proibidos))
+    def de_listas(
+        cls, *, termos_proibidos: Iterable[str] = (), nomes_categoria: Iterable[str] = ()
+    ) -> ConfigValidadorMensagem:
+        com_numero = tuple(n for n in nomes_categoria if any(c.isdigit() for c in n))
+        return cls(tuple(termos_proibidos), com_numero)
 
 
 @dataclass(frozen=True)
@@ -242,7 +308,7 @@ def cupom_do_corpo(corpo: object) -> CupomDaAlcada | None:
     if not isinstance(cupom, Mapping):
         return None
     valores = [_decimal(cupom.get(chave)) for chave in ("valor_pct", "piso", "teto")]
-    if any(v is None for v in valores):
+    if any(v is None or not _PCT_MINIMO <= v <= _PCT_MAXIMO for v in valores):
         return None
     valor_pct, piso, teto = (v for v in valores if v is not None)
     return CupomDaAlcada(valor_pct, piso, teto)
@@ -266,31 +332,69 @@ def _categorias(texto: str, conteudos: Iterable[ConteudoProibido]) -> set[str]:
     }
 
 
-def _percentuais(texto: str) -> list[Decimal]:
-    valores = []
-    for achado in _PERCENTUAL.finditer(texto):
-        numero = _decimal(achado.group(1).replace(",", "."))
-        if numero is not None:
-            valores.append(numero)
-    return valores
+def _colapsar(texto: str) -> str:
+    """Junta letras isoladas separadas por espaço ou ponto: "c p f" e "C.P.F." viram "cpf"."""
+    return _LETRAS_ISOLADAS.sub(lambda m: _SEPARADOR_DE_LETRAS.sub("", m.group()), texto)
 
 
-def _checks_da_oferta(nfkc: str, sem_marcas: str, cupom: CupomDaAlcada | None) -> set[str]:
+def _valor_do_numero(bruto: str) -> Decimal | None:
+    """Valor de um número em pt-BR, com vírgula decimal. Ponto ou mais de uma vírgula é ambíguo
+    ("10.000", "1.234,50") e devolve ``None``, que reprova (falha fechada)."""
+    digitos = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in bruto)
+    if "." in digitos or digitos.count(",") > 1:
+        return None
+    return _decimal(digitos.replace(",", "."))
+
+
+def _numeros(texto: str) -> list[tuple[Decimal | None, bool]]:
+    """Cada número do texto, com o valor e se é percentual ("10%", "10 por cento", "10 pct")."""
+    return [
+        (_valor_do_numero(m.group()), _SUFIXO_PERCENTUAL.match(texto, m.end()) is not None)
+        for m in _NUMERO.finditer(texto)
+    ]
+
+
+def _sem_nomes_de_categoria(texto: str, nomes: Iterable[str]) -> str:
+    for nome in nomes:
+        texto = re.sub(re.escape(nome), " ", texto, flags=re.IGNORECASE)
+    return texto
+
+
+def _checks_da_oferta(
+    sem_marcas: str,
+    variantes: tuple[str, ...],
+    cupom: CupomDaAlcada | None,
+    nomes_com_numero: Iterable[str],
+) -> set[str]:
+    """Cupom e números (S6-P6 e M1 da revisão). Todo número tem de ser o cupom da Alçada."""
     checks: set[str] = set()
-    percentuais = _percentuais(nfkc)
-    if _PERCENTUAL_SEM_NUMERO.search(_PERCENTUAL.sub(" ", nfkc)):
+    sem_nomes = _sem_nomes_de_categoria(sem_marcas, nomes_com_numero)
+    if _PERCENTUAL_SEM_NUMERO.search(_PERCENTUAL.sub(" ", sem_nomes)):
         checks.add(CHECK_CUPOM_DIVERGENTE)
-    if _categorias(sem_marcas, (_OFERTA_FORA_DA_ALCADA,)):
+    if any(_categorias(v, (_OFERTA_FORA_DA_ALCADA,)) for v in variantes):
         checks.add(CHECK_CUPOM_DIVERGENTE)
-    if cupom is None:
-        if percentuais or _categorias(sem_marcas, (_MENCAO_A_CUPOM,)):
+    if cupom is None and any(_categorias(v, (_MENCAO_A_CUPOM,)) for v in variantes):
+        checks.add(CHECK_CUPOM_DIVERGENTE)
+    for valor, percentual in _numeros(sem_nomes):
+        if valor is None or cupom is None:
             checks.add(CHECK_CUPOM_DIVERGENTE)
-        return checks
-    for percentual in percentuais:
-        if percentual > cupom.teto:
+        elif percentual and valor > cupom.teto:
             checks.add(CHECK_ACIMA_DO_TETO)
-        elif not cupom.aceita(percentual):
+        elif not cupom.aceita(valor):
             checks.add(CHECK_CUPOM_DIVERGENTE)
+    return checks
+
+
+def _checks_proprios(normalizados: Iterable[str]) -> set[str]:
+    """Padrões do S6 que não dependem do S5 (A1, A2 e M2 da revisão)."""
+    checks: set[str] = set()
+    for normalizado in normalizados:
+        if _PEDIDO_DE_DADO.search(normalizado):
+            checks.add(CHECK_TERMO_PROIBIDO)
+        if _URL_OU_CANAL.search(normalizado):
+            checks.add(CHECK_URL)
+        if _PROMESSA_S6.search(normalizado):
+            checks.add(CHECK_PROMESSA)
     return checks
 
 
@@ -303,25 +407,28 @@ def _checks(texto: str, cupom: CupomDaAlcada | None, config: ConfigValidadorMens
         checks.add(CHECK_EXCEDE_300)
     if _MARCADOR_FALTA.search(nfkc) or _CHAVE_ABERTA.search(nfkc):
         checks.add(CHECK_VARIAVEL_AUSENTE)
-    # Os marcadores saem só da busca de jargão e de oferta: "<falta_cupom>" não é jargão.
+    # Os marcadores saem só da busca de jargão, de HTML e de oferta: "<falta_cupom>" não é jargão.
     sem_marcas = _CHAVE_ABERTA.sub(" ", _MARCADOR_FALTA.sub(" ", nfkc))
+    # O texto como veio e com as letras isoladas juntadas ("c p f", "G.a.r.a.n.t.i.d.o").
+    variantes = tuple(dict.fromkeys((sem_marcas, _colapsar(sem_marcas))))
 
     base = ConfigGuardrails(emojis_permitidos=True)
     if _REGRA_PII in _regras(texto, base):
         checks.add(CHECK_PII)
     if _REGRAS_DE_FORMATO & _regras(texto, ConfigGuardrails(emojis_permitidos=False)):
         checks.add(CHECK_FORMATO)
-    if _EXCLAMACAO_REPETIDA.search(nfkc):
+    if len(_EXCLAMACAO.findall(nfkc)) > _MAX_EXCLAMACOES or _HTML.search(sem_marcas):
         checks.add(CHECK_FORMATO)
 
     conteudos = [c for c in CONTEUDOS_PROIBIDOS_S5 if c.categoria in _CHECK_DA_CATEGORIA_S5]
-    for categoria in _categorias(sem_marcas, (*conteudos, _URL_EXTRA)):
-        checks.add(_CHECK_DA_CATEGORIA_S5[categoria])
     termos = ConfigGuardrails(emojis_permitidos=True, termos_proibidos=config.termos_proibidos)
-    if _REGRAS_DE_TERMO & _regras(sem_marcas, termos):
-        checks.add(CHECK_TERMO_PROIBIDO)
-
-    checks |= _checks_da_oferta(nfkc, sem_marcas, cupom)
+    for variante in variantes:
+        for categoria in _categorias(variante, (*conteudos, _URL_EXTRA)):
+            checks.add(_CHECK_DA_CATEGORIA_S5[categoria])
+        if _REGRAS_DE_TERMO & _regras(variante, termos):
+            checks.add(CHECK_TERMO_PROIBIDO)
+    checks |= _checks_proprios(normalizar(v) for v in variantes)
+    checks |= _checks_da_oferta(sem_marcas, variantes, cupom, config.nomes_com_numero)
     return checks
 
 
