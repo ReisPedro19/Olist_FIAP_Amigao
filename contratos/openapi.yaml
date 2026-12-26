@@ -1680,9 +1680,10 @@ components:
           type: object
           description: >-
             Registros anonimizados por tabela. Traz só as tabelas que existem na instalação:
-            uma tabela ainda sem armazém (por exemplo `grupo_reativacao` e `feedback`, que não
-            têm DDL) não aparece, para a resposta não afirmar que algo foi eliminado quando a
-            tabela nem existe. `total` soma só o que a resposta cita.
+            uma tabela ainda sem armazém (por exemplo `feedback`, que não tem DDL) não aparece,
+            para a resposta não afirmar que algo foi eliminado quando a tabela nem existe.
+            `grupo_reativacao` existe desde a migração 007 (tarefa 19.3). `total` soma só o que
+            a resposta cita.
           properties:
             caso_review: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             grupo_reativacao: {$ref: "esquema_card/comum.json#/$defs/contagem"}

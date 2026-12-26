@@ -31,6 +31,7 @@ import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Final, NamedTuple
 
@@ -395,6 +396,7 @@ def chaves_do_estado(con: duckdb.DuckDBPyConnection) -> set[str]:
         f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.opt_out {real}",  # nosec B608
         f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.caso_review {real}",  # nosec B608
         f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.bloqueio_contato",  # nosec B608
+        f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.grupo_reativacao {real}",  # nosec B608
     )
     for sql in consultas:
         achados |= {str(r[0]) for r in con.execute(sql).fetchall()}
@@ -744,6 +746,70 @@ class ArmazemRelatorioSemanal:
             [seller_id],
         ).fetchone()
         return None if linha is None else LinhaRelatorioSemanal(*linha)
+
+
+class ArmazemGrupoReativacao:
+    """``grupo_reativacao`` (tarefa 19.3; R-16, Req 22.6, 22.9 a 22.11). Só ``cliente_pseudo``,
+    grupo, período (versão da regra, proporção e ``segredo_id``) e Data_Referencia: sem PII e sem
+    o sal. A chave primária inclui o período, então regravar o mesmo cliente no mesmo período não
+    duplica a linha e mantém o grupo e a data da primeira atribuição.
+
+    Abre um cursor por operação, como ``ArmazemAnaliseRiscoAmigao``. Os nomes de tabela e coluna
+    nas f-strings são constantes deste módulo; todo valor vai como parâmetro.
+    """
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self._con = con
+
+    def registrar(
+        self,
+        *,
+        atribuicoes: Sequence[tuple[str, str]],
+        chave_id: str,
+        versao_regra: str,
+        proporcao_controle: Decimal,
+        segredo_id: str,
+        data_referencia: date,
+    ) -> dict[str, str]:
+        """Grava ``(cliente_pseudo, grupo)`` no período e devolve o grupo GRAVADO de cada
+        cliente (o da primeira atribuição, se ele já estava no período). Um comando só para o
+        lote inteiro, então a gravação é atômica."""
+        if not atribuicoes:
+            return {}
+        pseudos = [p for p, _ in atribuicoes]
+        grupos = [g for _, g in atribuicoes]
+        periodo = [versao_regra, proporcao_controle, segredo_id]
+        with self._con.cursor() as cursor:
+            cursor.execute(
+                f"INSERT INTO {ALIAS_ESTADO}.grupo_reativacao "  # nosec B608
+                "(cliente_pseudo, chave_id, grupo, versao_regra, proporcao_controle, segredo_id, "
+                "data_referencia) "
+                "SELECT unnest(CAST(? AS VARCHAR[])), ?, unnest(CAST(? AS VARCHAR[])), ?, "
+                "CAST(? AS DECIMAL(5, 4)), ?, ? ON CONFLICT DO NOTHING",
+                [pseudos, chave_id, grupos, *periodo, data_referencia],
+            )
+            linhas = cursor.execute(
+                f"SELECT cliente_pseudo, grupo FROM {ALIAS_ESTADO}.grupo_reativacao "  # nosec B608
+                "WHERE versao_regra = ? AND proporcao_controle = CAST(? AS DECIMAL(5, 4)) "
+                "AND segredo_id = ? AND cliente_pseudo IN (SELECT unnest(CAST(? AS VARCHAR[])))",
+                [*periodo, pseudos],
+            ).fetchall()
+        return {str(p): str(g) for p, g in linhas}
+
+    def contar(
+        self, *, versao_regra: str, proporcao_controle: Decimal, segredo_id: str
+    ) -> dict[str, int]:
+        """Clientes por grupo no período, para o resumo da API (R-16: só quantidades)."""
+        with self._con.cursor() as cursor:
+            linhas = cursor.execute(
+                f"SELECT grupo, count(*) FROM {ALIAS_ESTADO}.grupo_reativacao "  # nosec B608
+                "WHERE versao_regra = ? AND proporcao_controle = CAST(? AS DECIMAL(5, 4)) "
+                "AND segredo_id = ? GROUP BY grupo",
+                [versao_regra, proporcao_controle, segredo_id],
+            ).fetchall()
+        contagem = {"tratamento": 0, "controle": 0}
+        contagem.update({str(g): int(n) for g, n in linhas})
+        return contagem
 
 
 # ------------------------------------------------------------------------ eliminação

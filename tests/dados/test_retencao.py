@@ -20,6 +20,7 @@ from olist.dados.retencao import (
     ErroPrazoRetencaoAusente,
     ErroRetencao,
     TabelaLog,
+    descartavel_aleatorio,
     eliminar_titular,
     executar_expurgo,
     hash_bloqueio,
@@ -32,7 +33,7 @@ from olist.observabilidade.log_estruturado import (
     ManutencaoLogEmMemoria,
     RepositorioLogEmMemoria,
 )
-from tests.dados.estado_util import abrir, inserir_caso, inserir_opt_out
+from tests.dados.estado_util import abrir, inserir_caso, inserir_grupo, inserir_opt_out
 
 DATA_REF = date(2018, 8, 29)
 PSEUDO = "cp1_" + "9f2c4b7a1d3e5f60a8b9c0d1e2f30415"
@@ -120,15 +121,15 @@ def test_prazo_nulo_nao_expurga_e_avisa(
     inserir_caso(con, "a", PSEUDO, datetime(2010, 1, 1))
     r = executar_expurgo(
         tabelas=tabelas_duckdb(con),
-        prazos={"caso_review": None, "opt_out": None},
+        prazos={"caso_review": None, "grupo_reativacao": None, "opt_out": None},
         data_referencia=DATA_REF,
         registro=log,
         correlacao="job-2",
     )
     assert _contar(con, "estado.caso_review") == 1
-    assert r.sem_prazo == ("caso_review", "opt_out")
+    assert r.sem_prazo == ("caso_review", "grupo_reativacao", "opt_out")
     avisos = [e for e in repo_log.consultar() if e.evento == EVENTO_AVISO_PRAZO_NULO]
-    assert [e.detalhes["tabela"] for e in avisos] == ["caso_review", "opt_out"]
+    assert [e.detalhes["tabela"] for e in avisos] == ["caso_review", "grupo_reativacao", "opt_out"]
 
 
 def test_prazo_invalido_e_recusado(con: duckdb.DuckDBPyConnection, log: LogEstruturado) -> None:
@@ -207,7 +208,12 @@ def test_eliminacao_anonimiza_conta_e_nao_deixa_o_pseudonimo(
         gerar_descartavel=lambda: DESCARTAVEL,
     )
 
-    assert dict(r.anonimizados) == {"caso_review": 2, "opt_out": 1, "log_estruturado": 2}
+    assert dict(r.anonimizados) == {
+        "caso_review": 2,
+        "grupo_reativacao": 0,
+        "opt_out": 1,
+        "log_estruturado": 2,
+    }
     assert r.total == 5
     assert r.data_referencia == DATA_REF
     # Nenhum rastro do pseudônimo no banco nem no log, inclusive na entrada da própria operação.
@@ -276,7 +282,12 @@ def test_repetir_a_eliminacao_devolve_contagens_zero(
     segunda = eliminar_titular(correlacao="req-4", **args)  # type: ignore[arg-type]
     assert primeira.total == 5
     assert segunda.total == 0
-    assert set(segunda.anonimizados) == {"caso_review", "opt_out", "log_estruturado"}
+    assert set(segunda.anonimizados) == {
+        "caso_review",
+        "grupo_reativacao",
+        "opt_out",
+        "log_estruturado",
+    }
     assert _contar(con, "estado.bloqueio_contato") == 1
 
 
@@ -350,3 +361,137 @@ def test_transacao_desfeita_quando_a_tabela_falha(con: duckdb.DuckDBPyConnection
     with pytest.raises(duckdb.Error):
         tabela.anonimizar(PSEUDO, DESCARTAVEL)
     assert con.execute("SELECT cliente_pseudo FROM estado.opt_out").fetchall() == [(PSEUDO,)]
+
+
+# --------------------------------------------------------------------------- grupo_reativacao
+# Tarefa 19.3 sobre a 9.7 (Req 47.3, 47.4, 47.11, 22.6): a tabela do Grupo_Controle entra na
+# rotina pela coluna DATE ``data_referencia`` e é anonimizada por ``cliente_pseudo``.
+SEM_OPT_IN = "cp1_" + "fedcba9876543210fedcba9876543210"
+
+
+def _grupos(con: duckdb.DuckDBPyConnection) -> list[tuple[object, ...]]:
+    return [
+        tuple(r)
+        for r in con.execute(
+            "SELECT cliente_pseudo, versao_regra, data_referencia FROM estado.grupo_reativacao "
+            "ORDER BY versao_regra, cliente_pseudo"
+        ).fetchall()
+    ]
+
+
+def test_grupo_reativacao_esta_sob_retencao(con: duckdb.DuckDBPyConnection) -> None:
+    assert "grupo_reativacao" in {t.nome for t in tabelas_duckdb(con)}
+
+
+def test_expurgo_do_grupo_reativacao_pela_coluna_date(
+    con: duckdb.DuckDBPyConnection, repo_log: RepositorioLogEmMemoria, log: LogEstruturado
+) -> None:
+    """Req 47.3: corte de 30 dias sobre 2018-08-29 é 2018-07-30, e o dia do corte ainda vale."""
+    inserir_grupo(con, PSEUDO, date(2018, 7, 29), versao_regra="gc1")
+    inserir_grupo(con, PSEUDO, date(2018, 7, 30), versao_regra="gc2")
+    inserir_grupo(con, OUTRO, date(2018, 8, 28), versao_regra="gc1")
+    r = executar_expurgo(
+        tabelas=tabelas_duckdb(con),
+        prazos={"grupo_reativacao": 30},
+        data_referencia=DATA_REF,
+        registro=log,
+        correlacao="job-g",
+    )
+    assert r.removidos == {"grupo_reativacao": 1}
+    assert _grupos(con) == [(OUTRO, "gc1", date(2018, 8, 28)), (PSEUDO, "gc2", date(2018, 7, 30))]
+    (evento,) = [e for e in repo_log.consultar() if e.evento == EVENTO_EXPURGO]
+    assert evento.detalhes == {
+        "tabela": "grupo_reativacao",
+        "removidos": 1,
+        "retencao_dias": 30,
+        "data_referencia": "2018-08-29",
+    }
+    # Expirar uma atribuição não é pedido de bloqueio: nenhum hash é gravado.
+    assert _contar(con, "estado.bloqueio_contato") == 0
+
+
+def test_eliminacao_anonimiza_o_grupo_em_varios_periodos_sem_violar_pk_nem_check(
+    con: duckdb.DuckDBPyConnection, log: LogEstruturado
+) -> None:
+    """Req 47.4: o mesmo descartável ``anon_<32 hex>`` em dois períodos mantém a PK única."""
+    inserir_grupo(con, PSEUDO, date(2018, 7, 1), versao_regra="gc1")
+    inserir_grupo(con, PSEUDO, date(2018, 8, 1), versao_regra="gc2", grupo="tratamento")
+    inserir_grupo(con, PSEUDO, date(2018, 8, 1), proporcao_controle="0.2000")
+    inserir_grupo(con, OUTRO, date(2018, 7, 1), versao_regra="gc1")
+    r = eliminar_titular(
+        cliente_pseudo=PSEUDO,
+        tabelas=tabelas_duckdb(con),
+        data_referencia=DATA_REF,
+        registro=log,
+        correlacao="req-g",
+        ator="admin-demo",
+    )
+    assert r.anonimizados["grupo_reativacao"] == 3
+    linhas = con.execute(
+        "SELECT cliente_pseudo, grupo, versao_regra, CAST(proporcao_controle AS VARCHAR), "
+        "data_referencia FROM estado.grupo_reativacao ORDER BY ALL"
+    ).fetchall()
+    assert len(linhas) == 4
+    assert PSEUDO not in json.dumps(linhas, default=str)
+    anonimas = [x for x in linhas if x[0] != OUTRO]
+    assert len({x[0] for x in anonimas}) == 1  # um descartável por eliminação
+    assert all(str(x[0]).startswith("anon_") and len(str(x[0])) == 37 for x in anonimas)
+    # Grupo, período e data seguem: a medição agregada do período continua valendo.
+    assert sorted((x[1], x[2], x[3], x[4]) for x in anonimas) == [
+        ("controle", "gc1", "0.1000", date(2018, 7, 1)),
+        ("controle", "gc1", "0.2000", date(2018, 8, 1)),
+        ("tratamento", "gc2", "0.1000", date(2018, 8, 1)),
+    ]
+    # Outro Titular continua com o próprio pseudônimo.
+    assert (OUTRO, "controle", "gc1", "0.1000", date(2018, 7, 1)) in linhas
+    # Repetir não acha nada e não viola a PK.
+    segunda = eliminar_titular(
+        cliente_pseudo=PSEUDO,
+        tabelas=tabelas_duckdb(con),
+        data_referencia=DATA_REF,
+        registro=log,
+        correlacao="req-g2",
+        ator="admin-demo",
+    )
+    assert segunda.anonimizados["grupo_reativacao"] == 0
+
+
+def test_descartavel_aleatorio_passa_no_check_do_grupo_reativacao(
+    con: duckdb.DuckDBPyConnection,
+) -> None:
+    """O CHECK da migração 007 aceita ``(cp1|anon)_[0-9a-f]{32}``. ``anon_`` não é ``cp1_``."""
+    for _ in range(20):
+        valor = descartavel_aleatorio()
+        linha = con.execute(
+            "SELECT regexp_full_match(?, '(cp1|anon)_[0-9a-f]{32}')", [valor]
+        ).fetchone()
+        assert linha == (True,)
+        assert not valor.startswith("cp1_")
+
+
+def test_eliminacao_bloqueia_titular_que_so_existe_no_grupo_reativacao(
+    con: duckdb.DuckDBPyConnection, log: LogEstruturado
+) -> None:
+    """LGPD 4.4: o Titular sem Opt_In, sem caso e sem opt-out existe por estar no grupo."""
+    inserir_grupo(con, SEM_OPT_IN, date(2018, 8, 1))
+    eliminar_titular(
+        cliente_pseudo=SEM_OPT_IN,
+        tabelas=tabelas_duckdb(con),
+        data_referencia=DATA_REF,
+        registro=log,
+        correlacao="req-g3",
+        ator="admin-demo",
+    )
+    assert con.execute("SELECT * FROM estado.bloqueio_contato").fetchall() == [
+        (hash_bloqueio(SEM_OPT_IN), "0123456789ab")
+    ]
+    # Titular que não existe em tabela nenhuma não gera bloqueio.
+    eliminar_titular(
+        cliente_pseudo="cp1_" + "e" * 32,
+        tabelas=tabelas_duckdb(con),
+        data_referencia=DATA_REF,
+        registro=log,
+        correlacao="req-g4",
+        ator="admin-demo",
+    )
+    assert _contar(con, "estado.bloqueio_contato") == 1

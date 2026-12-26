@@ -1085,7 +1085,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 19.1
     - _Requirements: 18.9, 18.10, 18.11_
-  - [ ] 19.3 Grupo_Controle por hash (R-16) e tabela `grupo_reativacao`
+  - [x] 19.3 Grupo_Controle por hash (R-16) e tabela `grupo_reativacao`
     - Arquivos: `src/olist/agentes/reativacao/grupo_controle.py`
     - Dono: engenheiro-dados
     - Revisão: seguranca-lgpd

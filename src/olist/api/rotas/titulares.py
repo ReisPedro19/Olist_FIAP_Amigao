@@ -27,7 +27,7 @@ from olist.api.identidade import Principal
 
 PADRAO_CLIENTE_PSEUDO: Final = r"^cp1_[0-9a-f]{32}$"
 # Tabelas que a resposta pode citar. A resposta traz só as que o serviço anonimizou de fato:
-# tabela sem DDL (``grupo_reativacao``, ``feedback``) não aparece, nem com zero.
+# tabela sem DDL (hoje ``feedback``) não aparece, nem com zero.
 TABELAS_ELIMINACAO: Final = (
     "caso_review",
     "grupo_reativacao",
