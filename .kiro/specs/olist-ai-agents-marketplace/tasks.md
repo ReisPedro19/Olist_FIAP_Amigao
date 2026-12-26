@@ -1072,7 +1072,7 @@ Legenda:
 ## Sprint 6: Olist Plus · Reativação
 
 - [ ] 19. Sprint 6: Reativação, subagentes determinísticos
-  - [ ] 19.1 S1 Elegibilidade com precedência dos motivos de exclusão
+  - [x] 19.1 S1 Elegibilidade com precedência dos motivos de exclusão
     - Ler `v_politica_contato` e o sinal `atendimento_recentemente_aberto`, sem usar a nota de avaliação.
     - Arquivos: `src/olist/agentes/reativacao/s1_elegibilidade.py`
     - Dono: dev-backend
