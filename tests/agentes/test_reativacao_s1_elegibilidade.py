@@ -289,7 +289,7 @@ def test_sem_estado_a_politica_bloqueia_todos(cenario: tuple[Path, Path], tmp_pa
     criar_politica_contato(con, "demo")
     try:
         fonte = RepositorioDuckDB("reativacao", con)
-        resultados = s1.avaliar(fonte, data_referencia=REF, parametros=PARAMETROS)
+        resultados = s1.avaliar(fonte, data_referencia=REF, parametros=PARAMETROS, sinais=())
     finally:
         con.close()
     assert resultados
@@ -455,7 +455,7 @@ def test_sem_data_referencia_recusa() -> None:
             raise AssertionError("não deveria consultar")
 
     with pytest.raises(ValueError, match="data_referencia"):
-        s1.avaliar(FonteQueFalha(), data_referencia=None, parametros=PARAMETROS)  # type: ignore[arg-type]
+        s1.avaliar(FonteQueFalha(), data_referencia=None, parametros=PARAMETROS, sinais=())  # type: ignore[arg-type]
 
 
 def test_linha_invalida_do_sql_falha() -> None:
@@ -464,7 +464,7 @@ def test_linha_invalida_do_sql_falha() -> None:
             return [{"cliente_pseudo": "cp1_" + "0" * 32}]
 
     with pytest.raises(s1.ErroElegibilidade):
-        s1.avaliar(FonteRuim(), data_referencia=REF, parametros=PARAMETROS)  # type: ignore[arg-type]
+        s1.avaliar(FonteRuim(), data_referencia=REF, parametros=PARAMETROS, sinais=())  # type: ignore[arg-type]
 
 
 # --------------------------------------------------------- precedência como propriedade
@@ -610,7 +610,9 @@ def test_propriedade_categoria_principal(
 ) -> None:
     con = _memoria(compras)
     try:
-        resultados = s1.avaliar(_FonteMemoria(con), data_referencia=REF, parametros=PARAMETROS)
+        resultados = s1.avaliar(
+            _FonteMemoria(con), data_referencia=REF, parametros=PARAMETROS, sinais=()
+        )
     finally:
         con.close()
     inicio = date(REF.year - 1, REF.month, REF.day)
@@ -632,3 +634,64 @@ def test_propriedade_categoria_principal(
     for r in resultados:
         _validar(r.como_dict())
         assert r.motivo_exclusao is not None  # sem linha na política: nunca elegível
+
+
+LINHA_POLITICA = st.tuples(
+    st.sampled_from([True, False, None]),
+    st.one_of(st.none(), st.dates(min_value=date(2018, 1, 1), max_value=date(2019, 12, 31))),
+    st.sampled_from([True, False, None]),
+    st.sampled_from([True, False, None]),
+)
+
+
+# Feature: olist-ai-agents-marketplace, Property 50 (Req 21.3, 21.4; premissa P9): com várias
+# linhas de política para o mesmo cliente, ele só é elegível se TODAS as linhas têm Opt_In
+# verdadeiro, validade não nula e >= Data_Referencia, sem opt-out e sem reclamação em aberto.
+# NULL em qualquer linha conta como bloqueio (falha fechada, revisão de seguranca-lgpd do #386).
+@settings(max_examples=200, deadline=None)
+@given(linhas=st.lists(LINHA_POLITICA, min_size=1, max_size=4))
+def test_propriedade_politica_com_varias_linhas_e_falha_fechada(
+    linhas: list[tuple[bool | None, date | None, bool | None, bool | None]],
+) -> None:
+    alvo = 0
+    # O cliente 1 compra duas vezes na mesma categoria: dá Janela_Tipica à categoria do alvo.
+    compras = [
+        (alvo, REF - timedelta(days=40), [("a_cat", Decimal(10))]),
+        (1, REF - timedelta(days=200), [("a_cat", Decimal(10))]),
+        (1, REF - timedelta(days=100), [("a_cat", Decimal(10))]),
+    ]
+    con = _memoria(compras)
+    pseudo = f"cp1_{alvo:032x}"
+    for opt_in, validade, opt_out, reclamacao in linhas:
+        con.execute(
+            "INSERT INTO v_politica_contato VALUES (?, ?, ?, ?, ?)",
+            [pseudo, opt_in, validade, opt_out, reclamacao],
+        )
+    try:
+        resultados = s1.avaliar(
+            _FonteMemoria(con), data_referencia=REF, parametros=PARAMETROS, sinais=()
+        )
+    finally:
+        con.close()
+    resultado = {r.cliente_pseudo: r for r in resultados}[pseudo]
+    seguro = all(
+        opt_in is True
+        and validade is not None
+        and validade >= REF
+        and opt_out is False
+        and reclamacao is False
+        for opt_in, validade, opt_out, reclamacao in linhas
+    )
+    assert (resultado.motivo_exclusao is None) == seguro, (linhas, resultado.motivo_exclusao)
+    _validar(resultado.como_dict())
+
+
+def test_data_referencia_com_hora_e_recusada() -> None:
+    """B2 da revisão do #386: ``datetime`` é recusado com o erro padronizado, sem ``TypeError``."""
+    with pytest.raises(ValueError, match="sem hora"):
+        s1.avaliar(
+            _FonteMemoria(duckdb.connect(":memory:")),
+            data_referencia=datetime(2018, 10, 17, 12),
+            parametros=PARAMETROS,
+            sinais=(),
+        )

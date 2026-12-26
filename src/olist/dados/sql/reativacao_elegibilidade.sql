@@ -90,11 +90,12 @@ categorias_com_janela AS (
 politica AS (
     SELECT
         cliente_pseudo,
-        coalesce(bool_and(opt_in), false) AS opt_in,
+        -- Pior caso com falha fechada: NULL em qualquer linha conta como bloqueio (P9).
+        coalesce(bool_and(coalesce(opt_in, false)), false) AS opt_in,
         CASE WHEN count(opt_in_validade) = count(*) THEN min(opt_in_validade) END
             AS opt_in_validade,
-        coalesce(bool_or(opt_out), true) AS opt_out,
-        coalesce(bool_or(reclamacao_em_aberto), true) AS reclamacao_em_aberto
+        coalesce(bool_or(coalesce(opt_out, true)), true) AS opt_out,
+        coalesce(bool_or(coalesce(reclamacao_em_aberto, true)), true) AS reclamacao_em_aberto
     FROM v_politica_contato
     GROUP BY cliente_pseudo
 )

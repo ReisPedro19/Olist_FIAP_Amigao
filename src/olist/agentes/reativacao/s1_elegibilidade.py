@@ -40,7 +40,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Final, Literal
 
 from olist.agentes.comum.pseudonimo import PADRAO
@@ -242,7 +242,7 @@ def avaliar(
     *,
     data_referencia: date,
     parametros: ParametrosElegibilidade,
-    sinais: Iterable[Mapping[str, Any]] = (),
+    sinais: Iterable[Mapping[str, Any]],
     cliente_pseudo: str | None = None,
 ) -> tuple[ResultadoElegibilidade, ...]:
     """S1 Elegibilidade (Req 18.1): avalia os Clientes Únicos com pedido até a Data_Referencia.
@@ -250,8 +250,8 @@ def avaliar(
     ``cliente_pseudo`` nulo avalia todos (``agendador_diario``). Um valor avalia só esse cliente
     (``pedido_entregue``) e vai ao SQL como parâmetro. A saída sai em ordem de ``cliente_pseudo``.
     """
-    if not isinstance(data_referencia, date):
-        raise ValueError("data_referencia é obrigatória")
+    if not isinstance(data_referencia, date) or isinstance(data_referencia, datetime):
+        raise ValueError("data_referencia é obrigatória e deve ser uma data, sem hora")
     if cliente_pseudo is not None and not PADRAO.fullmatch(cliente_pseudo):
         raise ValueError("cliente_pseudo fora do formato cp1_<32 hex>")
     ativos = atendimentos_ativos(

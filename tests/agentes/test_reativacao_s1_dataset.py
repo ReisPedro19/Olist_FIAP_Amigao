@@ -65,7 +65,7 @@ def test_s1_real_contagem_por_motivo(banco_real: Path) -> None:
     parametros = s1.ParametrosElegibilidade.de_valores(efetiva.valores)
     with RepositorioDuckDB("reativacao", banco_real) as fonte:
         t0 = time.perf_counter()
-        resultados = s1.avaliar(fonte, data_referencia=ref, parametros=parametros)
+        resultados = s1.avaliar(fonte, data_referencia=ref, parametros=parametros, sinais=())
         duracao = time.perf_counter() - t0
     contagem = s1.contagem_por_motivo(resultados)
     print(f"\nData_Referencia={ref} clientes={len(resultados)} tempo={duracao:.2f}s")
