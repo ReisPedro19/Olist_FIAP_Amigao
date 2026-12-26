@@ -1113,7 +1113,7 @@ Legenda:
     - _Requirements: 18.2, 18.3, 18.4, 18.5, 18.6, 18.7, 18.8, 18.10, 18.11, 18.12, 18.13, 18.14, 18.15, 18.16, 19.1, 19.2, 19.3, 19.4, 19.5, 19.13, 21.3, 22.6, 22.9, 22.10, 22.11, 23.3_
 
 - [ ] 20. Sprint 6: Reativação, IA, validação, API e tela
-  - [ ] 20.1 S5 Redator_Mensagem
+  - [x] 20.1 S5 Redator_Mensagem
     - Usar template aprovado, limitar a 300 caracteres, marcar `<falta_X>` quando faltar variável e não prometer recompra.
     - Arquivos: `src/olist/agentes/reativacao/s5_redator.py`, `prompts/redator_mensagem/v1.md`
     - Dono: engenheiro-ia
