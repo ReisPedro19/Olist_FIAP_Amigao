@@ -1098,7 +1098,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 19.3
     - _Requirements: 18.12, 18.14, 18.15, 18.16, 23.3, 19.4, 19.13, 19.14_
-  - [ ] 19.5 S4 Oferta: cross-sell com desempate, cupom igual ao piso da Alçada e `cupom_zerado`
+  - [x] 19.5 S4 Oferta: cross-sell com desempate, cupom igual ao piso da Alçada e `cupom_zerado`
     - Entre os cross-sells com `n >= 30`, escolher o de maior `n` e, em empate, o da categoria de maior gasto médio (D-A1). Sem cross-sell, propor cupom com valor igual ao piso da Alçada, e marcar `indisponivel` (`acima_do_teto`) só quando o piso excede o teto (D-A2). O S4 não devolve `ja_enviado_no_mes`.
     - Arquivos: `src/olist/agentes/reativacao/s4_oferta.py`, `config/agentes/reativacao.yaml`
     - Dono: engenheiro-dados
