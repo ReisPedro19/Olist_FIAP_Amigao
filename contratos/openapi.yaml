@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: API_Painel do Olist Intelligent Marketplace
-  version: 1.9.0
+  version: 1.10.0
   summary: Contrato inicial da API_Painel, base /v1 (Req 46.1, 46.9, 46.10, 46.11).
   description: |
     Contrato da API_Painel, escrito à mão como fonte da verdade da tarefa 2.4. Ele reúne todas as rotas do design principal (seção API_Painel) e as adições do design de front-end (R-10, R-15, R-16, R-18, R-19).
@@ -1241,7 +1241,7 @@ paths:
       tags: [Console_Admin]
       summary: Elimina os dados de um Titular
       description: |
-        Registra o pedido de eliminação de um Titular e anonimiza os registros do `cliente_pseudo` (Req 47.4, 47.11). A rotina troca o `cliente_pseudo` por um valor aleatório descartável e apaga campos de texto em `caso_review`, `grupo_reativacao`, `opt_out`, `feedback` e no Log_Estruturado. O opt-out é preservado como bloqueio sem identificação, para o cliente não voltar à fila. Só Administrador. Seller recebe 403 `ACESSO_NEGADO`.
+        Registra o pedido de eliminação de um Titular e anonimiza os registros do `cliente_pseudo` (Req 47.4, 47.11). A rotina troca o `cliente_pseudo` por um valor aleatório descartável e apaga campos de texto em `caso_review`, `grupo_reativacao`, `reativacao_mensagem` (o `texto_aprovado`), `opt_out`, `feedback` e no Log_Estruturado. O opt-out é preservado como bloqueio sem identificação, para o cliente não voltar à fila. Só Administrador. Seller recebe 403 `ACESSO_NEGADO`.
 
         O Log_Estruturado é append-only e só muda por esta anonimização e pela rotina de retenção (Req 47.5). A operação grava no log quem pediu, quando (pela Data_Referencia) e quantos registros mudaram, sem o pseudônimo em claro. A resposta traz as contagens e também não repete o pseudônimo.
 
@@ -1682,11 +1682,13 @@ components:
             Registros anonimizados por tabela. Traz só as tabelas que existem na instalação:
             uma tabela ainda sem armazém (por exemplo `feedback`, que não tem DDL) não aparece,
             para a resposta não afirmar que algo foi eliminado quando a tabela nem existe.
-            `grupo_reativacao` existe desde a migração 007 (tarefa 19.3). `total` soma só o que
+            `grupo_reativacao` existe desde a migração 007 (tarefa 19.3) e `reativacao_mensagem`
+            desde a migração 008 (tarefa 20.3). `total` soma só o que
             a resposta cita.
           properties:
             caso_review: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             grupo_reativacao: {$ref: "esquema_card/comum.json#/$defs/contagem"}
+            reativacao_mensagem: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             opt_out: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             feedback: {$ref: "esquema_card/comum.json#/$defs/contagem"}
             log_estruturado: {$ref: "esquema_card/comum.json#/$defs/contagem"}
@@ -2402,6 +2404,7 @@ components:
             log_estruturado: {type: [integer, "null"], minimum: 1}
             caso_review: {type: [integer, "null"], minimum: 1}
             grupo_reativacao: {type: [integer, "null"], minimum: 1}
+            reativacao_mensagem: {type: [integer, "null"], minimum: 1}
             opt_out: {type: [integer, "null"], minimum: 1}
           additionalProperties: false
         rate_limit:

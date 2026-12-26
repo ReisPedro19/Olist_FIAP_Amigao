@@ -24,7 +24,13 @@ from olist.observabilidade.log_estruturado import (
 )
 from tests.api.cliente_asgi import ClienteAsgi
 from tests.api.contratos import erros_de_componente, erros_de_esquema
-from tests.dados.estado_util import abrir, inserir_caso, inserir_grupo, inserir_opt_out
+from tests.dados.estado_util import (
+    abrir,
+    inserir_caso,
+    inserir_grupo,
+    inserir_mensagem,
+    inserir_opt_out,
+)
 
 RAIZ = Path(__file__).resolve().parents[2]
 DATA_REF = date(2018, 8, 29)
@@ -48,6 +54,9 @@ def con() -> Iterator[duckdb.DuckDBPyConnection]:
     inserir_grupo(c, PSEUDO, date(2018, 8, 1), versao_regra="gc1")
     inserir_grupo(c, PSEUDO, date(2018, 8, 20), versao_regra="gc2", grupo="tratamento")
     inserir_grupo(c, OUTRO, date(2018, 8, 1), versao_regra="gc1")
+    # Mensagem de reativação aprovada (tarefa 20.3): só a do Titular é anonimizada.
+    inserir_mensagem(c, "card-r1", PSEUDO, date(2018, 8, 20))
+    inserir_mensagem(c, "card-r2", OUTRO, date(2018, 8, 20))
     yield c
     c.close()
 
@@ -82,8 +91,9 @@ def _titular_no_banco(con: duckdb.DuckDBPyConnection) -> int:
     linha = con.execute(
         "SELECT (SELECT count(*) FROM estado.caso_review WHERE cliente_pseudo = ?) "
         "+ (SELECT count(*) FROM estado.grupo_reativacao WHERE cliente_pseudo = ?) "
+        "+ (SELECT count(*) FROM estado.reativacao_mensagem WHERE cliente_pseudo = ?) "
         "+ (SELECT count(*) FROM estado.opt_out WHERE cliente_pseudo = ?)",
-        [PSEUDO, PSEUDO, PSEUDO],
+        [PSEUDO, PSEUDO, PSEUDO, PSEUDO],
     ).fetchone()
     assert linha is not None
     return int(linha[0])
@@ -103,15 +113,23 @@ def test_administrador_elimina_e_a_resposta_segue_o_contrato(
         "anonimizados": {
             "caso_review": 1,
             "grupo_reativacao": 2,
+            "reativacao_mensagem": 1,
             "opt_out": 1,
             "log_estruturado": 0,
         },
-        "total": 4,
+        "total": 5,
     }
     # feedback ainda não tem DDL: a resposta não o cita (Req 47.4, achado 28).
     assert "feedback" not in corpo["anonimizados"]
     assert PSEUDO not in r.corpo.decode()
     assert _titular_no_banco(con) == 0
+    # A mensagem do Titular fica sem pseudônimo e sem texto; a do outro cliente não muda.
+    linhas = con.execute(
+        "SELECT card_id, cliente_pseudo, texto_aprovado FROM estado.reativacao_mensagem "
+        "ORDER BY card_id"
+    ).fetchall()
+    assert linhas[0][1].startswith("anon_") and linhas[0][2] is None
+    assert linhas[1][1:] == (OUTRO, "Olá, temos uma sugestão para a sua próxima compra.")
     # A operação entra no log com a correlação da requisição, o ator e a Data_Referencia.
     (auditoria,) = [e for e in repo.consultar() if e.evento == "eliminacao_titular"]
     assert auditoria.correlacao == r.cabecalhos["x-correlacao"]
@@ -178,7 +196,7 @@ def test_seller_recebe_403_e_nada_muda(
     r = cliente.post(_caminho(PSEUDO), cabecalhos=SELLER)
     assert (r.status, r.json()["codigo"]) == (403, "ACESSO_NEGADO")
     assert erros_de_esquema("erro.json", r.json()) == []
-    assert _titular_no_banco(con) == 4
+    assert _titular_no_banco(con) == 5
     (entrada,) = [e for e in repo.consultar() if e.evento == "api_erro"]
     assert entrada.detalhes["rota"] == "/v1/admin/titulares/{cliente_pseudo}/eliminacao"
     assert PSEUDO not in json.dumps([e.__dict__ for e in repo.consultar()], default=str)
@@ -187,7 +205,7 @@ def test_seller_recebe_403_e_nada_muda(
 def test_sem_identidade_recebe_401(cliente: ClienteAsgi, con: duckdb.DuckDBPyConnection) -> None:
     r = cliente.post(_caminho(PSEUDO))
     assert (r.status, r.json()["codigo"]) == (401, "NAO_AUTENTICADO")
-    assert _titular_no_banco(con) == 4
+    assert _titular_no_banco(con) == 5
 
 
 @pytest.mark.parametrize(

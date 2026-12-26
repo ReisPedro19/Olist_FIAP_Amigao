@@ -383,7 +383,7 @@ def novo_ambiente(cenario: CenarioDeAcoes, instante: datetime) -> AmbienteDeAcoe
     return AmbienteDeAcoes(
         cenario.copias(),
         instante=instante,
-        efeitos=cenario.efeitos,
+        efeitos=cenario.efeitos_do_exemplo(),
         efeitos_reversao=cenario.efeitos_reversao,
     )
 

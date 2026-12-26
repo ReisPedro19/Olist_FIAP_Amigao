@@ -1126,7 +1126,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 20.1
     - _Requirements: 19.8, 19.9, 43.10_
-  - [ ] 20.3 Ações aprovar, editar, rejeitar, `confirmar_reativacao` e `registrar_pedido_opt_out`, sem envio, com log no Reviews
+  - [x] 20.3 Ações aprovar, editar, rejeitar, `confirmar_reativacao` e `registrar_pedido_opt_out`, sem envio, com log no Reviews
     - `opt_out` não é ação pública do Painel. O seller registra o pedido do cliente recebido fora da Plataforma pela ação `registrar_pedido_opt_out`, que revoga o Opt_In, bloqueia novas sugestões e grava `origem = cliente` em `opt_out`.
     - Arquivos: `src/olist/agentes/reativacao/acoes.py`
     - Dono: dev-backend

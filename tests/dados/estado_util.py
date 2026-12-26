@@ -89,3 +89,35 @@ def inserir_grupo(
         "(?, ?, ?, ?, CAST(? AS DECIMAL(5, 4)), ?, ?)",
         [pseudo, chave_id, grupo, versao_regra, proporcao_controle, segredo_id, data_referencia],
     )
+
+
+def inserir_mensagem(
+    con: duckdb.DuckDBPyConnection,
+    card_id: str,
+    pseudo: str,
+    data_referencia: date,
+    *,
+    estado: str = "aprovada",
+    texto_aprovado: str | None = "Olá, temos uma sugestão para a sua próxima compra.",
+    aprovada_em: date | None = None,
+    seller_id: str = "seller_001",
+    chave_id: str = CHAVE_ID,
+) -> None:
+    """Uma linha em ``reativacao_mensagem`` (migração 008), direto na tabela, sem a regra do
+    armazém (que recusa o Grupo_Controle). ``aprovada_em`` padrão: a ``data_referencia`` quando o
+    estado conta no limite mensal."""
+    conta = estado in {"aprovada", "contato_confirmado"}
+    con.execute(
+        "INSERT INTO estado.reativacao_mensagem VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            card_id,
+            "msg-" + card_id,
+            seller_id,
+            pseudo,
+            chave_id,
+            estado,
+            texto_aprovado,
+            aprovada_em if aprovada_em is not None or not conta else data_referencia,
+            data_referencia,
+        ],
+    )
