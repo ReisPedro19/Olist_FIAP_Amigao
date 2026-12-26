@@ -24,6 +24,7 @@ from olist.agentes.reviews.s7_validador import ConfigValidadorReview, revalidar_
 from olist.api.montador_card import violacoes_do_card
 from olist.api.publicador_descartado import PublicadorEventosDescartado
 from olist.api.rotas.acoes import PublicadorCardSse
+from olist.dados.categoria_canonica import ler_nomes
 from olist.nucleo.acoes import (
     ContextoEfeito,
     ContextoReversao,
@@ -111,10 +112,17 @@ def _order_id_do_caso(card: Mapping[str, Any]) -> str | None:
     return valor if isinstance(valor, str) and valor else None
 
 
-def montar_config_validador_mensagem(termos: Iterable[tuple[str, str]]) -> ConfigValidadorMensagem:
+def montar_config_validador_mensagem(
+    termos: Iterable[tuple[str, str]], nomes_categoria: Mapping[str, str] | None = None
+) -> ConfigValidadorMensagem:
     """Configuração do S6 da Reativação: os termos ``proibido`` de ``sinteticos_termos``
-    (``config/sinteticos.yaml``), os mesmos do S7 do Reviews (Req 13.6, 19.12)."""
-    return ConfigValidadorMensagem.de_listas(termos_proibidos=termos_por_tipo(termos, "proibido"))
+    (``config/sinteticos.yaml``), os mesmos do S7 do Reviews (Req 13.6, 19.12), e os nomes de
+    ``config/categorias_nome.yaml`` (``ler_nomes`` quando não vêm), para o S6 não contar o
+    algarismo de "Casa e conforto (linha 2)" como número da oferta (Req 19.8)."""
+    nomes = nomes_categoria if nomes_categoria is not None else ler_nomes()
+    return ConfigValidadorMensagem.de_listas(
+        termos_proibidos=termos_por_tipo(termos, "proibido"), nomes_categoria=nomes.values()
+    )
 
 
 def _corpo(card: Mapping[str, Any]) -> Mapping[str, Any] | None:

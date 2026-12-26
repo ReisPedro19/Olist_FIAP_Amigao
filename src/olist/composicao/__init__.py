@@ -215,7 +215,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
         efeitos_reversao_mercado=montar_efeitos_reversao_mercado_da_app(con=con),
         validador_texto=montar_validador_texto(
             pipeline_reviews.config_validador,
-            montar_config_validador_mensagem(sinteticos.termos),
+            montar_config_validador_mensagem(sinteticos.termos, nomes_categoria),
         ),
     )
     reviews = montar_servico_reviews(
