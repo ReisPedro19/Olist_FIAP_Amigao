@@ -141,20 +141,11 @@ def _executar(
         sinais=sinais,
     )
     por_s1 = {r.cliente_pseudo: r for r in r1}
-    # Defeito D-19.6-1 (xfail abaixo): o S1 devolve ``reclamacao_em_aberto`` antes de
-    # ``categoria_sem_janela``, e o S2 aceita esse cliente em ``segmentavel`` mas derruba o lote
-    # inteiro quando a categoria não tem Janela_Tipica. Até a correção, o pipeline de teste só
-    # encaminha o bloqueado por reclamação cuja categoria tem Janela_Tipica no próprio S2.
-    com_janela = {c for c, e in s2.estatisticas_por_categoria(fonte, ref).items() if e.n_janela > 0}
     r2 = s2.segmentar(
         fonte,
         data_referencia=ref,
         parametros=s2.ParametrosSegmentacao.de_valores(valores),
-        clientes=[
-            r
-            for r in r1
-            if s2.segmentavel(r) and (r.elegivel or r.categoria_principal in com_janela)
-        ],
+        clientes=[r for r in r1 if s2.segmentavel(r)],
     )
     por_s2 = {r.cliente_pseudo: r for r in r2}
     grupo = servico(
@@ -588,7 +579,7 @@ def test_property_24_elegibilidade_da_reativacao(cenario: CenarioReativacao) -> 
         assert r.elegivel == (r.motivo_exclusao is None)
         assert r.como_dict()["motivo_exclusao"] in (None, *s1.PRECEDENCIA)
         event(f"motivo={r.motivo_exclusao}")
-    # Só o elegível e o bloqueado por reclamação (com Janela_Tipica, D-19.6-1) seguem no
+    # Só o elegível e o bloqueado por reclamação com Janela_Tipica (D-19.6-1) seguem no
     # pipeline; nenhum excluído chega ao S4.
     janelas = {c for c, e in _oraculo_categorias(cenario.ref, cenario.compras).items() if e.janela}
     assert set(ex.s2) == {
@@ -1133,7 +1124,7 @@ def test_property_58_nota_de_avaliacao_nao_influencia_a_reativacao(caso: Cenario
     assert depois == antes
 
 
-# ======================================================================= defeito achado na 19.6
+# ============================================== defeito D-19.6-1 achado na 19.6 (corrigido)
 _SEM_JANELA = (
     # Cliente 0 com reclamação e categoria C, sem Janela_Tipica (ninguém recomprou C).
     [*_JANELA_A, _c(0, 15, C), _c(1, 15, A)],
@@ -1142,18 +1133,6 @@ _SEM_JANELA = (
 )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=s2.ErroSegmentacao,
-    reason=(
-        "D-19.6-1: o S1 devolve reclamacao_em_aberto antes de categoria_sem_janela (precedência "
-        "da Property 24) e s2.segmentavel aceita todo bloqueado por reclamação (S2-P7), mas "
-        "s2.segmentar levanta ErroSegmentacao quando a categoria principal é nula ou não tem "
-        "Janela_Tipica, o que derruba o lote inteiro do agendador_diario. Correção esperada "
-        "(dev-backend e engenheiro-dados): o S1 expor se a categoria tem Janela_Tipica e "
-        "reavaliar_na_segunda_janela exigir isso, ou o S2 pular esse cliente sem erro."
-    ),
-)
 @pytest.mark.parametrize("compras", _SEM_JANELA, ids=["categoria_sem_janela", "sem_categoria"])
 def test_reclamacao_sem_janela_tipica_nao_derruba_o_lote(compras: list[Compra]) -> None:
     """Req 18.5, 18.6, 18.14: o cliente bloqueado por reclamação cuja categoria não tem

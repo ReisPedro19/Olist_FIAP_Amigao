@@ -313,7 +313,9 @@ def _s2(pseudo: str = P1) -> ResultadoSegmentacao:
 
 def test_entrada_de_etapas() -> None:
     eleg = ResultadoElegibilidade(P1, True, None, "beleza_saude")
-    reclam = ResultadoElegibilidade(P1, False, "reclamacao_em_aberto", "beleza_saude")
+    reclam = ResultadoElegibilidade(
+        P1, False, "reclamacao_em_aberto", "beleza_saude", categoria_tem_janela=True
+    )
     assert s3.EntradaAgendador.de_etapas(eleg, _s2()) == _entrada(20)
     assert s3.EntradaAgendador.de_etapas(reclam, _s2()) == _entrada(20, reclamacao=True)
     with pytest.raises(s3.ErroAgendador, match="excluído"):

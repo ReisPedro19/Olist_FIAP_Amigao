@@ -55,8 +55,12 @@ def _validar(saida: Mapping[str, Any]) -> None:
     assert not erros, [e.message for e in erros]
 
 
-def _eleg(pseudo: str, categoria: str | None, motivo: Any = None) -> ResultadoElegibilidade:
-    return ResultadoElegibilidade(pseudo, motivo is None, motivo, categoria)
+def _eleg(
+    pseudo: str, categoria: str | None, motivo: Any = None, *, tem_janela: bool = True
+) -> ResultadoElegibilidade:
+    return ResultadoElegibilidade(
+        pseudo, motivo is None, motivo, categoria, categoria_tem_janela=tem_janela
+    )
 
 
 # Cenário (Data_Referencia 2018-08-20; coorte = primeira compra até 2018-05-22 = REF - 90):
@@ -229,8 +233,27 @@ def test_reclamacao_em_aberto_e_segmentada(banco: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("categoria", "tem_janela"),
+    [("beleza_saude", False), (None, False), (None, True)],
+    ids=["categoria_sem_janela", "sem_categoria", "sem_categoria_com_marca"],
+)
+def test_reclamacao_sem_janela_tipica_nao_e_segmentavel(
+    banco: Path, categoria: str | None, tem_janela: bool
+) -> None:
+    """D-19.6-1 (Req 18.5, 18.6, 18.14): o bloqueado por reclamação sem categoria principal ou
+    sem Janela_Tipica não tem Segunda_Janela. Ele não é segmentável, e o filtro por
+    ``segmentavel`` deixa o resto do lote seguir sem ``ErroSegmentacao``."""
+    sem = _eleg(_p("x"), categoria, "reclamacao_em_aberto", tem_janela=tem_janela)
+    assert not sem.reavaliar_na_segunda_janela
+    assert not s2.segmentavel(sem)
+    lote = [sem, _eleg(_p("y"), "beleza_saude")]
+    assert list(_segmentar(banco, [r for r in lote if s2.segmentavel(r)])) == [_p("y")]
+
+
+@pytest.mark.parametrize(
     "cliente",
     [
+        _eleg("cp1_" + "0" * 32, "beleza_saude", "reclamacao_em_aberto", tem_janela=False),
         _eleg("cp1_" + "0" * 32, "beleza_saude", "sem_opt_in"),
         _eleg("cp1_" + "0" * 32, "beleza_saude", "categoria_sem_janela"),
         _eleg("cp1_" + "0" * 32, None),

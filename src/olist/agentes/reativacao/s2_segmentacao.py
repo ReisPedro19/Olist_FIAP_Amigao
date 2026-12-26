@@ -210,8 +210,10 @@ class ResultadoSegmentacao:
 
 
 def segmentavel(resultado: ResultadoElegibilidade) -> bool:
-    """O S2 segmenta os elegíveis e os bloqueados por ``reclamacao_em_aberto`` (o S3 agenda a
-    Segunda_Janela deles). Os demais excluídos não seguem no pipeline."""
+    """O S2 segmenta os elegíveis e os bloqueados por ``reclamacao_em_aberto`` cuja categoria
+    principal tem Janela_Tipica (o S3 agenda a Segunda_Janela deles). O bloqueado por reclamação
+    sem categoria ou sem Janela_Tipica não tem Segunda_Janela e, como os demais excluídos, não
+    segue no pipeline (D-19.6-1, Req 18.5, 18.6)."""
     return resultado.elegivel or resultado.reavaliar_na_segunda_janela
 
 
