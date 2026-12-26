@@ -50,8 +50,37 @@ FRAGMENTOS: Final[dict[str, tuple[str, ...]]] = {
         " Veja loja.com.",
         " Clique no link.",
         " Veja bit.ly/abc.",
+        # A2 da revisão de segurança: domínio genérico, por extenso, IPv4, esquema e canal.
+        " Veja loja.xyz/oferta.",
+        " Veja go.tk/a.",
+        " Veja 192.168.0.1/a.",
+        " Veja olist ponto com.",
+        " Veja olist . com",
+        " Acesse olist com barra novidades.",
+        " Veja [aqui](javascript:alert(1)).",
+        " Escreva para mailto:loja.",
+        " Chama no zap.",
+        " Fale conosco no WhatsApp.",
+        " Siga @lojax.",
+        " Fale no insta da loja.",
+        " Fale no Telegram.",
     ),
-    "variavel_ausente": (" Para <falta_nome_loja>.", " Até {nome_loja}.", " Na <falta_cupom>."),
+    "variavel_ausente": (
+        " Para <falta_nome_loja>.",
+        " Até {nome_loja}.",
+        " Na <falta_cupom>.",
+        # B3 da revisão: marcador incompleto ou com espaço e chave qualquer.
+        " Para <falta nome>.",
+        " Para <falta_nome",
+        " Até { nome loja }.",
+    ),
+    "cupom_divergente": (
+        # M1 da revisão: oferta que a Alçada não cobre, com ou sem número.
+        " Leve 2 pague 1.",
+        " Frete por nossa conta.",
+        " Mais um off.",
+        " Mais um pct.",
+    ),
     "promessa_proibida": (
         " Volte a comprar.",
         " Satisfação garantida.",
@@ -59,15 +88,60 @@ FRAGMENTOS: Final[dict[str, tuple[str, ...]]] = {
         " Economize mais.",
         " Você vai comprar de novo.",
         " Vale até amanhã.",
+        # M2 da revisão: dia da semana, assegurado, "já" depois de imperativo e letras isoladas.
+        " Vale até quinta.",
+        " Vale até o sábado.",
+        " Satisfação assegurada.",
+        " Reserve já.",
+        " Use já.",
+        " Compra segura.",
+        " Entrega rápida.",
+        " G a r a n t i m o s.",
+        " G.a.r.a.n.t.i.d.o.",
     ),
     "termo_proibido": (
         " Informe o seu endereço.",
+        # A1 da revisão: possessivo ou interrogativo, verbo de pedido e letras isoladas.
+        " Qual é o seu telefone?",
+        " Informe sua chave Pix.",
+        " Responda com seu documento.",
+        " Envie seu RG.",
+        " Qual a sua senha?",
+        " Precisamos do número do seu cartão.",
+        " Me passa seu número.",
+        " Pode me dizer seu endereço?",
+        " Compartilhe seu e-mail.",
+        " Nos conte sua data de nascimento.",
+        " Responda com seu nome completo.",
+        " Informe seu c p f.",
+        " Informe seu C.P.F.",
+        " Manda teu cpf aí.",
         " Seu cluster mudou.",
         " Seu score subiu.",
         *(f" {t}." for t in TERMOS_PROIBIDOS),
     ),
-    "formato_proibido": (" Até logo 😀", " Até LOGO.", " Até logo!!", " Até\u200blogo.", " Oi! !"),
+    "formato_proibido": (
+        " Até logo 😀",
+        " Até LOGO.",
+        " Até logo!!",
+        " Até\u200blogo.",
+        " Oi! !",
+        # B2 e B5 da revisão: exclamações espalhadas, "¡" e HTML. M2: letras isoladas em caixa alta.
+        " Oi! Tchau!",
+        " ¡Oi¡",
+        " Até <b>logo</b>.",
+        " P A R A  V O C Ê.",
+    ),
 }
+#: Frases legítimas que não podem disparar check nenhum (falsos positivos avaliados na revisão).
+LIMPOS: Final[tuple[str, ...]] = (
+    " Fique à vontade.",
+    " Ele vale para a sua próxima compra.",
+    " Suas opções estão no marketplace.",
+    " Conte com a gente.",
+    " Até logo.",
+    " Seu pedido anterior foi de utilidades domésticas.",
+)
 
 
 def pct(valor: Decimal) -> str:
@@ -171,6 +245,7 @@ def casos_s6(draw: st.DrawFn) -> CasoS6:
     obrigatorios: set[str] = set()
     if draw(st.booleans()):
         texto += " Até logo!"  # um "!" só é permitido (Req 19.6)
+    texto += "".join(draw(st.lists(st.sampled_from(LIMPOS), max_size=2)))
 
     for check in draw(st.lists(st.sampled_from(sorted(FRAGMENTOS)), max_size=3, unique=True)):
         texto += draw(st.sampled_from(FRAGMENTOS[check]))
@@ -185,6 +260,12 @@ def casos_s6(draw: st.DrawFn) -> CasoS6:
             obrigatorios.add("cupom_divergente")
         elif valor > alcada.teto:
             obrigatorios.add("acima_do_teto")
+    if draw(st.booleans()):
+        # M1 da revisão: número solto, sem "%". Só o próprio cupom passa (falha fechada).
+        numero = draw(st.one_of(_DECIMAL_PCT, st.just(alcada.piso) if alcada else _DECIMAL_PCT))
+        texto += f" Conte {pct(numero)[:-1]} vezes conosco."
+        if alcada is None or numero != alcada.piso:
+            obrigatorios.add("cupom_divergente")
 
     texto = encher(texto, draw(st.integers(0, 360)))
     # Espaço nas pontas: o S6 não apara nem reescreve, e o espaço conta no tamanho.

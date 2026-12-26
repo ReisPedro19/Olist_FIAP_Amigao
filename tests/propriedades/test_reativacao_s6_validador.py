@@ -6,6 +6,10 @@ fica a parte do S6, para qualquer mensagem gerada a partir dos templates aprovad
 categorias reais e de qualquer Alçada, com ou sem fragmentos que violam um check:
 
 * a mensagem é aprovada exatamente quando não tem fragmento proibido e tem até 300 caracteres;
+* os fragmentos cobrem as famílias da revisão de segurança da 20.2: pedido de dado pessoal (A1),
+  URL e canal fora da plataforma (A2), número diferente do cupom (M1), prazo e promessa com
+  letras isoladas (M2), exclamações, marcador incompleto e HTML (B2, B3 e B5), e frases limpas
+  que não podem disparar nada (falsos positivos);
 * cada fragmento injetado aparece em ``checks``, e ``excede_300`` aparece exatamente acima de 300;
 * ``motivo`` é o primeiro check na ordem do contrato, ``checks`` não repete, e a saída valida
   contra o contrato do S6;
@@ -59,6 +63,13 @@ def _cupom(caso: CasoS6) -> s6.CupomDaAlcada | None:
 @example(caso_com_fragmento(" Leve 60% off.", "acima_do_teto", cupom=True))
 @example(caso_com_fragmento(" Leve 15% off.", "cupom_divergente", cupom=True))
 @example(caso_com_fragmento(" Fale em ana@exemplo.com.", "pii"))
+@example(caso_com_fragmento(" Informe seu C.P.F.", "termo_proibido", cupom=True))
+@example(caso_com_fragmento(" Veja olist ponto com.", "url_nao_autorizada", cupom=True))
+@example(caso_com_fragmento(" Leve 2 pague 1.", "cupom_divergente", cupom=True))
+@example(caso_com_fragmento(" Conte 20 vezes conosco.", "cupom_divergente", cupom=True))
+@example(caso_com_fragmento(" Conte 10 vezes conosco.", "cupom_divergente"))
+@example(caso_com_fragmento(" G.a.r.a.n.t.i.d.o.", "promessa_proibida"))
+@example(caso_com_fragmento(" Oi! Tchau!", "formato_proibido"))
 def test_property_26_validador_da_mensagem(caso: CasoS6) -> None:
     cupom = _cupom(caso)
     resultado = s6.validar_mensagem(caso.texto, cupom=cupom, config=CONFIG)

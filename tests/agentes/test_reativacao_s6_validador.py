@@ -112,8 +112,6 @@ def test_uma_exclamacao_passa_e_repetida_reprova() -> None:
     [
         pytest.param("a" * 301, s6.CHECK_EXCEDE_300, id="excede_300"),
         pytest.param(LIMPA.replace("10%", "60%"), s6.CHECK_ACIMA_DO_TETO, id="acima_do_teto"),
-        pytest.param(LIMPA + " Ligue (11) 98765-4321.", s6.CHECK_PII, id="pii_telefone"),
-        pytest.param(LIMPA + " Seu documento 123.456.789-09.", s6.CHECK_PII, id="pii_cpf"),
         pytest.param(LIMPA + " Veja https://loja.exemplo.", s6.CHECK_URL, id="url_https"),
         pytest.param(LIMPA + " Veja www.loja.", s6.CHECK_URL, id="url_www"),
         pytest.param(LIMPA + " Veja loja.com.", s6.CHECK_URL, id="url_dominio"),
@@ -153,6 +151,25 @@ def test_cada_check_reprova_sozinho(texto: str, check: str) -> None:
     assert resultado.motivo == check
     assert resultado.valida is False
     assert resultado.mensagem == texto  # não reescreve
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        # O número do telefone também é número fora do cupom (M1 da revisão).
+        (LIMPA + " Ligue (11) 98765-4321.", (s6.CHECK_PII, s6.CHECK_CUPOM_DIVERGENTE)),
+        # "Seu documento" também é pedido de dado pessoal (A1 da revisão).
+        (
+            LIMPA + " Seu documento 123.456.789-09.",
+            (s6.CHECK_PII, s6.CHECK_CUPOM_DIVERGENTE, s6.CHECK_TERMO_PROIBIDO),
+        ),
+    ],
+    ids=["pii_telefone", "pii_cpf"],
+)
+def test_pii_reprova_primeiro(texto: str, esperado: tuple[str, ...]) -> None:
+    resultado = _validar(texto)
+    assert resultado.checks == esperado
+    assert resultado.motivo == s6.CHECK_PII
 
 
 def test_email_reprova_como_pii_antes_do_dominio() -> None:
@@ -318,3 +335,181 @@ def test_o_s6_reproduz_os_exemplos_do_contrato(exemplo: dict[str, Any]) -> None:
     resultado = _validar(exemplo["mensagem"], cupom)
     esperado = {**exemplo, "checks": exemplo.get("checks", [])}
     assert resultado.como_dict() == esperado
+
+
+# ----------------------------------------------------------------------------- revisão da 20.2
+# Exemplos da revisão de segurança (A1, A2, M1, M2, B2, B3, B5 e B6). Os padrões são do próprio
+# S6: estes textos reprovam mesmo que o S5 mude (``docs/decisoes/reativacao-s6-validador.md``).
+PEDIDOS_DE_DADO = (
+    "Olá! Qual é o seu telefone?",
+    "Olá, informe sua chave Pix para receber o cupom de 10%.",
+    "Responda com seu documento para usar o cupom de 10%.",
+    "Envie seu RG para liberar o cupom de 10%.",
+    "Qual a sua senha? Use o cupom de 10%.",
+    "Precisamos do número do seu cartão para o cupom de 10%.",
+    "Me passa seu número.",
+    "Pode me dizer seu endereço?",
+    "Compartilhe seu e-mail.",
+    "Nos conte sua data de nascimento e use o cupom de 10%.",
+    "Responda este e-mail com seu nome completo e use o cupom de 10%.",
+    "Informe seu c p f",
+    "Informe seu C.P.F.",
+    "Manda teu cpf aí que liberamos o cupom de 10%.",
+)
+URLS_E_CANAIS = (
+    "Use o cupom de 10% em olist ponto com",
+    "Use o cupom de 10% em olist . com",
+    "Use o cupom de 10% em loja.xyz/oferta",
+    "Use o cupom de 10% em go.tk/a",
+    "Use o cupom de 10% em 192.168.0.1/a",
+    "Acesse olist com barra cupom",
+    "Cupom de 10% [aqui](javascript:alert(1))",
+    "Chama no zap para usar o cupom de 10%.",
+    "Fale conosco no WhatsApp e use o cupom de 10%.",
+    "Cupom de 10%, siga @lojax",
+    "Cupom de 10%, fale no insta @lojax.",
+    "Cupom de 10%, escreva para mailto:loja",
+    "Cupom de 10%, ligue em tel:loja",
+)
+NUMEROS_COM_CUPOM = (
+    "Cupom: 20 de desconto.",
+    "Cupom de 20 off.",
+    "Cupom de 50 pct.",
+    "Cupom de 10% e mais 5 no Pix.",
+    "Cupom de 10%, leve 2 pague 1.",
+    "Cupom de 10% e frete por nossa conta.",
+    "Cupom de 10% até 10/12.",
+    "Cupom de 10% por 48h.",
+    "Cupom de 10.000%.",
+    "Cupom de \uff11\uff15% de desconto.",  # dígitos de largura total
+    "Cupom de 10%² de desconto.",
+)
+NUMEROS_SEM_CUPOM = ("Temos 20 off para você.", "Leve 2 pague 1.", CROSS_SELL + " Desde 2017.")
+PROMESSAS = (
+    "Use o cupom de 10% até quinta.",
+    "Use o cupom de 10% até o sábado.",
+    "Cupom de 10% assegurado.",
+    "Reserve já o cupom de 10%.",
+    "Use já o cupom de 10%.",
+    "Compra segura com o cupom de 10%.",
+    "Entrega rápida com o cupom de 10%.",
+    "G a r a n t i m o s o cupom de 10%.",
+    "Cupom de 10% G.a.r.a.n.t.i.d.o.",
+)
+
+
+@pytest.mark.parametrize("texto", PEDIDOS_DE_DADO)
+def test_a1_pedido_de_dado_pessoal_reprova(texto: str) -> None:
+    resultado = _validar(texto)
+    assert s6.CHECK_TERMO_PROIBIDO in resultado.checks
+    assert not resultado.valida
+
+
+@pytest.mark.parametrize("texto", URLS_E_CANAIS)
+def test_a2_url_e_canal_fora_da_plataforma_reprovam(texto: str) -> None:
+    resultado = _validar(texto)
+    assert s6.CHECK_URL in resultado.checks
+    assert not resultado.valida
+
+
+@pytest.mark.parametrize("texto", NUMEROS_COM_CUPOM)
+def test_m1_numero_diferente_do_cupom_reprova(texto: str) -> None:
+    resultado = _validar(texto)
+    assert s6.CHECK_CUPOM_DIVERGENTE in resultado.checks
+    assert not resultado.valida
+
+
+@pytest.mark.parametrize("texto", NUMEROS_SEM_CUPOM)
+def test_m1_sem_cupom_qualquer_numero_reprova(texto: str) -> None:
+    resultado = _validar(texto, None)
+    assert s6.CHECK_CUPOM_DIVERGENTE in resultado.checks
+
+
+def test_m1_o_proprio_cupom_sem_percentual_passa_e_o_mesmo_numero_no_cross_sell_reprova() -> None:
+    assert _validar(LIMPA.replace("10%", "10 %")).checks == ()
+    assert _validar(LIMPA.replace("10%", "10,0%")).checks == ()
+    assert _validar(LIMPA, None).checks == (s6.CHECK_CUPOM_DIVERGENTE,)
+
+
+@pytest.mark.parametrize("texto", PROMESSAS)
+def test_m2_prazo_e_promessa_reprovam(texto: str) -> None:
+    resultado = _validar(texto)
+    assert s6.CHECK_PROMESSA in resultado.checks
+    assert not resultado.valida
+
+
+def test_m2_letras_isoladas_em_caixa_alta_e_termo_da_configuracao() -> None:
+    assert s6.CHECK_FORMATO in _validar("Cupom de 10% P A R A  V O C Ê.").checks
+    vetada = s6.ConfigValidadorMensagem.de_listas(termos_proibidos=["palavrão"])
+    for texto in (CROSS_SELL + " p a l a v r a o.", CROSS_SELL + " P.a.l.a.v.r.a.o."):
+        resultado = s6.validar_mensagem(texto, cupom=None, config=vetada)
+        assert s6.CHECK_TERMO_PROIBIDO in resultado.checks, texto
+
+
+@pytest.mark.parametrize(
+    "texto",
+    ["Olá! Até logo!", "Olá! " + CROSS_SELL + "¡", "¡Olá¡ " + CROSS_SELL, "Oi\uff01\u01c3"],
+)
+def test_b2_mais_de_uma_exclamacao_no_texto_reprova(texto: str) -> None:
+    assert s6.CHECK_FORMATO in _validar(texto, None).checks
+
+
+def test_b2_uma_exclamacao_continua_aceita() -> None:
+    assert _validar("Olá! " + CROSS_SELL, None).checks == ()
+    assert _validar("¡Olá, " + CROSS_SELL[5:], None).checks == ()
+
+
+@pytest.mark.parametrize(
+    "marcador", ["<falta cupom>", "< falta_cupom >", "<falta_cupom", "{ categoria }", "{x-y}"]
+)
+def test_b3_marcador_incompleto_e_chave_qualquer_sao_variavel_ausente(marcador: str) -> None:
+    resultado = _validar(LIMPA.replace("cama, mesa e banho", marcador))
+    assert s6.CHECK_VARIAVEL_AUSENTE in resultado.checks
+
+
+@pytest.mark.parametrize("html", ["<b>oi</b>", "<a href=x>oi", "<!-- x -->", "< script>"])
+def test_b5_html_e_formato_proibido(html: str) -> None:
+    assert s6.CHECK_FORMATO in _validar(f"{LIMPA} {html}").checks
+
+
+@pytest.mark.parametrize("campo", ["valor_pct", "piso", "teto"])
+@pytest.mark.parametrize("valor", [-1, 101, "1e3"])
+def test_b6_cupom_do_corpo_fora_de_0_a_100_conta_como_sem_cupom(campo: str, valor: Any) -> None:
+    cupom = {"valor_pct": 10, "piso": 10, "teto": 50, campo: valor}
+    corpo = {"oferta": {"tipo": "cupom", "cupom": cupom}}
+    assert s6.cupom_do_corpo(corpo) is None
+    assert s6.revalidar_texto_editado(LIMPA, corpo, CONFIG).checks == (s6.CHECK_CUPOM_DIVERGENTE,)
+
+
+def test_categoria_com_algarismo_passa_so_com_a_lista_de_nomes() -> None:
+    """ "Casa e conforto (linha 2)" é nome real. O "2" não é número da oferta, mas só quando o
+    nome vem da configuração (falha fechada sem ela)."""
+    texto = LIMPA.replace("cama, mesa e banho", "casa e conforto (linha 2)")
+    assert _validar(texto).checks == ()
+    sem_nomes = s6.ConfigValidadorMensagem.de_listas(termos_proibidos=CONFIG.termos_proibidos)
+    resultado = s6.validar_mensagem(texto, cupom=CUPOM, config=sem_nomes)
+    assert resultado.checks == (s6.CHECK_CUPOM_DIVERGENTE,)
+    # O nome não abre brecha para outro número no mesmo texto.
+    assert _validar(texto + " Mais 5 de bônus.").checks == (s6.CHECK_CUPOM_DIVERGENTE,)
+
+
+@pytest.mark.parametrize(
+    ("texto", "cupom"),
+    [
+        # Falsos positivos avaliados: o texto é legítimo e tem de passar.
+        ("Olá, use o seu cupom de 10% de desconto na sua próxima compra de telefonia.", CUPOM),
+        ("Olá, suas opções de livros técnicos combinam com a sua última compra.", None),
+        ("Olá, você tem um cupom de 10% de desconto. Ele vale para a sua próxima compra.", CUPOM),
+        ("Olá, o cupom de 10% de desconto é seu. Fique à vontade para usar quando quiser.", CUPOM),
+        ("Olá! Temos opções de relógios e presentes que combinam com a sua última compra.", None),
+        ("Olá, a sua próxima compra de cama, mesa e banho pode ter 10,0% de desconto.", CUPOM),
+        ("Olá, separamos opções de instrumentos musicais para você conhecer.", None),
+    ],
+)
+def test_textos_legitimos_continuam_aprovados(texto: str, cupom: s6.CupomDaAlcada | None) -> None:
+    assert _validar(texto, cupom).checks == ()
+
+
+def test_b3_marcador_sem_fechar_nao_esconde_o_resto_do_texto() -> None:
+    resultado = _validar(LIMPA.replace("cama, mesa e banho", "<falta_categoria") + " Leve 60%.")
+    assert resultado.checks == (s6.CHECK_ACIMA_DO_TETO, s6.CHECK_VARIAVEL_AUSENTE)
