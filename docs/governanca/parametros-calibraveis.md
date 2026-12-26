@@ -18,6 +18,7 @@ Fora desta lista, por serem premissas técnicas e não limiares de decisão: tem
 | global | `retencao_dias.log_estruturado` | `null` | 47.3 | provisório (`<definir>`, encarregado de dados) |
 | global | `retencao_dias.caso_review` | `null` | 47.3 | provisório (`<definir>`) |
 | global | `retencao_dias.grupo_reativacao` | `null` | 47.3 | provisório (`<definir>`) |
+| global | `retencao_dias.reativacao_mensagem` | `null` | 47.3 | provisório (`<definir>`) |
 | global | `retencao_dias.opt_out` | `null` | 47.3 | provisório (`<definir>`) |
 | global | `rate_limit.requisicoes_por_minuto` | `null` | 47.6 | provisório (`<definir>`) |
 | amigao | `limites.amostra_minima` | `30` | 4.7, 5.5, 28.4 | requisito (herdado da Global) |

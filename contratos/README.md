@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.9.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.10.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -48,6 +48,12 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel 1.10.0 (tarefa 20.3, ações da Reativação: dev-backend, para revisão do arquiteto-python e do seguranca-lgpd)
+Só acréscimos opcionais. O Esquema_Card continua `1.1` e `POST /v1/acoes` não muda. A tabela nova `reativacao_mensagem` (migração 008) guarda `cliente_pseudo`, então entra na retenção e na eliminação do Titular como as demais. Premissas em `docs/decisoes/reativacao-acoes.md`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `retencao_dias.reativacao_mensagem` (dias ou nulo, `<definir>`), contado da `data_referencia` do Card. Em `piloto` e `expansao` o processo não sobe com o prazo nulo, como nas outras tabelas | `configuracao/comum.json`, `configuracao/configuracao_global.json` (exemplo), `openapi.yaml` (`ConfiguracaoAgente.retencao_dias`) | 47.3, 47.11 |
+| `EliminacaoTitular.anonimizados.reativacao_mensagem` (contagem, opcional como as outras): a eliminação troca o pseudônimo e anula `texto_aprovado` | `openapi.yaml` | 47.4, 47.5 |
 ### Contrato do S6 da Reativação (tarefa 20.2, Validador_Mensagem: engenheiro-ia, para revisão do arquiteto-python e do seguranca-lgpd)
 Só acréscimos. A API_Painel continua `1.9.0` e o Esquema_Card continua `1.1`: `ValidacaoAcao.checks` e `detalhes[].motivo` já aceitam qualquer código, e o `openapi.yaml` não muda. Premissas em `docs/decisoes/reativacao-s6-validador.md`.
 | Mudança | Onde | Requisitos |

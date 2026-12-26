@@ -397,6 +397,7 @@ def chaves_do_estado(con: duckdb.DuckDBPyConnection) -> set[str]:
         f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.caso_review {real}",  # nosec B608
         f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.bloqueio_contato",  # nosec B608
         f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.grupo_reativacao {real}",  # nosec B608
+        f"SELECT DISTINCT chave_id FROM {ALIAS_ESTADO}.reativacao_mensagem {real}",  # nosec B608
     )
     for sql in consultas:
         achados |= {str(r[0]) for r in con.execute(sql).fetchall()}
@@ -810,6 +811,114 @@ class ArmazemGrupoReativacao:
         contagem = {"tratamento": 0, "controle": 0}
         contagem.update({str(g): int(n) for g, n in linhas})
         return contagem
+
+    def tem_controle(self, cliente_pseudo: str) -> bool:
+        """``True`` se o cliente foi ao controle em algum período gravado (tarefa 20.3). As ações da
+        Reativação recusam esse cliente: o Grupo_Controle nunca recebe mensagem (Req 22.11)."""
+        with self._con.cursor() as cursor:
+            linha = cursor.execute(
+                f"SELECT count(*) FROM {ALIAS_ESTADO}.grupo_reativacao "  # nosec B608
+                "WHERE cliente_pseudo = ? AND grupo = 'controle'",
+                [cliente_pseudo],
+            ).fetchone()
+        return bool(linha and linha[0])
+
+
+class ErroMensagemReativacao(ErroEstado):
+    """A linha de ``reativacao_mensagem`` não foi gravada: cliente do Grupo_Controle, ou Card já
+    gravado com outro seller ou cliente. A mensagem não traz pseudônimo."""
+
+
+_COLUNAS_MENSAGEM: Final = (
+    "card_id, mensagem_id, seller_id, cliente_pseudo, chave_id, estado, texto_aprovado, "
+    "aprovada_em, data_referencia"
+)
+
+
+class ArmazemReativacaoMensagem:
+    """``reativacao_mensagem`` (tarefa 20.3; Req 19.11, 19.13, 19.17; R-17). Uma linha por Card.
+
+    Usa a conexão (ou o cursor) recebida sem abrir outra, para a gravação entrar na transação de
+    quem chama (``dados.transacao.em_transacao``). Os nomes nas f-strings são constantes deste
+    módulo; todo valor vai como parâmetro.
+    """
+
+    def __init__(self, con: duckdb.DuckDBPyConnection) -> None:
+        self._con = con
+
+    def registrar(
+        self,
+        *,
+        card_id: str,
+        mensagem_id: str,
+        seller_id: str,
+        cliente_pseudo: str,
+        chave_id: str,
+        estado: str,
+        texto_aprovado: str | None,
+        aprovada_em: date | None,
+        data_referencia: date,
+    ) -> None:
+        """Insere ou atualiza a linha do Card. Em ``texto_aprovado`` e ``aprovada_em`` vale o
+        primeiro valor gravado: confirmar o contato num mês seguinte não muda o mês da aprovação
+        (S3-P6). Levanta ``ErroMensagemReativacao`` (nada muda) se o cliente está no
+        Grupo_Controle ou se o ``card_id`` já tem outro seller ou outro cliente."""
+        linhas = self._con.execute(
+            f"INSERT INTO {ALIAS_ESTADO}.reativacao_mensagem ({_COLUNAS_MENSAGEM}) "  # nosec B608
+            "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS ("
+            f"SELECT 1 FROM {ALIAS_ESTADO}.grupo_reativacao "
+            "WHERE cliente_pseudo = ? AND grupo = 'controle') "
+            "ON CONFLICT (card_id) DO UPDATE SET estado = excluded.estado, "
+            "texto_aprovado = coalesce(texto_aprovado, excluded.texto_aprovado), "
+            "aprovada_em = coalesce(aprovada_em, excluded.aprovada_em) "
+            "WHERE seller_id = excluded.seller_id AND cliente_pseudo = excluded.cliente_pseudo "
+            "RETURNING card_id",
+            [
+                card_id,
+                mensagem_id,
+                seller_id,
+                cliente_pseudo,
+                chave_id,
+                estado,
+                texto_aprovado,
+                aprovada_em,
+                data_referencia,
+                cliente_pseudo,
+            ],
+        ).fetchall()
+        if not linhas:
+            raise ErroMensagemReativacao(
+                "mensagem de reativação não gravada: cliente do Grupo_Controle ou Card de outro "
+                "seller ou cliente"
+            )
+
+    def obter(self, card_id: str) -> dict[str, object] | None:
+        cursor = self._con.execute(
+            f"SELECT {_COLUNAS_MENSAGEM} FROM {ALIAS_ESTADO}.reativacao_mensagem "  # nosec B608
+            "WHERE card_id = ?",
+            [card_id],
+        )
+        linha = cursor.fetchone()
+        if linha is None:
+            return None
+        return dict(zip([c[0] for c in cursor.description], linha, strict=True))
+
+    def aprovadas_entre(
+        self, clientes: Sequence[str], *, inicio: date, fim: date
+    ) -> list[tuple[str, str, date | None]]:
+        """``(cliente_pseudo, estado, aprovada_em)`` dos ``clientes`` com ``aprovada_em`` entre
+        ``inicio`` e ``fim`` (inclusive), na ordem de ``card_id``. Porta do limite mensal do S3:
+        quem filtra estado e mês de novo é a REGRA ``contar_no_mes``."""
+        if not clientes:
+            return []
+        linhas = self._con.execute(
+            "SELECT cliente_pseudo, estado, aprovada_em "  # nosec B608
+            f"FROM {ALIAS_ESTADO}.reativacao_mensagem "
+            "WHERE cliente_pseudo IN (SELECT unnest(CAST(? AS VARCHAR[]))) "
+            "AND aprovada_em BETWEEN ? AND ? ORDER BY card_id",
+            [list(clientes), inicio, fim],
+        ).fetchall()
+        return [(str(p), str(e), a) for p, e, a in linhas]
 
 
 # ------------------------------------------------------------------------ eliminação

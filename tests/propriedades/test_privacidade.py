@@ -79,12 +79,13 @@ from olist.observabilidade.log_estruturado import (
     RepositorioLogEmMemoria,
 )
 from tests.api.cliente_asgi import ClienteAsgi
-from tests.dados.estado_util import CHAVE_ID, abrir, inserir_caso, inserir_grupo
+from tests.dados.estado_util import CHAVE_ID, abrir, inserir_caso, inserir_grupo, inserir_mensagem
 from tests.geradores.datas import datas_referencia
 from tests.geradores.falsos_llm import AdaptadorFixo, FonteIdFixa, perfil_doc
 from tests.geradores.privacidade import (
     COFRE_DE_TESTE,
     TABELAS_DE_RETENCAO,
+    TABELAS_DO_BANCO,
     AvaliacaoGerada,
     CenarioDeRetencao,
     RegistroDeRetencao,
@@ -442,8 +443,8 @@ class _Mundo:
         for i, r in enumerate(c.registros):
             pseudo = c.pseudonimos[r.titular]
             quando = instante_do_registro(r, c.data_referencia, c.retencao_dias[r.tabela])
-            if r.tabela in ("caso_review", "grupo_reativacao", "opt_out") and r.sem_data:
-                # No Estado a data é NOT NULL (migrações 001 e 007): registro sem data não existe.
+            if r.tabela in TABELAS_DO_BANCO and r.sem_data:
+                # No Estado a data é NOT NULL (migrações 001, 007 e 008): sem data não existe.
                 continue
             if r.tabela == "caso_review":
                 inserir_caso(
@@ -457,6 +458,16 @@ class _Mundo:
                     quando.date(),
                     versao_regra=f"gc{r.periodo + 1}",
                     grupo=("tratamento", "controle")[i % 2],
+                )
+            elif r.tabela == "reativacao_mensagem":
+                # DATE, como o grupo. Estados que contam e que não contam no limite mensal.
+                inserir_mensagem(
+                    self.con,
+                    f"r{i}",
+                    pseudo,
+                    quando.date(),
+                    estado=("aprovada", "rejeitada", "contato_confirmado", "sugerida")[i % 4],
+                    texto_aprovado=(f"Mensagem {i} aprovada.", None)[i % 2],
                 )
             elif r.tabela == "opt_out":
                 self.con.execute(
@@ -526,6 +537,7 @@ def _texto_do_banco(con: duckdb.DuckDBPyConnection) -> str:
             for t in (
                 "estado.caso_review",
                 "estado.grupo_reativacao",
+                "estado.reativacao_mensagem",
                 "estado.opt_out",
                 "estado.bloqueio_contato",
             )
@@ -536,7 +548,8 @@ def _texto_do_banco(con: duckdb.DuckDBPyConnection) -> str:
 
 
 def _vencido(quando: date | None, corte: date) -> bool:
-    """``quando`` é TIMESTAMP (``caso_review``, ``opt_out``) ou DATE (``grupo_reativacao``)."""
+    """``quando`` é TIMESTAMP (``caso_review``, ``opt_out``) ou DATE (``grupo_reativacao``,
+    ``reativacao_mensagem``)."""
     if quando is None:
         return False
     dia = quando.date() if isinstance(quando, datetime) else quando
@@ -580,6 +593,7 @@ def _expurgar_e_conferir(mundo: _Mundo) -> None:
     casos_antes = {r[0]: r for r in _linhas(mundo.con, "estado.caso_review")}
     opt_antes = _linhas(mundo.con, "estado.opt_out")
     grupo_antes = _linhas(mundo.con, "estado.grupo_reativacao")
+    mensagens_antes = _linhas(mundo.con, "estado.reativacao_mensagem")
     bloqueio_antes = _linhas(mundo.con, "estado.bloqueio_contato")
     log_antes = mundo.repo.consultar()
     maior_id = max((e.id for e in log_antes), default=0)
@@ -603,6 +617,11 @@ def _expurgar_e_conferir(mundo: _Mundo) -> None:
     # grupo_reativacao: coluna DATE ``data_referencia`` (índice 6); o dia do corte não vence.
     esperado_grupo = [r for r in grupo_antes if not _vencido(r[6], cortes["grupo_reativacao"])]
     assert _linhas(mundo.con, "estado.grupo_reativacao") == esperado_grupo
+    # reativacao_mensagem: coluna DATE ``data_referencia`` (índice 8), a mesma regra.
+    esperado_mensagens = [
+        r for r in mensagens_antes if not _vencido(r[8], cortes["reativacao_mensagem"])
+    ]
+    assert _linhas(mundo.con, "estado.reativacao_mensagem") == esperado_mensagens
     # Só o opt-out vencido grava bloqueio; expirar uma atribuição do grupo não grava.
     pseudos_opt_vencidos = {
         r[0]
@@ -629,6 +648,7 @@ def _expurgar_e_conferir(mundo: _Mundo) -> None:
     removidos = {
         "caso_review": len(casos_antes) - len(esperado_casos),
         "grupo_reativacao": len(grupo_antes) - len(esperado_grupo),
+        "reativacao_mensagem": len(mensagens_antes) - len(esperado_mensagens),
         "opt_out": len(opt_antes) - len(esperado_opt),
         "log_estruturado": len(antigas) - len(esperado_log),
     }
@@ -646,12 +666,15 @@ def _eliminar_e_conferir(mundo: _Mundo) -> None:
     casos_antes = _linhas(mundo.con, "estado.caso_review")
     opt_antes = _linhas(mundo.con, "estado.opt_out")
     grupo_antes = _linhas(mundo.con, "estado.grupo_reativacao")
+    mensagens_antes = _linhas(mundo.con, "estado.reativacao_mensagem")
     log_antes = mundo.repo.consultar()
     maior_id = max((e.id for e in log_antes), default=0)
     # O Titular existe se aparece em alguma tabela do Estado ou no Opt_In sintético. Aqui o
     # ``abrir()`` não planta Opt_In, então basta o Estado (o log não conta para o bloqueio).
-    existe = any(alvo == r[2] for r in casos_antes) or any(
-        alvo == r[0] for r in (*opt_antes, *grupo_antes)
+    existe = (
+        any(alvo == r[2] for r in casos_antes)
+        or any(alvo == r[0] for r in (*opt_antes, *grupo_antes))
+        or any(alvo == r[3] for r in mensagens_antes)
     )
     citadas = {e.id for e in log_antes if alvo in _texto_da_entrada(e)}
 
@@ -662,6 +685,7 @@ def _eliminar_e_conferir(mundo: _Mundo) -> None:
     esperado = {
         "caso_review": sum(1 for r in casos_antes if r[2] == alvo),
         "grupo_reativacao": sum(1 for r in grupo_antes if r[0] == alvo),
+        "reativacao_mensagem": sum(1 for r in mensagens_antes if r[3] == alvo),
         "opt_out": sum(1 for r in opt_antes if r[0] == alvo),
         "log_estruturado": len(citadas),
     }
@@ -717,6 +741,17 @@ def _eliminar_e_conferir(mundo: _Mundo) -> None:
         assert re.fullmatch(r"anon_[0-9a-f]{32}", r[0])
     chaves = [(r[0], r[3], r[4], r[5]) for r in grupo_depois]
     assert len(set(chaves)) == len(chaves)
+    # reativacao_mensagem (20.3): as mesmas linhas; as do Titular trocam o pseudônimo por
+    # ``anon_`` e perdem ``texto_aprovado``, e o resto (estado, datas, ids) não muda.
+    mensagens_depois = {r[0]: r for r in _linhas(mundo.con, "estado.reativacao_mensagem")}
+    assert set(mensagens_depois) == {r[0] for r in mensagens_antes}
+    for r in mensagens_antes:
+        novo = mensagens_depois[r[0]]
+        if r[3] != alvo:
+            assert novo == r
+            continue
+        assert re.fullmatch(r"anon_[0-9a-f]{32}", novo[3]) and novo[6] is None
+        assert novo[:3] + novo[4:6] + novo[7:] == r[:3] + r[4:6] + r[7:]
     # Bloqueio sem identificação: gravado sempre que o Titular existe no Estado (LGPD 4.4).
     bloqueado = mundo.con.execute(
         "SELECT count(*) FROM estado.bloqueio_contato WHERE hash_pseudo = ?",
@@ -748,7 +783,14 @@ def _eliminar_e_conferir(mundo: _Mundo) -> None:
     assert auditoria[0].detalhes["ator"] == "admin-demo"
     assert auditoria[0].detalhes["data_referencia"] == c.data_referencia.isoformat()
     assert auditoria[0].detalhes["anonimizados"] == {
-        k: esperado[k] for k in ("caso_review", "grupo_reativacao", "opt_out", "log_estruturado")
+        k: esperado[k]
+        for k in (
+            "caso_review",
+            "grupo_reativacao",
+            "reativacao_mensagem",
+            "opt_out",
+            "log_estruturado",
+        )
     }
 
 
@@ -770,6 +812,7 @@ def _campos_com_pseudonimo(e: EntradaLog) -> dict[str, Any]:
             "log_estruturado": 40,
             "caso_review": 30,
             "grupo_reativacao": 30,
+            "reativacao_mensagem": 30,
             "opt_out": 30,
         },
         pseudonimos=(
@@ -790,6 +833,11 @@ def _campos_com_pseudonimo(e: EntradaLog) -> dict[str, Any]:
             RegistroDeRetencao("grupo_reativacao", 0, 5, 0, False, "nenhum", None, 2),
             RegistroDeRetencao("grupo_reativacao", 1, 5, 0, False, "nenhum", None, 2),
             RegistroDeRetencao("grupo_reativacao", 0, 5, 0, True, "nenhum", None, 0),
+            # reativacao_mensagem (20.3): um dia antes do corte, no corte, dentro e de outro.
+            RegistroDeRetencao("reativacao_mensagem", 0, -1, 86_399, False, "nenhum", None),
+            RegistroDeRetencao("reativacao_mensagem", 0, 0, 0, False, "nenhum", None),
+            RegistroDeRetencao("reativacao_mensagem", 0, 5, 0, False, "nenhum", None),
+            RegistroDeRetencao("reativacao_mensagem", 1, 5, 0, False, "nenhum", None),
         ),
         outras_operacoes=1,
         eliminar_antes_do_expurgo=False,

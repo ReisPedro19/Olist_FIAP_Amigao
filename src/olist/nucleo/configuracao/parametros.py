@@ -49,6 +49,7 @@ PARAMETROS_CALIBRAVEIS: Final[tuple[ParametroCalibravel, ...]] = (
         "retencao_dias.log_estruturado",
         "retencao_dias.caso_review",
         "retencao_dias.grupo_reativacao",
+        "retencao_dias.reativacao_mensagem",
         "retencao_dias.opt_out",
         "rate_limit.requisicoes_por_minuto",
     ),
