@@ -1105,8 +1105,10 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 19.4
     - _Requirements: 19.1, 19.2, 19.3, 19.5, 19.15, 48.3_
-  - [ ] 19.6 Testes de propriedade da Reativação determinística: Properties 24, 25, 27, 49, 51 e 58
-    - Arquivos: `tests/propriedades/test_reativacao_deterministico.py`
+  - [x] 19.6 Testes de propriedade da Reativação determinística: Properties 24, 25, 27, 49, 51 e 58
+    - Resultado (issue #120): um teste por Property em `tests/propriedades/test_reativacao_deterministico.py`, todos sobre o pipeline real S1 → S2 → Grupo_Controle → S3 → S4 (consultas registradas no DuckDB, `GrupoControleReativacao` com armazém e Log_Estruturado, parâmetros lidos da configuração efetiva por `Parametros*.de_valores`) e contra um oráculo em Python puro com frações exatas: 24 (200 exemplos), 25 (200), 27 (300), 49 (150, Estado em memória migrado, execuções repetidas do mesmo período e população de 10.000 a 10.049 clientes), 51 (150, Janela_Tipica tirada do SQL do S2 e reclamação constante em cada janela) e 58 (100, Carga_CSV de verdade com `order_reviews`, só `review_score` muda entre as execuções). Geradores novos em `tests/geradores/reativacao.py`. Os testes de propriedade das 19.1 a 19.5 ficam como "Apoio à Property N". Conferência por mutação: 45 mutações em `src` (regra Python e SQL de S1, S2, Grupo_Controle, Estado, S3, S4 e visões), todas detectadas pelo teste consolidado da Property; três que sobreviveram na primeira rodada ganharam exemplo de borda (`@example`) ou foram trocadas por uma mutação não equivalente, e `git diff -- src` ficou vazio.
+    - Defeito D-19.6-1 para `dev-backend` e `engenheiro-dados`: o S1 devolve `reclamacao_em_aberto` antes de `categoria_sem_janela` e `s2.segmentavel` aceita esse cliente, mas `s2.segmentar` levanta `ErroSegmentacao` quando a categoria principal é nula ou não tem Janela_Tipica, o que derruba o lote inteiro (Req 18.5, 18.6, 18.14). Registrado em `test_reclamacao_sem_janela_tipica_nao_derruba_o_lote` com `xfail(strict=True)`. Até a correção, o pipeline de teste só encaminha ao S2 o bloqueado por reclamação cuja categoria tem Janela_Tipica.
+    - Arquivos: `tests/propriedades/test_reativacao_deterministico.py`, `tests/geradores/reativacao.py`, `tests/agentes/test_reativacao_s1_elegibilidade.py`, `tests/agentes/test_reativacao_s2_segmentacao.py`, `tests/agentes/test_reativacao_grupo_controle.py`, `tests/agentes/test_reativacao_s3_agendador.py`, `tests/agentes/test_reativacao_s4_oferta.py`
     - Dono: qa-testes
     - Revisão: dev-backend, engenheiro-dados
     - Depende de: 19.5
@@ -1396,20 +1398,20 @@ Estas tarefas são as entregas da Fase 3 do curso. Elas não incluem os itens de
 |---|---|---|---|---|---|
 | 1 | 9.5 | 22 | 18.10 | 43 | 8.9 |
 | 2 | 11.3 | 23 | 18.10 | 44 | 8.9 |
-| 3 | 11.3 | 24 | 19.6 | 45 | 10.7 |
-| 4 | 11.3 | 25 | 19.6 | 46 | 10.7 |
+| 3 | 11.3 | 24 | 19.6 (`test_reativacao_deterministico.py`) | 45 | 10.7 |
+| 4 | 11.3 | 25 | 19.6 (`test_reativacao_deterministico.py`) | 46 | 10.7 |
 | 5 | 12.6 | 26 | 20.6 | 47 | 15.6 |
-| 6 | 12.6 | 27 | 19.6 | 48 | 18.10 |
-| 7 | 12.6 | 28 | 9.5 | 49 | 19.6 |
+| 6 | 12.6 | 27 | 19.6 (`test_reativacao_deterministico.py`) | 48 | 18.10 |
+| 7 | 12.6 | 28 | 9.5 | 49 | 19.6 (`test_reativacao_deterministico.py`) |
 | 8 | 12.6 | 29 | 10.7 | 50 | 16.6 |
-| 9 | 12.6 | 30 | 4.8 | 51 | 19.6 |
+| 9 | 12.6 | 30 | 4.8 | 51 | 19.6 (`test_reativacao_deterministico.py`) |
 | 10 | 12.6 | 31 | 4.8 | 52 | 18.10 |
 | 11 | 12.6 | 32 | 4.8 | 53 | 21.6 |
 | 12 | 12.6 | 33 | 4.8 | 54 | 21.6 |
 | 13 | 12.6 | 34 | 7.6 | 55 | 18.10 |
 | 14 | 13.5 (ampliada em 16.6, 18.10, 20.6) | 35 | 7.6 | 56 | 10.7 |
 | 15 | 13.5 | 36 | 7.6 | 57 | 17.3 |
-| 16 | 15.6 | 37 | 7.6 | 58 | 19.6 |
+| 16 | 15.6 | 37 | 7.6 | 58 | 19.6 (`test_reativacao_deterministico.py`) |
 | 17 | 15.6 | 38 | 8.9 | 59 | 12.6 |
 | 18 | 15.6 | 39 | 8.9 | 60 | 13.5 |
 | 19 | 16.6 | 40 | 13.5 | 61 | 13.5 |
