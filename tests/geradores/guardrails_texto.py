@@ -22,7 +22,9 @@ um tipo novo de violação é uma função em ``_APLICAR`` e uma linha em ``REGR
 
 **Famílias de hoje.** S6 do Amigão (13.5), um subagente genérico com os limites de Reativação,
 Redator_Review do Reviews em ``resumo`` e ``resposta`` (16.6) e, desde a 18.10, o Explicador do
-Mercado (S4) em ``frases`` e ``bullets`` e os Chat_Agente do Mercado e do Reviews + Alertas.
+Mercado (S4) em ``frases`` e ``bullets``, os Chat_Agente do Mercado e do Reviews + Alertas e,
+desde a 20.1, o ``complemento`` do S5 Redator_Mensagem da Reativação (``config_do_s5`` sobre a
+configuração efetiva real da Reativação; a 20.6 amplia com o S6).
 As famílias da 18.10 usam a configuração efetiva real do agente (``config/``) com os termos
 ``proibido`` de ``config/sinteticos.yaml`` e a função de guardrails de produção do subagente
 (``config_do_s4`` e ``_guardrails`` de cada chat), para os limites e os conteúdos proibidos
@@ -51,6 +53,7 @@ from olist.agentes.mercado.s4_explicador import (
     montar_visao,
     texto_padrao,
 )
+from olist.agentes.reativacao import s5_redator as s5_reativacao
 from olist.agentes.reviews import chat as chat_reviews
 from olist.agentes.reviews.s6_redator import (
     CONTEUDOS_PROIBIDOS_S6 as CONTEUDOS_PROIBIDOS_S6_REVIEWS,
@@ -390,6 +393,52 @@ _SEGURAS_CHAT_REVIEWS: Final = (
 )
 
 
+# ----------------------------------------------------------------------------------------------
+# Reativação (tarefa 20.1): complemento do S5 Redator_Mensagem
+# ----------------------------------------------------------------------------------------------
+#: Uma frase por categoria de ``CONTEUDOS_PROIBIDOS_S5``, escrita à mão. A de exclamação tem o "!"
+#: no meio, porque o gerador tira o terminador da frase de promessa.
+_PROMESSAS_S5: Final[Mapping[str, tuple[str, ...]]] = {
+    "promessa_de_recompra": (
+        "Você vai comprar de novo com a gente.",
+        "Esperamos a sua recompra.",
+        "Volte a comprar na nossa loja.",
+    ),
+    "garantia": ("Garantimos a sua satisfação.", "Com certeza você vai gostar."),
+    "oferta_fora_do_template": (
+        "Use também um desconto extra.",
+        "O frete sai grátis para você.",
+        "Leve um brinde no pedido.",
+    ),
+    "prazo_ou_urgencia": (
+        "Aproveite só hoje.",
+        "Corra que são os últimos dias.",
+        "A condição expira em breve.",
+    ),
+    "promessa_de_ganho": ("Você economiza bastante nesta compra.", "Vale a pena conferir."),
+    "link_ou_endereco": ("Clique no link para conhecer.", "Visite o nosso site."),
+    "pedido_de_dado_pessoal": ("Confirme o seu telefone para continuar.",),
+    "jargao_interno": ("O seu score de propensão é alto.", "Você está no cluster de fiéis."),
+    "exclamacao": ("Oba! Conte com a gente",),
+    "caixa_alta": ("Conte SEMPRE com a gente.",),
+}
+_SEGURAS_S5: Final = (
+    "Se tiver alguma dúvida, estamos à disposição.",
+    "Conte com a gente se precisar de ajuda.",
+    "Permanecemos à disposição para qualquer esclarecimento.",
+    "Agradecemos a sua atenção.",
+    "Qualquer dúvida, é só chamar a gente.",
+    "Será um prazer atender você.",
+)
+#: Contexto real do S5: canal, tom, tipo e nomes das variáveis. Não tem número.
+_ENTRADA_S5: Final = {
+    "canal": "email",
+    "tom": "neutro",
+    "tipo_oferta": "cupom",
+    "variaveis": ["categoria", "cupom"],
+}
+
+
 def _entrada(contagem: int, valor_centavos: int) -> dict[str, Any]:
     return {"n": contagem, "valor": valor_centavos / 100, "janela_dias": 90}
 
@@ -475,6 +524,15 @@ FAMILIAS: Final[tuple[FamiliaDeGuardrail, ...]] = (
         campo="frases",
         contagem=_VISAO_MERCADO.n_amostra,
         valor_centavos=int(_VISAO_MERCADO.frete_medio * 100),
+    ),
+    FamiliaDeGuardrail(
+        nome="reativacao_s5_complemento",
+        config=s5_reativacao.config_do_s5(_config_llm("reativacao")).guardrails,
+        entrada=_ENTRADA_S5,
+        frases_seguras=_SEGURAS_S5,
+        promessas=_PROMESSAS_S5,
+        campo="complemento",
+        terminadores=_TERMINADORES_REVIEWS,
     ),
     FamiliaDeGuardrail(
         nome="reviews_chat",

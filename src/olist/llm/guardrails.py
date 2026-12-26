@@ -244,7 +244,11 @@ def _numeros_em_texto(texto: str) -> Iterator[tuple[str, bool]]:
 
 
 def numeros_da_entrada(entrada: object) -> frozenset[Decimal]:
-    """Todo número presente na entrada estruturada, inclusive os escritos dentro de textos."""
+    """Todo número presente na entrada estruturada, inclusive os escritos dentro de textos.
+
+    Os textos da entrada passam por NFKC, como a saída em ``numeros_ausentes``: as duas pontas
+    são comparadas no mesmo formato ("m²" na entrada libera o "2" de "m²" na saída).
+    """
     achados: set[Decimal] = set()
 
     def visitar(no: object) -> None:
@@ -255,7 +259,7 @@ def numeros_da_entrada(entrada: object) -> frozenset[Decimal]:
             if valor is not None and valor.is_finite():
                 achados.add(_normalizado(valor))
         elif isinstance(no, str):
-            for token, _ in _numeros_em_texto(no):
+            for token, _ in _numeros_em_texto(unicodedata.normalize("NFKC", no)):
                 achados.update(_normalizado(v) for v in valores_do_token(token))
         elif isinstance(no, Mapping):
             for chave, valor in no.items():
@@ -270,9 +274,13 @@ def numeros_da_entrada(entrada: object) -> frozenset[Decimal]:
 
 
 def numeros_ausentes(texto: str, permitidos: frozenset[Decimal]) -> int:
-    """Quantos números do texto não existem na entrada (Req 2.4)."""
+    """Quantos números do texto não existem na entrada (Req 2.4).
+
+    O texto passa por NFKC antes da busca: algarismo sobrescrito, subscrito ou circulado ("¹",
+    "₂", "③") vira o algarismo comum e não escapa da regra (achado da tarefa 20.1).
+    """
     ausentes = 0
-    for token, percentual in _numeros_em_texto(texto):
+    for token, percentual in _numeros_em_texto(unicodedata.normalize("NFKC", texto)):
         valores = {_normalizado(v) for v in valores_do_token(token)}
         if percentual:
             valores |= {_normalizado(v / 100) for v in valores}

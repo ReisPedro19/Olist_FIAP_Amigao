@@ -592,7 +592,8 @@ def test_templates_aprovados_nao_reprovam_pelos_padroes_de_conteudo() -> None:
     from olist.llm.guardrails import categorias_proibidas
 
     dados = yaml.safe_load((RAIZ / "config" / "sinteticos.yaml").read_text(encoding="utf-8"))
-    textos = [t["texto"] for t in dados["templates"]]
+    # Os da Reativação (tarefa 20.1) oferecem cupom e nunca são resposta do Reviews.
+    textos = [t["texto"] for t in dados["templates"] if not t["id"].startswith("tpl_reativacao_")]
     assert textos
     conteudos = [c for c in s6.CONTEUDOS_PROIBIDOS_S6 if c.categoria != "exclamacao"]
     for texto in textos:

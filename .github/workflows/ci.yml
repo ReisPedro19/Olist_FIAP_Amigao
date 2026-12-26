@@ -38,7 +38,8 @@ jobs:
   rapido:
     name: Lint, tipos e testes rápidos
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 30 min: a suíte rápida passou de 5.800 testes e já levava de 10 a 14,6 min (Sprint 6).
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

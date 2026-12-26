@@ -254,6 +254,27 @@ def test_funcoes_de_numero() -> None:
     assert numeros_ausentes("São 3 e 4.", numeros_da_entrada([3])) == 1
 
 
+@pytest.mark.parametrize(
+    "texto", ["São ¹ opções.", "Há ₂ casos.", "Veja ③ itens.", "Use \uff15\uff10%."]
+)
+def test_algarismo_sobrescrito_ou_largo_nao_escapa_do_numero_ausente(texto: str) -> None:
+    """Achado da tarefa 20.1: "¹" não casava com ``\\d`` e passava como texto sem número."""
+    assert numeros_ausentes(texto, frozenset()) == 1
+    assert numeros_ausentes(texto, numeros_da_entrada([1, 2, 3, 50])) == 0
+    # A entrada sem o número continua reprovando, mesmo com texto na entrada (M3, PR #392).
+    assert numeros_ausentes(texto, numeros_da_entrada({"t": "sem número", "n": [7, 9]})) == 1
+
+
+@pytest.mark.parametrize(
+    ("entrada", "saida"),
+    [("m²", "Preço por m²."), ("½ xícara", "Use ½ xícara."), ("nota ③", "Nota ③.")],
+)
+def test_entrada_e_saida_comparadas_no_mesmo_formato(entrada: str, saida: str) -> None:
+    """Revisão de segurança do PR #392 (M3): a entrada também passa por NFKC."""
+    assert numeros_ausentes(saida, numeros_da_entrada({"texto": entrada})) == 0
+    assert numeros_ausentes(saida, numeros_da_entrada({"texto": "sem número"})) >= 1
+
+
 # --------------------------------------------------------------------------------- esquema
 
 ESQUEMA_SIMPLES = {
