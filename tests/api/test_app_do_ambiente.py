@@ -16,9 +16,10 @@ import duckdb
 import pytest
 
 import olist.composicao as composicao
+from olist.agentes.amigao.historico import HistoricoPadraoAmigao
 from olist.api.app import criar_app
 from olist.composicao import app_do_ambiente, montar_fabrica_emissor_descartado
-from olist.dados.estado import ErroEstadoAusente, ErroRegistroD9
+from olist.dados.estado import ArmazemAnaliseRiscoAmigao, ErroEstadoAusente, ErroRegistroD9
 from olist.nucleo.orquestrador import Envelope
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 from tests.api.apoio_amigao import formulario
@@ -140,8 +141,9 @@ CAB_SELLER = {"X-Demo-Usuario": f"seller:{SELLER_DEMO}"}
 ANALISE = "/v1/agentes/amigao/analises"
 
 
-def _criar_dados_do_amigao(banco: Path) -> None:
-    """Base pequena com o formato da Base_Carga: tabelas de entrada e as visões ``v_amigao_*``."""
+def _criar_dados_do_amigao(banco: Path, *, atrasado: bool = False) -> None:
+    """Base pequena com o formato da Base_Carga: tabelas de entrada e as visões ``v_amigao_*``.
+    Com ``atrasado``, todo pedido tem atraso operacional e o risco do S4 sai ``alta``."""
     from olist.dados.visoes import ler_sql
 
     con = duckdb.connect(str(banco))
@@ -189,9 +191,15 @@ def _criar_dados_do_amigao(banco: Path) -> None:
             [pedido, SELLER_DEMO, 80 + n % 20, 15 + n % 7],
         )
         con.execute(
-            "INSERT INTO rota_pedido "
-            "VALUES (?, 'SP', ?, 'delivered', ?, ?, ?, 9.0, -3, false, true)",
-            [pedido, ("SP", "RJ", "MG")[n % 3], compra, entrega, entrega + timedelta(days=3)],
+            "INSERT INTO rota_pedido VALUES (?, 'SP', ?, 'delivered', ?, ?, ?, 9.0, -3, ?, true)",
+            [
+                pedido,
+                ("SP", "RJ", "MG")[n % 3],
+                compra,
+                entrega,
+                entrega + timedelta(days=3),
+                atrasado,
+            ],
         )
     con.execute(ler_sql("visoes_amigao.sql"))
     con.close()
@@ -215,6 +223,69 @@ def test_a_rota_do_amigao_responde_200_com_card_valido_na_app_real(ambiente_amig
     assert card["estado"] != "invalido"
     assert card["seller_id"] == SELLER_DEMO
     assert card["data_referencia"] == DATA_REFERENCIA.isoformat()
+
+
+def test_a_app_real_grava_a_analise_no_historico_do_padrao_recorrente(
+    ambiente_amigao: Path,
+) -> None:
+    """Tarefa 13.10: a raiz liga o histórico do Amigão ao Estado e à Fila do Reviews."""
+    seller = "3442f8959a84dea7ee197c632cb2df15"
+    app = app_do_ambiente([seller])
+    r = ClienteAsgi(app).post(
+        ANALISE,
+        json_corpo=formulario(seller_id=seller),
+        cabecalhos={"X-Demo-Usuario": f"seller:{seller}"},
+    )
+    assert r.status == 200, r.corpo
+    card = r.json()
+    historico = app.state.servico_amigao.historico
+    assert isinstance(historico, HistoricoPadraoAmigao)
+    # O armazém é o do Estado (migração 006), sobre a conexão única da app.
+    armazem = historico._armazem
+    assert isinstance(armazem, ArmazemAnaliseRiscoAmigao)
+    (linha,) = armazem.da_chave(
+        seller_id=seller, categoria_canonica=card["corpo"]["cadastro"]["categoria_canonica"]
+    )
+    assert linha["card_id"] == card["card_id"]
+    assert linha["uf_origem"] == "SP"  # gravada para auditoria, fora da chave da contagem
+    assert linha["classe"] == card["corpo"]["risco"]["classe"]
+    assert linha["data_referencia"] == DATA_REFERENCIA
+
+
+def test_reviews_e_amigao_usam_o_mesmo_barramento_e_a_mesma_fila(ambiente_amigao: Path) -> None:
+    """Tarefa 13.10 (M2): a raiz monta a Fila de Análise Humana e o Barramento uma vez só."""
+    app = app_do_ambiente([SELLER_DEMO])
+    reviews = app.state.servico_reviews
+    historico = app.state.servico_amigao.historico
+    assert isinstance(historico, HistoricoPadraoAmigao)
+    barramento = reviews._barramento
+    assert historico._emissor.__self__ is barramento
+    assert historico._pendente.__self__ is reviews.fila
+    assert app.state.servico_amigao.orquestrador._fabrica_emissor.__self__ is barramento
+    assert reviews._orquestrador._fabrica_emissor.__self__ is barramento
+    assert barramento._fila is reviews.fila
+
+
+def test_o_risco_logistico_alto_do_s4_chega_ao_barramento_sem_ser_rejeitado(
+    ambiente: Path,
+) -> None:
+    """Com o Barramento único, o ``risco_logistico_alto`` do S4 passa pelo contrato e fica como
+    ``sinal_sem_consumidor`` enquanto o Detector_Atraso não tem consumidor ligado."""
+    _criar_dados_do_amigao(ambiente / "carga.duckdb", atrasado=True)
+    seller = "3442f8959a84dea7ee197c632cb2df15"
+    app = app_do_ambiente([seller])
+    r = ClienteAsgi(app).post(
+        ANALISE,
+        json_corpo=formulario(seller_id=seller),
+        cabecalhos={"X-Demo-Usuario": f"seller:{seller}"},
+    )
+    assert r.status == 200, r.corpo
+    assert r.json()["corpo"]["risco"]["classe"] == "alta"
+    eventos = app.state.log.consultar()
+    sem_consumidor = [e for e in eventos if e.evento == "sinal_sem_consumidor"]
+    assert [e.detalhes["tipo"] for e in sem_consumidor if e.detalhes] == ["risco_logistico_alto"]
+    assert [e for e in eventos if e.evento == "sinal_rejeitado"] == []
+    assert [e for e in eventos if e.evento == composicao.EVENTO_SINAL_DESCARTADO] == []
 
 
 def test_os_sinais_sem_barramento_vao_ao_log_sem_o_payload() -> None:

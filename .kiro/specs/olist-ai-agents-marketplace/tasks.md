@@ -928,8 +928,8 @@ Legenda:
 
 ## Sprint 5: Olist Plus · Mercado
 
-- [ ] 13. Sprint 5: Amigão, histórico de análises de risco alto (continuação do grupo 13)
-  - [ ] 13.10 Limiar do Amigão para `padrao_recorrente` (3 análises de risco alto em F-D3) com histórico para contar
+- [x] 13. Sprint 5: Amigão, histórico de análises de risco alto (continuação do grupo 13)
+  - [x] 13.10 Limiar do Amigão para `padrao_recorrente` (3 análises de risco alto em F-D3) com histórico para contar
     - Achado das revisões da Sprint 4: o limiar "3 análises de risco alto" do F-D3 não tem o que contar, porque o Amigão não guarda as análises por seller e rota de forma consultável. Persistir o mínimo necessário (seller, rota, classe de risco, Data_Referencia, `card_id`, sem texto livre e sem PII) no estado da Plataforma (ADR-007) ou ler dos Cards já gravados em `repositorio_cards`, o que for menor. O `arquiteto-python` escolhe na revisão. Ligar a contagem ao detector da 15.5 por `LimiaresPadrao` da configuração, emitir `padrao_recorrente` para a Fila de Análise Humana e registrar o item em `log_de_jornada`. O Preco_Alvo continua independente dos sinais (Req 9.2, 20.10). Montagem na raiz: `montar_servico_amigao` (ADR-008).
     - Motivo da Sprint 5: o Reviews fecha o piloto na Sprint 4 (17.4) e o único consumidor visível do `padrao_recorrente` do Amigão é a Fila de Análise Humana, que o Console_Admin só expõe na Sprint 7. Entrar na Sprint 5 deixa a Sprint 4 com 16.3 a 16.7, 17.1 a 17.4 e 15.8. Se o usuário quiser o padrão do Amigão já na demonstração da Sprint 4, a tarefa sobe uma sprint sem outra mudança.
     - Arquivos: `src/olist/agentes/amigao/historico.py`, `src/olist/dados/migracoes/` (só se criar tabela), `src/olist/composicao/amigao.py`, `config/agentes/amigao.yaml`, `tests/exemplos/test_amigao_padrao.py`
@@ -1474,7 +1474,7 @@ O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principa
 | D20 Preco_Alvo | p50 calculado por SQL | 12.2, 13.2 |
 | F-D1 Abertura de caso | Nota 1 ou 2, ou qualquer nota com comentário | 15.4 |
 | F-D2 Assinatura para a Reativação | Exigida | 18.1, 19.1 |
-| F-D3 Limiares de `padrao_recorrente` | 3 análises de risco alto (Amigão, sem histórico para contar até a 13.10); 5 casos e 20% de atraso em 30 dias (Reviews) | 15.5, 15.8, 17.4, 13.10 |
+| F-D3 Limiares de `padrao_recorrente` | 3 análises de risco alto em 30 dias (Amigão, histórico em `analise_risco_amigao` desde a 13.10, premissas em `docs/decisoes/amigao-padrao-recorrente.md`); 5 casos e 20% de atraso em 30 dias (Reviews) | 15.5, 15.8, 17.4, 13.10 |
 | Premissas da Sprint 4 (a a h, 2026-12-22) | Padrões descritos em `docs/governanca/decisoes-agentes.md`, seção 8.4. Aguardam o usuário | 15.3, 16.3, 17.4, 13.10 e as issues de dados, LGPD e devops da Sprint 4 |
 | F-D4 Validade dos sinais | `risco_logistico_alto` 90 dias. `atendimento_recentemente_aberto` 30 dias (provisório, 20.14) | 12.4, 15.1, 15.3, 19.1 |
 | F-D5 Encerramento de caso escalado | O Administrador marca como resolvido | 10.5, 15.3 |
