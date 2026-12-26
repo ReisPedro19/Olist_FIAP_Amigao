@@ -24,3 +24,10 @@ SELECT
 FROM order_items AS oi
 LEFT JOIN products AS p ON p.product_id = oi.product_id
 LEFT JOIN categoria_canonica AS cc ON cc.product_category_name = p.product_category_name;
+-- payment_value por pagamento, para o valor do RFM do S2 (Req 18.9). Sem cliente_pseudo: o par
+-- order_id + cliente_pseudo continua só em v_reativacao_pedido. Sem tipo nem parcelas.
+CREATE OR REPLACE VIEW v_reativacao_pagamento AS
+SELECT
+    op.order_id,
+    op.payment_value
+FROM order_payments AS op;

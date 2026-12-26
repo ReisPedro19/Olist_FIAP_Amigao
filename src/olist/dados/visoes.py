@@ -55,7 +55,12 @@ VISOES_POR_AGENTE: Final[dict[str, tuple[str, ...]]] = {
         "v_politica_contato",
     ),
     "mercado": ("v_mercado_demanda", "v_mercado_seller", "v_mercado_assinatura"),
-    "reativacao": ("v_reativacao_pedido", "v_reativacao_item", "v_politica_contato"),
+    "reativacao": (
+        "v_reativacao_pedido",
+        "v_reativacao_item",
+        "v_reativacao_pagamento",
+        "v_politica_contato",
+    ),
 }
 
 AMOSTRA_MINIMA_PADRAO: Final = 30  # limites.amostra_minima (Req 10.4)
