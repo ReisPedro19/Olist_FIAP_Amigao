@@ -1079,7 +1079,7 @@ Legenda:
     - Revisão: seguranca-lgpd, product-owner
     - Depende de: 5.3, 9.2, 9.3
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.6, 18.7, 18.8, 18.13, 20.5_
-  - [ ] 19.2 S2 Segmentacao: RFM, propensão por coorte e Janela_Tipica
+  - [x] 19.2 S2 Segmentacao: RFM, propensão por coorte e Janela_Tipica
     - Arquivos: `src/olist/agentes/reativacao/s2_segmentacao.py`
     - Dono: engenheiro-dados
     - Revisão: product-owner
