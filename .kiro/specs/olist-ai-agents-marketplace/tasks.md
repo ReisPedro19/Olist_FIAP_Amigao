@@ -1091,7 +1091,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 19.2, 8.2
     - _Requirements: 22.6, 22.9, 22.10, 22.11_
-  - [ ] 19.4 S3 Agendador de janelas, Segunda_Janela e limite mensal (R-17)
+  - [x] 19.4 S3 Agendador de janelas, Segunda_Janela e limite mensal (R-17)
     - Registrar `ja_enviado_no_mes` só na saída do S3, contando as mensagens `aprovada` e `contato_confirmado` do mês civil da Data_Referencia (decisão #193-P1).
     - Arquivos: `src/olist/agentes/reativacao/s3_agendador.py`
     - Dono: dev-backend
