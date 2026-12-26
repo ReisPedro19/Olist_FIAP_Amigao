@@ -7,7 +7,8 @@
   "properties": {
     "cluster_rfm": {
       "type": "string",
-      "description": "Cluster RFM do cliente (valores a definir, ver pendências do PR)."
+      "enum": ["recente_alto_valor", "recente_baixo_valor", "antigo_alto_valor", "antigo_baixo_valor"],
+      "description": "Cluster RFM do cliente: recência (recente se a última compra está até o fim da Janela_Tipica) × valor (alto se o gasto é maior ou igual à mediana da base). Decisão S2-P1 em docs/decisoes/reativacao-s2-segmentacao.md."
     },
     "score_propensao": {
       "type": "number",
@@ -50,7 +51,7 @@
   "additionalProperties": false,
   "examples": [
     {
-      "cluster_rfm": "em_risco",
+      "cluster_rfm": "antigo_baixo_valor",
       "score_propensao": 0.18,
       "cohort_insuficiente": false,
       "janela": {
