@@ -40,6 +40,7 @@ from tests.geradores.redator_mensagem import (
     casos_s5,
     complemento,
     config,
+    iscas,
     valores_que_nao_vao_ao_prompt,
 )
 
@@ -78,7 +79,7 @@ def _executar(caso: CasoS5) -> tuple[s5.ResultadoMensagem, Espiao]:
         oferta=caso.oferta(),
         categoria_principal=caso.categoria,
         canal=caso.canal,
-        templates=[caso.template],
+        templates=[*iscas(caso.tipo, caso.canal), caso.template],
         tom=caso.tom,
         nomes_categoria=NOMES_MARCADOS,
         valores_seller=caso.valores_seller,
@@ -95,6 +96,9 @@ def _executar(caso: CasoS5) -> tuple[s5.ResultadoMensagem, Espiao]:
 @example(caso_com_tamanho(LIMITE - 2))
 @example(caso_com_tamanho(LIMITE - 2, resposta="Conte com a gente."))
 @example(caso_com_tamanho(200, resposta="Conte com a gente se precisar de ajuda."))
+@example(caso_com_tamanho(200, resposta="Você vai comprar de novo com certeza!"))
+@example(caso_com_tamanho(200, resposta="Conte com a gente. Estamos aqui."))
+@example(caso_com_tamanho(200, resposta="Separamos ² opções para você."))
 def test_property_26_s5_template_faltantes_e_limite(caso: CasoS5) -> None:
     r, espiao = _executar(caso)
     preenchido, faltantes = caso.esperado()
@@ -132,6 +136,11 @@ def test_property_26_s5_template_faltantes_e_limite(caso: CasoS5) -> None:
         assert not any(p in extra.lower() for p in _PROIBIDO_NO_COMPLEMENTO)
     else:
         assert r.status_etapa in (s5.STATUS_OK, s5.STATUS_DEGRADADO)
+    # O Modo_Simulado sempre passa nos guardrails e no esquema quando há espaço.
+    if caso.resposta_modelo is None and not faltantes and len(preenchido) < LIMITE - 1:
+        assert r.status_etapa == s5.STATUS_OK and not r.texto_padrao, r.motivo
+        if LIMITE - len(preenchido) - 1 >= 60:
+            assert extra, "com espaço, o Modo_Simulado escreve o complemento"
 
     # Req 2.3, 35.1, 47.2: nenhum valor de variável nem identificador vai ao prompt, e o template
     # vai só dentro do bloco de dado.

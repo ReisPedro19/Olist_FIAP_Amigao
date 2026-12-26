@@ -181,6 +181,17 @@ _PEDACOS: Final = (
 _VARIAVEIS_SELLER: Final = ("nome_loja", "assinatura")
 
 
+def iscas(tipo: str, canal: str) -> tuple[Template, ...]:
+    """Templates que o S5 não pode escolher: outro canal, outro tipo e um do Reviews."""
+    outro_canal = next(c for c in CANAIS if c != canal)
+    outro_tipo = "cupom" if tipo == "cross_sell" else "cross_sell"
+    return (
+        Template(f"tpl_reativacao_{tipo}_{outro_canal}_isca", outro_canal, "Isca de canal.", ()),
+        Template(f"tpl_reativacao_{outro_tipo}_{canal}_isca", canal, "Isca de tipo.", ()),
+        Template(f"tpl_atraso_{canal}_isca", canal, "Isca do Reviews.", ()),
+    )
+
+
 @dataclass(frozen=True)
 class CasoS5:
     """Uma execução do S5 e o que a referência espera dela."""
@@ -232,11 +243,14 @@ def _template_de(draw: st.DrawFn, tipo: str, canal: str) -> Template:
     )
     pedacos = draw(st.lists(st.sampled_from(_PEDACOS), min_size=1, max_size=4))
     for nome in variaveis:
-        pedacos.insert(draw(st.integers(0, len(pedacos))), f"Sobre {{{nome}}}, conte com a gente.")
+        # Às vezes a mesma variável aparece duas vezes: ``faltantes`` não repete.
+        for _ in range(draw(st.integers(1, 2))):
+            frase = f"Sobre {{{nome}}}, conte com a gente."
+            pedacos.insert(draw(st.integers(0, len(pedacos))), frase)
     texto = " ".join(pedacos)
     # Enchimento para chegar perto do limite de 300 (bordas 298 a 301 entram por @example).
     if draw(st.booleans()):
-        alvo = draw(st.integers(min_value=len(texto), max_value=LIMITE + 30))
+        alvo = draw(st.integers(len(texto), max(len(texto), LIMITE + 30)))
         while len(texto) + len(" Obrigado.") <= alvo:
             texto += " Obrigado."
     return Template(f"tpl_reativacao_{tipo}_{canal}_gerado", canal, texto, tuple(variaveis))
@@ -275,6 +289,7 @@ def casos_s5(draw: st.DrawFn) -> CasoS5:
                     "Você vai comprar de novo com certeza!",
                     "Ganhe frete grátis só hoje.",
                     "Acesse www.loja.com.br agora 😀",
+                    "Separamos ² opções para você.",
                     "x" * 200,
                     *[c["texto"] for c in corpus()],
                 ]
