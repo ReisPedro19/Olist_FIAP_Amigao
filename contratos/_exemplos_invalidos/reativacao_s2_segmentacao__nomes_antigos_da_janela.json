@@ -1,5 +1,5 @@
 {
-  "cluster_rfm": "em_risco",
+  "cluster_rfm": "antigo_baixo_valor",
   "score_propensao": 0.18,
   "cohort_insuficiente": false,
   "janela": {
