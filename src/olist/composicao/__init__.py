@@ -13,7 +13,8 @@ Ações e os efeitos do Amigão), ``chat`` (Chat_Agente de cada agente), ``barra
 Análise Humana e o Barramento únicos, entregues ao Reviews e ao Amigão) e ``eliminacao``. Este
 ``__init__`` guarda a configuração viva e ``app_do_ambiente``, e reexporta os ``montar_*`` para o
 caminho ``olist.composicao.<nome>`` não mudar. Cada agente novo ganha o seu
-``montar_servico_<agente>`` num arquivo próprio.
+``montar_servico_<agente>`` num arquivo próprio. ``reativacao_app`` liga os efeitos das ações da
+Reativação (20.3) e a porta do limite mensal do S3.
 
 Servidor: ``uvicorn olist.composicao:app_do_ambiente --factory``.
 """
@@ -56,6 +57,10 @@ from olist.composicao.mercado import (
 from olist.composicao.mercado_app import (
     montar_efeitos_mercado_da_app,
     montar_efeitos_reversao_mercado_da_app,
+)
+from olist.composicao.reativacao_app import (
+    montar_contador_mensagens_reativacao,
+    montar_efeitos_reativacao_da_app,
 )
 from olist.composicao.reviews import (
     montar_efeitos_reviews_da_app,
@@ -100,7 +105,9 @@ __all__ = [
     "montar_barramento",
     "montar_config_do_agente",
     "montar_configuracao_viva",
+    "montar_contador_mensagens_reativacao",
     "montar_efeitos_mercado_da_app",
+    "montar_efeitos_reativacao_da_app",
     "montar_efeitos_reversao_mercado_da_app",
     "montar_efeitos_reviews_da_app",
     "montar_fabrica_emissor_descartado",
@@ -185,6 +192,8 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
         gateway=gateway,
     )
     nomes_categoria = ler_nomes()
+    # Um só S6 para o texto editado e para a mensagem revalidada no ``aprovar`` (20.3).
+    config_s6 = montar_config_validador_mensagem(sinteticos.termos, nomes_categoria)
     pipeline_mercado = montar_pipeline_mercado(
         configuracao=configuracao, con=con, gateway=gateway, nomes_categoria=nomes_categoria
     )
@@ -213,9 +222,9 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
         ),
         efeitos_mercado=montar_efeitos_mercado_da_app(con=con),
         efeitos_reversao_mercado=montar_efeitos_reversao_mercado_da_app(con=con),
-        validador_texto=montar_validador_texto(
-            pipeline_reviews.config_validador,
-            montar_config_validador_mensagem(sinteticos.termos, nomes_categoria),
+        validador_texto=montar_validador_texto(pipeline_reviews.config_validador, config_s6),
+        efeitos_reativacao=montar_efeitos_reativacao_da_app(
+            con=con, log=log, config_validador=config_s6, ambiente=ambiente, lgpd_md=lgpd_md
         ),
     )
     reviews = montar_servico_reviews(

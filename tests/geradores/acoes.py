@@ -4,7 +4,8 @@ Cobrem a linha "Ações" da tabela "Geradores principais": sequências de açõe
 ator, reenvios, ``id_acao`` reutilizado, versão defasada, seller alheio e payloads válidos e
 inválidos.
 
-**Hoje.** ``CENARIOS_DE_ACOES`` tem um cenário, ``ciclo_de_vida``, com os sete Cards de exemplo de
+**Hoje.** ``CENARIOS_DE_ACOES`` tem três cenários: ``mercado`` (18.7), ``reativacao`` (20.3) e
+``ciclo_de_vida``, com os sete Cards de exemplo de
 ``card.json`` e cinco variantes que levam o ciclo de vida a todos os estados com ação (Amigão,
 Reviews, Mercado e Reativação). Os efeitos dos agentes (``gerar_rascunho`` do Reviews) são
 dublês: devolvem o ``RASCUNHO_NOVO`` de ``tests/nucleo/apoio_acoes.py``.
@@ -23,7 +24,8 @@ Properties 56 e F2 a F5 rodam sobre ele sem mudar o teste:
 1. ``cards``: Cards de partida do ``SELLER_DE_TESTE`` (``card_id`` único, ``versao_card`` 1 ou
    mais, válidos no Esquema_Card 1.1). Use ``variante`` para derivar de um exemplo e recalcular
    ``estado`` e ``acoes_permitidas``. Cubra cada estado do ciclo de vida do tipo do agente.
-2. ``efeitos``: o efeito real de cada ação do agente (``EfeitoAcao``), no lugar do dublê. Ações
+2. ``efeitos``: o efeito real de cada ação do agente (``EfeitoAcao``), no lugar do dublê (ou
+   ``preparar``, que devolve efeitos novos a cada exemplo quando o efeito guarda estado). Ações
    com efeito: ``gerar_rascunho`` (Reviews), ``seguir`` e ``registrar_interesse`` (Mercado),
    ``registrar_pedido_opt_out`` (Reviews e Reativação).
 3. ``payload``: se o agente tiver ação com payload além de ``preco`` e ``texto_editado``,
@@ -69,6 +71,11 @@ from tests.nucleo.apoio_acoes import (
     recalcular,
 )
 from tests.nucleo.apoio_mercado import EfeitosDoMercadoEmMemoria
+from tests.nucleo.apoio_reativacao import (
+    EfeitosDaReativacaoEmMemoria,
+    card_da_reativacao,
+    pseudo,
+)
 
 SELLER_DE_TESTE: Final = "seller_001"
 PayloadValido = Callable[[str, Mapping[str, Any]], st.SearchStrategy[dict[str, str]]]
@@ -130,6 +137,13 @@ class CenarioDeAcoes:
     #: Efeitos de desfazer (18.15) e as linhas de ``interesse_mercado`` do cenário, quando há.
     efeitos_reversao: Mapping[str, EfeitoReversao] = field(default_factory=dict)
     interesse: Mapping[str, Any] | None = None
+    #: Efeitos novos a cada exemplo, para o agente cujo efeito guarda estado que muda o desfecho
+    #: das ações seguintes (o opt-out da Reativação bloqueia o ``aprovar`` do mesmo cliente).
+    preparar: Callable[[], Mapping[str, EfeitoAcao]] | None = None
+
+    def efeitos_do_exemplo(self) -> Mapping[str, EfeitoAcao]:
+        """``preparar()`` quando o cenário tem estado por exemplo, senão ``efeitos``."""
+        return self.preparar() if self.preparar is not None else self.efeitos
 
     @property
     def ids(self) -> tuple[str, ...]:
@@ -201,8 +215,34 @@ CENARIO_MERCADO: Final = CenarioDeAcoes(
     efeitos_reversao=_MERCADO_EM_MEMORIA.efeitos_reversao,
     interesse=_MERCADO_EM_MEMORIA.interesse.linhas,
 )
+
+
+#: Reativação (20.3): Cards ``sugerida`` e ``aprovada`` de clientes diferentes, com Opt_In em dia e
+#: fora do Grupo_Controle, e os efeitos reais (S6 na mensagem do ``aprovar``, ``opt_out``,
+#: ``reativacao_mensagem`` e o log do Reviews) sobre portas em memória. O texto dos Cards passa no
+#: S6. Recusa por contato bloqueado e por Grupo_Controle fica em
+#: ``tests/propriedades/test_reativacao_acoes.py``, porque o oráculo daqui só olha o ciclo de vida.
+def _efeitos_da_reativacao() -> Mapping[str, EfeitoAcao]:
+    return EfeitosDaReativacaoEmMemoria(
+        datetime(2018, 8, 21, 12, tzinfo=UTC), liberados=(pseudo(1), pseudo(2), pseudo(3))
+    ).efeitos
+
+
+CENARIO_REATIVACAO: Final = CenarioDeAcoes(
+    nome="reativacao",
+    cards=(
+        card_da_reativacao("card-reativacao-0101", pseudo(1)),
+        card_da_reativacao("card-reativacao-0102", pseudo(2), estado="aprovada"),
+        card_da_reativacao("card-reativacao-0103", pseudo(3)),
+    ),
+    preparar=_efeitos_da_reativacao,
+)
 #: Cenários cobertos pelas Properties 56 e F2 a F5. Cada sprint acrescenta o do seu agente.
-CENARIOS_DE_ACOES: Final[list[CenarioDeAcoes]] = [CENARIO_CICLO_DE_VIDA, CENARIO_MERCADO]
+CENARIOS_DE_ACOES: Final[list[CenarioDeAcoes]] = [
+    CENARIO_CICLO_DE_VIDA,
+    CENARIO_MERCADO,
+    CENARIO_REATIVACAO,
+]
 
 
 @st.composite

@@ -24,8 +24,9 @@ tem coluna de ``id_acao`` nem de ``versao_card``: o elo com a ação fica na ent
 
 **Tratamento do caso (15.2, 15.7).** ``registrar_tratamento`` liga ``aprovar``, ``editar``,
 ``rejeitar`` e ``escalar`` ao ``AbridorDeCasos.registrar_acao``, que grava ``primeira_resposta_em``
-na primeira ação que conta. Em Card que não é ``review_caso`` o efeito não faz nada, porque
-``aprovar`` e ``editar`` também existem na Reativação (tarefa 20.3).
+na primeira ação que conta. Em Card que não é ``review_caso`` o efeito não faz nada. Desde a 20.3 o
+Serviço de Ações escolhe o efeito pelo tipo do Card (``efeitos_por_tipo_de_card``), então o Card
+da Reativação vai aos efeitos de ``agentes.reativacao.acoes``.
 
 **Privacidade.** Os efeitos só devolvem ao log valores fixos (``opt_out_origem``, ``tratamento``).
 Nenhum texto do cliente, texto editado do seller ou pseudônimo entra no log por aqui, e nenhuma
@@ -185,9 +186,9 @@ def criar_efeito_pedido_opt_out(
 ) -> EfeitoReview:
     """Efeito de ``registrar_pedido_opt_out`` no Reviews (Req 21.4, 21.8).
 
-    Só vale para ``review_caso``. Card de outro tipo é defeito de composição (a Reativação ganha o
-    seu efeito na tarefa 20.3) e falha fechada, para o Card nunca mostrar o bloqueio sem o
-    ``opt_out`` gravado.
+    Só vale para ``review_caso``. Card de outro tipo é defeito de composição (o da Reativação tem o
+    seu efeito em ``agentes.reativacao.acoes`` desde a 20.3) e falha fechada, para o Card nunca
+    mostrar o bloqueio sem o ``opt_out`` gravado.
     """
 
     def registrar_pedido_opt_out(contexto: ContextoDoEfeito) -> EfeitoDoReview:
