@@ -64,6 +64,7 @@ from olist.api.rotas import (
     chat,
     contexto,
     mercado,
+    reativacao,
     reviews,
     stream,
     titulares,
@@ -72,6 +73,7 @@ from olist.api.rotas.amigao import ServicoAmigao
 from olist.api.rotas.chat import ChatDoAgente
 from olist.api.rotas.contexto import FontesDeContexto
 from olist.api.rotas.mercado import ServicoMercado
+from olist.api.rotas.reativacao import ServicoReativacao
 from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
 from olist.nucleo.acoes import ServicoAcoes
@@ -186,6 +188,7 @@ def criar_app(
     servico_acoes: ServicoAcoes | None = None,
     servico_amigao: ServicoAmigao | None = None,
     servico_mercado: ServicoMercado | None = None,
+    servico_reativacao: ServicoReativacao | None = None,
     servico_chat: Mapping[str, ChatDoAgente] | None = None,
     servico_rascunhos: ServicoRascunhos | None = None,
     servico_casos: ServicoCasos | None = None,
@@ -208,7 +211,8 @@ def criar_app(
     ao Orquestrador e monta o Card. Sem ele, a rota responde 500 ``ERRO_INTERNO``.
     ``servico_mercado`` atende ``GET /v1/mercado/oportunidades`` e
     ``GET /v1/mercado/relatorio-semanal`` (tarefa 18.8). Sem ele, as duas rotas respondem 500
-    ``ERRO_INTERNO``.
+    ``ERRO_INTERNO``. ``servico_reativacao`` atende as três rotas ``/v1/reativacao/*`` (tarefa
+    20.4), e sem ele elas respondem 500 ``ERRO_INTERNO``.
     ``servico_chat`` atende ``POST /v1/agentes/{agente}/chat`` (tarefa 14.3): o ``ChatAgente`` de
     cada agente que tem chat, por id. Agente sem entrada responde 404, e sem o mapa a rota responde
     500 ``ERRO_INTERNO``.
@@ -263,6 +267,7 @@ def criar_app(
     app.state.servico_acoes = servico_acoes
     app.state.servico_amigao = servico_amigao
     app.state.servico_mercado = servico_mercado
+    app.state.servico_reativacao = servico_reativacao
     app.state.servico_chat = servico_chat
     app.state.servico_rascunhos = servico_rascunhos
     app.state.servico_casos = servico_casos
@@ -294,6 +299,7 @@ def criar_app(
     app.include_router(chat.router)
     app.include_router(reviews.router)
     app.include_router(mercado.router)
+    app.include_router(reativacao.router)
     app.include_router(admin.router)
 
     @app.get("/v1/openapi.json", include_in_schema=False)
