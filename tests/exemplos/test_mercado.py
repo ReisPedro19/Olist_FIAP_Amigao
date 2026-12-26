@@ -7,7 +7,7 @@ Cada teste percorre o caminho de produção, montado como em ``olist.composicao.
   assinaturas sintéticas do relatório semanal;
 - a conexão única do processo (``conectar``): a carga somente leitura e o Estado migrado num
   arquivo temporário, porque os efeitos das ações leem ``v_mercado_seller`` e gravam no Estado
-  pela mesma conexão (sem arquivo, a composição perde a carga no cursor: ver o último xfail);
+  pela mesma conexão (o caso sem arquivo de Estado tem teste próprio no fim do arquivo);
 - a configuração viva lida de um ``config/`` de teste (cópia do real, com o ``mercado.yaml``
   alterado só no que o teste diz), validada pelo Serviço de Configuração;
 - ``montar_pipeline_mercado`` (S1 a S4) com o Gateway_LLM em Modo_Simulado,
@@ -18,8 +18,10 @@ A Data_Referencia, o identificador da carga, o instante e o relógio de interval
 Nada lê a data atual, e o bloqueio de sockets do ``tests/conftest.py`` vale para a sessão.
 
 Os valores esperados das métricas e do perfil são calculados à mão no próprio teste, a partir das
-vendas da fixture, sem passar pelo SQL. Os ``xfail(strict=True)`` no fim do arquivo registram
-defeitos achados nesta tarefa. A correção é do agente dono do código.
+vendas da fixture, sem passar pelo SQL. Os testes no fim do arquivo eram ``xfail(strict=True)``
+dos defeitos achados nesta tarefa. Os três foram corrigidos (registro em ``docs/decisoes``:
+``mercado-s4-explicador.md``, ``mercado-s3-ranking.md`` e ``mercado-api.md``) e viraram testes
+de regressão.
 """
 
 from __future__ import annotations
@@ -43,6 +45,7 @@ import duckdb
 import pytest
 import yaml
 
+from olist.agentes.mercado import relatorio_semanal as rs
 from olist.agentes.mercado.pipeline import AnaliseMercado, PipelineMercado
 from olist.agentes.mercado.s3_concorrencia_ranking import Oportunidade
 from olist.api.montador_card import violacoes_do_card
@@ -1024,22 +1027,16 @@ def test_i_acoes_nao_escrevem_em_preco_nem_em_cadastro(montar_ambiente: MontarAm
         ambiente.con.execute("UPDATE products SET product_weight_g = 1")
 
 
-# ============================================================== defeitos achados (xfail strict)
+# ======================================== regressões dos defeitos achados na 18.11 (corrigidos)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Defeito (Req 17.4, dono engenheiro-ia, s4_explicador.aviso_da_lista): atingiram_piso "
-        "conta os pares antes da exclusão 'já vende' (D-M3, opção A), e o aviso atribui a "
-        "diferença ao corte por categoria mesmo com omitidas_por_corte = 0."
-    ),
-)
-def test_defeito_aviso_da_lista_atribui_a_exclusao_ja_vende_ao_corte(
+def test_aviso_da_lista_nao_atribui_a_exclusao_ja_vende_ao_corte(
     montar_ambiente: MontarAmbiente,
 ) -> None:
-    """s1 já vende beleza_saude x SP: 4 pares no piso, 3 no universo, nenhum omitido pelo corte.
-    O aviso diz que as outras 'ficaram de fora para variar as categorias', o que não aconteceu."""
+    """Req 17.4 (defeito achado na 18.11, corrigido): s1 já vende beleza_saude x SP, então há 4
+    pares no piso, 3 no universo e nenhum omitido pelo corte. ``atingiram_piso`` conta antes da
+    exclusão "já vende" (D-M3, opção A). A API, o S4 e o relatório semanal (aviso e resumo) só
+    falam do corte por categoria com ``omitidas_por_corte > 0``."""
     ambiente = montar_ambiente()
     analise = ambiente.analisar()
     corpo = ambiente.oportunidades()
@@ -1048,48 +1045,87 @@ def test_defeito_aviso_da_lista_atribui_a_exclusao_ja_vende_ao_corte(
     assert len(analise.ranking.ranking_completo) == len(corpo["itens"]) == 3
     assert corpo["atingiram_piso"] == 4
     assert "variar as categorias" not in str(corpo["aviso_lista"])
+    assert corpo["aviso_lista"] == (
+        "Mostramos 3 de 5 oportunidades. 4 pares de categoria e UF atingiram o mínimo de vendas "
+        "comparáveis. Não preenchemos a lista com estimativas."
+    )
+    assert analise.explicacao is not None
+    assert analise.explicacao.aviso_lista == corpo["aviso_lista"]
+    conteudo = rs.montar_conteudo(analise)
+    assert conteudo["aviso_lista"] == corpo["aviso_lista"]
+    assert conteudo["resumo"][-1] == rs.TEXTO_LISTA_CURTA_SEM_OUTROS
+    assert rs.TEXTO_LISTA_CURTA_POR_CORTE not in conteudo["resumo"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Defeito (Req 16.14, 16.15; dono dev-backend, nucleo.configuracao.carregador, com o "
-        "esquema do arquiteto-python): limiar fora de 0 a 1, corte < 1, exposição < 0 e peso "
-        "negativo saem com fora_do_intervalo, e o requisito pede o motivo limiar_invalido."
-    ),
-)
 @pytest.mark.parametrize(
-    "mudanca",
+    ("mudanca", "campo"),
     [
-        pytest.param({"ranking": {"limiar_concentracao": 1.5}}, id="limiar-acima-de-1"),
-        pytest.param({"ranking": {"corte_por_categoria": 0}}, id="corte-zero"),
-        pytest.param({"ranking": {"exposicao_minima": -1}}, id="exposicao-negativa"),
+        pytest.param(
+            {"ranking": {"limiar_concentracao": 1.5}},
+            "ranking.limiar_concentracao",
+            id="limiar-acima-de-1",
+        ),
+        pytest.param(
+            {"ranking": {"limiar_concentracao": -0.1}},
+            "ranking.limiar_concentracao",
+            id="limiar-negativo",
+        ),
+        pytest.param(
+            {"ranking": {"corte_por_categoria": 0}}, "ranking.corte_por_categoria", id="corte-zero"
+        ),
+        pytest.param(
+            {"ranking": {"corte_por_categoria": 6}},
+            "ranking.corte_por_categoria",
+            id="corte-acima-de-5",
+        ),
+        pytest.param(
+            {"ranking": {"exposicao_minima": -1}},
+            "ranking.exposicao_minima",
+            id="exposicao-negativa",
+        ),
+        pytest.param(
+            {"ranking": {"corte_por_categoria": 2.5}},
+            "ranking.corte_por_categoria",
+            id="corte-nao-inteiro",
+        ),
+        pytest.param(
+            {"ranking": {"exposicao_minima": "1"}},
+            "ranking.exposicao_minima",
+            id="exposicao-nao-inteira",
+        ),
         pytest.param(
             {"ranking": {"pesos": {"demanda": 1.2, "espaco": 0.0, "concorrencia": -0.2}}},
+            "ranking.pesos.concorrencia",
             id="peso-negativo",
+        ),
+        pytest.param(
+            {"ranking": {"confianca_n_alta": 0}}, "ranking.confianca_n_alta", id="n-alta-zero"
+        ),
+        pytest.param(
+            {"sazonalidade": {"limiar_media": 0, "limiar_alta": 0.4}},
+            "sazonalidade.limiar_media",
+            id="sazonalidade-zero",
         ),
     ],
 )
-def test_defeito_parametro_fora_do_intervalo_nao_sai_como_limiar_invalido(
-    tmp_path: Path, mudanca: Mapping[str, Any]
+def test_parametro_fora_do_intervalo_sai_como_limiar_invalido(
+    tmp_path: Path, mudanca: Mapping[str, Any], campo: str
 ) -> None:
+    """Req 16.14, 16.15, 16.18 (defeito achado na 18.11, corrigido): os parâmetros do ranking e
+    da sazonalidade do Mercado fora do intervalo do esquema saem com ``limiar_invalido``, pelo
+    ``x-motivo-rejeicao`` do esquema, e não com ``fora_do_intervalo``."""
     with pytest.raises(ErroConfiguracao) as erro:
         _configuracao(_pasta_config(tmp_path, mudanca))
     assert {v.motivo for v in erro.value.violacoes} == {"limiar_invalido"}
+    assert campo in {v.campo for v in erro.value.violacoes}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=duckdb.CatalogException,
-    reason=(
-        "Defeito (dono engenheiro-dados, dados.estado.conectar): sem arquivo de Estado a carga é "
-        "anexada com USE carga, mas o cursor novo (con.cursor(), usado pela composição) volta ao "
-        "catálogo em memória e não acha v_mercado_assinatura."
-    ),
-)
-def test_defeito_conectar_sem_arquivo_de_estado_perde_a_carga_no_cursor(
+def test_conectar_sem_arquivo_de_estado_mantem_a_carga_no_cursor(
     tmp_path: Path,
 ) -> None:
+    """Defeito achado na 18.11, corrigido: sem arquivo de Estado, ``conectar`` espelha a carga no
+    catálogo em memória, e o cursor novo da composição (``con.cursor()``) acha
+    ``v_mercado_assinatura`` e as outras visões sem qualificar."""
     banco = _carga(tmp_path / "carga", _cenario())
     configuracao = _configuracao(_pasta_config(tmp_path))
     con = conectar(banco, None, "demo")

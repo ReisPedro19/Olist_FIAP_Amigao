@@ -41,3 +41,16 @@ Nenhuma decisão aberta (D1 a D20) bloqueou a tarefa. Os pontos abaixo seguem o 
 - **Base_Carga sem `carga_meta`.** `carga_id_da_carga` devolve `None` fora da Vitrine, então uma Base_Carga bruta em `OLIST_BANCO` responde `sem_carga` mesmo com dados. É o comportamento da 18.6 (R2 do S1). A API em produção usa a Vitrine publicada.
 - **`motivo_vazio` do S1 e do S3.** O S1 também emite `amostra_insuficiente` (nenhum par no piso). O texto do `tasks.md` ("o S3 só emite `amostra_insuficiente`") vale para o S3. A origem dos dois é a mesma palavra, e o Painel não os distingue.
 - **Design, linha 646.** "Guardado" aqui é em memória (A1), e o relatório guarda a cópia de quinta. Persistir o ranking de todos os dias fica para quando houver necessidade medida (YAGNI).
+
+## Correção do defeito achado na 18.11: cursor sem arquivo de Estado
+
+Registrada pelo `dev-backend`, com autorização do responsável da sprint, como correção mínima no código do dono `engenheiro-dados` (`dados/estado.py`). Complementa a verificação 3 do ADR-007 (o que é da conexão não passa para um `cursor()` novo).
+
+- Defeito: sem arquivo de Estado (demonstração e testes), `conectar` abre uma instância em memória, anexa a carga como `carga (READ_ONLY)` e faz `USE carga`. O `USE` vale só para a conexão. O `con.cursor()` que a composição do Mercado usa (`composicao/mercado.py`, `dados.transacao.com_cursor` e `em_transacao`) volta ao catálogo em memória e não acha `v_mercado_assinatura` (`CatalogException`). Com arquivo de Estado, o catálogo padrão é o próprio arquivo da carga, e o defeito não aparece.
+- Opções avaliadas:
+  - `SET GLOBAL search_path`: o DuckDB 2.0.0 recusa (`option "search_path" cannot be set globally`).
+  - Abrir a carga como catálogo principal e anexar um Estado em memória: o DuckDB recusa (`Cannot launch in-memory database in read-only mode`).
+  - Um helper que faz `USE` em cada cursor: exige trocar todos os `con.cursor()` do código (Amigão, Reviews, Mercado, `transacao`, armazéns), e o próximo cursor esquecido repetiria o defeito.
+- Decisão: `conectar` chama `_espelhar_carga` antes do `USE carga`. A função cria no catálogo em memória uma visão `SELECT *` para cada tabela e visão da carga, no mesmo esquema, e uma macro que repassa os argumentos para cada macro da carga (de tabela, como `v_rota_p95`, e escalar). Todo cursor resolve os mesmos nomes sem qualificar, numa função só, e nenhum chamador muda. A carga é somente leitura, então o conjunto de objetos não muda enquanto a conexão vive. Escrever por uma visão do espelho também é recusado (o DuckDB só grava em tabela base), e a conexão continua com `current_database() = 'carga'`.
+- Limite conhecido: as macros do espelho repassam os parâmetros por posição. Uma macro da carga com parâmetro de valor padrão perderia o padrão no espelho. Hoje a carga não tem nenhuma (só `v_rota_p95(ref, minimo)`). A `TEMP VIEW v_politica_contato` continua sendo da conexão que a criou (ADR-007, verificação 3), e esta correção não a muda.
+- Testes: `tests/exemplos/test_mercado.py::test_conectar_sem_arquivo_de_estado_mantem_a_carga_no_cursor` (antes `xfail` estrito) e `tests/dados/test_estado.py::test_conectar_sem_arquivo_de_estado_mostra_a_carga_a_todo_cursor`, que cobre tabela, visão, esquema próprio com nome entre aspas, as duas macros e a recusa de escrita.

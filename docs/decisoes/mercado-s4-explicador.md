@@ -34,6 +34,19 @@ O texto da A2 (duas frases) somado ao da B2 (duas frases) dá 4 frases em `frase
 
 Limite conhecido: a categoria "Artigos de Natal" tem nome com data comemorativa. Se o modelo citar o nome da categoria, a saída é reprovada e o texto padrão sai. O título é REGRA e não passa por esse guardrail.
 
+## Correção do defeito achado na 18.11 (Req 17.4)
+
+Registrada pelo `dev-backend`, com autorização do responsável da sprint, como correção mínima no código do dono `engenheiro-ia`.
+
+- Defeito: o `aviso_da_lista` (premissa M2) dizia que as outras oportunidades "ficaram de fora para variar as categorias" sempre que `atingiram_piso` passava das mostradas. Só que `atingiram_piso` conta os pares antes da exclusão "já vende" (D-M3, opção A) e da saída por falta de entrega. A diferença aparecia mesmo com o corte por categoria sem omitir nada.
+- Decisão: `aviso_da_lista(mostradas, atingiram_piso, *, omitidas_por_corte)` recebe o `omitidas_por_corte` do `ResultadoRanking` do S3 (premissa 16 de `mercado-s3-ranking.md`). O texto do corte sai só com `omitidas_por_corte > 0`. Nos outros casos sai o texto da contagem já vigente na M2 ("N pares de categoria e UF atingiram o mínimo de vendas comparáveis. Não preenchemos a lista com estimativas."). Ele informa quantos atingiram o piso, como pede o Req 17.4. O parâmetro é obrigatório e só por nome, para nenhum chamador cair num padrão silencioso.
+- O resumo do relatório semanal (`frases_do_resumo`) segue o mesmo critério: `TEXTO_LISTA_CURTA_POR_CORTE` só com `omitidas_por_corte > 0`, e `TEXTO_LISTA_CURTA_SEM_OUTROS` nos outros casos.
+- Chamadores ajustados: `explicar_ranking` (S4), `ServicoMercado.oportunidades` (`aviso_lista` da API; o protocolo `RankingLido` ganhou `omitidas_por_corte`), `relatorio_semanal` (`resumo`, `montar_conteudo`) e o chat do Mercado (`_piso`).
+- Leitura de linha antiga do relatório: a coluna `ranking` guarda o contrato do S3, sem `omitidas_por_corte` (campo interno, Req 16.22). Quando `conteudo_de_leitura` recalcula o resumo ou o aviso de uma linha sem esses textos gravados, ele usa `omitidas_por_corte = 0` e, portanto, o texto sem corte. Linha gravada a partir desta correção já traz os textos certos.
+- `scripts/extrair_exemplos.py` passa `omitidas_por_corte = 0`: a lista curta do exemplo é um recorte sintético (cenário `lista_curta`), e não efeito do corte. O `Prototipo/dados/exemplo.json` gerado não mudou (duas gerações idênticas ao arquivo em `main`).
+- Pendência do `dev-frontend`: `avisoDaLista` em `Prototipo/api-simulada.js` ainda espelha a regra antiga (piso maior que as mostradas). Os cenários do exemplo não chegam a esse ramo, então a saída do protótipo não muda.
+- Teste: `tests/exemplos/test_mercado.py::test_aviso_da_lista_nao_atribui_a_exclusao_ja_vende_ao_corte` (antes `xfail` estrito), mais casos em `tests/agentes/test_mercado_s4_explicador.py`, `tests/exemplos/test_relatorio_semanal.py` e `tests/agentes/test_chat_areas.py`.
+
 ## Pendências
 
 - Composição do Mercado (tarefa de montagem): passar `ler_nomes()` em `nomes_categoria`.

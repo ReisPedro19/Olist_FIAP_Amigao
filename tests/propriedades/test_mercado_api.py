@@ -120,7 +120,7 @@ def _analise(
         )
     explicacao = ExplicacaoRanking(
         itens=tuple(itens),
-        aviso_lista=aviso_da_lista(len(itens), atingiram),
+        aviso_lista=aviso_da_lista(len(itens), atingiram, omitidas_por_corte=0),
         aviso_perfil=None,
         atingiram_piso=atingiram,
     )
