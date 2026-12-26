@@ -17,7 +17,7 @@ from typing import Any
 
 import duckdb
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
@@ -636,20 +636,33 @@ def test_propriedade_categoria_principal(
         assert r.motivo_exclusao is not None  # sem linha na política: nunca elegível
 
 
-LINHA_POLITICA = st.tuples(
-    st.sampled_from([True, False, None]),
-    st.one_of(st.none(), st.dates(min_value=date(2018, 1, 1), max_value=date(2019, 12, 31))),
-    st.sampled_from([True, False, None]),
-    st.sampled_from([True, False, None]),
+# Viés para a linha segura: o defeito de falha aberta só aparece quando todas as linhas são
+# seguras menos um campo NULL, combinação rara num gerador uniforme.
+VALIDADES = st.one_of(
+    st.dates(min_value=date(2018, 8, 20), max_value=date(2019, 12, 31)),
+    st.dates(min_value=date(2018, 1, 1), max_value=date(2018, 8, 19)),
+    st.none(),
 )
+LINHA_POLITICA = st.tuples(
+    st.sampled_from([True, True, True, False, None]),
+    VALIDADES,
+    st.sampled_from([False, False, False, True, None]),
+    st.sampled_from([False, False, False, True, None]),
+)
+_SEGURA = (True, date(2019, 1, 1), False, False)
 
 
 # Feature: olist-ai-agents-marketplace, Property 50 (Req 21.3, 21.4; premissa P9): com várias
 # linhas de política para o mesmo cliente, ele só é elegível se TODAS as linhas têm Opt_In
 # verdadeiro, validade não nula e >= Data_Referencia, sem opt-out e sem reclamação em aberto.
 # NULL em qualquer linha conta como bloqueio (falha fechada, revisão de seguranca-lgpd do #386).
-@settings(max_examples=200, deadline=None)
+@settings(max_examples=300, deadline=None)
 @given(linhas=st.lists(LINHA_POLITICA, min_size=1, max_size=4))
+@example(linhas=[_SEGURA, (None, date(2019, 1, 1), False, False)])
+@example(linhas=[_SEGURA, (True, date(2019, 1, 1), None, False)])
+@example(linhas=[_SEGURA, (True, date(2019, 1, 1), False, None)])
+@example(linhas=[_SEGURA, (True, None, False, False)])
+@example(linhas=[_SEGURA])
 def test_propriedade_politica_com_varias_linhas_e_falha_fechada(
     linhas: list[tuple[bool | None, date | None, bool | None, bool | None]],
 ) -> None:
