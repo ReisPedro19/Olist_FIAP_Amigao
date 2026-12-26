@@ -450,10 +450,12 @@ def test_property_23_origem_do_card_de_mercado(analise: AnaliseMercado) -> None:
         assert {c["corpo"]["ranking"]["atingiram_piso"] for c in cards} == {piso}
         assert conteudo["atingiram_piso"] == piso
         assert resposta["motivo_lista_vazia"] is None
-        assert resposta["aviso_lista"] == aviso_da_lista(len(cards), piso)
+        assert resposta["aviso_lista"] == aviso_da_lista(
+            len(cards), piso, omitidas_por_corte=analise.ranking.omitidas_por_corte
+        )
         assert conteudo["aviso_lista"] == resposta["aviso_lista"]
         assert (resposta["aviso_lista"] is None) == (len(cards) == TAMANHO)
-        if len(cards) < TAMANHO and piso == len(cards):
+        if len(cards) < TAMANHO and analise.ranking.omitidas_por_corte == 0:
             assert str(piso) in resposta["aviso_lista"]
     else:
         assert resposta["motivo_lista_vazia"] == "amostra_insuficiente"

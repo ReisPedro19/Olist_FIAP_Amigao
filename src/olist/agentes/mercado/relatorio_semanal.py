@@ -232,6 +232,7 @@ def frases_do_resumo(
     explicacoes: Sequence[Mapping[str, Any]],
     *,
     atingiram_piso: int | None,
+    omitidas_por_corte: int,
     motivo_lista_vazia: str | None,
     perfil_insuficiente: bool,
 ) -> ResumoDaSemana:
@@ -260,9 +261,9 @@ def frases_do_resumo(
         frases.append(TEXTO_PERFIL_INCOMPLETO if lista else TEXTO_PERFIL_INCOMPLETO_SEM_LISTA)
     elif 0 < n < TAMANHO_RANKING:
         frases.append(
-            TEXTO_LISTA_CURTA_POR_CORTE
-            if (atingiram_piso or 0) > n
-            else TEXTO_LISTA_CURTA_SEM_OUTROS
+            # Só o corte por categoria do S3 deixa oportunidades de fora. ``atingiram_piso`` conta
+            # também os pares que o seller já vende (D-M3, opção A; correção da 18.11).
+            TEXTO_LISTA_CURTA_POR_CORTE if omitidas_por_corte > 0 else TEXTO_LISTA_CURTA_SEM_OUTROS
         )
     aprovadas = [f for f in frases if frase_aprovada(f, entrada)]
     return ResumoDaSemana(aprovadas[:MAX_FRASES_DO_RESUMO], len(frases) - len(aprovadas))
@@ -275,6 +276,7 @@ def resumo(analise: AnaliseMercado) -> ResumoDaSemana:
         [] if ranking is None else [o.como_dict() for o in ranking.oportunidades],
         explicacoes_do_s4(analise),
         atingiram_piso=None if ranking is None else ranking.atingiram_piso,
+        omitidas_por_corte=0 if ranking is None else ranking.omitidas_por_corte,
         motivo_lista_vazia=analise.motivo_lista_vazia,
         perfil_insuficiente=analise.perfil_insuficiente,
     )
@@ -296,6 +298,7 @@ def _conteudo(
     explicacoes: Sequence[Mapping[str, Any]],
     *,
     atingiram_piso: int | None,
+    omitidas_por_corte: int,
     motivo_lista_vazia: str | None,
     perfil_insuficiente: bool,
 ) -> dict[str, Any]:
@@ -310,6 +313,7 @@ def _conteudo(
             oportunidades,
             explicacoes,
             atingiram_piso=atingiram_piso,
+            omitidas_por_corte=omitidas_por_corte,
             motivo_lista_vazia=motivo_lista_vazia,
             perfil_insuficiente=perfil_insuficiente,
         ).frases,
@@ -318,7 +322,11 @@ def _conteudo(
         "motivo_lista_vazia": motivo_lista_vazia,
         # Req 17.4: o aviso do S4 sobre a lista mostrada. Nulo sem nenhuma (o resumo já diz o
         # motivo), como ``Oportunidades.aviso_lista`` (A24 da 18.8).
-        "aviso_lista": aviso_da_lista(len(lista), atingiram_piso or 0) if lista else None,
+        "aviso_lista": (
+            aviso_da_lista(len(lista), atingiram_piso or 0, omitidas_por_corte=omitidas_por_corte)
+            if lista
+            else None
+        ),
         # R17: base somada das oportunidades mostradas, não a base de ``atingiram_piso``. A de
         # cada uma vai no Card.
         "origem": {
@@ -339,6 +347,7 @@ def montar_conteudo(analise: AnaliseMercado) -> dict[str, Any]:
         [] if ranking is None else [o.como_dict() for o in ranking.oportunidades],
         explicacoes_do_s4(analise),
         atingiram_piso=None if ranking is None else ranking.atingiram_piso,
+        omitidas_por_corte=0 if ranking is None else ranking.omitidas_por_corte,
         motivo_lista_vazia=analise.motivo_lista_vazia,
         perfil_insuficiente=analise.perfil_insuficiente,
     )
@@ -406,6 +415,9 @@ def conteudo_de_leitura(
         list(ranking.get("oportunidades", [])),
         list(explicacoes) if isinstance(explicacoes, list) else [],
         atingiram_piso=_piso_lido(ranking.get("atingiram_piso"), motivo),
+        # A coluna ``ranking`` guarda o contrato do S3, sem ``omitidas_por_corte`` (interno,
+        # Req 16.22). Só linha antiga sem o texto gravado cai aqui, e ela recebe o aviso sem corte.
+        omitidas_por_corte=0,
         motivo_lista_vazia=motivo,
         perfil_insuficiente=perfil_insuficiente,
     )

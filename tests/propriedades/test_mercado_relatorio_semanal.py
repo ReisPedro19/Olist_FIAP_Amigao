@@ -229,10 +229,13 @@ def entradas_do_resumo(draw: st.DrawFn) -> dict[str, Any]:
         for o, sim in zip(oportunidades, explicadas, strict=True)
         if sim
     ]
+    piso = n + draw(st.integers(min_value=0, max_value=20))
     return {
         "oportunidades": oportunidades,
         "explicacoes": draw(st.permutations(explicacoes)),
-        "atingiram_piso": n + draw(st.integers(min_value=0, max_value=20)),
+        "atingiram_piso": piso,
+        # O corte só omite pares que atingiram o piso (correção da 18.11).
+        "omitidas_por_corte": draw(st.integers(min_value=0, max_value=piso - n)),
         "motivo_lista_vazia": None if n else draw(MOTIVOS),
         "perfil_insuficiente": draw(st.booleans()),
     }
@@ -243,6 +246,7 @@ def _frases(e: dict[str, Any], explicacoes: Any = None) -> list[str]:
         e["oportunidades"],
         e["explicacoes"] if explicacoes is None else explicacoes,
         atingiram_piso=e["atingiram_piso"],
+        omitidas_por_corte=e["omitidas_por_corte"],
         motivo_lista_vazia=e["motivo_lista_vazia"],
         perfil_insuficiente=e["perfil_insuficiente"],
     ).frases
@@ -286,6 +290,8 @@ def test_resumo_e_conteudo_sao_deterministicos(e: dict[str, Any]) -> None:
     leitura = rs.conteudo_de_leitura(
         {"explicacoes": e["explicacoes"]}, ranking, dia, e["perfil_insuficiente"]
     )
-    assert leitura["resumo"] == _frases(e)
+    # A coluna ``ranking`` não guarda ``omitidas_por_corte`` (interno, Req 16.22): a leitura que
+    # recalcula o resumo de uma linha antiga usa o aviso sem corte.
+    assert leitura["resumo"] == _frases({**e, "omitidas_por_corte": 0})
     gravado = {**leitura, "explicacoes": e["explicacoes"]}
     assert rs.conteudo_de_leitura(gravado, ranking, dia, e["perfil_insuficiente"]) == leitura

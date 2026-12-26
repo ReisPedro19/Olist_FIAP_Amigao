@@ -112,6 +112,9 @@ class RankingLido(Protocol):
     def atingiram_piso(self) -> int: ...
     @property
     def descartados_incompletos(self) -> int: ...
+
+    @property
+    def omitidas_por_corte(self) -> int: ...
     @property
     def oportunidades(self) -> Sequence[Any]: ...
     def para_log(self) -> dict[str, Any]: ...
@@ -152,8 +155,17 @@ RankingDaAnalise = Callable[[Any], Mapping[str, Any]]
 ExplicacoesDaAnalise = Callable[[Any], Sequence[Mapping[str, Any]]]
 #: ``(ranking, explicacoes, nomes, status_de) -> campos dos Cards`` (``campos_dos_cards``).
 CamposDosCards = Callable[..., list[dict[str, Any]]]
-#: ``(mostradas, atingiram_piso) -> aviso`` do S4 (``s4_explicador.aviso_da_lista``, Req 17.4).
-AvisoDaLista = Callable[[int, int], str | None]
+
+
+class AvisoDaLista(Protocol):
+    """``(mostradas, atingiram_piso, *, omitidas_por_corte) -> aviso`` do S4
+    (``s4_explicador.aviso_da_lista``, Req 17.4)."""
+
+    def __call__(
+        self, mostradas: int, atingiram_piso: int, *, omitidas_por_corte: int
+    ) -> str | None: ...
+
+
 #: ``(conteudo gravado, ranking, Data_Referencia, perfil_insuficiente) -> conteudo`` do contrato,
 #: sem ``oportunidades`` (``relatorio_semanal.conteudo_de_leitura``).
 ConteudoDoRelatorio = Callable[[Mapping[str, Any], Mapping[str, Any], date, bool], dict[str, Any]]
@@ -418,7 +430,9 @@ class ServicoMercado:
         resposta["ocultas_por_ignorar"] = len(cards) - len(visiveis)
         # Req 17.4: o aviso do S4 sobre a lista do ranking, antes de ocultar as ignoradas.
         resposta["aviso_lista"] = (
-            self.aviso_da_lista(len(cards), ranking.atingiram_piso)
+            self.aviso_da_lista(
+                len(cards), ranking.atingiram_piso, omitidas_por_corte=ranking.omitidas_por_corte
+            )
             if cards and ranking is not None
             else None
         )

@@ -43,6 +43,7 @@ import duckdb
 import pytest
 import yaml
 
+from olist.agentes.mercado import relatorio_semanal as rs
 from olist.agentes.mercado.pipeline import AnaliseMercado, PipelineMercado
 from olist.agentes.mercado.s3_concorrencia_ranking import Oportunidade
 from olist.api.montador_card import violacoes_do_card
@@ -1027,19 +1028,13 @@ def test_i_acoes_nao_escrevem_em_preco_nem_em_cadastro(montar_ambiente: MontarAm
 # ============================================================== defeitos achados (xfail strict)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Defeito (Req 17.4, dono engenheiro-ia, s4_explicador.aviso_da_lista): atingiram_piso "
-        "conta os pares antes da exclusão 'já vende' (D-M3, opção A), e o aviso atribui a "
-        "diferença ao corte por categoria mesmo com omitidas_por_corte = 0."
-    ),
-)
-def test_defeito_aviso_da_lista_atribui_a_exclusao_ja_vende_ao_corte(
+def test_aviso_da_lista_nao_atribui_a_exclusao_ja_vende_ao_corte(
     montar_ambiente: MontarAmbiente,
 ) -> None:
-    """s1 já vende beleza_saude x SP: 4 pares no piso, 3 no universo, nenhum omitido pelo corte.
-    O aviso diz que as outras 'ficaram de fora para variar as categorias', o que não aconteceu."""
+    """Req 17.4 (defeito achado na 18.11, corrigido): s1 já vende beleza_saude x SP, então há 4
+    pares no piso, 3 no universo e nenhum omitido pelo corte. ``atingiram_piso`` conta antes da
+    exclusão "já vende" (D-M3, opção A). A API, o S4 e o relatório semanal (aviso e resumo) só
+    falam do corte por categoria com ``omitidas_por_corte > 0``."""
     ambiente = montar_ambiente()
     analise = ambiente.analisar()
     corpo = ambiente.oportunidades()
@@ -1048,6 +1043,16 @@ def test_defeito_aviso_da_lista_atribui_a_exclusao_ja_vende_ao_corte(
     assert len(analise.ranking.ranking_completo) == len(corpo["itens"]) == 3
     assert corpo["atingiram_piso"] == 4
     assert "variar as categorias" not in str(corpo["aviso_lista"])
+    assert corpo["aviso_lista"] == (
+        "Mostramos 3 de 5 oportunidades. 4 pares de categoria e UF atingiram o mínimo de vendas "
+        "comparáveis. Não preenchemos a lista com estimativas."
+    )
+    assert analise.explicacao is not None
+    assert analise.explicacao.aviso_lista == corpo["aviso_lista"]
+    conteudo = rs.montar_conteudo(analise)
+    assert conteudo["aviso_lista"] == corpo["aviso_lista"]
+    assert conteudo["resumo"][-1] == rs.TEXTO_LISTA_CURTA_SEM_OUTROS
+    assert rs.TEXTO_LISTA_CURTA_POR_CORTE not in conteudo["resumo"]
 
 
 @pytest.mark.xfail(

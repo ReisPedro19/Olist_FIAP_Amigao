@@ -425,7 +425,11 @@ def _piso(fonte: FonteMercado) -> Callable[[Card], LeituraDoCard]:
                 "candidatos_avaliados": resultado.candidatos_avaliados,
                 "atingiram_piso": resultado.atingiram_piso,
                 "oportunidades_mostradas": mostradas,
-                "aviso_da_lista": aviso_da_lista(mostradas, resultado.atingiram_piso),
+                "aviso_da_lista": aviso_da_lista(
+                    mostradas,
+                    resultado.atingiram_piso,
+                    omitidas_por_corte=resultado.omitidas_por_corte,
+                ),
                 "janela_dias": JANELA_DIAS,
             }
         return LeituraDoCard(recorte, _guardrails)

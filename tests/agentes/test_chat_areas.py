@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from olist.agentes.comum.chat import CAMPO_MENSAGEM, CLASSIFICACAO_DO_CHAT
 from olist.agentes.mercado import chat as chat_mercado
+from olist.agentes.mercado.s4_explicador import aviso_da_lista
 from olist.agentes.reviews import chat as chat_reviews
 from olist.llm.gateway import ConfigLLM, GatewayLLM
 from tests.agentes.apoio_chat_areas import (
@@ -197,6 +199,17 @@ def test_mercado_piso_vem_do_resultado_e_o_aviso_da_lista_e_regra() -> None:
     assert contexto["candidatos_avaliados"] == 40
     assert contexto["oportunidades_mostradas"] == 2
     assert contexto["intencao"] == "explicar_piso"
+    # Sem omitidas pelo corte por categoria, o aviso é o da contagem (correção da 18.11).
+    assert contexto["aviso_da_lista"] == aviso_da_lista(2, 14, omitidas_por_corte=0)
+    assert "14 pares de categoria e UF atingiram" in contexto["aviso_da_lista"]
+
+
+def test_mercado_aviso_da_lista_cita_o_corte_so_com_omitidas_pelo_corte() -> None:
+    gateway = GatewayEspiao({"frases": ["Algumas ficaram de fora para variar as categorias."]})
+    resultado = replace(resultado_do_ranking(), omitidas_por_corte=3)
+    area = montar_mercado(gateway=gateway, resultado=resultado)
+    area.perguntar("Quantos pares atingiram o mínimo?")
+    contexto = gateway.requisicoes[0].contexto
     assert "ficaram de fora para variar as categorias" in contexto["aviso_da_lista"]
 
 

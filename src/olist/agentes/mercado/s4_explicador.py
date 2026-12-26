@@ -774,18 +774,21 @@ class ExplicacaoRanking:
         }
 
 
-def aviso_da_lista(mostradas: int, atingiram_piso: int) -> str | None:
+def aviso_da_lista(mostradas: int, atingiram_piso: int, *, omitidas_por_corte: int) -> str | None:
     """Req 17.4: com menos de ``TAMANHO_RANKING`` oportunidades, diz quantas atingiram o piso.
 
-    Se mais pares atingiram o piso do que a lista mostra, o corte por categoria deixou alguns de
-    fora. Caso contrário, não há mais pares e a lista não é completada com estimativas.
+    Só quando o corte por categoria pulou alguma oportunidade (``omitidas_por_corte > 0``, do
+    ``ResultadoRanking`` do S3) o aviso diz que outras ficaram de fora para variar as categorias.
+    ``atingiram_piso`` conta os pares antes da exclusão "já vende" (D-M3, opção A) e pode passar
+    das mostradas sem corte nenhum: aí vale o texto da contagem, e a lista não é completada com
+    estimativas (correção da 18.11, ``docs/decisoes/mercado-s4-explicador.md``).
     """
     if mostradas == 0:
         return TEXTO_LISTA_VAZIA
     if mostradas >= TAMANHO_RANKING:
         return None
     inicio = f"Mostramos {mostradas} de {TAMANHO_RANKING} oportunidades. "
-    if atingiram_piso > mostradas:
+    if omitidas_por_corte > 0:
         return (
             f"{inicio}Outras oportunidades também tinham vendas comparáveis suficientes, "
             "mas ficaram de fora para variar as categorias."
@@ -846,7 +849,9 @@ def explicar_ranking(
             invalidas.append((posicao, MOTIVO_ENTRADA_INVALIDA))
     return ExplicacaoRanking(
         itens=tuple(itens),
-        aviso_lista=aviso_da_lista(len(itens), resultado.atingiram_piso),
+        aviso_lista=aviso_da_lista(
+            len(itens), resultado.atingiram_piso, omitidas_por_corte=resultado.omitidas_por_corte
+        ),
         aviso_perfil=AVISO_PERFIL_INCOMPLETO if resultado.perfil_insuficiente else None,
         atingiram_piso=resultado.atingiram_piso,
         entradas_invalidas=tuple(invalidas),

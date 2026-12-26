@@ -152,7 +152,9 @@ def test_lista_curta_informa_quantos_pares_atingiram_o_piso(
     assert {c["corpo"]["ranking"]["atingiram_piso"] for c in corpo["itens"]} == {4}
     assert corpo["motivo_lista_vazia"] is None
     assert corpo["ocultas_por_ignorar"] == 0
-    assert corpo["aviso_lista"] == aviso_da_lista(len(corpo["itens"]), 4)
+    # O cenário não tem omitidas pelo corte: os 4 do piso incluem um par que o seller já vende.
+    assert corpo["aviso_lista"] == aviso_da_lista(len(corpo["itens"]), 4, omitidas_por_corte=0)
+    assert "variar as categorias" not in corpo["aviso_lista"]
     assert corpo["aviso_lista"].startswith(f"Mostramos {len(corpo['itens'])} de 5 oportunidades.")
 
 

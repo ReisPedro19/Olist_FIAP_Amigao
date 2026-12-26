@@ -1001,10 +1001,14 @@ def conteudo_do_relatorio(
         {"oportunidade_id": c["corpo"]["oportunidade_id"], "titulo": c["corpo"]["texto"]["titulo"]}
         for c in cards
     ]
+    # Nos cenários do exemplo, a lista curta é um recorte sintético (``lista_curta``), e não o
+    # efeito do corte por categoria do S3: nenhuma oportunidade conta como omitida pelo corte, e o
+    # aviso e o resumo usam o texto sem corte (correção da 18.11).
     resumo = frases_do_resumo(
         s3,
         s4,
         atingiram_piso=atingiram_piso,
+        omitidas_por_corte=0,
         motivo_lista_vazia=motivo_lista_vazia,
         perfil_insuficiente=perfil_insuficiente,
     )
@@ -1020,7 +1024,9 @@ def conteudo_do_relatorio(
         "perfil_insuficiente": perfil_insuficiente,
         "atingiram_piso": atingiram_piso,
         "motivo_lista_vazia": motivo_lista_vazia,
-        "aviso_lista": aviso_da_lista(len(cards), atingiram_piso or 0) if cards else None,
+        "aviso_lista": (
+            aviso_da_lista(len(cards), atingiram_piso or 0, omitidas_por_corte=0) if cards else None
+        ),
         "origem": {
             "data_referencia": quinta.isoformat(),
             "n_amostra": sum(int(c["corpo"]["origem"]["n_amostra"]) for c in cards),

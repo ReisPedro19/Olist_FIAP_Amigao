@@ -511,6 +511,7 @@ def _resultado(
     oportunidades: tuple[s3.Oportunidade, ...],
     *,
     atingiram_piso: int | None = None,
+    omitidas_por_corte: int = 0,
     perfil_insuficiente: bool = False,
 ) -> s3.ResultadoRanking:
     return s3.ResultadoRanking(
@@ -523,6 +524,7 @@ def _resultado(
         oportunidades=oportunidades,
         parametros_vies=(2, 1),
         perfil_insuficiente=perfil_insuficiente,
+        omitidas_por_corte=omitidas_por_corte,
     )
 
 
@@ -561,20 +563,34 @@ def test_menos_de_cinco_informa_quantas_atingiram_o_piso_sem_completar() -> None
         "Mostramos 2 de 5 oportunidades. 2 pares de categoria e UF atingiram o mínimo "
         "de vendas comparáveis. Não preenchemos a lista com estimativas."
     )
-    assert "1 par de categoria e UF atingiu" in (s4.aviso_da_lista(1, 1) or "")
+    assert "1 par de categoria e UF atingiu" in (
+        s4.aviso_da_lista(1, 1, omitidas_por_corte=0) or ""
+    )
 
 
 def test_pares_que_atingiram_o_piso_e_ficaram_de_fora_do_corte_sao_explicados() -> None:
     ops = (_oportunidade(), _oportunidade(uf="SP"))
-    r = _ranking(_resultado(ops, atingiram_piso=7))
+    r = _ranking(_resultado(ops, atingiram_piso=7, omitidas_por_corte=1))
     assert r.aviso_lista == (
         "Mostramos 2 de 5 oportunidades. Outras oportunidades também tinham vendas comparáveis "
         "suficientes, mas ficaram de fora para variar as categorias."
     )
 
 
+def test_piso_maior_que_a_lista_sem_corte_nao_culpa_o_corte() -> None:
+    """Req 17.4 (correção da 18.11): ``atingiram_piso`` conta os pares antes da exclusão "já
+    vende" (D-M3, opção A). Sem nenhuma omitida pelo corte, o aviso é o da contagem."""
+    ops = (_oportunidade(), _oportunidade(uf="SP"))
+    r = _ranking(_resultado(ops, atingiram_piso=4, omitidas_por_corte=0))
+    assert r.aviso_lista == (
+        "Mostramos 2 de 5 oportunidades. 4 pares de categoria e UF atingiram o mínimo "
+        "de vendas comparáveis. Não preenchemos a lista com estimativas."
+    )
+    assert "variar as categorias" not in r.aviso_lista
+
+
 def test_cinco_oportunidades_nao_tem_aviso_de_lista() -> None:
-    assert s4.aviso_da_lista(5, 9) is None
+    assert s4.aviso_da_lista(5, 9, omitidas_por_corte=4) is None
 
 
 def test_perfil_incompleto_vira_aviso_simples_e_esconde_o_ticket() -> None:
@@ -893,9 +909,10 @@ def _textos_legitimos_do_s4() -> list[str]:
         textos += [a.texto for a in s4.afirmacoes_obrigatorias(v)]
     for mostradas in range(0, 6):
         for piso in range(mostradas, mostradas + 3):
-            aviso = s4.aviso_da_lista(mostradas, piso)
-            if aviso is not None:
-                textos.append(aviso)
+            for omitidas in (0, 1):
+                aviso = s4.aviso_da_lista(mostradas, piso, omitidas_por_corte=omitidas)
+                if aviso is not None:
+                    textos.append(aviso)
     textos += [
         s4.TEXTO_LISTA_VAZIA,
         s4.AVISO_PERFIL_INCOMPLETO,
@@ -939,7 +956,7 @@ def _resumos() -> list[rs.ResumoDaSemana]:
             {"oportunidade_id": f"op_{i:016x}", "titulo": f"{NOMES['cama_mesa_banho']} em RJ"}
             for i in range(n)
         ]
-        for piso in (n, n + 2):
+        for piso, omitidas in ((n, 0), (n + 2, 0), (n + 2, 1)):
             for perfil in (False, True):
                 for motivo in (None, "sem_carga", "sem_data_referencia", "amostra_insuficiente"):
                     resumos.append(
@@ -947,6 +964,7 @@ def _resumos() -> list[rs.ResumoDaSemana]:
                             ops,
                             exs,
                             atingiram_piso=piso,
+                            omitidas_por_corte=omitidas,
                             motivo_lista_vazia=motivo,
                             perfil_insuficiente=perfil,
                         )
@@ -957,6 +975,7 @@ def _resumos() -> list[rs.ResumoDaSemana]:
                         ops,
                         [],
                         atingiram_piso=piso,
+                        omitidas_por_corte=omitidas,
                         motivo_lista_vazia=None,
                         perfil_insuficiente=perfil,
                     )

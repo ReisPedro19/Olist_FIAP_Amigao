@@ -73,6 +73,7 @@ def _resumo(
     n: int,
     *,
     piso: int | None = None,
+    omitidas: int = 0,
     perfil: bool = False,
     motivo: str | None = None,
     titulo: str = "Cama, mesa e banho em RJ",
@@ -83,6 +84,7 @@ def _resumo(
         ops,
         exs,
         atingiram_piso=n if piso is None else piso,
+        omitidas_por_corte=omitidas,
         motivo_lista_vazia=motivo,
         perfil_insuficiente=perfil,
     ).frases
@@ -140,14 +142,22 @@ def test_resumo_com_uma_oportunidade_usa_o_singular_e_o_aviso_de_lista_curta() -
 
 
 def test_resumo_com_tres_oportunidades_e_corte_por_categoria() -> None:
-    """Req 17.4: mais pares no piso do que a lista mostra, então o corte deixou alguns de fora."""
-    frases = _resumo(3, piso=7)
+    """Req 17.4: o corte por categoria do S3 omitiu oportunidades, e o resumo diz isso."""
+    frases = _resumo(3, piso=7, omitidas=2)
     assert frases == [
         "Nesta semana encontramos 3 oportunidades com vendas comparáveis suficientes.",
         "A primeira da lista é Cama, mesa e banho em RJ, com 11 concorrentes.",
         "Outras oportunidades também tinham vendas comparáveis suficientes, "
         "mas ficaram de fora para variar as categorias.",
     ]
+
+
+def test_resumo_com_piso_maior_sem_corte_nao_culpa_o_corte() -> None:
+    """Req 17.4 (correção da 18.11): ``atingiram_piso`` conta também os pares que o seller já
+    vende (D-M3, opção A). Sem omitidas pelo corte, vale o aviso sem outras oportunidades."""
+    frases = _resumo(3, piso=4, omitidas=0)
+    assert frases[-1] == rs.TEXTO_LISTA_CURTA_SEM_OUTROS
+    assert rs.TEXTO_LISTA_CURTA_POR_CORTE not in frases
 
 
 def test_resumo_com_cinco_oportunidades_nao_tem_aviso_de_lista() -> None:
@@ -192,18 +202,33 @@ def test_oportunidade_que_o_s4_descartou_nao_conta() -> None:
     """A26 da 18.8: só as oportunidades explicadas viram Card, e o resumo conta só elas."""
     ops = [_op(0), _op(1)]
     frases = rs.frases_do_resumo(
-        ops, [_ex(1)], atingiram_piso=2, motivo_lista_vazia=None, perfil_insuficiente=False
+        ops,
+        [_ex(1)],
+        atingiram_piso=2,
+        omitidas_por_corte=0,
+        motivo_lista_vazia=None,
+        perfil_insuficiente=False,
     ).frases
     assert frases[0].startswith("Nesta semana encontramos 1 oportunidade ")
     vazias = rs.frases_do_resumo(
-        ops, [], atingiram_piso=2, motivo_lista_vazia=None, perfil_insuficiente=False
+        ops,
+        [],
+        atingiram_piso=2,
+        omitidas_por_corte=0,
+        motivo_lista_vazia=None,
+        perfil_insuficiente=False,
     ).frases
     assert vazias == [
         "Nesta semana não há oportunidades para mostrar.",
         "O próximo relatório sai na quinta-feira.",
     ]
     com_perfil = rs.frases_do_resumo(
-        ops, [], atingiram_piso=2, motivo_lista_vazia=None, perfil_insuficiente=True
+        ops,
+        [],
+        atingiram_piso=2,
+        omitidas_por_corte=0,
+        motivo_lista_vazia=None,
+        perfil_insuficiente=True,
     ).frases
     assert com_perfil == [*vazias, rs.TEXTO_PERFIL_INCOMPLETO_SEM_LISTA]
     assert len(com_perfil) == rs.MAX_FRASES_DO_RESUMO
@@ -215,6 +240,7 @@ def test_frase_reprovada_sai_e_e_contada(monkeypatch: pytest.MonkeyPatch) -> Non
     ops, exs = [_op(0)], [_ex(0, "Artigos de Natal em SP")]
     args: dict[str, Any] = {
         "atingiram_piso": 1,
+        "omitidas_por_corte": 0,
         "motivo_lista_vazia": None,
         "perfil_insuficiente": False,
     }
@@ -268,7 +294,12 @@ def test_linha_antiga_e_preenchida_na_leitura() -> None:
     assert (
         visao["resumo"]
         == rs.frases_do_resumo(
-            ops, exs, atingiram_piso=2, motivo_lista_vazia=None, perfil_insuficiente=True
+            ops,
+            exs,
+            atingiram_piso=2,
+            omitidas_por_corte=0,
+            motivo_lista_vazia=None,
+            perfil_insuficiente=True,
         ).frases
     )
     assert visao["resumo"][-1] == rs.TEXTO_PERFIL_INCOMPLETO  # a flag vem da coluna
