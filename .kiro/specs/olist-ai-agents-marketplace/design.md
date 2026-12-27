@@ -1094,7 +1094,7 @@ Estados: carregando durante a análise, erro com "Tentar novamente", "dados insu
 | Filtros | Tipo, severidade e status (aberto, em tratamento, escalado, resolvido) como parâmetros de consulta | `GET /v1/reviews/casos?tipo=&severidade=&status=` | 41.3 |
 | Card do caso | Resumo, resposta sugerida editável e Selo_IA quando não escalado | `GET /v1/reviews/casos/{id}` | 41.4 |
 | Ações | Aprovar, editar, rejeitar e escalar | `POST /v1/acoes` | 41.5, 41.7 |
-| Contador de frases | Mostra "n/4 frases" e marca excesso com texto e cor | função pura `contarFrases` | 41.6 |
+| Contador de frases | Mostra "n de 4 frases" (FE Req 10.11) e marca excesso com texto e cor | função pura `contarFrases` | 41.6 |
 | Caso escalado | Mostra o motivo e oculta a resposta sugerida | `GET /v1/reviews/casos/{id}` | 41.8 |
 | Mensagem do cliente | Só texto mascarado | `GET /v1/reviews/casos/{id}` | 41.9 |
 | Gerar novo rascunho | Disponível quando o caso não tem rascunho, por exemplo depois de rejeitar (R-19) | `POST /v1/reviews/casos/{id}/rascunhos` | 41.5, 2.7 |
