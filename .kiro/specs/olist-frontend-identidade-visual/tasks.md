@@ -347,13 +347,14 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: 3.3
     - _Requirements: 20.5, 3.10, 2.8, 7.8_
-  - [ ] 5.3 Desempenho
+  - [x] 5.3 Desempenho
     - Aplicar `import()` por tela, imagens e ícones vetoriais com dimensões declaradas e carregamento do Amigão em até 100 ms, e medir LCP, CLS e INP em perfil móvel 4G.
     - Arquivos: `Prototipo/app.js`, `docs/aceite/desempenho.md`
     - Dono: dev-frontend
     - Revisão: qa-testes
     - Depende de: 3.3
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.6, 19.7_
+    - Evidência (issue #179): `node tests/frontend/medir-desempenho.mjs`, com HTTP/2, gzip, CPU 4× e mediana de 3 repetições. Mudanças: casca e primeira tela montadas juntas (`app.js`), mais `modulepreload` e pré-carga da tela do endereço (`index.html`). CLS de 0,20 a 0,31 caiu para 0,000 em todas as telas. INP de 40 a 56 ms. Carregamento do Amigão em 17 ms. Nenhuma tela não visitada é baixada. LCP da Início: no 4G rápido, 1524 ms antes e 1052 ms depois. No 4G lento (Lighthouse), 4292 ms antes e **2660 ms depois, acima da meta de 2,5 s**; sem o atraso da API simulada, 2224 ms. A decisão sobre o perfil do critério 19.1 está em aberto para o `product-owner` em `docs/decisoes/desempenho-front-end.md`. `npm test`: 517 testes, 517 passam. Os 21 scripts `*-navegador.mjs` dão código 0.
   - [x] 5.4 Gráficos com alternativa textual em tabela
     - Arquivos: `Prototipo/components/grafico.js`, `Prototipo/components/grafico.css`, `tests/frontend/grafico.test.js`
     - Dono: dev-frontend
