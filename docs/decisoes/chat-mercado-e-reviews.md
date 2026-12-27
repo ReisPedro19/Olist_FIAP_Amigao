@@ -29,5 +29,5 @@ Padrões provisórios adotados pela engenheira de IA, no molde do Amigão (14.3)
 - **B6, nome próprio.** O Mascarador não mascara nome próprio de pessoa em texto livre (decisão D9 pendente). A mensagem do cliente pode levar um nome ao modelo local (fluxo `dado_sensivel`, Req 11.12). A resposta do modelo passa pelo guardrail de PII.
 ## Pendências para outras tarefas
 - **18.8 (Mercado, pipeline):** ligar a fábrica real de `FonteMercado` (ranking vigente e Cards do seller, com `nomes_categoria` de `ler_nomes()`).
-- **20.7 (Reativação):** novo `PerfilChat` no mesmo molde e uma entrada em `montar_servico_chat`. Hoje `/v1/agentes/reativacao/chat` responde 404.
+- **20.7 (Reativação):** novo `PerfilChat` no mesmo molde e uma entrada em `montar_servico_chat`. Feita na 20.7 (`docs/decisoes/reativacao-chat.md`).
 - **`seguranca-lgpd`:** revisar o item 7 (mensagem do cliente no prompt do Reviews) e o item 8.
