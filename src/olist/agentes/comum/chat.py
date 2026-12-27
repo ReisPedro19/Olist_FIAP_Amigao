@@ -14,7 +14,8 @@ ferramentas de leitura e o prompt versionado. A cadeia de uma mensagem é esta:
    adequado, e o modelo não é chamado.
 3. **Ferramentas de leitura.** Só leem o Card já calculado (``fonte_card``). O chat não executa
    ação, não calcula número de negócio e não muda o Preco_Alvo (Req 39.4). Sem análise, a resposta
-   é fixa.
+   é fixa. Quando a análise do agente não é um Card (a fila da Reativação), ``fonte_card`` devolve
+   a leitura da análise, e a ferramenta diz em ``LeituraDoCard.cards`` quais Cards citar.
 4. **Gateway_LLM** com ``tarefa = explicar``. A mensagem vai ao prompt só em ``textos_terceiros``
    (bloco delimitado e marcado como dado) e a requisição leva ``contem_texto_de_cliente=True``.
    **Classificação do fluxo: ``dado_sensivel``, sempre.** O Gateway degrada
@@ -113,6 +114,9 @@ class LeituraDoCard:
     #: nome de campo. O motor o mascara de novo e o entrega ao Gateway só como dado delimitado
     #: (Req 21.7, 47.2). Nunca vai ao ``contexto``. Nome igual ao da mensagem do seller é erro.
     textos_terceiros: Mapping[str, str] = field(default_factory=dict)
+    #: Cards citados junto à resposta. ``None`` cita o Card lido (Amigão, Mercado, Reviews). A
+    #: Reativação lê a fila, que não é Card, e cita o Card de mensagem que já existe (tarefa 20.7).
+    cards: tuple[Card, ...] | None = None
 
 
 Ferramenta = Callable[[Card], LeituraDoCard]
@@ -290,6 +294,7 @@ class ChatAgente:
         if card is None or not perfil.card_utilizavel(card):
             return self._fixa(correlacao, intencao, perfil.sem_analise)
         leitura = perfil.ferramentas[intencao](card)
+        citados = (card,) if leitura.cards is None else leitura.cards
         # Texto de terceiro: o fluxo é sempre dado_sensivel (ver o docstring do módulo).
         configurada = leitura.guardrails(replace(config, classificacao_dado=CLASSIFICACAO_DO_CHAT))
         requisicao = RequisicaoLLM(
@@ -317,24 +322,24 @@ class ChatAgente:
         if gateway.degradado and gateway.motivo_degradacao == MOTIVO_SAIDA_INVALIDA:
             # A saída do modelo reprovou na validação do Gateway: não é falta de IA (Req 39.4).
             return replace(
-                self._fixa(correlacao, intencao, perfil.substituida, cards=(card,)),
+                self._fixa(correlacao, intencao, perfil.substituida, cards=citados),
                 substituido=True,
                 fallbacks=_fallbacks_de(gateway),
             )
         if gateway.degradado:
             return replace(
-                self._fixa(correlacao, intencao, perfil.indisponivel, cards=(card,)),
+                self._fixa(correlacao, intencao, perfil.indisponivel, cards=citados),
                 fallbacks=_fallbacks_de(gateway),
             )
         return self._validar_por_frase(
-            correlacao, intencao, card, gateway, requisicao.contexto, configurada
+            correlacao, intencao, citados, gateway, requisicao.contexto, configurada
         )
 
     def _validar_por_frase(
         self,
         correlacao: str,
         intencao: str,
-        card: Card,
+        citados: tuple[Card, ...],
         gateway: RespostaLLM,
         contexto: Mapping[str, Any],
         config: ConfigLLM,
@@ -371,7 +376,7 @@ class ChatAgente:
                 tuple(aprovadas),
                 " ".join(perfil.substituida),
                 substituido=True,
-                cards=(card,),
+                cards=citados,
                 perfil=gateway.perfil_usado,
                 fallback=gateway.fallback,
                 fallbacks=fallbacks,
@@ -381,7 +386,7 @@ class ChatAgente:
             intencao,
             tuple(aprovadas),
             " ".join(aprovadas),
-            cards=(card,),
+            cards=citados,
             perfil=gateway.perfil_usado,
             fallback=gateway.fallback,
             fallbacks=fallbacks,
