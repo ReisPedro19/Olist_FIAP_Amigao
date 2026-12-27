@@ -344,8 +344,9 @@ class GuardaPreco:
 
     **O que é aceito.** Um valor monetário passa só se (1) for igual ao Preco_Alvo, com o mesmo
     valor das duas casas do SQL (``89.9``, ``89,90`` e ``R$ 89,90`` valem para ``89.90``, mas
-    ``89,899`` e ``90`` não valem), ou (2) for um valor de apoio do contexto, a oração trouxer a
-    âncora do apoio e o valor não vier apresentado como sugestão. Todo o resto reprova, inclusive
+    ``89,899`` e ``90`` não valem; "R$ 1.000" é mil e não vale para ``1.00``), ou (2) for um
+    valor de apoio do contexto, a oração trouxer a âncora do apoio e o valor não vier apresentado
+    como sugestão. Leitura com três casas ou mais é descartada. Todo o resto reprova, inclusive
     um valor que existe no contexto (p25, p75, frete) usado como sugestão e o preço do seller.
 
     **Apresentado como sugestão.** Há uma palavra de sugestão (radicais em
@@ -390,7 +391,7 @@ class GuardaPreco:
         achados = list(_monetarios(limpo))
         detalhes: list[str] = []
         for i, (ini, fim, token) in enumerate(achados):
-            valores = {_normalizado(v) for v in valores_do_token(token)}
+            valores = _valores_monetarios(token)
             if not valores:
                 detalhes.append("valor ilegível")
                 continue
@@ -415,6 +416,21 @@ class GuardaPreco:
             if m.group(1) not in _PALAVRAS_QUE_NAO_SAO_VALOR:
                 detalhes.append("valor por extenso")
         return detalhes
+
+
+def _valores_monetarios(token: str) -> set[Decimal]:
+    """Leituras de ``token`` que podem ser um valor em reais: no máximo duas casas decimais.
+
+    "1.000" e "1,000" têm duas leituras em ``valores_do_token``: mil (milhar) e 1,000 (três
+    casas). Valor em reais não tem três casas, então a segunda leitura sai. Sem isso, "R$ 1.000"
+    passava como o Preco_Alvo de R$ 1,00, porque 1,000 e 1,00 têm o mesmo valor (Property 60).
+    Token só com leituras de três casas ou mais ("1,0001") fica sem valor e reprova.
+    """
+    return {
+        _normalizado(v)
+        for v in valores_do_token(token)
+        if isinstance(expoente := v.as_tuple().exponent, int) and expoente >= -2
+    }
 
 
 def _eh_sugestao(palavra: str) -> bool:
