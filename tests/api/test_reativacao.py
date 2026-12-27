@@ -10,6 +10,8 @@ a versão e os relógios são injetados: sem rede, sem credenciais e sem data at
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
@@ -544,6 +546,64 @@ def test_seller_so_le_a_propria_carteira_e_administrador_informa_o_seller() -> N
     # Outro seller na própria carteira: a fonte falsa devolve a mesma, mas ele não assina.
     corpo = _fila(c, "", DE_OUTRO)
     assert corpo["seller_id"] == OUTRO and corpo["assinante"] is False
+
+
+@dataclass
+class FontePorCarteira(FonteFalsa):
+    """``FonteFalsa`` com a carteira de cada seller: as demais consultas devolvem todos."""
+
+    carteiras: Mapping[str, Sequence[str]] = field(default_factory=dict)
+
+    def consultar(self, nome: str, parametros: Mapping[str, object]) -> list[dict[str, Any]]:
+        if nome == "reativacao_carteira":
+            self.consultas.append(nome)
+            pseudos = self.carteiras.get(str(parametros["seller_id"]), ())
+            return [{"cliente_pseudo": p} for p in pseudos]
+        return super().consultar(nome, parametros)
+
+
+def test_mensagem_de_cliente_de_outra_carteira_da_o_mesmo_404() -> None:
+    """Regressão B6 (RAPI-P2, R-16): o seller assinante que pede a mensagem de um cliente da
+    carteira de outro seller recebe o mesmo 404 de um cliente que não existe, sem Card e sem
+    evento de preparo."""
+    base = _cenario_ordem()
+    fonte = FontePorCarteira(
+        base.clientes,
+        base.categorias,
+        carteiras={SELLER: [tratamento(2)], OUTRO: [tratamento(0)]},
+    )
+    m = montar(fonte, assinantes=(SELLER, OUTRO))
+    c = _cliente(m)
+    propria = _fila(c, "", DE_OUTRO)
+    assert propria["assinante"] is True
+    assert [i["cliente_pseudo"] for i in propria["itens"]] == [tratamento(0)]
+    alheio = c.get(MENSAGENS + tratamento(2), cabecalhos=DE_OUTRO)
+    inexistente = c.get(MENSAGENS + tratamento(90), cabecalhos=DE_OUTRO)
+    corpos = [
+        conferir_erro_padronizado(r, CodigoErro.RECURSO_NAO_ENCONTRADO, 404)
+        for r in (alheio, inexistente)
+    ]
+    assert [{k: v for k, v in b.items() if k != "correlacao"} for b in corpos] == [
+        {k: v for k, v in corpos[1].items() if k != "correlacao"}
+    ] * 2
+    card_alheio, _ = identificador_da_mensagem(OUTRO, tratamento(2), REF)
+    assert m.cards.obter(card_alheio) is None
+    assert m.eventos("reativacao_mensagem_preparada") == []
+    assert m.eventos("reativacao_mensagem_nao_preparada") == []
+    assert c.get(MENSAGENS + tratamento(2), cabecalhos=DE_SELLER).status == 200
+
+
+def test_texto_da_mensagem_nao_vai_ao_evento_de_preparo() -> None:
+    """Regressão B6 (Req 22.11, R-16): nenhum campo do evento ``reativacao_mensagem_preparada``
+    traz o texto da mensagem, nem inteiro nem a primeira frase."""
+    m = montar(_cenario_ordem())
+    card = _cliente(m).get(MENSAGENS + tratamento(2), cabecalhos=DE_SELLER).json()
+    texto = card["corpo"]["mensagem"]["texto"]
+    trecho = texto.split(".")[0]
+    assert len(trecho) >= 20
+    (preparada,) = m.eventos("reativacao_mensagem_preparada")
+    registro = json.dumps(asdict(preparada), ensure_ascii=False, default=str)
+    assert texto not in registro and trecho not in registro
 
 
 def test_pseudonimo_fora_do_formato_dá_400_e_sem_servico_dá_500() -> None:
