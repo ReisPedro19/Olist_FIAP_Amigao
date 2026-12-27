@@ -21,11 +21,14 @@ credenciais (sal e chave de pseudônimo de teste, nunca valores reais). Relógio
 relógio de parede de ``src`` é ``observabilidade.log_estruturado.agora_utc``, e o teste o fixa em
 ``INSTANTE`` antes de montar a aplicação.
 
-Premissa (registrada na entrega): o Reviews só emite ``atendimento_recentemente_aberto`` com
-reclamação anterior em aberto (Req 20.4), e a mesma reclamação deixa o cliente com
-``reclamacao_em_aberto`` na ``v_politica_contato``, que vem antes na precedência do S1 da
-Reativação. Pela cadeia real o motivo exibido é ``reclamacao_em_aberto``, também com origem
-``reviews_alertas``. Para o motivo ``atendimento_recentemente_aberto`` o teste emite o sinal pela
+Premissa (registrada na entrega): o S5 do Reviews emite ``atendimento_recentemente_aberto``
+quando escala por ``termo_critico``, ``tom_severo`` ou ``atendimento_aberto`` (Req 20.4). Pela
+cadeia real o motivo exibido na Reativação é ``reclamacao_em_aberto``, também com origem
+``reviews_alertas``, porque o caso nasce com estado ``aberto`` e nada muda esse estado
+(``agentes/reviews/casos.py:312-322``; o único UPDATE de ``caso_review`` é o de
+``primeira_resposta_em``, ``dados/estado.py:681``). Assim, todo caso do cliente o deixa com
+``reclamacao_em_aberto`` na ``v_politica_contato``, que vem antes do sinal na precedência do S1.
+Para o motivo ``atendimento_recentemente_aberto`` o teste emite o sinal pela
 mesma porta do Reviews (``Barramento.emissor_para`` com o envelope do agente e ``montar_sinal`` do
 S5), para um cliente sem reclamação.
 """
@@ -214,8 +217,11 @@ def _montar_banco(pasta: Path) -> Path:
     return banco
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def banco(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Uma Carga_CSV por teste. Com o arquivo compartilhado, o DuckDB reaproveita a instância
+    aberta do mesmo caminho (com o ``ATTACH`` do Estado do teste anterior), o ``anexar_estado``
+    não anexa o Estado novo e os casos de um teste aparecem no seguinte."""
     return _montar_banco(tmp_path_factory.mktemp("cenario_integrado"))
 
 
@@ -305,9 +311,13 @@ def cenario(banco: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Ite
     monkeypatch.setattr(composicao, "conectar", conectar_espiando)
     app = composicao.app_do_ambiente([SELLER, CONCORRENTE])
     (con,) = conexoes
-    yield Cenario(app, con, ClienteAsgi(app))
-    # Nada no cenário leu a data atual: todo registro do log tem o instante injetado.
-    assert {e.ts for e in app.state.log.consultar()} <= {INSTANTE}
+    try:
+        yield Cenario(app, con, ClienteAsgi(app))
+        # Nada no cenário leu a data atual: todo registro do log tem o instante injetado.
+        assert {e.ts for e in app.state.log.consultar()} <= {INSTANTE}
+    finally:
+        # Fecha a instância do DuckDB do teste para nada dela chegar ao teste seguinte.
+        con.close()
 
 
 def _contrato() -> dict[str, Any]:
