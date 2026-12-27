@@ -1170,7 +1170,7 @@ Legenda:
 ## Sprint 7: Governança, Console_Admin e endurecimento
 
 - [ ] 21. Sprint 7: Métricas, indicadores e PDCA
-  - [ ] 21.1 Visão `v_metricas_agente` e acompanhamento dos grupos de reativação
+  - [x] 21.1 Visão `v_metricas_agente` e acompanhamento dos grupos de reativação
     - Arquivos: `src/olist/dados/sql/metricas_agente.sql`
     - Dono: engenheiro-dados
     - Revisão: product-owner
