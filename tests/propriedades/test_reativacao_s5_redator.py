@@ -1,8 +1,9 @@
 """Property 26, parte do S5 Redator_Mensagem (tarefa 20.1; Req 19.6, 19.7, 19.12, 2.3, 35.1,
 47.2).
 
-A tarefa 20.6 consolida a Property 26 com o S6 Validador_Mensagem. Aqui fica a parte do S5,
-para qualquer template aprovado, oferta, canal, tom e resposta do modelo
+A tarefa 20.6 consolidou a Property 26 com o S6 Validador_Mensagem em um único teste
+(``tests/propriedades/test_reativacao_mensagem.py``). Este fica como apoio (``Apoio à Property
+26``), com a parte do S5, para qualquer template aprovado, oferta, canal, tom e resposta do modelo
 (Modo_Simulado ou modelo falso que desobedece):
 
 * a mensagem é o template preenchido pela REGRA mais, no máximo, um complemento aprovado;
@@ -86,7 +87,8 @@ def _executar(caso: CasoS5) -> tuple[s5.ResultadoMensagem, Espiao]:
     return r, espiao
 
 
-# Feature: olist-ai-agents-marketplace, Property 26: Validação da mensagem de reativação
+# Apoio à Property 26 (teste em propriedades/test_reativacao_mensagem.py): Validação da mensagem
+# de reativação
 @settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(casos_s5())
 @example(caso_com_tamanho(LIMITE))

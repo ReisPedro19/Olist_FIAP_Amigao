@@ -1,8 +1,9 @@
 """Property 26, parte do S6 Validador_Mensagem (tarefa 20.2; Req 19.8, 19.9, 43.10, 19.6, 19.7,
 19.12; R-13).
 
-A tarefa 20.6 consolida a Property 26 (``tests/propriedades/test_reativacao_mensagem.py``). Aqui
-fica a parte do S6, para qualquer mensagem gerada a partir dos templates aprovados, das 73
+A tarefa 20.6 consolidou a Property 26 em um único teste
+(``tests/propriedades/test_reativacao_mensagem.py``). Este fica como apoio (``Apoio à Property
+26``), com a parte do S6, para qualquer mensagem gerada a partir dos templates aprovados, das 73
 categorias reais e de qualquer Alçada, com ou sem fragmentos que violam um check:
 
 * a mensagem é aprovada exatamente quando não tem fragmento proibido e tem até 300 caracteres;
@@ -51,7 +52,8 @@ def _cupom(caso: CasoS6) -> s6.CupomDaAlcada | None:
     return None if a is None else s6.CupomDaAlcada(a.piso, a.piso, a.teto)
 
 
-# Feature: olist-ai-agents-marketplace, Property 26: Validação da mensagem de reativação
+# Apoio à Property 26 (teste em propriedades/test_reativacao_mensagem.py): Validação da mensagem
+# de reativação
 @settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(casos_s6())
 @example(caso_com_tamanho(LIMITE))
