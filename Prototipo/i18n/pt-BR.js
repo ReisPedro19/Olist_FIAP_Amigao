@@ -436,9 +436,9 @@ export const LISTA = {
   detalhe: "Detalhes",
   tabela_rolavel: "tabela com rolagem",
 };
-// ---- Gráficos (FE Req 20.6). Microcopy provisória, revisão do designer-ux-a11y. ----
+// ---- Gráficos (FE Req 20.6). Microcopy revisada pelo designer-ux-a11y (rótulo de ação com até 4 palavras). ----
 export const GRAFICO = {
-  ver_tabela: "ver os dados em tabela",
+  ver_tabela: "ver dados em tabela",
   sem_dados: "Ainda não há dados para este gráfico.",
 };
 // ---- Estados de tela (spec principal, Req 38.4 a 38.8) ----
