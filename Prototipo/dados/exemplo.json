@@ -1445,8 +1445,8 @@
         },
         "mensagem": {
           "versao": 1,
-          "texto": "Olá! Que tal aproveitar um cupom de 10% na sua próxima compra de relogios presentes?",
-          "caracteres": 84,
+          "texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser.",
+          "caracteres": 150,
           "limite": 300
         },
         "validacao": {

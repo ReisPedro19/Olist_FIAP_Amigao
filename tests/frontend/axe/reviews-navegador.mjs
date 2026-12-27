@@ -88,7 +88,7 @@ for (const w of [360, 768, 1024, 1440]) {
   ok((await p.locator('[data-card="card-review-0001"]').innerText()).includes("4 de 4 frases"), "quatro frases: contador mostra 4 de 4");
   await campo.fill("Um. Dois. Três. Quatro. Cinco.");
   const painel = await p.locator('[data-card="card-review-0001"]').innerText();
-  ok(painel.includes("5 de 4 frases") && painel.includes("Limite de frases"), "cinco frases: contador mostra 5 de 4 e o aviso");
+  ok(painel.includes("5 de 4 frases") && painel.includes("Você passou do limite de frases."), "cinco frases: contador mostra 5 de 4 e o aviso de limite ultrapassado");
   await p.click('[data-card="card-review-0001"] button[data-acao="editar"]');
   await p.waitForSelector(".acoes__checks");
   const checks = await p.locator(".acoes__checks").innerText();

@@ -1,6 +1,7 @@
 """Máquinas de estado dos Cards (tarefa 10.5; R-15, R-18; Req 2.5, 23.5, 38.7).
 Exemplos que fixam a tabela de transições e o efeito de cada ação no Card. As Properties F2 a F5
-são do qa-testes (tarefa 10.7). Sem rede, sem credenciais e sem data atual.
+estão em ``tests/propriedades/test_ciclo_de_vida.py`` (tarefa fe 4.5). Sem rede, sem credenciais
+e sem data atual.
 """
 
 from __future__ import annotations
@@ -90,7 +91,7 @@ def test_estados_da_tabela_sao_os_do_ciclo_de_vida_do_contrato() -> None:
 
 
 def test_toda_acao_permitida_de_um_estado_tem_transicao() -> None:
-    """Property F2 (exemplo): nenhuma ação de ``acoes_permitidas`` fica sem destino."""
+    """Apoio à Property F2 (exemplo): nenhuma ação de ``acoes_permitidas`` fica sem destino."""
     for card in EXEMPLOS:
         for acao in card["acoes_permitidas"]:
             assert proximo_estado(card["tipo"], card["estado"], acao) is not None, (

@@ -36,6 +36,7 @@ from olist.nucleo.acoes import (
     RepositorioFeedbackEmMemoria,
     ResultadoValidacaoTexto,
     ServicoAcoes,
+    ValidadorTexto,
 )
 from olist.nucleo.estados_card import FEEDBACK, TIPOS_DE_ACAO
 from olist.observabilidade.log_estruturado import (
@@ -265,14 +266,23 @@ class EspiaoDeEnvio:
 # --------------------------------------------------------------------------- validador
 @dataclass
 class ValidadorGravador:
-    """Validador de texto do teste: os guardrails reais, anotando cada chamada e o veredito."""
+    """Validador de texto que anota cada chamada e o veredito.
+
+    ``validar`` é o validador de verdade. O padrão são os guardrails reais
+    (``validador_guardrails``). A tarefa fe 4.5 passa o de produção
+    (``composicao.acoes.montar_validador_texto``: S7 do Reviews e S6 da Reativação).
+    """
 
     chamadas: list[tuple[str, str, bool]] = field(default_factory=list)
+    validar: ValidadorTexto | None = None
 
     def __call__(
         self, *, tipo_card: str, texto: str, card: Mapping[str, Any]
     ) -> ResultadoValidacaoTexto:
-        resultado = validador_guardrails(tipo_card=tipo_card, texto=texto)
+        if self.validar is None:
+            resultado = validador_guardrails(tipo_card=tipo_card, texto=texto)
+        else:
+            resultado = self.validar(tipo_card=tipo_card, texto=texto, card=card)
         self.chamadas.append((tipo_card, texto, resultado.valida))
         return resultado
 
@@ -375,6 +385,7 @@ class AmbienteDeAcoes:
         efeitos: Mapping[str, EfeitoAcao] | None = None,
         efeitos_reversao: Mapping[str, EfeitoReversao] | None = None,
         validar_card: Callable[[Mapping[str, Any]], Sequence[Mapping[str, str]]] | None = None,
+        validador_texto: ValidadorTexto | None = None,
     ) -> None:
         compartilhado = _app_compartilhado()
         self.instante = instante
@@ -385,7 +396,7 @@ class AmbienteDeAcoes:
         self.cards = RepositorioCardsEmMemoria(cards)
         self.acoes = RepositorioAcoesEmMemoria()
         self.feedback = RepositorioFeedbackEmMemoria()
-        self.validador = ValidadorGravador()
+        self.validador = ValidadorGravador(validar=validador_texto)
         self.servico = ServicoAcoes(
             cards=self.cards,
             acoes=self.acoes,

@@ -60,6 +60,9 @@ from olist.agentes.mercado.relatorio_semanal import (
     frases_do_resumo,
 )
 from olist.agentes.mercado.s4_explicador import aviso_da_lista
+from olist.agentes.reativacao.s5_redator import formatar_pct, preencher_template
+from olist.agentes.reativacao.s5_redator import nome_da_categoria as nome_na_mensagem
+from olist.agentes.reativacao.s6_validador import ConfigValidadorMensagem, revalidar_texto_editado
 from olist.dados.carga_csv import carregar
 from olist.dados.categoria_canonica import ler_nomes, nome_exibicao
 from olist.dados.estado import conectar, criar_politica_contato
@@ -73,6 +76,9 @@ CONTRATOS: Final = RAIZ / "contratos"
 # Sal fixo dos aliases de exemplo. Não é segredo e não entra nenhum dado do dataset: o alias é só
 # função do ordinal. Mudar o sal muda os aliases, nunca o vínculo com clientes reais.
 SAL_ALIAS: Final = "olist-prototipo-exemplo-v1"
+# Template da mensagem de reativação do exemplo: cupom no canal de maior peso (``email``), como a
+# API da Reativação escolhe o canal (RAPI-P14 de ``docs/decisoes/reativacao-api.md``).
+TEMPLATE_REATIVACAO: Final = "tpl_reativacao_cupom_email"
 # Chave interna para alocar os Dados_Sinteticos por cliente (mantém a extração determinística).
 # Não é segredo, não é a PSEUDONIMO_CHAVE e nada derivado dela é gravado no arquivo.
 _CHAVE_ALOCACAO: Final = hashlib.sha256(b"extrair_exemplos:alocacao-sintetica:v1").digest()
@@ -154,10 +160,6 @@ def texto_brl(valor: Decimal) -> str:
         inteiro = inteiro[:-3]
     grupos.insert(0, inteiro)
     return f"R$ {'.'.join(grupos)},{frac}"
-
-
-def nome_categoria(categoria: str) -> str:
-    return categoria.replace("_", " ")
 
 
 # Categorias do seletor do protótipo (`GET /v1/categorias`): `rotulo` vem do mesmo YAML.
@@ -1107,6 +1109,32 @@ def validar_relatorios(
 # --------------------------------------------------------------------------- Reativação
 
 
+def mensagem_de_reativacao(
+    con: duckdb.DuckDBPyConnection, categoria: str, piso: float, teto: float
+) -> str:
+    """Texto do Card de exemplo pela REGRA do S5 (template aprovado preenchido, sem complemento),
+    aprovado pelo S6 do back-end: o exemplo é uma mensagem que o servidor entregaria (20.5)."""
+    template = next((t for t in ler_config().templates if t.id == TEMPLATE_REATIVACAO), None)
+    nome = nome_na_mensagem(categoria, ler_nomes())
+    if template is None or nome is None:
+        raise ErroExtracao("sem template aprovado ou nome de categoria para a Reativação")
+    preenchido = preencher_template(
+        template, {"categoria": nome, "cupom": formatar_pct(Decimal(str(piso)))}
+    )
+    if preenchido.faltantes:
+        raise ErroExtracao("a mensagem de exemplo da Reativação tem variável ausente")
+    termos = [
+        r[0] for r in consultar(con, "SELECT termo FROM sinteticos_termos WHERE tipo = 'proibido'")
+    ]
+    config = ConfigValidadorMensagem.de_listas(
+        termos_proibidos=termos, nomes_categoria=ler_nomes().values()
+    )
+    oferta = {"tipo": "cupom", "cupom": {"valor_pct": int(piso), "piso": piso, "teto": teto}}
+    if not revalidar_texto_editado(preenchido.texto, {"oferta": oferta}, config).valida:
+        raise ErroExtracao("a mensagem de exemplo da Reativação reprova no S6")
+    return preenchido.texto
+
+
 def montar_reativacao(
     con: duckdb.DuckDBPyConnection,
     ref: date,
@@ -1229,10 +1257,7 @@ def montar_reativacao(
             "card_id": None,
         }
         if liberado:
-            texto = (
-                f"Olá! Que tal aproveitar um cupom de {int(piso)}% na sua próxima compra de "
-                f"{nome_categoria(cat)}?"
-            )
+            texto = mensagem_de_reativacao(con, cat, piso, teto)
             modelo = copy.deepcopy(modelo_base)
             modelo.update(_cabecalho(persona, ref, 1, "reativacao", "reativacao"))
             modelo.update({"confianca": "media", "n": na_janela})

@@ -16,7 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from hypothesis import HealthCheck, event, given, settings
+from hypothesis import HealthCheck, event, example, given, settings
 from hypothesis import strategies as st
 
 from olist.agentes.amigao import s6_explicador as s6
@@ -46,6 +46,7 @@ from tests.geradores.amigao_ia import (
     entradas_s6,
     explicar_com,
     formatar_reais,
+    json_do_modelo,
     saidas_do_modelo,
     snapshots_do_banco,
     texto_sql,
@@ -93,6 +94,34 @@ def _numeros_permitidos(e: EntradaS6) -> set[Decimal]:
 # Feature: olist-ai-agents-marketplace, Property 60: O Explicador_Amigao não cita preço diferente do Preco_Alvo  # noqa: E501
 @settings(suppress_health_check=SEM_LENTIDAO, deadline=None)
 @given(_entrada_e_saida())
+# "R$ 1.000" é mil reais. A leitura 1,000 (três casas) não pode passar como o Preco_Alvo R$ 1,00.
+@example(
+    (
+        EntradaS6(
+            nivel="alta",
+            alvo=100,
+            motivo=None,
+            p25=100000,
+            p75=100000,
+            frete=1,
+            tem_faixa=False,
+            tem_frete=False,
+            dados_insuficientes=False,
+            fora_faixa=False,
+            sinal_pesa=False,
+            preco_seller=1,
+        ),
+        SaidaDoModelo(
+            texto=json_do_modelo(
+                ["O preço sugerido é R$ 1,00.", "Sugiro cobrar R$ 1.000."],
+                ["A análise usa só as vendas comparáveis dos últimos 90 dias."],
+            ),
+            aceita=False,
+            categoria="faixa_como_sugestao",
+            citados=(100000,),
+        ),
+    )
+)
 def test_property_60_explicador_nao_cita_preco_diferente_do_preco_alvo(
     par: tuple[EntradaS6, SaidaDoModelo],
 ) -> None:

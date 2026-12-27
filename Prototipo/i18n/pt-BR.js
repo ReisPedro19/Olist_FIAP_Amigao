@@ -79,7 +79,7 @@ export const ACOES = {
     confirmacao: { titulo: "Aprovar este texto?", texto: "A Plataforma não envia nada ao cliente. Depois de aprovar, você usa o texto no seu canal." },
   },
   editar: { rotulo: "editar texto" },
-  rejeitar: { rotulo: "rejeitar rascunho", destrutiva: true },
+  rejeitar: { rotulo: "rejeitar rascunho", contexto: { reativacao_mensagem: "rejeitar mensagem" }, destrutiva: true },
   escalar: {
     rotulo: "escalar caso",
     confirmacao: { titulo: "Escalar este caso?", texto: "O caso vai para atendimento humano e você não verá mais o rascunho." },
@@ -537,6 +537,8 @@ export const FORMULARIO = {
   contador_frases: (usado, limite) => `${usado.toLocaleString("pt-BR")} de ${limite.toLocaleString("pt-BR")} frases`,
   limite_caracteres: "Limite de caracteres atingido.",
   limite_frases: "Limite de frases atingido.",
+  excedeu_caracteres: "Você passou do limite de caracteres. Reduza o texto.",
+  excedeu_frases: "Você passou do limite de frases. Reduza o texto.",
   busca_dica: "Digite para buscar na lista.",
   opcoes_encontradas: (n) => (n === 0 ? "Nenhuma opção encontrada." : pluralizar(n, "opção encontrada.", "opções encontradas.")),
   resumo_titulo: "Revise o formulário",

@@ -366,9 +366,9 @@ def _conferir(mundo: Mundo, modelo: Modelo, controle: set[str]) -> None:
 
 
 # Feature: olist-ai-agents-marketplace, Property 56: Toda ação é registrada e nenhuma envia.
-# Feature: olist-frontend-identidade-visual, Property F2: Ações seguem o ciclo de vida.
-# Feature: olist-frontend-identidade-visual, Property F4: Concorrência de versão.
-# Feature: olist-frontend-identidade-visual, Property F5: Texto editado sempre revalidado.
+# Apoio à Property F2: Ações seguem o ciclo de vida. Ver test_ciclo_de_vida.py.
+# Apoio à Property F4: Concorrência de versão. Ver test_ciclo_de_vida.py.
+# Apoio à Property F5: Texto editado sempre revalidado. Ver test_ciclo_de_vida.py.
 @settings(max_examples=200, suppress_health_check=[HealthCheck.too_slow])
 @given(cenario=cenarios())
 @example(  # Opt_In válido até o próprio dia (31/ago) e vencido no dia seguinte (01/set)
@@ -521,7 +521,7 @@ def _resposta_sem_cliente(mundo: Mundo, pedido: PedidoAcao, cliente_pseudo: str)
 
 
 # Feature: olist-ai-agents-marketplace, Property 56: Toda ação é registrada e nenhuma envia.
-# Feature: olist-frontend-identidade-visual, Property F2: Ações seguem o ciclo de vida.
+# Apoio à Property F2: Ações seguem o ciclo de vida. Ver test_ciclo_de_vida.py.
 @settings(max_examples=200, suppress_health_check=[HealthCheck.too_slow])
 @given(caso=gemeos())
 @example(  # X1: ``rejeitar`` aceito nos dois grupos, com o controle com Opt_In válido

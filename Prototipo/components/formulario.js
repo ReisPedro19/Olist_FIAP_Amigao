@@ -78,7 +78,10 @@ export function estadoDoContador({ texto = "", limite, tipo = "caracteres" }) {
   if (!["caracteres", "frases"].includes(tipo)) throw new RangeError(`contador: tipo "${tipo}" inválido.`);
   const usado = tipo === "frases" ? contarFrases(texto) : contarCaracteres(texto);
   const rotulo = tipo === "frases" ? FORMULARIO.contador_frases(usado, limite) : FORMULARIO.contador_caracteres(usado, limite);
-  return { usado, limite, tipo, atingido: usado >= limite, excedido: usado > limite, rotulo, aviso: tipo === "frases" ? FORMULARIO.limite_frases : FORMULARIO.limite_caracteres };
+  const excedido = usado > limite;
+  // O aviso diz se o limite foi atingido ou ultrapassado (WCAG 4.1.3): passar do limite bloqueia ações em algumas telas (Req 43.4).
+  const aviso = tipo === "frases" ? (excedido ? FORMULARIO.excedeu_frases : FORMULARIO.limite_frases) : excedido ? FORMULARIO.excedeu_caracteres : FORMULARIO.limite_caracteres;
+  return { usado, limite, tipo, atingido: usado >= limite, excedido, rotulo, aviso };
 }
 /**
  * Lê o número digitado com vírgula decimal (Req 10.8). Devolve `{valor}` com o número JavaScript
@@ -232,7 +235,7 @@ const ouvir = (alvo, tipo, fn, desligadores) => {
 };
 /**
  * Liga o contador do campo `id` (Req 10.9). Atualiza o texto a cada tecla e escreve o aviso na
- * região dinâmica só na passagem para "limite atingido". Devolve `desligar()`.
+ * região dinâmica só na passagem para "limite atingido" ou "limite ultrapassado". Devolve `desligar()`.
  */
 export function ligarContador(doc, id) {
   const ids = idsDoCampo(id);
@@ -240,14 +243,15 @@ export function ligarContador(doc, id) {
   const contador = doc.getElementById(ids.contador);
   const aviso = doc.getElementById(ids.aviso);
   const desligadores = [];
-  let atingidoAntes = false;
+  // Faixa do contador: "livre", "atingido" (no limite) ou "excedido". A região dinâmica fala só na troca de faixa.
+  let faixaAntes = "livre";
   const atualizar = () => {
     const estado = estadoDoContador({ texto: controle.value, limite: Number(contador.dataset.limite), tipo: contador.dataset.contador });
     contador.textContent = estado.rotulo;
     contador.classList.toggle("campo__contador--excedido", estado.excedido);
-    if (estado.atingido && !atingidoAntes) aviso.textContent = estado.aviso;
-    if (!estado.atingido) aviso.textContent = "";
-    atingidoAntes = estado.atingido;
+    const faixa = estado.excedido ? "excedido" : estado.atingido ? "atingido" : "livre";
+    if (faixa !== faixaAntes) aviso.textContent = faixa === "livre" ? "" : estado.aviso;
+    faixaAntes = faixa;
   };
   ouvir(controle, "input", atualizar, desligadores);
   atualizar();
