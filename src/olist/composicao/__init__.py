@@ -38,6 +38,7 @@ from olist.composicao.amigao import (
 from olist.composicao.app import montar_app
 from olist.composicao.barramento import montar_barramento
 from olist.composicao.chat import montar_config_do_agente, montar_servico_chat
+from olist.composicao.console_admin import montar_console_admin
 from olist.composicao.eliminacao import montar_servico_eliminacao
 from olist.composicao.mercado import (
     montar_agente_mercado,
@@ -83,6 +84,7 @@ __all__ = [
     "montar_barramento",
     "montar_config_do_agente",
     "montar_configuracao_viva",
+    "montar_console_admin",
     "montar_contador_mensagens_reativacao",
     "montar_efeitos_mercado_da_app",
     "montar_efeitos_reativacao_da_app",
