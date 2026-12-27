@@ -16,7 +16,7 @@ função, que a raiz liga. Nenhum deles guarda texto de cliente, e nenhum log le
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime
+from datetime import date, datetime
 from typing import Final, Literal, cast
 
 from olist.agentes.reviews.casos import ArmazemCasos, LinhaCaso
@@ -128,6 +128,9 @@ class ArmazemSobDemanda:
 
     def registrar_primeira_resposta(self, id_: str, ts: datetime) -> bool:
         return self._fabrica().registrar_primeira_resposta(id_, ts)
+
+    def mudar_estado(self, id_: str, estado: str, desde: date) -> bool:
+        return self._fabrica().mudar_estado(id_, estado, desde)
 
 
 class CanalPadrao:

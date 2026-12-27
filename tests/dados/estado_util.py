@@ -66,7 +66,7 @@ def inserir_caso(
 ) -> None:
     con.execute(
         "INSERT INTO estado.caso_review VALUES (?, ?, ?, ?, ?, 'media', ?, ?, NULL, 'reativo', "
-        "'avaliacao', NULL)",
+        "'avaliacao', NULL, NULL)",
         [id_, order_id, pseudo, chave_id, estado, estado, aberto_em],
     )
 

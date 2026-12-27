@@ -28,6 +28,13 @@ na primeira ação que conta. Em Card que não é ``review_caso`` o efeito não 
 Serviço de Ações escolhe o efeito pelo tipo do Card (``efeitos_por_tipo_de_card``), então o Card
 da Reativação vai aos efeitos de ``agentes.reativacao.acoes``.
 
+**Estado do caso (#405).** ``criar_sincronizador_do_caso`` leva a ``caso_review`` o estado de
+destino da ação aceita (``aberto -> em_tratamento -> resolvido`` ou ``escalado``), com a
+Data_Referencia da ação em ``estado_desde``. O destino vem da máquina de estados do Card
+(``nucleo.estados_card.proximo_estado``), que a raiz de composição injeta, porque ``agentes`` não
+importa ``nucleo``. O tratamento chama o sincronizador depois de registrar a ação, e a raiz o liga
+também ao ``gerar_rascunho`` (``aberto -> em_tratamento``). Ação recusada não chega a ele.
+
 **Privacidade.** Os efeitos só devolvem ao log valores fixos (``opt_out_origem``, ``tratamento``).
 Nenhum texto do cliente, texto editado do seller ou pseudônimo entra no log por aqui, e nenhuma
 mensagem de erro traz esses valores.
@@ -174,6 +181,52 @@ class RegistroDeTratamento(Protocol):
     ) -> CasoAberto | None: ...
 
 
+class MudancaDeEstado(Protocol):
+    """``AbridorDeCasos.mudar_estado`` (#405). ``False`` quando o estado já era o pedido."""
+
+    def mudar_estado(
+        self, caso_id: str, estado: str, *, data_referencia: date, correlacao: str
+    ) -> bool: ...
+
+
+DestinoDoCaso = Callable[[str, str], str | None]
+"""``(estado atual do Card, ação) -> estado de destino`` (``proximo_estado`` do ``review_caso``)."""
+
+SincronizarCaso = Callable[[ContextoDoEfeito], None]
+"""Leva a ``caso_review`` o estado de destino da ação aceita sobre o Card (#405)."""
+
+
+def criar_sincronizador_do_caso(
+    *,
+    casos: MudancaDeEstado,
+    destino_do_caso: DestinoDoCaso,
+    data_referencia: Callable[[], date],
+) -> SincronizarCaso:
+    """Sincroniza ``caso_review.estado`` com o Card depois de uma ação aceita (#405, Req 20.14).
+
+    Card que não é ``review_caso`` não muda nada. Ação que não muda o estado (``editar`` em
+    ``em_tratamento``, ``registrar_pedido_opt_out``) não grava, para a validade do bloqueio contar
+    da última mudança. Card sem ``estado`` ou sem ``caso_id`` é defeito e falha fechada.
+    """
+
+    def sincronizar(contexto: ContextoDoEfeito) -> None:
+        corpo = _corpo_do_review(contexto.card)
+        if corpo is None:
+            return
+        estado = contexto.card.get("estado")
+        caso_id = corpo.get("caso_id")
+        if not isinstance(estado, str) or not isinstance(caso_id, str):
+            raise ErroAcaoReview("o Card review_caso não traz estado ou caso_id")
+        destino = destino_do_caso(estado, contexto.acao)
+        if destino is None or destino == estado:
+            return
+        casos.mudar_estado(
+            caso_id, destino, data_referencia=data_referencia(), correlacao=contexto.correlacao
+        )
+
+    return sincronizar
+
+
 def _corpo_do_review(card: Mapping[str, Any]) -> Mapping[str, Any] | None:
     corpo = card.get("corpo")
     if card.get("tipo") != TIPO_CARD or not isinstance(corpo, Mapping):
@@ -214,6 +267,7 @@ def criar_efeito_tratamento(
     casos: RegistroDeTratamento,
     fonte: FonteLeitura,
     data_referencia: Callable[[], date],
+    sincronizar: SincronizarCaso | None = None,
 ) -> EfeitoReview:
     """Efeito de ``aprovar``, ``editar``, ``rejeitar`` e ``escalar`` no Reviews (Req 15.2, 15.7).
 
@@ -250,6 +304,8 @@ def criar_efeito_tratamento(
         )
         if caso is None:
             raise ErroAcaoReview("o caso do Card não existe no Estado")
+        if sincronizar is not None:
+            sincronizar(contexto)
         return EfeitoDoReview(detalhes_log={"tratamento": "registrado"})
 
     return registrar_tratamento
@@ -262,9 +318,15 @@ def criar_efeitos(
     instante: Callable[[], datetime],
     fonte: FonteLeitura,
     data_referencia: Callable[[], date],
+    sincronizar: SincronizarCaso | None = None,
 ) -> dict[str, EfeitoReview]:
-    """Efeitos do Reviews por tipo de ação, para a raiz de composição ligar ao Serviço de Ações."""
-    tratamento = criar_efeito_tratamento(casos=casos, fonte=fonte, data_referencia=data_referencia)
+    """Efeitos do Reviews por tipo de ação, para a raiz de composição ligar ao Serviço de Ações.
+
+    ``sincronizar`` (#405) grava o estado de destino em ``caso_review``. A aplicação sempre o
+    passa; sem ele, ``caso_review.estado`` não acompanha o Card."""
+    tratamento = criar_efeito_tratamento(
+        casos=casos, fonte=fonte, data_referencia=data_referencia, sincronizar=sincronizar
+    )
     return {
         ACAO_OPT_OUT: criar_efeito_pedido_opt_out(gravador=gravador, instante=instante),
         **dict.fromkeys(ACOES_DE_TRATAMENTO, tratamento),
@@ -284,14 +346,18 @@ __all__ = [
     "SEM_OPT_IN",
     "ContatoReview",
     "ContextoDoEfeito",
+    "DestinoDoCaso",
     "EfeitoDoReview",
     "EfeitoReview",
     "ErroAcaoReview",
     "GravadorOptOut",
+    "MudancaDeEstado",
     "RegistroDeTratamento",
+    "SincronizarCaso",
     "avaliar_contato",
     "criar_efeito_pedido_opt_out",
     "criar_efeito_tratamento",
     "criar_efeitos",
+    "criar_sincronizador_do_caso",
     "verificar_contato",
 ]

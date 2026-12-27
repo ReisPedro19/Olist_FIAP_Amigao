@@ -192,6 +192,7 @@ class EfeitosDaReativacaoEmMemoria:
             config_validador=CONFIG_S6,
             instante=lambda: instante,
             data_referencia=data_referencia,
+            validade_reclamacao_dias=lambda: 30,
         )
         self.efeitos: Mapping[str, EfeitoAcao] = montar_efeitos_reativacao(
             ac.criar_efeitos(self.dependencias)

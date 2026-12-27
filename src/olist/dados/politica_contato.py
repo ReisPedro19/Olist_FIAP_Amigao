@@ -6,7 +6,8 @@ o pedido do cliente (``origem = 'cliente'``) e a regra do 23.1 registra ``tom_ag
 Ausência de linha em ``v_politica_contato`` significa sem Opt_In (contato não autorizado). A
 visão não aplica a validade: o consumidor compara ``opt_in_validade`` com a Data_Referencia
 (nunca com o relógio do sistema) e só autoriza o contato com ``opt_in`` e validade em dia, sem
-``opt_out`` e sem ``reclamacao_em_aberto``.
+``opt_out`` e sem reclamação vigente: ``reclamacao_em_aberto`` com ``reclamacao_desde`` nulo ou
+até ``reclamacao_desde + validade`` (#405, Req 20.14).
 O horário vem de quem chama (relógio injetado). O registro no Log_Estruturado é do chamador.
 """
 
