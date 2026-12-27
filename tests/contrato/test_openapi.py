@@ -276,6 +276,7 @@ class Cenario:
         mercado_desabilitado: bool = False,
         mercado_sem_relatorio: bool = False,
         reativacao_desabilitada: bool = False,
+        chat_sem: tuple[str, ...] = (),
     ) -> None:
         assert set(sem) <= set(DEPENDENCIAS), sem
         self.fonte = FonteEventosFalsa()
@@ -311,19 +312,20 @@ class Cenario:
         servico_mercado, self.estado_mercado = servico_de_contrato(
             SELLER, habilitado=not mercado_desabilitado, com_relatorio=not mercado_sem_relatorio
         )
+        servico_reativacao = servico_reativacao_de_contrato(habilitado=not reativacao_desabilitada)
+        chats = montar_servico_chat(
+            configuracao=self.montagem_amigao.viva,
+            log=log,
+            repositorio_cards=self.montagem_amigao.cards,
+            gateway=GatewayLLM({"simulado": AdaptadorSimulado()}),
+            data_referencia=lambda: DATA_REFERENCIA,
+            servico_reativacao=servico_reativacao,
+        )
         dependencias: dict[str, Any] = {
             "servico_mercado": servico_mercado,
-            "servico_reativacao": servico_reativacao_de_contrato(
-                habilitado=not reativacao_desabilitada
-            ),
+            "servico_reativacao": servico_reativacao,
             "servico_amigao": self.montagem_amigao.servico,
-            "servico_chat": montar_servico_chat(
-                configuracao=self.montagem_amigao.viva,
-                log=log,
-                repositorio_cards=self.montagem_amigao.cards,
-                gateway=GatewayLLM({"simulado": AdaptadorSimulado()}),
-                data_referencia=lambda: DATA_REFERENCIA,
-            ),
+            "servico_chat": {a: c for a, c in chats.items() if a not in chat_sem},
             "fontes_contexto": FontesDeContexto(
                 personas=PersonasEmMemoria(),
                 configuracao=self.viva,
@@ -1080,9 +1082,10 @@ CASOS: Final[tuple[Caso, ...]] = (
         "conversar_com_agente",
         404,
         "agente-sem-chat",
-        # Mercado e Reviews ganharam chat na 18.16. A Reativação o ganha na 20.7.
+        # Os quatro agentes têm chat desde a 20.7: o 404 é a instalação sem o chat de um deles.
         Pedido("POST", "/v1/agentes/reativacao/chat", corpo=PERGUNTA),
         CodigoErro.RECURSO_NAO_ENCONTRADO,
+        cenario={"chat_sem": ("reativacao",)},
     ),
     Caso(
         "conversar_com_agente",

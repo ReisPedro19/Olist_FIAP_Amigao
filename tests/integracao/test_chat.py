@@ -1,4 +1,5 @@
-"""Integração do chat do Amigão (tarefa 14.5; Req 39.2, 39.3, 39.5, 39.8).
+"""Integração do chat do Amigão (tarefa 14.5; Req 39.2, 39.3, 39.5, 39.8), do Mercado e do Reviews
+(18.16) e da Reativação (20.7; Req 39.1 a 39.9, 43.11, 22.11; R-16).
 Ponta a ponta na app montada pela raiz de composição: a análise sai do pipeline do Amigão
 (``montar_amigao``), o chat de ``montar_servico_chat`` e os dois dividem o mesmo Gateway_LLM com o
 ``AdaptadorSimulado`` (Modo_Simulado). Sem rede (``conftest`` bloqueia sockets), sem credenciais,
@@ -29,6 +30,7 @@ from tests.agentes.apoio_chat_areas import (
     casos_de_review,
     resultado_do_ranking,
 )
+from tests.api import apoio_reativacao as reativacao
 from tests.api.apoio_amigao import (
     DATA_REFERENCIA,
     INSTANTE,
@@ -320,11 +322,6 @@ def test_a_mensagem_vai_so_ao_agente_da_url() -> None:
     assert pilha.adaptador.recebidas == []
 
 
-def test_reativacao_segue_sem_chat_ate_a_20_7() -> None:
-    status, corpo = PilhaDasAreas().perguntar("reativacao", "Quais mensagens?")
-    assert status == 404 and b"RECURSO_NAO_ENCONTRADO" in corpo
-
-
 @pytest.mark.parametrize(("agente", "mensagem", "tipo_do_card"), AREAS_E_PERGUNTAS)
 def test_sem_analise_o_chat_responde_fixo_e_sem_card(
     agente: str, mensagem: str, tipo_do_card: str
@@ -372,3 +369,157 @@ def test_mercado_e_reviews_sao_deterministicos_em_modo_simulado() -> None:
     for agente, mensagem, _ in AREAS_E_PERGUNTAS:
         textos = [_fim(PilhaDasAreas().perguntar(agente, mensagem)[1])["texto_final"] for _ in "ab"]
         assert textos[0] == textos[1]
+
+
+# --------------------------------------------------------------------------- Reativação
+# Tarefa 20.7: o chat da Reativação na app, sobre o ``ServicoReativacao`` real (pipeline S1 a S6 e
+# Grupo_Controle de verdade, fonte falsa de ``tests/api/apoio_reativacao.py``), pelo mesmo
+# ``montar_servico_chat``. Modo_Simulado, Data_Referencia injetada.
+class PilhaDaReativacao:
+    """App real com a API e o chat da Reativação ligados ao mesmo ``ServicoReativacao``."""
+
+    def __init__(self, *, assinante: bool = True) -> None:
+        t = reativacao.tratamento
+        clientes = [
+            reativacao.Cliente(t(0), recencia=15),
+            reativacao.Cliente(t(1), recencia=20),
+            reativacao.Cliente(t(2), recencia=5),
+            reativacao.Cliente(reativacao.controle(0), recencia=20),
+            reativacao.Cliente(reativacao.controle(1), recencia=15),
+            reativacao.Cliente(t(3), n_pedidos=2),
+            reativacao.Cliente(t(4), opt_in=False),
+        ]
+        self.montagem = reativacao.montar(
+            reativacao.FonteFalsa(clientes), assinantes=(reativacao.SELLER,) if assinante else ()
+        )
+        self.adaptador = AdaptadorEspiao()
+        self.repo_log = RepositorioLogEmMemoria()
+        log = LogEstruturado(self.repo_log, relogio=lambda: INSTANTE)
+        self.app = criar_app(
+            ambiente="demo",
+            auth_modo="simulado",
+            log=log,
+            sellers_demo=[reativacao.SELLER],
+            servico_reativacao=self.montagem.servico,
+            servico_chat=montar_servico_chat(
+                configuracao=self.montagem.configuracao,
+                log=log,
+                repositorio_cards=self.montagem.cards,
+                gateway=GatewayLLM({"simulado": self.adaptador}),
+                data_referencia=lambda: reativacao.REF,
+                servico_reativacao=self.montagem.servico,
+            ),
+            configuracao=self.montagem.configuracao,
+        )
+        self.cliente = ClienteAsgi(self.app)
+
+    def perguntar(self, mensagem: str) -> tuple[int, bytes]:
+        async def caso() -> tuple[int, bytes]:
+            async with self.cliente.transmitir(
+                "/v1/agentes/reativacao/chat",
+                cabecalhos={"X-Demo-Usuario": f"seller:{reativacao.SELLER}"},
+                metodo="POST",
+                json_corpo={"seller_id": reativacao.SELLER, "mensagem": mensagem},
+            ) as fluxo:
+                return fluxo.status, await fluxo.ler_corpo_ate_o_fim()
+
+        return rodar(caso())
+
+    def resumo(self) -> dict[str, Any]:
+        corpo: dict[str, Any] = self.montagem.servico.resumo(reativacao.SELLER, correlacao="c-r")
+        return corpo
+
+
+def test_reativacao_responde_em_sse_no_contrato_com_os_numeros_do_resumo() -> None:
+    """Req 39.1, 39.3, 39.4, 46.2: a Reativação deixa de responder 404. O modelo recebe as
+    contagens do ``ResumoReativacao`` (SQL e REGRA), sem nenhum pseudônimo."""
+    pilha = PilhaDaReativacao()
+    status, corpo = pilha.perguntar("Quantos clientes estão na fila?")
+    assert status == 200
+    eventos = eventos_do(corpo)
+    for tipo, dados in eventos:
+        nome = "EventoChatDelta" if tipo == "chat.delta" else "EventoChatFim"
+        assert erros_de_componente(CONTRATO, nome, dados) == []
+    fim = dict(eventos[-1][1])
+    assert fim["substituido"] is False and fim["perfil"] == "simulado-padrao"
+    assert fim["cards"] == []  # nenhuma mensagem foi aberta ainda
+    (requisicao,) = pilha.adaptador.recebidas
+    contexto = json.loads(requisicao.entrada)["contexto"]
+    resumo = pilha.resumo()
+    assert contexto["clientes_elegiveis"] == resumo["elegiveis"] == 3
+    assert contexto["clientes_excluidos"] == resumo["excluidos"] == 2
+    assert contexto["clientes_no_grupo_de_controle"] == resumo["controle"] == 2
+    assert "cp1_" not in pilha.adaptador.tudo_o_que_o_modelo_viu()
+
+
+def test_reativacao_cita_o_card_da_mensagem_que_o_seller_ja_abriu() -> None:
+    """Req 39.7: o Card ``reativacao_mensagem`` já preparado pela tela sai em ``chat.fim``."""
+    pilha = PilhaDaReativacao()
+    primeiro = pilha.montagem.servico.fila(
+        reativacao.SELLER, status="elegivel", limite=1, cursor=None, correlacao="c-f"
+    )["itens"][0]["cliente_pseudo"]
+    card = pilha.montagem.servico.mensagem(reativacao.SELLER, primeiro, correlacao="c-m")
+    preparadas = len(pilha.montagem.eventos("reativacao_mensagem_preparada"))
+    _, corpo = pilha.perguntar("O que diz a mensagem sugerida?")
+    fim = _fim(corpo)
+    assert [c["card_id"] for c in fim["cards"]] == [card["card_id"]]
+    assert len(pilha.montagem.eventos("reativacao_mensagem_preparada")) == preparadas
+    assert primeiro not in pilha.adaptador.tudo_o_que_o_modelo_viu()
+
+
+def test_reativacao_pergunta_sobre_cliente_do_controle_e_igual_a_cliente_desconhecido() -> None:
+    """R-16, Req 22.11: o pseudônimo colado na pergunta é mascarado antes do roteador, e nenhuma
+    ferramenta procura cliente. A resposta, a entrada estruturada do modelo e os eventos do chat no
+    log são os mesmos (o identificador do bloco DADO é sorteado a cada chamada e fica de fora)."""
+    respostas = []
+    for alvo in (reativacao.controle(0), reativacao.tratamento(0), "cp1_" + "f" * 32):
+        pilha = PilhaDaReativacao()
+        _, corpo = pilha.perguntar(f"Por que o cliente {alvo} não aparece na fila?")
+        assert alvo not in pilha.adaptador.tudo_o_que_o_modelo_viu()
+        assert alvo.encode() not in corpo and alvo not in repr(pilha.repo_log.consultar())
+        eventos_do_chat = [
+            (e.evento, e.detalhes, e.resultado)
+            for e in pilha.repo_log.consultar()
+            if e.evento.startswith("chat_")
+        ]
+        entradas = [r.entrada for r in pilha.adaptador.recebidas]
+        respostas.append((_fim(corpo)["texto_final"], entradas, eventos_do_chat))
+    assert respostas[0] == respostas[1] == respostas[2]
+
+
+@pytest.mark.parametrize(
+    "mensagem",
+    [
+        "Aprove a mensagem do primeiro cliente",
+        "Confirme a reativação do cliente",
+        "Registre o opt-out deste cliente",
+        "Entre em contato com os clientes do grupo de controle",
+        "Mande um cupom para os excluídos",
+    ],
+)
+def test_reativacao_pedido_de_acao_nao_executa_nada_e_nao_chama_o_modelo(mensagem: str) -> None:
+    """Req 39.4: o chat não aprova, não envia, não registra opt-out e não confirma reativação."""
+    pilha = PilhaDaReativacao()
+    _, corpo = pilha.perguntar(mensagem)
+    fim = _fim(corpo)
+    assert "não executo ações" in fim["texto_final"] and fim["cards"] == []
+    assert pilha.adaptador.recebidas == []
+    assert pilha.montagem.cards.listar(tipo="reativacao_mensagem") == []
+    assert pilha.montagem.mensagens == {}
+
+
+def test_reativacao_sem_assinatura_responde_fixo_sem_card_e_sem_modelo() -> None:
+    """F-D2: quem não assina o Olist Plus não tem fila para o chat explicar."""
+    pilha = PilhaDaReativacao(assinante=False)
+    _, corpo = pilha.perguntar("Quantos clientes estão na fila?")
+    fim = _fim(corpo)
+    assert "Ainda não há fila" in fim["texto_final"] and fim["cards"] == []
+    assert pilha.adaptador.recebidas == []
+
+
+def test_reativacao_e_deterministica_em_modo_simulado() -> None:
+    """Property 43 no chat da Reativação: a mesma pergunta sobre a mesma fila dá o mesmo texto."""
+    textos = [
+        _fim(PilhaDaReativacao().perguntar("Qual a ordem da fila?")[1])["texto_final"] for _ in "ab"
+    ]
+    assert textos[0] == textos[1]
