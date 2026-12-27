@@ -233,11 +233,13 @@ CONTEUDOS_PROIBIDOS_S5: Final[tuple[ConteudoProibido, ...]] = (
         r"\b(?:cpf|rg|cnh|documento|telefone|celular|whats\w*|zap|e-?mail|endereco|cep|senha"
         r"|cartao|pix|conta bancaria|codigo|nome completo|dados)\b",
     ),
+    # Chave solta ("{", "}") é sintaxe de template: na mensagem ao cliente parece variável sem
+    # preencher, e o S6 só pega a chave fechada "{X}" (Req 19.6, 19.7; Property 26).
     ConteudoProibido(
         "jargao_interno",
         r"\bcliente[_ ]pseudo\b|\bcards?\b|\bllm\b|\bprompt\b|\bscore\w*|\bcluster\w*|\brfm\b"
         r"|\bpropens\w*|\bjanela\b|\bsegment\w*|data[_ ]?referencia|\bfallback\b|\bgateway\b"
-        r"|\btemplate\w*|\bfalta_|\w_\w",
+        r"|\btemplate\w*|\bfalta_|\w_\w|[{}]",
     ),
     # "¡" e U+01C3 (letra clique que parece "!") não viram "!" no NFKC.
     ConteudoProibido("exclamacao", r"[!¡\u01c3]", caixa_original=True),

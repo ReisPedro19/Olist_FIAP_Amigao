@@ -103,7 +103,7 @@ def _conferir_regras_da_mensagem(texto: str, c: CasoMensagem) -> None:
     assert not any(unicodedata.category(ch) == "Cf" for ch in texto), texto
     assert not _CAIXA_ALTA.search(texto), texto
     assert texto.count("!") <= 1, texto
-    assert "<falta_" not in texto and "{" not in texto, texto
+    assert "<falta_" not in texto and not {"{", "}"} & set(texto), texto
     assert not _URL.search(texto), texto
     assert not _PII.search(texto), texto
     percentuais = [Decimal(p.replace(",", ".")) for p in _PERCENTUAL.findall(texto)]
@@ -140,6 +140,9 @@ def _conferir_regras_da_mensagem(texto: str, c: CasoMensagem) -> None:
     caso(texto="Olá, tudo bem? Me chama no privado.", checks=frozenset({"url_nao_autorizada"}))
 )
 @example(caso(resposta="Você vai comprar de novo com certeza!"))
+# Chave solta escrita pelo modelo no complemento: o S5 recusa e a mensagem segue sem ele.
+@example(caso(categoria="agro_industria_e_comercio", piso="0.5", teto="0.5", resposta="{"))
+@example(caso(resposta="Até mais }"))
 def test_property_26_mensagem_gerada_so_e_exibida_quando_valida(c: CasoMensagem) -> None:
     m, card = _executar(c)
     event(f"tipo={c.tipo}")
