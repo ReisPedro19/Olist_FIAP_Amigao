@@ -1,9 +1,10 @@
-"""Properties 56, F2, F3, F4 e F5: ``POST /v1/acoes`` e o Serviço de Ações (tarefa 10.7).
+"""Property 56 e apoio à F5: ``POST /v1/acoes`` e o Serviço de Ações (tarefa 10.7).
 
 Requisitos: 2.5, 9.4, 15.4, 17.6, 19.11, 22.2, 23.5, 38.7, 39.9, 40.5, 41.7, 42.3, 43.6 e 43.7
-(P56); 25.1 a 25.6 do design de front-end (F2 a F5). Tudo roda em Modo_Simulado, sem rede, sem
-credenciais e com o instante do Serviço injetado. Cada propriedade é um único teste com no mínimo
-100 exemplos.
+(P56); 25.6 do design de front-end (apoio à F5). Os testes das Properties F2 a F5 estão em
+``tests/propriedades/test_ciclo_de_vida.py`` (tarefa fe 4.5), que importa os oráculos daqui.
+Tudo roda em Modo_Simulado, sem rede, sem credenciais e com o instante do Serviço injetado. Cada
+propriedade é um único teste com no mínimo 100 exemplos.
 
 **Cobertura hoje.** O cenário ``ciclo_de_vida`` de ``tests/geradores/acoes.py`` reúne os sete Cards
 de exemplo e cinco variantes que alcançam todos os estados com ação dos quatro tipos de Card
@@ -31,7 +32,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -52,7 +53,6 @@ from tests.api.ambiente_acoes import (
     acoes_do_contrato,
     conferir_erro_padronizado,
     destino_do_design,
-    terminal,
 )
 from tests.api.contratos import erros_de_componente, erros_de_esquema
 from tests.geradores.acoes import (
@@ -61,7 +61,6 @@ from tests.geradores.acoes import (
     CenarioDeAcoes,
     cenarios_de_acoes,
     instantes,
-    passos_de_acao,
     passos_do_seller,
     textos_do_seller,
 )
@@ -483,143 +482,13 @@ def test_property_56_reversao_do_ignorar_do_mercado(
     assert len(ambiente.entradas_de_reversao()) == len(seq.reversoes)
 
 
-# --------------------------------------------------------------------------- Property F2
+# --------------------------------------------------------------------------- Properties F2 a F4
+# Os testes das Properties F2, F3 e F4 estão em ``tests/propriedades/test_ciclo_de_vida.py``
+# (tarefa fe 4.5), com o validador de texto de produção. Eles reusam ``Sequencia``,
+# ``conferir_passo`` e ``passo_permitido`` daqui.
 
 
-@settings(max_examples=100, suppress_health_check=SEM_LENTIDAO)
-@given(cenario=cenarios_de_acoes(), instante=instantes, data=st.data())
-def test_property_f2_acoes_permitidas_seguem_o_ciclo_de_vida(
-    cenario: CenarioDeAcoes, instante: datetime, data: st.DataObject
-) -> None:
-    """Feature: olist-frontend-identidade-visual, Property F2: Ações seguem o ciclo de vida.
-
-    O servidor só aceita ação presente em ``acoes_permitidas`` do estado. O estado novo é o do
-    diagrama do tipo de Card. Card em estado terminal só aceita feedback, e o feedback não muda o
-    Card nem a versão.
-    """
-    event(f"cenario={cenario.nome}")
-    ambiente = novo_ambiente(cenario, instante)
-    seq = Sequencia(ambiente, cenario)
-    for _ in range(data.draw(st.integers(min_value=1, max_value=MAX_PASSOS))):
-        rotulo, passo = data.draw(
-            passos_de_acao(ambiente, cenario, seq.aceitos, ("permitida", "qualquer_tipo"))
-        )
-        antes = ambiente.card(passo.card_id)
-        event(f"terminal={terminal(antes)} rotulo={rotulo}")
-        aceita = conferir_passo(seq, rotulo, passo)
-        if terminal(antes):
-            assert not aceita or passo.tipo in FEEDBACK
-    cards_finais = seq.cards()
-    assert all(erros_de_esquema(ESQUEMA_CARD, c) == [] for c in cards_finais.values())
-
-
-# --------------------------------------------------------------------------- Property F3
-
-
-@settings(max_examples=100, suppress_health_check=SEM_LENTIDAO)
-@given(
-    cenario=cenarios_de_acoes(),
-    instante=instantes,
-    reenvios=st.integers(min_value=1, max_value=4),
-    falha_antes=st.booleans(),
-    data=st.data(),
-)
-def test_property_f3_idempotencia_das_acoes(
-    cenario: CenarioDeAcoes,
-    instante: datetime,
-    reenvios: int,
-    falha_antes: bool,
-    data: st.DataObject,
-) -> None:
-    """Feature: olist-frontend-identidade-visual, Property F3: Idempotência das ações.
-
-    Enviar a mesma ação várias vezes com o mesmo ``id_acao`` dá uma entrada no Log_Estruturado, um
-    evento e a mesma resposta, mesmo depois de o Card avançar por outras ações. Uma tentativa
-    recusada antes não consome o ``id_acao``.
-    """
-    ambiente = novo_ambiente(cenario, instante)
-    seq = Sequencia(ambiente, cenario)
-    passo = passo_permitido(data, ambiente, cenario, sem_feedback=False)
-    if falha_antes:
-        defasado = replace(passo, versao_card=passo.versao_card + 1)
-        conferir_passo(seq, "versao_defasada", defasado)
-        assert not ambiente.entradas()  # o erro não consome o id_acao
-    event(f"falha_antes={falha_antes}")
-    assert conferir_passo(seq, "permitida", passo)
-    primeira = seq.respostas[passo.id_acao]
-    for _ in range(reenvios):
-        # Outra ação no meio, para o Card avançar entre os reenvios.
-        if data.draw(st.booleans()):
-            outro = passo_permitido(data, ambiente, cenario, sem_feedback=False)
-            conferir_passo(seq, "permitida", outro)
-        conferir_passo(seq, "reenvio", passo)
-        assert seq.respostas[passo.id_acao] == primeira
-    do_id = [e for e in ambiente.entradas() if e.acao["id_acao"] == passo.id_acao]
-    assert len(do_id) == 1
-    assert len(ambiente.entradas()) == len(seq.aceitos)
-    publicados = [
-        e for e in ambiente.eventos_de_card() if e.dados["card"]["card_id"] == passo.card_id
-    ]
-    assert len(publicados) == sum(
-        1 for p in seq.aceitos if p.card_id == passo.card_id and p.tipo not in FEEDBACK
-    )
-
-
-# --------------------------------------------------------------------------- Property F4
-
-
-@settings(max_examples=100, suppress_health_check=SEM_LENTIDAO)
-@given(
-    cenario=cenarios_de_acoes(),
-    instante=instantes,
-    defasagem=st.integers(min_value=1, max_value=5),
-    para_tras=st.booleans(),
-    data=st.data(),
-)
-def test_property_f4_concorrencia_de_versao(
-    cenario: CenarioDeAcoes,
-    instante: datetime,
-    defasagem: int,
-    para_tras: bool,
-    data: st.DataObject,
-) -> None:
-    """Feature: olist-frontend-identidade-visual, Property F4: Concorrência de versão.
-
-    Ação com ``versao_card`` diferente da atual recebe ``CONFLITO_VERSAO`` com o Card atual e o
-    estado do Card não muda. Quando duas ações partem da mesma versão, só a primeira vale.
-    """
-    ambiente = novo_ambiente(cenario, instante)
-    seq = Sequencia(ambiente, cenario)
-    primeira = passo_permitido(data, ambiente, cenario, sem_feedback=True)
-    versao = primeira.versao_card
-    outra_versao = max(1, versao - defasagem) if para_tras else versao + defasagem
-    assume(outra_versao != versao)
-    event(f"para_tras={para_tras}")
-    conferir_passo(seq, "versao_defasada", replace(primeira, versao_card=outra_versao))
-
-    # Duas ações na mesma versão: a primeira vence, a segunda enxerga o Card novo e perde.
-    assert conferir_passo(seq, "permitida", primeira)
-    card_depois = ambiente.card(primeira.card_id)
-    assert card_depois["versao_card"] == versao + 1
-    segunda = passo_permitido(data, ambiente, cenario, sem_feedback=False)
-    atrasada = replace(
-        segunda,
-        card_id=primeira.card_id,
-        versao_card=versao,
-        payload={},
-    )
-    conferir_passo(seq, "versao_defasada", atrasada)
-    assert ambiente.card(primeira.card_id) == card_depois
-
-    # Com a versão do ``card_atual`` o pedido volta a valer: aceito ou recusado pelo ciclo de vida.
-    nova = replace(atrasada, id_acao=segunda.id_acao, versao_card=card_depois["versao_card"])
-    permitidas = acoes_do_contrato(card_depois)
-    rotulo = "permitida" if nova.tipo in permitidas else "qualquer_tipo"
-    nova = replace(nova, payload=dict(data.draw(cenario.payload(nova.tipo, card_depois))))
-    conferir_passo(seq, rotulo, nova)
-
-
-# --------------------------------------------------------------------------- Property F5
+# --------------------------------------------------------------------------- Apoio à Property F5
 
 
 @settings(max_examples=100, suppress_health_check=SEM_LENTIDAO)
@@ -630,16 +499,18 @@ def test_property_f4_concorrencia_de_versao(
     margem=st.sampled_from(("", " ", "\n  ")),
     data=st.data(),
 )
-def test_property_f5_texto_editado_e_sempre_revalidado(
+def test_apoio_f5_texto_editado_passa_pelo_validador_ligado(
     cenario: CenarioDeAcoes,
     instante: datetime,
     texto: str,
     margem: str,
     data: st.DataObject,
 ) -> None:
-    """Feature: olist-frontend-identidade-visual, Property F5: Texto editado sempre revalidado.
+    """Apoio à Property F5: Texto editado sempre revalidado.
 
-    Todo texto editado passa pelos mesmos guardrails do rascunho gerado. Texto reprovado dá
+    O teste da Property F5 está em ``test_ciclo_de_vida.py``, com o S7 e o S6 reais. Este apoio
+    usa os guardrails de teste (``validador_guardrails``) e confere o caminho do Serviço: todo
+    texto editado passa pelo validador ligado, uma vez. Texto reprovado dá
     ``VALIDACAO_TEXTO``, e não chega ao Card, ao evento nem ao log. Texto aprovado vira a versão
     atual, sem as bordas em branco.
     """
