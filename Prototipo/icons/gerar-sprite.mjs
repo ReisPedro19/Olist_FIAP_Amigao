@@ -14,6 +14,7 @@ const pasta = dirname(fileURLToPath(import.meta.url));
 /** Ícones usados no Painel. Mantenha em ordem alfabética. */
 export const ICONES = [
   "arrow-left",
+  "badge-plus",
   "chart-column",
   "check",
   "chevron-down",

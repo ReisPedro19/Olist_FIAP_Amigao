@@ -28,7 +28,8 @@ export const NAVEGACAO = {
   inicio: { rotulo: "Início", icone: "house" },
   amigao: { rotulo: "Amigão", icone: "tag" },
   reviews: { rotulo: "Reviews + Alertas", icone: "message-square-warning" },
-  olist_plus: { rotulo: "Olist Plus", icone: "chart-column" },
+  // Ícone próprio do grupo: chart-column é do Mercado e não se repete fora dele (FE Req 15.4; fe 5.5).
+  olist_plus: { rotulo: "Olist Plus", icone: "badge-plus" },
   mercado: { rotulo: "Mercado" },
   reativacao: { rotulo: "Reativação" },
   log: { rotulo: "Log/Auditoria", icone: "scroll-text" },
