@@ -49,6 +49,7 @@ from olist.api.rotas.stream import EventoSse
 from olist.composicao import montar_servico_chat
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
+from olist.nucleo.configuracao.console_admin import ServicoConsoleAdmin
 from olist.nucleo.rascunhos import ServicoRascunhos
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 from tests.api.ambiente_acoes import conferir_erro_padronizado
@@ -171,16 +172,6 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/log"),
         ("GET", "/v1/analise-humana"),
         ("POST", "/v1/analise-humana/{id}/decisao"),
-        # Tarefa 22.1: API administrativa (o PUT de configuração já existe, da tarefa 10.9).
-        ("GET", "/v1/admin/agentes/{id}/config"),
-        ("GET", "/v1/admin/agentes/{id}/config/efetiva"),
-        ("GET", "/v1/admin/agentes/{id}/versoes"),
-        ("POST", "/v1/admin/agentes/{id}/rollback"),
-        ("GET", "/v1/admin/perfis-llm"),
-        ("POST", "/v1/admin/perfis-llm"),
-        ("PUT", "/v1/admin/perfis-llm/{id}"),
-        ("POST", "/v1/admin/perfis-llm/{id}/testar"),
-        ("PUT", "/v1/admin/modo-simulado"),
     }
 )
 
@@ -243,6 +234,7 @@ DEPENDENCIAS: Final = (
     "fonte_eventos",
     "servico_acoes",
     "configuracao",
+    "console_admin",
     "servico_eliminacao",
     "servico_amigao",
     "servico_chat",
@@ -340,6 +332,12 @@ class Cenario:
             ),
             "servico_casos": servico_casos_de_exemplo(),
             "configuracao": self.viva,
+            # Cofre sem nenhum segredo e sem RIPD: perfil real nunca ativa (falha fechada).
+            "console_admin": ServicoConsoleAdmin(
+                self.viva,
+                segredo_presente=lambda _nome: False,
+                relogio=lambda: datetime(2018, 8, 20, 12, tzinfo=UTC),
+            ),
             "servico_eliminacao": eliminacao_falsa,
         }
         for nome in sem:
@@ -480,6 +478,269 @@ MENSAGEM_CONTROLE: Final = "/v1/reativacao/mensagens/" + pseudo_controle(0)
 
 def _config_global_sem_ia(cenario: Cenario) -> dict[str, Any]:
     return global_com(cenario.viva, ia_habilitada=False)
+
+
+# ------------------------------------------------------------------ API administrativa (22.1)
+CONFIG_AMIGAO: Final = "/v1/admin/agentes/amigao/config"
+EFETIVA_AMIGAO: Final = "/v1/admin/agentes/amigao/config/efetiva"
+VERSOES_AMIGAO: Final = "/v1/admin/agentes/amigao/versoes"
+ROLLBACK_AMIGAO: Final = "/v1/admin/agentes/amigao/rollback"
+ROLLBACK_GLOBAL: Final = "/v1/admin/agentes/global/rollback"
+INEXISTENTE: Final = "agente_que_nao_existe"
+PERFIS: Final = "/v1/admin/perfis-llm"
+PERFIL_SIMULADO: Final = "/v1/admin/perfis-llm/simulado-padrao"
+TESTAR_SIMULADO: Final = "/v1/admin/perfis-llm/simulado-padrao/testar"
+MODO: Final = "/v1/admin/modo-simulado"
+SEGREDO_EM_CLARO: Final = "sk-" + "a1B2c3D4e5F6g7H8i9J0k1L2"
+SIMULADO: Final = {"id": "simulado-padrao", "provedor": "simulado", "local": True, "ativo": True}
+PERFIL_REAL: Final = {
+    "id": "openai-gpt",
+    "provedor": "openai",
+    "modelo": "modelo-a-definir",
+    "endpoint": "https://api.openai.com/v1",
+    "segredo_ref": "OPENAI_API_KEY",
+    "local": False,
+    "regiao_processamento": "regiao-a-definir",
+}
+#: Amigão com o próprio ``timeout_total_ms``. Depois que a Global sobe o dela para 2500 ms, voltar
+#: o Amigão à versão 1 (que herdava da Global) passa do orçamento de 3 s (Req 33.4): 422.
+AMIGAO_COM_TIMEOUT: Final = {
+    "agente": "amigao",
+    "tipo": "agente",
+    "limites": {"max_frases": 3},
+    "llm": {"timeout_ms": 500, "timeout_total_ms": 1000},
+}
+
+
+def _global_com_timeout_alto(cenario: Cenario) -> dict[str, Any]:
+    documento = global_com(cenario.viva)
+    documento["llm"] = {**documento["llm"], "timeout_total_ms": 2500}
+    return documento
+
+
+PREVIAS_ROLLBACK_INVALIDO: Final = (
+    Pedido("PUT", CONFIG_AMIGAO, CAB_ADMIN, AMIGAO_COM_TIMEOUT),
+    Pedido("PUT", CONFIG_GLOBAL, CAB_ADMIN, _global_com_timeout_alto),
+)
+
+
+def _casos_comuns_admin(operacao: str, pedido: Pedido) -> tuple[Caso, ...]:
+    """401, 403, 429 e 500 de uma rota administrativa, com o mesmo pedido do caso de sucesso."""
+    sem_dependencia = (
+        "console_admin"
+        if "perfis-llm" in pedido.caminho or pedido.caminho == MODO
+        else "configuracao"
+    )
+    return (
+        Caso(
+            operacao,
+            401,
+            "sem-identidade",
+            Pedido(pedido.metodo, pedido.caminho, {}, pedido.corpo),
+            CodigoErro.NAO_AUTENTICADO,
+        ),
+        Caso(
+            operacao,
+            403,
+            "seller",
+            Pedido(pedido.metodo, pedido.caminho, CAB_SELLER, pedido.corpo),
+            CodigoErro.ACESSO_NEGADO,
+        ),
+        Caso(
+            operacao,
+            429,
+            "limite-excedido",
+            pedido,
+            CodigoErro.LIMITE_EXCEDIDO,
+            previas=(Pedido("GET", "/v1/sellers", CAB_ADMIN),),
+            cenario={"limite": 1},
+        ),
+        Caso(
+            operacao,
+            500,
+            f"sem-{sem_dependencia}",
+            pedido,
+            CodigoErro.ERRO_INTERNO,
+            cenario={"sem": (sem_dependencia,)},
+        ),
+    )
+
+
+OBTER_CONFIG: Final = Pedido("GET", CONFIG_AMIGAO, CAB_ADMIN)
+OBTER_EFETIVA: Final = Pedido("GET", EFETIVA_AMIGAO, CAB_ADMIN)
+LISTAR_VERSOES: Final = Pedido("GET", VERSOES_AMIGAO, CAB_ADMIN)
+REVERTER_GLOBAL: Final = Pedido("POST", ROLLBACK_GLOBAL, CAB_ADMIN, {"versao": 1})
+LISTAR_PERFIS: Final = Pedido("GET", PERFIS, CAB_ADMIN)
+CRIAR_PERFIL: Final = Pedido("POST", PERFIS, CAB_ADMIN, PERFIL_REAL)
+EDITAR_SIMULADO: Final = Pedido("PUT", PERFIL_SIMULADO, CAB_ADMIN, SIMULADO)
+TESTAR: Final = Pedido("POST", TESTAR_SIMULADO, CAB_ADMIN)
+MODO_LIGADO: Final = Pedido("PUT", MODO, CAB_ADMIN, {"modo_simulado": True})
+
+CASOS_ADMIN: Final[tuple[Caso, ...]] = (
+    # --------------------------------------------------- GET /v1/admin/agentes/{id}/config
+    Caso("obter_config_agente", 200, "agente", OBTER_CONFIG),
+    Caso("obter_config_agente", 200, "global", Pedido("GET", CONFIG_GLOBAL, CAB_ADMIN)),
+    Caso(
+        "obter_config_agente",
+        404,
+        "agente-inexistente",
+        Pedido("GET", f"/v1/admin/agentes/{INEXISTENTE}/config", CAB_ADMIN),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    *_casos_comuns_admin("obter_config_agente", OBTER_CONFIG),
+    # ------------------------------------------- GET /v1/admin/agentes/{id}/config/efetiva
+    Caso("obter_config_efetiva", 200, "agente", OBTER_EFETIVA),
+    Caso(
+        "obter_config_efetiva",
+        200,
+        "global",
+        Pedido("GET", "/v1/admin/agentes/global/config/efetiva", CAB_ADMIN),
+    ),
+    Caso(
+        "obter_config_efetiva",
+        404,
+        "agente-inexistente",
+        Pedido("GET", f"/v1/admin/agentes/{INEXISTENTE}/config/efetiva", CAB_ADMIN),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    *_casos_comuns_admin("obter_config_efetiva", OBTER_EFETIVA),
+    # ------------------------------------------------- GET /v1/admin/agentes/{id}/versoes
+    Caso(
+        "listar_versoes_config",
+        200,
+        "com-diff",
+        LISTAR_VERSOES,
+        previas=(Pedido("PUT", CONFIG_AMIGAO, CAB_ADMIN, AMIGAO_COM_TIMEOUT),),
+    ),
+    Caso(
+        "listar_versoes_config",
+        404,
+        "agente-inexistente",
+        Pedido("GET", f"/v1/admin/agentes/{INEXISTENTE}/versoes", CAB_ADMIN),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    *_casos_comuns_admin("listar_versoes_config", LISTAR_VERSOES),
+    # ------------------------------------------------ POST /v1/admin/agentes/{id}/rollback
+    Caso(
+        "reverter_config_agente",
+        200,
+        "global-volta-a-ligar-a-ia",
+        REVERTER_GLOBAL,
+        previas=(Pedido("PUT", CONFIG_GLOBAL, CAB_ADMIN, _config_global_sem_ia),),
+    ),
+    Caso("reverter_config_agente", 200, "idempotente-ja-ativo", REVERTER_GLOBAL),
+    Caso(
+        "reverter_config_agente",
+        400,
+        "versao-zero",
+        Pedido("POST", ROLLBACK_GLOBAL, CAB_ADMIN, {"versao": 0}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "reverter_config_agente",
+        404,
+        "versao-inexistente",
+        Pedido("POST", ROLLBACK_GLOBAL, CAB_ADMIN, {"versao": 999}),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "reverter_config_agente",
+        422,
+        "orcamento-de-latencia",
+        Pedido("POST", ROLLBACK_AMIGAO, CAB_ADMIN, {"versao": 1}),
+        CodigoErro.CONFIG_INVALIDA,
+        motivo="orcamento_latencia_excedido",
+        previas=PREVIAS_ROLLBACK_INVALIDO,
+    ),
+    *_casos_comuns_admin("reverter_config_agente", REVERTER_GLOBAL),
+    # ------------------------------------------------------------ GET /v1/admin/perfis-llm
+    Caso("listar_perfis_llm", 200, "simulado", LISTAR_PERFIS),
+    *_casos_comuns_admin("listar_perfis_llm", LISTAR_PERFIS),
+    # ----------------------------------------------------------- POST /v1/admin/perfis-llm
+    Caso("criar_perfil_llm", 201, "perfil-real-inativo", CRIAR_PERFIL),
+    Caso(
+        "criar_perfil_llm",
+        400,
+        "campo-extra-api-key",
+        Pedido("POST", PERFIS, CAB_ADMIN, {**PERFIL_REAL, "api_key": "x"}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "criar_perfil_llm",
+        422,
+        "chave-de-api-no-modelo",
+        Pedido("POST", PERFIS, CAB_ADMIN, {**PERFIL_REAL, "modelo": SEGREDO_EM_CLARO}),
+        CodigoErro.CONFIG_INVALIDA,
+    ),
+    Caso(
+        "criar_perfil_llm",
+        422,
+        "ativo-com-segredo-ausente",
+        Pedido("POST", PERFIS, CAB_ADMIN, {**PERFIL_REAL, "ativo": True}),
+        CodigoErro.PERFIL_INDISPONIVEL,
+        motivo="segredo_ausente",
+    ),
+    *_casos_comuns_admin("criar_perfil_llm", CRIAR_PERFIL),
+    # ------------------------------------------------------- PUT /v1/admin/perfis-llm/{id}
+    Caso("atualizar_perfil_llm", 200, "simulado-ativo", EDITAR_SIMULADO),
+    Caso(
+        "atualizar_perfil_llm",
+        400,
+        "local-nao-booleano",
+        Pedido("PUT", PERFIL_SIMULADO, CAB_ADMIN, {**SIMULADO, "local": "sim"}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "atualizar_perfil_llm",
+        404,
+        "perfil-inexistente",
+        Pedido(
+            "PUT", "/v1/admin/perfis-llm/nao-existe", CAB_ADMIN, {**SIMULADO, "id": "nao-existe"}
+        ),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "atualizar_perfil_llm",
+        422,
+        "id-divergente",
+        Pedido("PUT", PERFIL_SIMULADO, CAB_ADMIN, {**SIMULADO, "id": "outro"}),
+        CodigoErro.CONFIG_INVALIDA,
+        motivo="id_divergente",
+    ),
+    *_casos_comuns_admin("atualizar_perfil_llm", EDITAR_SIMULADO),
+    # ------------------------------------------------- POST /v1/admin/perfis-llm/{id}/testar
+    Caso("testar_perfil_llm", 200, "simulado", TESTAR),
+    Caso(
+        "testar_perfil_llm",
+        404,
+        "perfil-inexistente",
+        Pedido("POST", "/v1/admin/perfis-llm/nao-existe/testar", CAB_ADMIN),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    *_casos_comuns_admin("testar_perfil_llm", TESTAR),
+    # ------------------------------------------------------- PUT /v1/admin/modo-simulado
+    Caso("alternar_modo_simulado", 200, "ja-ligado", MODO_LIGADO),
+    Caso(
+        "alternar_modo_simulado",
+        400,
+        "texto-no-lugar-do-booleano",
+        Pedido("PUT", MODO, CAB_ADMIN, {"modo_simulado": "sim"}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "alternar_modo_simulado",
+        422,
+        "sem-perfil-real-ativo",
+        Pedido("PUT", MODO, CAB_ADMIN, {"modo_simulado": False}),
+        CodigoErro.CONFIG_INVALIDA,
+        motivo="sem_perfil_real_ativo",
+    ),
+    *_casos_comuns_admin("alternar_modo_simulado", MODO_LIGADO),
+)
 
 
 CASOS: Final[tuple[Caso, ...]] = (
@@ -1633,6 +1894,7 @@ CASOS: Final[tuple[Caso, ...]] = (
     # ------------------------------------------------------------------ GET /v1/openapi.json
     Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),
     Caso("obter_openapi", 200, "seller", Pedido("GET", "/v1/openapi.json")),
+    *CASOS_ADMIN,
 )
 
 
