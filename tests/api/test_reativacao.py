@@ -254,13 +254,24 @@ def test_resumo_so_com_quantidades() -> None:
 
 
 def test_nao_assinante_recebe_listas_vazias_e_404_na_mensagem() -> None:
-    """F-D2 (padrão provisório): sem Olist Plus, o pipeline não roda."""
+    """F-D2 (padrão provisório): sem Olist Plus, o pipeline não roda. A fila e o resumo seguem o
+    contrato 1.11.0, com todas as chaves das contagens em zero."""
     m = montar(_cenario_ordem(), assinantes=())
     c = _cliente(m)
     corpo = _fila(c)
     assert (corpo["assinante"], corpo["itens"], corpo["total"]) == (False, [], 0)
-    resumo = c.get(RESUMO, cabecalhos=DE_SELLER).json()
+    resposta_resumo = c.get(RESUMO, cabecalhos=DE_SELLER)
+    assert resposta_resumo.status == 200, resposta_resumo.corpo
+    resumo = resposta_resumo.json()
+    _valida("ResumoReativacao", resumo)
     assert (resumo["assinante"], resumo["elegiveis"], resumo["controle"]) == (False, 0, 0)
+    assert set(resumo["por_motivo_exclusao"].values()) == {0}
+    assert resumo["por_agendamento"] == {
+        "mensagem_disponivel": 0,
+        "janela_fechada": 0,
+        "ja_enviado_no_mes": 0,
+    }
+    _fila(c, "?status=excluido")
     resposta = c.get(MENSAGENS + tratamento(2), cabecalhos=DE_SELLER)
     conferir_erro_padronizado(resposta, CodigoErro.RECURSO_NAO_ENCONTRADO, 404)
     assert m.fonte.consultas == []

@@ -357,8 +357,6 @@ class AnaliseReativacao:
     elegiveis: tuple[ItemFila, ...] = ()
     excluidos: tuple[ItemFila, ...] = ()
     controle: int = 0
-    por_motivo_exclusao: Mapping[str, int] = field(default_factory=dict)
-    por_agendamento: Mapping[str, int] = field(default_factory=dict)
     duracoes_ms: Mapping[str, int] = field(default_factory=dict)
     #: Resultados por ``cliente_pseudo`` dos elegíveis do tratamento, para o preparo da mensagem.
     _s1: Mapping[str, s1.ResultadoElegibilidade] = field(default_factory=dict, repr=False)
@@ -401,6 +399,18 @@ class AnaliseReativacao:
             else None,
         }
 
+    def por_motivo_exclusao(self) -> dict[str, int]:
+        """Excluídos por motivo do S1, sempre com todos os motivos (``ResumoReativacao`` 1.11.0
+        exige as seis chaves, também para o não assinante, com zero)."""
+        return _contagem(s1.PRECEDENCIA, (str(i.motivo_exclusao) for i in self.excluidos))
+
+    def por_agendamento(self) -> dict[str, int]:
+        """Elegíveis do tratamento pela situação do S3, sempre com as três chaves."""
+        return _contagem(
+            (SEM_MOTIVO_AGENDAMENTO, *MOTIVOS_AGENDAMENTO),
+            (i.motivo_agendamento or SEM_MOTIVO_AGENDAMENTO for i in self.elegiveis),
+        )
+
     def resumo(self, estados: Mapping[str, str]) -> dict[str, Any]:
         """Só quantidades (R-16, Req 22.6): elegíveis do tratamento, excluídos e controle, os
         excluídos por motivo, os elegíveis por agendamento e por estado da mensagem."""
@@ -408,8 +418,8 @@ class AnaliseReativacao:
             "elegiveis": len(self.elegiveis),
             "excluidos": len(self.excluidos),
             "controle": self.controle,
-            "por_motivo_exclusao": dict(self.por_motivo_exclusao),
-            "por_agendamento": dict(self.por_agendamento),
+            "por_motivo_exclusao": self.por_motivo_exclusao(),
+            "por_agendamento": self.por_agendamento(),
             "por_estado_mensagem": _contagem(
                 ESTADOS_DO_RESUMO,
                 (estados.get(i.card_id or "", "sem_mensagem") for i in self.elegiveis),
@@ -422,8 +432,8 @@ class AnaliseReativacao:
             "elegiveis": len(self.elegiveis),
             "excluidos": len(self.excluidos),
             "controle": self.controle,
-            "por_motivo_exclusao": dict(self.por_motivo_exclusao),
-            "por_agendamento": dict(self.por_agendamento),
+            "por_motivo_exclusao": self.por_motivo_exclusao(),
+            "por_agendamento": self.por_agendamento(),
         }
 
 
@@ -588,13 +598,6 @@ class PipelineReativacao:
             elegiveis=elegiveis,
             excluidos=excluidos,
             controle=sum(1 for p in controle if s1_por[p].elegivel),
-            por_motivo_exclusao=_contagem(
-                s1.PRECEDENCIA, (str(r.motivo_exclusao) for r in r1 if not r.elegivel)
-            ),
-            por_agendamento=_contagem(
-                (SEM_MOTIVO_AGENDAMENTO, *MOTIVOS_AGENDAMENTO),
-                (i.motivo_agendamento or SEM_MOTIVO_AGENDAMENTO for i in elegiveis),
-            ),
             duracoes_ms=duracoes,
             _s1={p: s1_por[p] for p in s3_por},
             _s2={p: s2_por[p] for p in s3_por},
