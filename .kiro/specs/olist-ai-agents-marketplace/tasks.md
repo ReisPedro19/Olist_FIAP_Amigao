@@ -1149,8 +1149,9 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 20.4, fe 2.7, fe 4.10
     - _Requirements: 43.1, 43.2, 43.3, 43.4, 43.5, 43.6, 43.7, 43.8, 19.10_
-  - [ ] 20.6 Teste da Property 26 e testes de exemplo da Reativação
+  - [x] 20.6 Teste da Property 26 e testes de exemplo da Reativação
     - Ampliar o teste da Property 14 com os geradores do S5. Cobrir gatilhos, RFM sobre fixture, janelas 14 e 26, opções de aprovação, virada de mês, padrão 1, Alçada sintética e Grupo_Controle.
+    - Resultado (issue #126): a Property 26 é um único teste em `tests/propriedades/test_reativacao_mensagem.py` (300 exemplos e 17 `@example`), sobre o pipeline real S1 a S6 pelo `ServicoReativacao`, com a configuração real, templates aprovados e templates gerados com violações (`tests/geradores/mensagem_reativacao.py`), e regras da mensagem exibida escritas no teste, sem usar o S6. Os testes de propriedade das 20.1 (S5) e 20.2 (S6) ficam como "Apoio à Property 26". A Property 14 ganhou a décima família (complemento do S5 no cross-sell, com as respostas recusadas do gerador do S5) e subiu para 1200 exemplos. Exemplos em `tests/exemplos/test_reativacao.py` sobre Carga_CSV de uma fixture e a raiz de composição real: gatilhos `pedido_entregue` e `agendador_diario` pelo Agendador e pelo Orquestrador, RFM (com valor igual à mediana), score 2 / 52 e Janela_Tipica [14, 26], janelas 14, 27 e 40, opções de aprovação sem envio, Alçada de `sinteticos_cupom`, virada de 31/07 para 01/08, padrão 1 e alteração para 2 sem reiniciar, e Grupo_Controle fora da fila. Conferência por mutação: 30 mutações em `src` e `config` (S1 a S6, pipeline, SQL do S2, Orquestrador, estados do Card, configuração e Dados_Sinteticos), todas detectadas; a do valor igual à mediana sobreviveu na primeira rodada e ganhou o alvo de 20 dias com valor 50, e `git diff -- src config` ficou vazio.
     - Arquivos: `tests/propriedades/test_reativacao_mensagem.py`, `tests/exemplos/test_reativacao.py`
     - Dono: qa-testes
     - Revisão: dev-backend
