@@ -1176,7 +1176,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 20.3, 16.5
     - _Requirements: 22.3, 22.7, 25.3, 25.4, 25.5_
-  - [ ] 21.2 Visão `v_metricas_llm` e endpoints `/v1/metricas` e `/v1/admin/orcamento-llm`
+  - [x] 21.2 Visão `v_metricas_llm` e endpoints `/v1/metricas` e `/v1/admin/orcamento-llm`
     - Arquivos: `src/olist/dados/sql/metricas_llm.sql`, `src/olist/api/rotas/metricas.py`
     - Dono: engenheiro-dados
     - Revisão: engenheiro-ia
