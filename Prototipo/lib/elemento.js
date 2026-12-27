@@ -12,7 +12,13 @@
 
 const NS_SVG = "http://www.w3.org/2000/svg";
 const TAGS_SVG = new Set(["svg", "use"]);
-export const CAMINHO_SPRITE = "icons/sprite.svg";
+/**
+ * Caminho do sprite. No navegador sai do endereço deste módulo, para funcionar na raiz
+ * do Painel e nas páginas de `amostras/` (achado A2 da fe 5.1). Fora do navegador
+ * (testes e `gerar-amostra.mjs`) fica relativo à raiz do protótipo.
+ */
+export const CAMINHO_SPRITE =
+  typeof document === "undefined" ? "icons/sprite.svg" : new URL("../icons/sprite.svg", import.meta.url).pathname;
 
 export function el(tag, attrs = {}, ...filhos) {
   return { tag, attrs, filhos: filhos.flat().filter((f) => f !== null && f !== false && f !== undefined) };
