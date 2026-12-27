@@ -333,7 +333,7 @@ Legenda:
 ## Sprint 7: Acessibilidade, desempenho e consistência
 
 - [ ] 5. Sprint 7: Acessibilidade, desempenho e consistência
-  - [ ] 5.1 Verificação automática com axe em todas as telas e no catálogo
+  - [x] 5.1 Verificação automática com axe em todas as telas e no catálogo
     - Arquivos: `tests/frontend/a11y.test.js`
     - Dono: qa-testes
     - Revisão: designer-ux-a11y
