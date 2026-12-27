@@ -92,10 +92,10 @@ npm test
 Os scripts de navegador (`tests/frontend/axe/*-navegador.mjs`, com Playwright e `@axe-core/playwright`, ambos em `devDependencies`) ficam fora do `npm test`, que não precisa de rede nem de navegador. O `npm ci` instala só os pacotes. Baixe o Chromium uma vez (usa rede, cerca de 150 MB) e rode os scripts:
 ```powershell
 npx playwright install chromium
+node tests/frontend/axe/a11y-navegador.mjs
 node tests/frontend/axe/botao-navegador.mjs
-node tests/frontend/axe/modal-navegador.mjs
 ```
-Cada script sobe um servidor estático para `Prototipo/` em porta livre, abre o Chromium, imprime `ok`/`FALHA` por verificação e sai com código diferente de zero se algo falhar. No Linux, use `npx playwright install --with-deps chromium`. No CI, o job `axe` roda todos os scripts `*-navegador.mjs` só por disparo manual (`workflow_dispatch`, opção `axe`). A verificação automática em todo PR continua com a tarefa fe 5.1.
+Cada script sobe um servidor estático para `Prototipo/` em porta livre, abre o Chromium, imprime `ok`/`FALHA` por verificação e sai com código diferente de zero se algo falhar. No Linux, use `npx playwright install --with-deps chromium`. O `a11y-navegador.mjs` (tarefa fe 5.1, FE Req 20.7) roda o axe em todas as telas, em todos os estados e no catálogo, em 360 e 1280 px, em cerca de 40 s, e reprova só com violação crítica ou grave. Aceita um filtro pelo nome do estado (ex.: `node tests/frontend/axe/a11y-navegador.mjs reviews`). A lista de estados fica em `tests/frontend/axe/a11y-matriz.mjs`, e o `npm test` (`tests/frontend/a11y.test.js`) falha quando uma tela, um cenário ou uma página nova fica fora dela. No CI, o job `axe` roda todos os scripts `*-navegador.mjs` só por disparo manual (`workflow_dispatch`, opção `axe`). A recomendação de rodar o `a11y-navegador.mjs` em todo PR está em `docs/decisoes/fe-5.1-axe.md`.
 
 O `pre-commit` está no grupo `dev` (o `uv sync` o instala). O hook do gitleaks examina só o que está no stage (`--staged`). Para varrer todo o histórico, use `gitleaks git .`. A primeira execução do hook compila o gitleaks com Go e precisa de rede.
 
