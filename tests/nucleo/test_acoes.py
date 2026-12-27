@@ -1,7 +1,8 @@
 """Serviço de Ações sem HTTP (tarefa 10.5; R-15; Req 2.5, 2.6, 2.9, 22.2, 22.13, 23.5, 38.7).
 
-Exemplos que fixam cada garantia do Serviço. As Properties F2 a F5 (100 iterações ou mais) são do
-qa-testes, na tarefa 10.7. Sem rede, sem credenciais e sem data atual.
+Exemplos que fixam cada garantia do Serviço. As Properties F2 a F5 (100 iterações ou mais) estão em
+``tests/propriedades/test_ciclo_de_vida.py`` (tarefa fe 4.5). Sem rede, sem credenciais e sem
+data atual.
 """
 
 from __future__ import annotations

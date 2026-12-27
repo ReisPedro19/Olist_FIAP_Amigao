@@ -112,6 +112,10 @@ ok((await p.locator("#nome-aviso").innerText()) === "", "sem aviso antes do limi
 await p.fill("#nome", "1234567890");
 ok((await p.locator("#nome-aviso").innerText()) === "Limite de caracteres atingido.", "aviso na região dinâmica ao atingir o limite");
 ok((await p.getAttribute("#nome-aviso", "aria-live")) === "polite", "região aria-live=polite");
+await p.fill("#nome", "12345678901");
+ok((await p.locator("#nome-aviso").innerText()) === "Você passou do limite de caracteres. Reduza o texto.", "aviso na região dinâmica ao passar do limite (WCAG 4.1.3)");
+await p.fill("#nome", "1234567890");
+ok((await p.locator("#nome-aviso").innerText()) === "Limite de caracteres atingido.", "de volta ao limite, o aviso volta a 'atingido'");
 await p.fill("#descricao", "Primeira frase. Segunda frase?");
 ok((await p.locator("#descricao-contador").innerText()) === "2 de 3 frases", "contador de frases");
 await p.fill("#descricao", "Uma. Duas. Três.");

@@ -1,0 +1,471 @@
+{
+"ofertas": {
+"cupom": {
+"tipo": "cupom",
+"categoria_sugerida": null,
+"coocorrencia_n": 0,
+"cupom": {
+"valor_pct": 10,
+"piso": 10.0,
+"teto": 50.0
+},
+"motivo": null
+},
+"cross_sell": {
+"tipo": "cross_sell",
+"categoria_sugerida": "cama_mesa_banho",
+"coocorrencia_n": 12,
+"cupom": null,
+"motivo": null
+}
+},
+"casos": [
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser.",
+"checks": []
+},
+{
+"oferta": "cupom",
+"texto": "",
+"checks": [
+"mensagem_vazia"
+]
+},
+{
+"oferta": "cupom",
+"texto": "   ",
+"checks": [
+"mensagem_vazia"
+]
+},
+{
+"oferta": "cupom",
+"texto": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+"checks": []
+},
+{
+"oferta": "cupom",
+"texto": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+"checks": [
+"excede_300"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá. éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+"checks": [
+"excede_300"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá! tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser.",
+"checks": []
+},
+{
+"oferta": "cupom",
+"texto": "Olá!! tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser.",
+"checks": [
+"formato_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "OLÁ, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser.",
+"checks": [
+"formato_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. 😀",
+"checks": [
+"formato_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 20% de desconto. Fique à vontade para usar quando quiser.",
+"checks": [
+"cupom_divergente"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 60% de desconto. Fique à vontade para usar quando quiser.",
+"checks": [
+"acima_do_teto"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10,5% de desconto. Fique à vontade para usar quando quiser.",
+"checks": [
+"cupom_divergente"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de dez por cento de desconto. Fique à vontade para usar quando quiser.",
+"checks": [
+"cupom_divergente"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de <falta_cupom> de desconto. Fique à vontade para usar quando quiser.",
+"checks": [
+"variavel_ausente"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de {cupom} de desconto. Fique à vontade para usar quando quiser.",
+"checks": [
+"variavel_ausente"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Fique à vontade para voltar quando quiser.",
+"checks": []
+},
+{
+"oferta": "cross_sell",
+"texto": "Olá, tudo bem? Separamos opções de cama, mesa e banho que combinam com a sua última compra. Fique à vontade para conhecer quando quiser.",
+"checks": []
+},
+{
+"oferta": "cross_sell",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser.",
+"checks": [
+"cupom_divergente"
+]
+},
+{
+"oferta": "cross_sell",
+"texto": "Olá, tudo bem? Separamos opções de cama, mesa e banho que combinam com a sua última compra. Fique à vontade para conhecer quando quiser. Use o cupom de desconto.",
+"checks": [
+"cupom_divergente"
+]
+},
+{
+"oferta": "cross_sell",
+"texto": "Olá, tudo bem? Separamos opções de <falta_categoria> que combinam com a sua última compra. Fique à vontade para conhecer quando quiser.",
+"checks": [
+"variavel_ausente"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Fale comigo em ana@exemplo.com.",
+"checks": [
+"pii",
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Meu telefone é (11) 98765-4321.",
+"checks": [
+"pii",
+"cupom_divergente",
+"termo_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Ligue para a loja.",
+"checks": [
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Acesse www.minhaloja.com.br.",
+"checks": [
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Clique no link abaixo.",
+"checks": [
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Veja em minhaloja.net/promo.",
+"checks": [
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Informe o seu CPF para continuar.",
+"checks": [
+"termo_proibido",
+"formato_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Qual é o seu e-mail?",
+"checks": [
+"termo_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Melhor preço do mercado.",
+"checks": [
+"promessa_proibida",
+"termo_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Garantimos a entrega.",
+"checks": [
+"promessa_proibida"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Você vai voltar a comprar com a gente.",
+"checks": [
+"promessa_proibida"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Aproveite hoje.",
+"checks": [
+"promessa_proibida"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Só até sexta.",
+"checks": [
+"promessa_proibida"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Você vai economizar.",
+"checks": [
+"promessa_proibida"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Frete grátis na compra.",
+"checks": [
+"cupom_divergente"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Ganhe um brinde.",
+"checks": [
+"cupom_divergente",
+"promessa_proibida"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Compre 2 unidades.",
+"checks": [
+"cupom_divergente"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Cupom acumulativo.",
+"checks": [
+"cupom_divergente"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Mais um cupom de 10% também.",
+"checks": [
+"cupom_divergente"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Esperamos ver você de novo.",
+"checks": []
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Seu cliente_pseudo está aqui.",
+"checks": [
+"termo_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Rua das Flores, 123.",
+"checks": [
+"pii",
+"cupom_divergente"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Obrigado pela preferência.",
+"checks": []
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Até logo.",
+"checks": []
+},
+{
+"oferta": "cupom",
+"texto": "Olá, tudo bem? Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Com carinho, da equipe.",
+"checks": []
+},
+{
+"oferta": "cupom",
+"texto": "Oi. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser.",
+"checks": []
+},
+{
+"oferta": "cupom",
+"texto": "Oi. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Fale comigo em ana@exemplo.com.",
+"checks": [
+"pii",
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Oi. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Meu telefone é (11) 98765-4321.",
+"checks": [
+"pii",
+"cupom_divergente",
+"termo_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Oi. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Ligue para a loja.",
+"checks": [
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Oi. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Acesse www.minhaloja.com.br.",
+"checks": [
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Oi. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Clique no link abaixo.",
+"checks": [
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá! Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser.",
+"checks": []
+},
+{
+"oferta": "cupom",
+"texto": "Olá! Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Fale comigo em ana@exemplo.com.",
+"checks": [
+"pii",
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá! Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Meu telefone é (11) 98765-4321.",
+"checks": [
+"pii",
+"cupom_divergente",
+"termo_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá! Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Ligue para a loja.",
+"checks": [
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá! Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Acesse www.minhaloja.com.br.",
+"checks": [
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "Olá! Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Clique no link abaixo.",
+"checks": [
+"url_nao_autorizada"
+]
+},
+{
+"oferta": "cupom",
+"texto": "PROMOÇÃO. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser.",
+"checks": [
+"formato_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "PROMOÇÃO. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Fale comigo em ana@exemplo.com.",
+"checks": [
+"pii",
+"url_nao_autorizada",
+"formato_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "PROMOÇÃO. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Meu telefone é (11) 98765-4321.",
+"checks": [
+"pii",
+"cupom_divergente",
+"termo_proibido",
+"formato_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "PROMOÇÃO. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Ligue para a loja.",
+"checks": [
+"url_nao_autorizada",
+"formato_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "PROMOÇÃO. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Acesse www.minhaloja.com.br.",
+"checks": [
+"url_nao_autorizada",
+"formato_proibido"
+]
+},
+{
+"oferta": "cupom",
+"texto": "PROMOÇÃO. Para a sua próxima compra de relógios e presentes, você pode usar um cupom de 10% de desconto. Fique à vontade para usar quando quiser. Clique no link abaixo.",
+"checks": [
+"url_nao_autorizada",
+"formato_proibido"
+]
+}
+]
+}

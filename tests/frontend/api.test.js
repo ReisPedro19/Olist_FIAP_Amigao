@@ -322,7 +322,7 @@ test("revisarTexto: texto cordial passa; PII, excesso de frases, termo proibido 
   assert.deepEqual(revisarTexto("Pedido de ÁGUA chegou."), ["termo_proibido"], "caixa alta com acento também reprova");
 });
 
-// Feature: olist-ai-agents-marketplace, Property F2/F8: qualquer sequência de ações mantém estado, ações e versão coerentes
+// Apoio às Properties F2 e F8 (api.js simulado; a F2 do servidor está em tests/propriedades/test_ciclo_de_vida.py): qualquer sequência de ações mantém estado, ações e versão coerentes
 test("propriedade: sequências aleatórias de ações respeitam as máquinas de estado (R-18)", async () => {
   const nomesDeAcoes = Object.keys(ACOES);
   await fc.assert(
@@ -351,7 +351,7 @@ test("propriedade: sequências aleatórias de ações respeitam as máquinas de 
   );
 });
 
-// Feature: olist-ai-agents-marketplace, Property F3: reenviar o mesmo id_acao nunca duplica o efeito
+// Apoio à Property F3 (api.js simulado; a F3 do servidor está em tests/propriedades/test_ciclo_de_vida.py): reenviar o mesmo id_acao nunca duplica o efeito
 test("propriedade: reenviar o mesmo id_acao devolve a mesma resposta e uma só entrada no log", async () => {
   await fc.assert(
     fc.asyncProperty(fc.constantFrom(...DADOS.cards.filter((c) => c.acoes_permitidas.length > 2).map((c) => c.card_id)), fc.integer({ min: 2, max: 4 }), async (cardId, vezes) => {

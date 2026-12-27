@@ -275,8 +275,9 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 2.5
     - _Requirements: 24.3_
-  - [ ] 4.5 Testes de propriedade do back-end: Properties F1, F2, F3, F4 e F5 (Sprint 6)
+  - [x] 4.5 Testes de propriedade do back-end: Properties F1, F2, F3, F4 e F5 (Sprint 6)
     - Cobrir trilha completa, ciclo de vida, idempotência, concorrência de versão e revalidação do texto editado sobre o Serviço de Ações e o Montador de Card.
+    - Feito: um teste por Property, para os quatro tipos de Card. F2 a F4 saíram de `tests/propriedades/test_acoes.py`. F5 usa o S7 do Reviews e o S6 da Reativação reais. Defeito aberto, em `xfail(strict=True)`: o Card `invalido` do Amigão traz só o S1 na trilha (F1). A Reativação entra na F1 só pelo Montador até o pipeline dela chegar à `main`.
     - Arquivos: `tests/propriedades/test_ciclo_de_vida.py`
     - Dono: qa-testes
     - Revisão: dev-backend
@@ -410,11 +411,11 @@ Legenda:
 
 | Property | Tarefa |
 |---|---|
-| F1 Trilha completa | 4.5 |
-| F2 Ações seguem o ciclo de vida | 4.5 |
-| F3 Idempotência das ações | 4.5 |
-| F4 Concorrência de versão | 4.5 |
-| F5 Texto editado sempre revalidado | 4.5 |
+| F1 Trilha completa | 4.5 (`tests/propriedades/test_ciclo_de_vida.py`) |
+| F2 Ações permitidas seguem o ciclo de vida | 4.5 (`tests/propriedades/test_ciclo_de_vida.py`) |
+| F3 Idempotência das ações | 4.5 (`tests/propriedades/test_ciclo_de_vida.py`) |
+| F4 Concorrência de versão | 4.5 (`tests/propriedades/test_ciclo_de_vida.py`) |
+| F5 Texto editado sempre revalidado | 4.5 (`tests/propriedades/test_ciclo_de_vida.py`) |
 | F6 Sinais com chave sem PII | 4.6 |
 | F7 Streaming só com frases validadas | 4.7 |
 | F8 Painel não exibe ação fora da lista | 2.14 |
