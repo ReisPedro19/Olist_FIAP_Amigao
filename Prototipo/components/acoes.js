@@ -141,15 +141,16 @@ export function acoesDoCard(card, { desabilitado = false } = {}) {
 /**
  * Checks reprovados junto ao campo de texto (Req 25.6). `motivos` são os códigos de
  * `detalhes[].motivo` do erro 422. Código novo, ainda sem texto no glossário, usa a mensagem geral.
+ * `textos` troca o glossário dos checks: o Reviews usa os do S7 (padrão) e a Reativação, os do S6.
  */
-export function blocoDeChecks({ id, motivos = [] } = {}) {
+export function blocoDeChecks({ id, motivos = [], textos = CHECKS_VALIDACAO } = {}) {
   if (!id) throw new TypeError("blocoDeChecks: informe `id`.");
   if (motivos.length === 0) return null;
   return el(
     "div",
     { class: "acoes__checks", id, role: "alert" },
     el("p", { class: "acoes__checks-titulo" }, ESTADO_DO_CARD.checks_titulo),
-    el("ul", {}, [...new Set(motivos)].map((m) => el("li", {}, CHECKS_VALIDACAO[m] ?? ERROS.VALIDACAO_TEXTO))),
+    el("ul", {}, [...new Set(motivos)].map((m) => el("li", {}, (Object.hasOwn(textos, m) ? textos[m] : null) ?? ERROS.VALIDACAO_TEXTO))),
   );
 }
 // ---- Comportamento ----

@@ -8,8 +8,8 @@
 import { acoesDoCard, blocoDeChecks, rotuloDaAcao } from "../components/acoes.js";
 import { botao } from "../components/botao.js";
 import { card as cardBase } from "../components/card.js";
-import { campo, lerCampoNumerico } from "../components/formulario.js";
-import { ACAO_CONCLUIDA, AMIGAO, CONTROLES, ESTADOS_CARD, MERCADO, NIVEIS, TERMOS } from "../i18n/pt-BR.js";
+import { campo, contarCaracteres, lerCampoNumerico } from "../components/formulario.js";
+import { ACAO_CONCLUIDA, AMIGAO, CONTROLES, MERCADO, NIVEIS, TERMOS } from "../i18n/pt-BR.js";
 import { camposReaproveitados } from "../components/selo.js";
 import { formatarData, formatarMoeda, formatarNumero, formatarPercentual } from "../lib/formatacao.js";
 import { el, icone } from "../lib/elemento.js";
@@ -57,9 +57,10 @@ const dl = (itens) =>
   );
 
 /** Texto editável: guarda o que o seller digitou e mostra os checks do 422 junto ao campo (Req 25.6). */
-function campoDeTexto(c, { valor, rotulo, limiteFrases, motivos }) {
+function campoDeTexto(c, { valor, rotulo, limiteFrases, limiteCaracteres, motivos, textosChecks }) {
   const id = `texto-${c.card_id}`;
-  const no = campo({ id, rotulo, tipo: "area", valor, contador: limiteFrases ? { limite: limiteFrases, tipo: "frases" } : undefined, linhas: 4 });
+  const contador = limiteFrases ? { limite: limiteFrases, tipo: "frases" } : limiteCaracteres ? { limite: limiteCaracteres, tipo: "caracteres" } : undefined;
+  const no = campo({ id, rotulo, tipo: "area", valor, contador, linhas: 4 });
   // O componente `acoes` lê o texto pelo `data-card-id` do campo. Com checks do 422, o campo fica `aria-invalid` e aponta para o bloco.
   const idChecks = `checks-${c.card_id}`;
   const recusado = motivos?.length > 0;
@@ -67,7 +68,7 @@ function campoDeTexto(c, { valor, rotulo, limiteFrases, motivos }) {
     n.tag === "textarea"
       ? { ...n, attrs: { ...n.attrs, "data-card-id": c.card_id, "aria-invalid": recusado ? "true" : n.attrs["aria-invalid"], "aria-describedby": [n.attrs["aria-describedby"], recusado && idChecks].filter(Boolean).join(" ") } }
       : { ...n, filhos: n.filhos.map((f) => (typeof f === "string" ? f : comId(f))) };
-  return [comId(no), recusado ? blocoDeChecks({ id: idChecks, motivos }) : null];
+  return [comId(no), recusado ? blocoDeChecks({ id: idChecks, motivos, textos: textosChecks }) : null];
 }
 
 // ---- Amigão (Req 40.2, 40.7, 40.8) ----
@@ -292,20 +293,65 @@ function cadastroGuiado(cardId, r) {
   );
 }
 
-// ---- Olist Plus · Reativação ----
-export function cardMensagem(c, { checks, textoEditado }) {
+// ---- Olist Plus · Reativação (Req 43.3 a 43.8, 19.10) ----
+/** Limite de caracteres da mensagem: o de `corpo.mensagem.limite`, ou 300 (Req 19.6) quando o Card não traz. */
+export const limiteDaMensagem = (c) => (Number.isInteger(c?.corpo?.mensagem?.limite) && c.corpo.mensagem.limite > 0 ? c.corpo.mensagem.limite : 300);
+/** O texto passou do limite (Req 43.4)? Só conta caracteres, como o contador do campo. */
+export const excedeLimite = (texto, limite) => contarCaracteres(texto) > limite;
+/** Percentual de cupom, já em pontos percentuais: "10%" ou "7,5%". */
+const pctDoCupom = (v) => formatarPercentual(v, Number.isInteger(v) ? 0 : 1);
+/** Oferta do S4 em texto (cupom ou cross-sell), ou o motivo da indisponibilidade (Req 43.8). */
+function textoDaOferta(oferta, nomeCategoria) {
+  const t = TEXTOS.reativacao;
+  if (oferta?.tipo === "cupom" && typeof oferta.cupom?.valor_pct === "number") return t.oferta_cupom(pctDoCupom(oferta.cupom.valor_pct));
+  const nome = oferta?.tipo === "cross_sell" && oferta.categoria_sugerida ? nomeCategoria(oferta.categoria_sugerida) : null;
+  // No meio da frase o nome começa em minúscula, salvo sigla ("CDs"), como o S5 faz na mensagem.
+  if (nome) return t.oferta_cross_sell(nome.length > 1 && nome[1] === nome[1].toUpperCase() && /\p{Lu}/u.test(nome[1]) ? nome : nome[0].toLowerCase() + nome.slice(1));
+  return null;
+}
+/** Aviso de bloqueio da aprovação por excesso de caracteres (Req 43.4). Fica oculto até o texto passar do limite. */
+export function avisoExcede(c, { visivel }) {
+  return el("p", { class: ["tela__aviso", "texto-apoio"], id: `excede-${c.card_id}`, "data-excede": c.card_id, "data-limite": limiteDaMensagem(c), hidden: !visivel }, TEXTOS.reativacao.excede_300(formatarNumero(limiteDaMensagem(c))));
+}
+/** Bloqueia o botão "aprovar" quando o texto passa do limite e liga o botão ao aviso (Req 43.4). */
+function bloquearAprovar(nos, c, bloquear) {
+  if (!bloquear) return nos;
+  const trocar = (n) => {
+    if (!n || typeof n === "string") return n;
+    if (n.attrs?.["data-acao"] === "aprovar") return { ...n, attrs: { ...n.attrs, disabled: true, "aria-describedby": `excede-${c.card_id}` } };
+    return { ...n, filhos: n.filhos.map(trocar) };
+  };
+  return nos.map(trocar);
+}
+/**
+ * Card da mensagem de reativação. Mostra a oferta, a mensagem com o contador "n de 300" (Req 43.3) e só as
+ * ações de `acoes_permitidas` (Req 43.5, 19.10). Oferta indisponível: o motivo, sem ações de aprovação (Req 43.8).
+ * Fora de `sugerida` a mensagem fica só para leitura. `nomeCategoria(valor)` devolve o nome de exibição recebido
+ * da API (`GET /v1/categorias`) ou `null`; sem nome, a oferta de cross-sell não cita a categoria (FE Req 14.9).
+ */
+export function cardMensagem(c, { checks, textoEditado, nomeCategoria = () => null }) {
   return seguro(c, () => {
     const corpo = c.corpo;
-    const editavel = c.acoes_permitidas.includes("editar") || c.acoes_permitidas.includes("aprovar");
-    const campoTexto = editavel ? campoDeTexto(c, { valor: textoEditado ?? corpo.mensagem?.texto ?? "", rotulo: TEXTOS.reativacao.mensagem, motivos: checks.get(c.card_id) }) : [];
+    const t = TEXTOS.reativacao;
+    const indisponivel = corpo.status === "indisponivel" || corpo.oferta?.tipo === "indisponivel";
+    const editavel = !indisponivel && (c.acoes_permitidas.includes("editar") || c.acoes_permitidas.includes("aprovar"));
+    const limite = limiteDaMensagem(c);
+    const valor = textoEditado ?? corpo.mensagem?.texto ?? "";
+    const campoTexto = editavel ? campoDeTexto(c, { valor, rotulo: t.mensagem, limiteCaracteres: limite, motivos: checks.get(c.card_id), textosChecks: t.checks }) : [];
+    const leitura =
+      !editavel && !indisponivel && corpo.mensagem?.texto
+        ? [el("p", { class: "texto-apoio" }, t.mensagem_registrada), el("blockquote", { class: "tela__citacao", "data-mensagem": c.card_id }, el("p", {}, corpo.mensagem.texto))]
+        : [];
+    const excede = editavel && excedeLimite(valor, limite);
+    const oferta = indisponivel ? null : textoDaOferta(corpo.oferta, nomeCategoria);
     return envolverCard(
       c.card_id,
       cardBase({
         ...comuns(c),
-        titulo: TEXTOS.reativacao.cliente(clienteCurto(corpo.cliente_pseudo)),
+        titulo: t.cliente(clienteCurto(corpo.cliente_pseudo)),
         nivelTitulo: 3,
-        texto: corpo.status === "indisponivel" ? ESTADOS_CARD.indisponivel : TEXTOS.reativacao.nao_enviada,
-        acoes: [...campoTexto, ...acoesDoCard(c)],
+        texto: indisponivel ? (t.motivos_indisponivel[corpo.oferta?.motivo] ?? t.indisponivel_padrao) : [oferta, t.nao_enviada].filter(Boolean).join(" "),
+        acoes: [...leitura, ...campoTexto, editavel ? avisoExcede(c, { visivel: excede }) : null, ...bloquearAprovar(acoesDoCard(c), c, excede)].filter(Boolean),
       }),
       trilhaDoCard(c),
     );

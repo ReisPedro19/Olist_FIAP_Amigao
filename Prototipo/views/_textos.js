@@ -76,7 +76,7 @@ export const TEXTOS = {
   mercado: {
     nao_assinante: "Disponível para assinantes do Olist Plus. Com a assinatura, você vê as oportunidades do seu perfil.",
   },
-  // Olist Plus · Reativação
+  // Olist Plus · Reativação (tarefa 20.5; OpenAPI 1.11.0). Premissa: textos provisórios até a revisão do designer-ux-a11y.
   reativacao: {
     resumo: "Resumo da fila",
     elegiveis: "Clientes elegíveis",
@@ -84,17 +84,67 @@ export const TEXTOS = {
     filtros: "Lista",
     lista_elegivel: "Elegíveis",
     lista_excluido: "Excluídos",
+    clientes: { singular: "cliente", plural: "clientes" },
     vazio: "Nenhum cliente para reativar agora. A lista é atualizada a cada data de referência.",
-    sem_mensagem: "Não há mensagem sugerida para este cliente.",
+    vazio_excluidos: "Nenhum cliente fora da fila agora.",
+    nao_assinante: "Disponível para assinantes do Olist Plus. Com a assinatura, você recebe sugestões de mensagem para a segunda compra.",
+    sem_mensagem: "Não há mensagem sugerida para este cliente agora.",
     detalhe_vazio: "Escolha um cliente na lista para ver a mensagem sugerida.",
+    excluido_detalhe: "Este cliente não recebe sugestão de mensagem enquanto o motivo valer.",
+    // Os 6 motivos de exclusão do S1 (`ItemFilaReativacao.motivo_exclusao`), com o mesmo texto de `SINAIS.exclusao.motivos` (glossário, FE Req 14.6).
     motivos_exclusao: {
+      ja_comprou_mais_de_uma_vez: "já comprou mais de uma vez",
       sem_opt_in: "não autorizou receber mensagens",
-      opt_out: "pediu para não receber mensagens",
-      fora_da_janela: "fora da janela de contato",
+      opt_in_expirado: "a autorização para receber mensagens venceu",
+      reclamacao_em_aberto: "tem reclamação em aberto",
+      categoria_sem_janela: "a categoria não tem janela de contato",
+      atendimento_recentemente_aberto: "tem atendimento recente em aberto",
     },
-    janela: (de, ate) => `janela de ${de} a ${ate} dias`,
+    // Situação do S3 de cada elegível (`motivo_agendamento`). A data vem pronta de `abertura_janela` (Req 43.1).
+    janela_aberta: (data) => `Janela de contato aberta desde ${data}`,
+    janela_abre: (data) => `Janela de contato abre em ${data}`,
+    motivos_agendamento: {
+      janela_fechada: (data) => `A mensagem fica disponível quando a janela de contato abrir, em ${data}.`,
+      ja_enviado_no_mes: () => "Este cliente já tem uma mensagem aprovada neste mês. Uma nova sugestão pode vir no mês que vem.",
+    },
+    selo_agendamento: { janela_fechada: "janela fechada", ja_enviado_no_mes: "já contatado no mês" },
+    // Cluster RFM do S2, em termos do seller (FE Req 14.3).
+    clusters: {
+      recente_alto_valor: "comprou há pouco e gastou mais",
+      recente_baixo_valor: "comprou há pouco e gastou menos",
+      antigo_alto_valor: "comprou há mais tempo e gastou mais",
+      antigo_baixo_valor: "comprou há mais tempo e gastou menos",
+    },
+    chance: (pct) => `chance de nova compra: ${pct}`,
+    dica_chance: "Parte dos clientes da mesma categoria que voltaram a comprar.",
     mensagem: "Mensagem sugerida",
+    mensagem_registrada: "Mensagem",
     nao_enviada: "A Plataforma não envia a mensagem. Você a usa no seu canal.",
+    oferta_cupom: (pct) => `Oferta: cupom de ${pct} de desconto.`,
+    oferta_cross_sell: (categoria) => `Oferta: produtos de ${categoria}.`,
+    // Oferta indisponível (S4, Req 43.8): o motivo aparece e as ações de aprovação somem.
+    motivos_indisponivel: {
+      acima_do_teto: "Não há cupom dentro do limite de desconto da sua loja para este cliente.",
+      cupom_zerado: "Sua loja não tem cupom disponível agora.",
+      ja_enviado_no_mes: "Este cliente já recebeu uma mensagem neste mês.",
+    },
+    indisponivel_padrao: "Não há oferta disponível para este cliente agora.",
+    // Bloqueio no Painel (Req 43.4): o texto passou do limite e a aprovação fica bloqueada até reduzir.
+    excede_300: (limite) => `A mensagem passou de ${limite} caracteres. Reduza o texto para aprovar.`,
+    // Checks do S6 no 422 `VALIDACAO_TEXTO` (Req 43.10, R-13), junto ao campo da mensagem.
+    checks: {
+      excede_300: "A mensagem passou de 300 caracteres. Reduza o texto e envie de novo.",
+      acima_do_teto: "O desconto passa do limite da sua loja. Use o cupom da oferta.",
+      pii: "A mensagem traz dado pessoal. Remova e-mails, telefones e documentos.",
+      url_nao_autorizada: "A mensagem tem link, site ou contato fora da Plataforma. Remova e envie de novo.",
+      variavel_ausente: "Falta completar uma parte da mensagem. Troque o marcador pelo texto certo.",
+      cupom_divergente: "O desconto ou a oferta não bate com o cupom sugerido. Use o valor da oferta.",
+      promessa_proibida: "A mensagem promete compra, garantia, prazo ou ganho. Tire a promessa.",
+      termo_proibido: "A mensagem pede dado pessoal ou usa uma expressão não permitida. Reescreva o trecho.",
+      formato_proibido: "A mensagem tem emoji, letras maiúsculas em excesso ou exclamações seguidas. Ajuste o formato.",
+      mensagem_vazia: "A mensagem está vazia. Escreva o texto antes de enviar.",
+    },
+    erro_mensagem: "Não foi possível carregar a mensagem deste cliente. Tente de novo em alguns segundos.",
     cliente: (curto) => `Cliente ${curto}`,
   },
   // Log/Auditoria
