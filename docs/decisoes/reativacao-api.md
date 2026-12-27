@@ -37,7 +37,6 @@ Só acréscimos (ver `contratos/README.md`): `assinante` em `FilaReativacao` e `
 ## Inconsistências encontradas
 - **Arquivos da tarefa.** O `tasks.md` lista só `src/olist/api/rotas/reativacao.py`. A tarefa precisou também do pipeline e dos campos do Card (`agentes/reativacao`), de uma consulta e de dois acessos ao Estado (`dados`, dono `engenheiro-dados`: precisa revisar), do Montador de Card, da composição e do contrato (`arquiteto-python`).
 - **"Excluídos com motivo agregado".** O contrato (43.2, `?status=excluido`) lista cada excluído com o motivo. O agregado por motivo entrou no resumo (`por_motivo_exclusao`). A lista por cliente continua, e não revela o controle (RAPI-P7).
-- **`ItemFilaReativacao.abertura_janela`** diz "vinda de `proximo_disparo` do S3". Com a janela aberta o S3 deixa `proximo_disparo` nulo (S3-P7), então a abertura é a da janela vigente (pendência do S3 para a 20.4). A descrição do contrato não foi mudada para não reabrir o texto do `arquiteto-python`; a premissa RAPI-P1 a explica.
 - **Janelas sem fim (S3).** Na carteira medida, quase todo elegível tem a janela aberta (k grande), e muitos empatam na mesma data de abertura e no mesmo score (mesma categoria). O desempate final por `cliente_pseudo` decide a ordem de muitos itens. Limitar k é Parametro_Calibravel novo (pendência do S3).
 - **Card de exemplo do contrato** (`card-reativacao-0001`, cupom de 10% com piso 5) continua reprovando no S6 (já registrado na 20.2 e na 20.3).
 ## Medição no Dataset_Olist
@@ -86,7 +85,7 @@ As 23 mutações morrem com todos os testes. Na primeira rodada, M21 (confiança
 ## Pendências
 - **P1 (scrum-master):** ligar `agendador_diario` e `pedido_entregue` à Reativação pelo Orquestrador (RAPI-P16). Hoje a fila é calculada na leitura.
 - **P2 (engenheiro-dados):** revisar `reativacao_carteira.sql`, `por_card` e `marca_da_reativacao` em `dados/estado.py`.
-- **P3 (arquiteto-python):** confirmar o contrato 1.11.0 e a RAPI-P1 na descrição de `abertura_janela`.
+- **P3 (arquiteto-python):** confirmar o contrato 1.11.0. A descrição de `ItemFilaReativacao.abertura_janela` já segue a RAPI-P1.
 - **P4 (product-owner):** confirmar RAPI-P2 (dono do cliente), RAPI-P3 (F-D2), RAPI-P4 (preparo sob demanda) e RAPI-P5 (um Card por mês civil).
 - **P5 (dev-frontend, 20.5):** a tela abre a mensagem pelo `cliente_pseudo` (o `card_id` é nulo até o primeiro `GET` da mensagem) e mostra `motivo_agendamento` para a janela fechada e o limite mensal.
 - **P6:** os sinais recebidos e o Card editado ainda não aprovado ficam em memória (RAPI-P6, RAPI-P13).

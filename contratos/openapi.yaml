@@ -2048,7 +2048,7 @@ components:
           oneOf:
             - {$ref: "esquema_card/comum.json#/$defs/data_referencia"}
             - {type: "null"}
-          description: Data de abertura da janela de contato, vinda de `proximo_disparo` do S3 Agendador (Req 43.9, 43.11). Nula em cliente excluído.
+          description: Data de abertura da janela de contato (Req 43.9, 43.11). Com a janela fechada, é o `proximo_disparo` do S3 Agendador. Com a janela aberta, é a abertura da janela vigente (`ultima_compra + janela(k).inicio`). Nula em cliente excluído.
         cluster_rfm: {type: string, minLength: 1}
         categoria_principal: {type: string, minLength: 1}
         score_propensao: {$ref: "esquema_card/comum.json#/$defs/proporcao"}
