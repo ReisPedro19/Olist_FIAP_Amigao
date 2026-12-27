@@ -207,3 +207,14 @@ def test_app_do_ambiente_recusa_o_sal_igual_a_chave_dos_pseudonimos(
     with pytest.raises(ErroGrupoControle) as erro:
         app_do_ambiente([SELLER_A])
     assert "PSEUDONIMO_CHAVE" in str(erro.value) and SAL not in str(erro.value)
+
+
+def test_app_do_ambiente_recusa_o_sal_que_e_a_chave_da_carga(
+    ambiente: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M1 e RAPI-P15: o sal igual à chave que pseudonimizou a carga é recusado na subida mesmo
+    com outra ``PSEUDONIMO_CHAVE`` no ambiente, pelo ``chave_id`` da carga."""
+    monkeypatch.setenv("REATIVACAO_SALT", CHAVE.decode("utf-8"))
+    with pytest.raises(ErroGrupoControle) as erro:
+        app_do_ambiente([SELLER_A])
+    assert "PSEUDONIMO_CHAVE" in str(erro.value) and CHAVE.decode("utf-8") not in str(erro.value)

@@ -6,7 +6,8 @@ nomeados para o teste trocar qualquer peça. Limiares, proporção do controle, 
 templates e prompt vêm da configuração por ``versao_config``, de ``config/sinteticos.yaml`` e do
 prompt versionado do S5. O canal da mensagem é o de maior peso em ``canal.distribuicao``, como no
 Reviews (``sinteticos_canal`` não tem visão para a Reativação). O sal vem do Cofre_Segredos pelo
-NOME da configuração, e a subida recusa o sal igual à ``PSEUDONIMO_CHAVE`` (B4 do Grupo_Controle).
+NOME da configuração, e a subida recusa o sal igual à ``PSEUDONIMO_CHAVE`` (B4 do Grupo_Controle),
+pelo valor do Cofre e pela versão contra o ``chave_id`` da carga (RAPI-P15).
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ from olist.agentes.reativacao.pipeline import (
     CofreComPresenca,
     CofreDoSal,
     FabricaFonte,
+    LeitorChaveId,
     ParametrosReativacao,
     PipelineReativacao,
     conferir_sal_distinto,
@@ -108,18 +110,30 @@ def montar_caixa_de_sinais_reativacao(barramento: Barramento | None = None) -> C
 
 
 def montar_cofre_do_sal(
-    configuracao: ConfiguracaoViva, cofre: CofreComPresenca | None = None
+    configuracao: ConfiguracaoViva,
+    cofre: CofreComPresenca | None = None,
+    chave_id: LeitorChaveId | None = None,
 ) -> CofreDoSal:
-    """Cofre do sal do Grupo_Controle. Recusa na subida o sal igual à ``PSEUDONIMO_CHAVE`` (B4):
-    falhar ao subir é melhor que sortear o controle com uma chave conhecida."""
+    """Cofre do sal do Grupo_Controle. Recusa na subida o sal igual à ``PSEUDONIMO_CHAVE`` (B4),
+    pelo valor do Cofre e pela versão contra o ``chave_id`` da carga (RAPI-P15): falhar ao subir
+    é melhor que sortear o controle com uma chave conhecida."""
     base: CofreComPresenca = cofre if cofre is not None else CofreAmbiente()
     valores = configuracao.vigente().efetiva(AGENTE_ID).valores
-    conferir_sal_distinto(base, ParametrosGrupoControle.de_valores(valores).segredo_ref)
-    return CofreDoSal(base)
+    conferir_sal_distinto(
+        base,
+        ParametrosGrupoControle.de_valores(valores).segredo_ref,
+        None if chave_id is None else chave_id(),
+    )
+    return CofreDoSal(base, chave_id)
+
+
+def _chave_id_da_carga(con: Conexao) -> str | None:
+    """``chave_id`` da carga, ou ``None`` sem carga (nada a conferir no sal)."""
+    return com_cursor(con, chave_atual_da_carga)
 
 
 def _chave_id(con: Conexao) -> str:
-    chave = com_cursor(con, chave_atual_da_carga)
+    chave = _chave_id_da_carga(con)
     if chave is None:
         raise ErroEstado("sem chave_id da carga: não há como gravar o Grupo_Controle")
     return chave
@@ -163,7 +177,7 @@ def montar_pipeline_reativacao(
         grupo=GrupoControleReativacao(
             armazem=ArmazemGrupoReativacao(con),
             log=log,
-            cofre=montar_cofre_do_sal(configuracao, cofre),
+            cofre=montar_cofre_do_sal(configuracao, cofre, partial(_chave_id_da_carga, con)),
             chave_id=partial(_chave_id, con),
         ),
         contador=contador if contador is not None else montar_contador_mensagens_reativacao(con),

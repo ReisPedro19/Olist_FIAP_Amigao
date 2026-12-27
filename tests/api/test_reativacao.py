@@ -17,17 +17,27 @@ from typing import Any, Final
 
 import pytest
 
-from olist.agentes.reativacao.pipeline import identificador_da_mensagem
+from olist.agentes.reativacao.grupo_controle import ErroGrupoControle
+from olist.agentes.reativacao.pipeline import (
+    MENSAGEM_CHAVE_ID,
+    CofreDoSal,
+    conferir_sal_distinto,
+    identificador_da_mensagem,
+)
 from olist.agentes.reativacao.s3_agendador import MensagemReativacao
 from olist.api.app import CONTRATO_OPENAPI, carregar_contrato, criar_app
 from olist.api.erros import CodigoErro
 from olist.api.montador_card import violacoes_do_card
+from olist.dados.pseudonimo import MENSAGEM_CHAVE_ID as MENSAGEM_CHAVE_ID_DADOS
+from olist.dados.pseudonimo import chave_id as chave_id_da_chave
 from olist.llm.adaptador import ErroProvedor
+from olist.llm.cofre import CofreAmbiente
 from olist.llm.gateway import GatewayLLM
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
 from tests.api.ambiente_acoes import conferir_erro_padronizado
 from tests.api.apoio_reativacao import (
     CATEGORIA,
+    CHAVE_ID,
     REF,
     SELLER,
     Categoria,
@@ -519,14 +529,44 @@ def test_sal_ausente_ou_igual_a_chave_dos_pseudonimos_responde_erro_interno() ->
     fechado e a fila não sai sem ele (22.6)."""
     for cofre in ({}, {"REATIVACAO_SALT": "x" * 40, "PSEUDONIMO_CHAVE": "x" * 40}):
         m = montar(_cenario_ordem(), cofre=cofre)
-        from olist.agentes.reativacao.pipeline import CofreDoSal
-
         m.pipeline._grupo._cofre = CofreDoSal(m.pipeline._grupo._cofre)  # type: ignore[attr-defined]
         resposta = _cliente(m).get(FILA, cabecalhos=DE_SELLER)
         conferir_erro_padronizado(resposta, CodigoErro.ERRO_INTERNO, 500)
         (evento,) = m.eventos("reativacao_etapa_falhou")
         assert evento.resultado == {"excecao": "ErroGrupoControle"}
         assert "x" * 40 not in json.dumps([e.detalhes for e in m.repositorio_log.consultar()])
+
+
+def test_sal_que_pseudonimizou_a_carga_e_recusado_sem_a_chave_no_cofre() -> None:
+    """M1 e RAPI-P15: sem a ``PSEUDONIMO_CHAVE`` no Cofre, a primeira conferência não tem o que
+    comparar. A segunda compara ``HMAC(sal, MENSAGEM_CHAVE_ID)[:12]`` com o ``chave_id`` da carga e
+    recusa o sal que é a chave da carga. Com outro ``chave_id``, o mesmo sal passa."""
+    sal = "sal-que-tambem-e-a-chave-da-carga-0123456789"
+    for chave_da_carga, status in ((chave_id_da_chave(sal.encode("utf-8")), 500), (CHAVE_ID, 200)):
+        m = montar(_cenario_ordem(), cofre={"REATIVACAO_SALT": sal})
+        cofre = m.pipeline._grupo._cofre  # type: ignore[attr-defined]
+        m.pipeline._grupo._cofre = CofreDoSal(cofre, lambda c=chave_da_carga: c)  # type: ignore[attr-defined]
+        resposta = _cliente(m).get(FILA, cabecalhos=DE_SELLER)
+        assert resposta.status == status, resposta.corpo
+        if status == 500:
+            conferir_erro_padronizado(resposta, CodigoErro.ERRO_INTERNO, 500)
+            (evento,) = m.eventos("reativacao_etapa_falhou")
+            assert evento.resultado == {"excecao": "ErroGrupoControle"}
+        registro = json.dumps([asdict(e) for e in m.repositorio_log.consultar()], default=str)
+        assert sal not in registro
+
+
+def test_mensagem_do_chave_id_e_a_mesma_de_dados_pseudonimo() -> None:
+    """A conferência do sal refaz o ``chave_id`` com a mensagem fixa do ADR-007."""
+    assert MENSAGEM_CHAVE_ID == MENSAGEM_CHAVE_ID_DADOS
+    sal = b"s" * 40
+    conferir_sal_distinto(CofreAmbiente({"REATIVACAO_SALT": sal.decode()}), "REATIVACAO_SALT")
+    with pytest.raises(ErroGrupoControle):
+        conferir_sal_distinto(
+            CofreAmbiente({"REATIVACAO_SALT": sal.decode()}),
+            "REATIVACAO_SALT",
+            chave_id_da_chave(sal),
+        )
 
 
 def test_seller_so_le_a_propria_carteira_e_administrador_informa_o_seller() -> None:

@@ -174,6 +174,15 @@ class CofreComPresenca(CofreSal, Protocol):
     def presente(self, nome: str) -> bool: ...
 
 
+#: Mensagem fixa do ``chave_id`` (ADR-007), a mesma de ``olist.dados.pseudonimo``. ``agentes`` não
+#: importa ``dados.pseudonimo`` (ADR-003); ``tests/api/test_reativacao.py`` compara os dois valores.
+MENSAGEM_CHAVE_ID: Final = b"olist.chave_id.v1"
+TAMANHO_CHAVE_ID: Final = 12
+
+LeitorChaveId = Callable[[], str | None]
+"""``chave_id`` da carga publicada (versão da ``PSEUDONIMO_CHAVE``), ou ``None`` sem carga."""
+
+
 def _iguais(cofre: CofreComPresenca, nome_sal: str) -> bool:
     if not (cofre.presente(nome_sal) and cofre.presente(VARIAVEL_CHAVE)):
         return False
@@ -182,23 +191,40 @@ def _iguais(cofre: CofreComPresenca, nome_sal: str) -> bool:
     return hmac.compare_digest(sal, chave)
 
 
-def conferir_sal_distinto(cofre: CofreComPresenca, nome_sal: str) -> None:
+def _sal_e_a_chave_da_carga(cofre: CofreComPresenca, nome_sal: str, chave_id: str | None) -> bool:
+    """``HMAC(sal, MENSAGEM_CHAVE_ID)[:12]`` igual ao ``chave_id`` da carga: o sal é a chave que
+    pseudonimizou a carga, mesmo sem a ``PSEUDONIMO_CHAVE`` no ambiente."""
+    if chave_id is None or not cofre.presente(nome_sal):
+        return False
+    sal = cofre.obter(nome_sal).revelar().encode("utf-8")
+    versao = hmac.new(sal, MENSAGEM_CHAVE_ID, hashlib.sha256).hexdigest()[:TAMANHO_CHAVE_ID]
+    return hmac.compare_digest(versao.encode("ascii"), chave_id.encode("ascii", "replace"))
+
+
+def conferir_sal_distinto(
+    cofre: CofreComPresenca, nome_sal: str, chave_id: str | None = None
+) -> None:
     """B4 do Grupo_Controle: recusa o sal do experimento igual à ``PSEUDONIMO_CHAVE``. Quem
-    conhece a chave dos pseudônimos reproduziria o sorteio. Só os NOMES vão à mensagem. Sem um
-    dos dois segredos, não há o que comparar (o sal ausente falha no próprio Grupo_Controle)."""
-    if _iguais(cofre, nome_sal):
+    conhece a chave dos pseudônimos reproduziria o sorteio. Duas conferências (RAPI-P15): o valor
+    da ``PSEUDONIMO_CHAVE`` do Cofre, quando os dois segredos existem, e a versão do sal contra o
+    ``chave_id`` da carga, que não depende da chave estar no ambiente. Só os NOMES vão à
+    mensagem. O sal ausente falha no próprio Grupo_Controle."""
+    if _iguais(cofre, nome_sal) or _sal_e_a_chave_da_carga(cofre, nome_sal, chave_id):
         raise ErroGrupoControle(_MSG_SAL_IGUAL.format(chave=VARIAVEL_CHAVE))
 
 
 class CofreDoSal:
     """``CofreSal`` que repete a conferência do B4 a cada leitura do sal: o Cofre lê o ambiente a
-    cada chamada, então uma troca de valor depois da subida também é recusada."""
+    cada chamada, então uma troca de valor depois da subida também é recusada. ``chave_id`` lê a
+    versão da chave da carga vigente a cada leitura (uma carga nova também é conferida)."""
 
-    def __init__(self, cofre: CofreComPresenca) -> None:
+    def __init__(self, cofre: CofreComPresenca, chave_id: LeitorChaveId | None = None) -> None:
         self._cofre = cofre
+        self._chave_id = chave_id
 
     def obter(self, nome: str) -> _Segredo:
-        conferir_sal_distinto(self._cofre, nome)
+        chave_id = None if self._chave_id is None else self._chave_id()
+        conferir_sal_distinto(self._cofre, nome, chave_id)
         return self._cofre.obter(nome)
 
 
@@ -729,6 +755,7 @@ __all__ = [
     "AGENTE_ID",
     "CONSULTA_CARTEIRA",
     "DESTINO_SINAIS",
+    "MENSAGEM_CHAVE_ID",
     "ORIGEM_POR_MOTIVO",
     "AnaliseReativacao",
     "CaixaDeSinais",
@@ -737,6 +764,7 @@ __all__ = [
     "CursorInvalido",
     "ErroPipelineReativacao",
     "ItemFila",
+    "LeitorChaveId",
     "MensagemPreparada",
     "ParametrosReativacao",
     "PipelineReativacao",
