@@ -20,7 +20,7 @@ Mínimos aplicados (FE Req 2.8):
 
 ## Resultado
 
-- 73 combinações de uso: todas passam.
+- 76 combinações de uso: todas passam.
 - 7 combinações proibidas: todas reprovam, o que confirma as regras de uso de cor (FE Req 2.4 e 2.5).
 - Os números abaixo vêm da saída real do script.
 
@@ -65,7 +65,8 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 
 - A borda de Card (`--cor-borda` sobre branco, 1,23:1) é decorativa. O Card é identificado pelo conteúdo e pelo espaçamento, e a WCAG 1.4.11 não exige 3:1 nesse caso. Não use `--cor-borda` em controles.
 - Componentes desabilitados são isentos pela WCAG. O valor acima segue como meta de legibilidade.
-- A auditoria cobre cores sólidas. Gráficos, imagens e sombras não entram. Cada gráfico precisa de alternativa em tabela (FE Req 20.6) e de verificação própria quando for criado.
+- A auditoria cobre cores sólidas. Imagens e sombras não entram. Cada gráfico precisa de alternativa em tabela (FE Req 20.6) e de verificação própria quando for criado.
+- Gráfico de barras (tarefa fe 5.4): o preenchimento entra em G01 a G03. O trilho usa `--cor-borda` (1,23:1 sobre branco, 1,14:1 sobre `--cor-fundo-app`) e é decorativo, porque o valor está escrito ao lado de cada barra. `--cor-fundo-neutro` não serve de trilho: com 1,06:1 sobre branco e 1,02:1 sobre `--cor-fundo-app`, a barra de valor zero ficaria invisível.
 - A razão de contraste não substitui a revisão com leitor de tela nem o teste com usuários com baixa visão. Esses passos continuam manuais.
 - Cor nunca é o único sinal (FE Req 2.7). As regras estão em `uso-de-cor.md` (tarefa fe 1.3).
 
@@ -140,6 +141,9 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 | C12 | Ícone de status sobre Card (atenção) | `cor-atencao` #8a5a00 | `cor-branco` #ffffff | componente | 5,93:1 | 3,00:1 | passa | 2.7 |
 | C13 | Ícone de status sobre Card (erro) | `cor-erro` #a4210f | `cor-branco` #ffffff | componente | 7,49:1 | 3,00:1 | passa | 2.7 |
 | C14 | Ícone de status sobre Card (informação) | `cor-info` #0a4ee4 | `cor-branco` #ffffff | componente | 6,52:1 | 3,00:1 | passa | 2.7 |
+| G01 | Preenchimento da barra sobre Card | `cor-marca` #0a4ee4 | `cor-branco` #ffffff | componente | 6,52:1 | 3,00:1 | passa | 2.8, 20.6 |
+| G02 | Preenchimento da barra sobre fundo da área de conteúdo | `cor-marca` #0a4ee4 | `cor-fundo-app` #f4f6fa | componente | 6,02:1 | 3,00:1 | passa | 2.8, 20.6 |
+| G03 | Preenchimento da barra contra o trilho | `cor-marca` #0a4ee4 | `cor-borda` #e5e8ed | componente | 5,30:1 | 3,00:1 | passa | 2.8, 20.6 |
 | A01 | Acento do Amigão sobre Card | `cor-marca` #0a4ee4 | `cor-branco` #ffffff | componente | 6,52:1 | 3,00:1 | passa | 22.3 |
 | A02 | Acento de Reviews + Alertas sobre Card | `cor-atencao` #8a5a00 | `cor-branco` #ffffff | componente | 5,93:1 | 3,00:1 | passa | 22.3 |
 | A03 | Acento de Mercado sobre Card (variação escura do destaque) | `cor-destaque-escura` #0f766e | `cor-branco` #ffffff | componente | 5,47:1 | 3,00:1 | passa | 2.9, 22.3 |

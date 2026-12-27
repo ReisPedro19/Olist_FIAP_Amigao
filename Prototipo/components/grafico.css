@@ -3,8 +3,11 @@
  * components/tabela.css e views/telas.css (o `summary` da tabela alternativa usa `.tela__detalhes`).
  * Só Tokens_Design. Abaixo de 768 px o rótulo sobe para cima da barra.
  *
- * Contraste: o preenchimento usa --cor-marca (6,5:1 sobre branco, acima dos 3:1 de componente gráfico,
- * FE Req 2.8). O trilho é decorativo e não carrega informação: o valor está escrito ao lado da barra.
+ * Contraste (theme/contraste.md, G01 a G03): o preenchimento usa --cor-marca, com 6,52:1 sobre branco,
+ * 6,02:1 sobre --cor-fundo-app e 5,30:1 sobre o trilho, acima dos 3:1 de componente gráfico (FE Req 2.8).
+ * O trilho usa --cor-borda (1,23:1 sobre branco). Ele é decorativo, como a borda do Card: o valor está
+ * escrito ao lado da barra. Não use --cor-fundo-neutro no trilho (1,06:1 sobre branco, 1,02:1 sobre
+ * --cor-fundo-app): a barra de valor zero ficaria sem nenhuma marca visível.
  */
 .grafico {
   display: grid;
@@ -45,7 +48,7 @@
   height: var(--esp-6);
 }
 .grafico__trilho {
-  fill: var(--cor-fundo-neutro);
+  fill: var(--cor-borda);
   rx: var(--raio-xs);
 }
 .grafico__preenchimento {
