@@ -44,6 +44,11 @@ SCRIPTS_CLIENTE: Final[tuple[str, ...]] = (
 #: ``bloqueio_contato`` e ``caso_review`` existe só nas migrações do Estado.
 SQL_POLITICA_COM_ESTADO: Final = "politica_contato.sql"
 SQL_POLITICA_SEM_ESTADO: Final = "politica_contato_sem_estado.sql"
+
+#: ``v_metricas_agente`` também não está nas listas: é uma macro TEMP criada por cursor em
+#: ``dados.metricas_agente``, porque lê o Estado e as entradas de Card, feedback e ação (tarefa
+#: 21.1; Req 22.3, 22.7). Nenhum agente a lê, então ela fica fora de ``VISOES_POR_AGENTE``.
+SQL_METRICAS_AGENTE: Final = "metricas_agente.sql"
 #: visões que cada agente pode ler (Req 21.5; design, matriz de acesso). Fonte única do
 #: ``RepositorioLeitura``.
 VISOES_POR_AGENTE: Final[dict[str, tuple[str, ...]]] = {
