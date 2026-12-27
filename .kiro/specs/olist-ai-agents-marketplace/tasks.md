@@ -1157,9 +1157,10 @@ Legenda:
     - Depende de: 20.5
     - _Requirements: 19.6, 19.7, 19.8, 19.9, 19.12, 43.4, 18.1, 18.9, 18.14, 19.10, 19.13, 19.14, 19.15, 22.6_
 
-  - [ ] 20.7 Perfil de chat da Reativação no back-end (Chat_Agente, continuação da 18.16)
+  - [x] 20.7 Perfil de chat da Reativação no back-end (Chat_Agente, continuação da 18.16)
     - Criar o `PerfilChat` e o `montar_servico_chat` da Reativação, no molde do Amigão e dos perfis da 18.16: ferramentas de leitura (fila, excluídos e resumo da 20.4, só consulta), intenções, texto de fora de escopo, `max_contexto_tokens` e o Card citado. Texto de seller e de cliente é dado delimitado (47.2), com o Mascarador_PII antes do LLM. O chat não aprova, não edita, não envia, não registra opt-out nem confirma reativação: pedido nesse sentido cai no fora de escopo. Clientes do Grupo_Controle e excluídos por política de contato nunca aparecem na resposta como alvo de contato. Números vêm das ferramentas de leitura, e a validação por frase (R-14) vale. Sem literal de limiar, termo ou prompt na raiz de composição (Req 48.2, ADR-008).
     - Arquivos: `src/olist/agentes/reativacao/chat.py`, `src/olist/composicao/chat.py` (só o perfil da Reativação), `prompts/chat_reativacao/v1.md`, `config/agentes/reativacao.yaml` (bloco `chat`, só se faltar), `tests/integracao/test_chat.py`
+    - Entregue (além do previsto): o campo opcional `LeituraDoCard.cards` no motor comum (`agentes/comum/chat.py`), porque a fila da Reativação não é um Card; as frases de `chat_reativacao` no Modo_Simulado (`llm/adaptadores/simulado.py`); `montar_fonte_reativacao` e a ligação em `app_do_ambiente`; o contrato 1.12.0 (só descrição). O bloco `chat` do `reativacao.yaml` não foi preciso. Premissas e conferência por mutação em `docs/decisoes/reativacao-chat.md`.
     - Dono: engenheiro-ia
     - Revisão: dev-backend, seguranca-lgpd
     - Depende de: 14.3, 18.16, 20.4

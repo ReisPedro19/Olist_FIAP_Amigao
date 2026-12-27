@@ -70,8 +70,9 @@ FRASES_MERCADO: Final[tuple[str, ...]] = (
     "Você pode avaliar a oportunidade com calma.",
     "Compare a faixa indicada com o seu custo antes de agir.",
 )
-#: Chat_Agente do Mercado e do Reviews (tarefa 18.16, tarefa ``explicar``): variantes neutras que
-#: não falam de preço sugerido nem recomendam ação. Texto fixo, sem número e sem promessa.
+#: Chat_Agente do Mercado e do Reviews (tarefa 18.16) e da Reativação (20.7), tarefa ``explicar``:
+#: variantes neutras que não falam de preço sugerido nem recomendam ação ou contato. Texto fixo,
+#: sem número e sem promessa.
 FRASES_CHAT: Final[Mapping[str, tuple[str, ...]]] = {
     "chat_mercado": (
         "Estes números vêm do ranking já calculado para você.",
@@ -84,6 +85,12 @@ FRASES_CHAT: Final[Mapping[str, tuple[str, ...]]] = {
         "Os casos mais graves aparecem primeiro na caixa.",
         "A severidade e o tempo em aberto ajudam a priorizar o atendimento.",
         "A decisão sobre cada caso é sua.",
+    ),
+    "chat_reativacao": (
+        "Estes números vêm da fila de reativação já calculada para você.",
+        "A fila mostra primeiro as janelas de contato que abrem antes.",
+        "A plataforma não envia mensagens aos clientes.",
+        "A decisão sobre cada mensagem é sua.",
     ),
 }
 #: Redator_Review (Reviews S6): o ``resumo`` e o ``complemento`` variam com sentimento e tom do

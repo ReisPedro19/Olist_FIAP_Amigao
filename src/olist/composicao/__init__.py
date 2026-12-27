@@ -288,6 +288,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
             gateway=gateway,
             caixa_reviews=CaixaDoServicoCasos(reviews.casos),
             fonte_mercado=montar_fonte_mercado(servico_mercado, nomes_categoria),
+            servico_reativacao=servico_reativacao,
         ),
         servico_mercado=servico_mercado,
         servico_reativacao=servico_reativacao,

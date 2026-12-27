@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.11.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.12.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -48,6 +48,11 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel 1.12.0 (tarefa 20.7, chat da Reativação: engenheiro-ia, para revisão do arquiteto-python e do seguranca-lgpd)
+Só descrição. Nenhum esquema muda e o Esquema_Card continua `1.1`. Premissas em `docs/decisoes/reativacao-chat.md`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `POST /v1/agentes/{agente}/chat` documenta a Reativação: lê o resumo e o topo da fila pela mesma leitura das rotas da Reativação, nunca prepara mensagem, cita o cliente só pela posição e o Grupo_Controle só pela quantidade, e cita o Card `reativacao_mensagem` que já existe | `openapi.yaml` | 39.1 a 39.9, 43.11, 22.11, R-16, F-D2 |
 ### API_Painel 1.11.0 (tarefa 20.4, API da Reativação: dev-backend, para revisão do arquiteto-python e do dev-frontend)
 Só acréscimos opcionais. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/reativacao-api.md`.
 | Mudança | Onde | Requisitos |
