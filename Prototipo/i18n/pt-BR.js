@@ -79,7 +79,7 @@ export const ACOES = {
     confirmacao: { titulo: "Aprovar este texto?", texto: "A Plataforma não envia nada ao cliente. Depois de aprovar, você usa o texto no seu canal." },
   },
   editar: { rotulo: "editar texto" },
-  rejeitar: { rotulo: "rejeitar rascunho", destrutiva: true },
+  rejeitar: { rotulo: "rejeitar rascunho", contexto: { reativacao_mensagem: "rejeitar mensagem" }, destrutiva: true },
   escalar: {
     rotulo: "escalar caso",
     confirmacao: { titulo: "Escalar este caso?", texto: "O caso vai para atendimento humano e você não verá mais o rascunho." },

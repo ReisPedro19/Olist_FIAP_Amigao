@@ -80,17 +80,18 @@ export const TEXTOS = {
   reativacao: {
     resumo: "Resumo da fila",
     elegiveis: "Clientes elegíveis",
-    excluidos: "Clientes fora da fila",
-    filtros: "Lista",
+    excluidos: "Clientes excluídos",
+    filtros: "Clientes a mostrar",
     lista_elegivel: "Elegíveis",
     lista_excluido: "Excluídos",
     clientes: { singular: "cliente", plural: "clientes" },
     vazio: "Nenhum cliente para reativar agora. A lista é atualizada a cada data de referência.",
-    vazio_excluidos: "Nenhum cliente fora da fila agora.",
+    vazio_excluidos: "Nenhum cliente excluído agora.",
     nao_assinante: "Disponível para assinantes do Olist Plus. Com a assinatura, você recebe sugestões de mensagem para a segunda compra.",
     sem_mensagem: "Não há mensagem sugerida para este cliente agora.",
     detalhe_vazio: "Escolha um cliente na lista para ver a mensagem sugerida.",
     excluido_detalhe: "Este cliente não recebe sugestão de mensagem enquanto o motivo valer.",
+    // Revisão designer-ux-a11y (tarefa 20.5): textos aprovados, com os ajustes de clusters, limite mensal e "excluídos".
     // Os 6 motivos de exclusão do S1 (`ItemFilaReativacao.motivo_exclusao`), com o mesmo texto de `SINAIS.exclusao.motivos` (glossário, FE Req 14.6).
     motivos_exclusao: {
       ja_comprou_mais_de_uma_vez: "já comprou mais de uma vez",
@@ -105,27 +106,27 @@ export const TEXTOS = {
     janela_abre: (data) => `Janela de contato abre em ${data}`,
     motivos_agendamento: {
       janela_fechada: (data) => `A mensagem fica disponível quando a janela de contato abrir, em ${data}.`,
-      ja_enviado_no_mes: () => "Este cliente já tem uma mensagem aprovada neste mês. Uma nova sugestão pode vir no mês que vem.",
+      ja_enviado_no_mes: () => "Este cliente já atingiu o limite de mensagens deste mês. Uma nova sugestão pode vir no mês que vem.",
     },
-    selo_agendamento: { janela_fechada: "janela fechada", ja_enviado_no_mes: "já contatado no mês" },
-    // Cluster RFM do S2, em termos do seller (FE Req 14.3).
+    selo_agendamento: { janela_fechada: "janela fechada", ja_enviado_no_mes: "limite do mês atingido" },
+    // Cluster RFM do S2, em termos do seller (FE Req 14.3). O valor é comparado à mediana da base (S2): "metade", como em "metade das vendas".
     clusters: {
-      recente_alto_valor: "comprou há pouco e gastou mais",
-      recente_baixo_valor: "comprou há pouco e gastou menos",
-      antigo_alto_valor: "comprou há mais tempo e gastou mais",
-      antigo_baixo_valor: "comprou há mais tempo e gastou menos",
+      recente_alto_valor: "comprou há pouco e está na metade que mais gastou",
+      recente_baixo_valor: "comprou há pouco e está na metade que menos gastou",
+      antigo_alto_valor: "comprou há mais tempo e está na metade que mais gastou",
+      antigo_baixo_valor: "comprou há mais tempo e está na metade que menos gastou",
     },
     chance: (pct) => `chance de nova compra: ${pct}`,
     mensagem: "Mensagem sugerida",
     mensagem_registrada: "Mensagem",
-    nao_enviada: "A Plataforma não envia a mensagem. Você a usa no seu canal.",
+    nao_enviada: "A Plataforma não envia esta mensagem. Depois de aprovar, envie pelo seu canal.",
     oferta_cupom: (pct) => `Oferta: cupom de ${pct} de desconto.`,
     oferta_cross_sell: (categoria) => `Oferta: produtos de ${categoria}.`,
     // Oferta indisponível (S4, Req 43.8): o motivo aparece e as ações de aprovação somem.
     motivos_indisponivel: {
       acima_do_teto: "Não há cupom dentro do limite de desconto da sua loja para este cliente.",
       cupom_zerado: "Sua loja não tem cupom disponível agora.",
-      ja_enviado_no_mes: "Este cliente já recebeu uma mensagem neste mês.",
+      ja_enviado_no_mes: "Este cliente já atingiu o limite de mensagens deste mês.",
     },
     indisponivel_padrao: "Não há oferta disponível para este cliente agora.",
     // Bloqueio no Painel (Req 43.4): o texto passou do limite e a aprovação fica bloqueada até reduzir.
@@ -138,7 +139,7 @@ export const TEXTOS = {
       url_nao_autorizada: "A mensagem tem link, site ou contato fora da Plataforma. Remova e envie de novo.",
       variavel_ausente: "Falta completar uma parte da mensagem. Troque o marcador pelo texto certo.",
       cupom_divergente: "O desconto ou a oferta não bate com o cupom sugerido. Use o valor da oferta.",
-      promessa_proibida: "A mensagem promete compra, garantia, prazo ou ganho. Tire a promessa.",
+      promessa_proibida: "A mensagem promete garantia, prazo ou ganho, ou cria pressa. Retire esse trecho.",
       termo_proibido: "A mensagem pede dado pessoal ou usa uma expressão não permitida. Reescreva o trecho.",
       formato_proibido: "A mensagem tem emoji, letras maiúsculas em excesso ou exclamações seguidas. Ajuste o formato.",
       mensagem_vazia: "A mensagem está vazia. Escreva o texto antes de enviar.",

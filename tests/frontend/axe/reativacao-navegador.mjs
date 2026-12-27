@@ -131,7 +131,7 @@ const sem = (p, rotulo) => ok(p.erros.length === 0, `${rotulo}: sem erros no con
   await p.locator("#lista-fila .lista__linha").nth(fechada).click();
   await p.waitForSelector('[data-estado-tela="agendado"]');
   ok((await p.locator('[data-estado-tela="agendado"]').innerText()).includes("30/10/2018"), "detalhe do agendamento, sem pedir a mensagem");
-  const limite = textos.findIndex((t) => t.includes("já contatado no mês"));
+  const limite = textos.findIndex((t) => t.includes("limite do mês atingido"));
   ok(limite >= 0, "limite mensal com selo (R-17)");
   // Cliente sem Card na simulação: 404 vira "sem mensagem sugerida".
   await p.locator("#lista-fila .lista__linha").first().click();

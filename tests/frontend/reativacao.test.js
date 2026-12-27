@@ -184,7 +184,7 @@ test("blocoDeChecks usa o glossário do S6 quando a tela pede (Req 43.10, FE Req
 test("linha do elegível: cluster, categoria pelo nome da API, chance e data de abertura formatadas (Req 43.1)", () => {
   const l = linhaDoCliente({ cliente_pseudo: pseudo(7), card_id: null, estado: null, abertura_janela: "2018-08-28", cluster_rfm: "antigo_baixo_valor", categoria_principal: "relogios_presentes", score_propensao: 0.1234, motivo_exclusao: null, origem_exclusao: null, motivo_agendamento: null }, { nomes: NOMES });
   assert.equal(l.titulo, "Cliente ····0007");
-  assert.equal(l.resumo, "comprou há mais tempo e gastou menos · Relógios e presentes · chance de nova compra: 12,34%");
+  assert.equal(l.resumo, "comprou há mais tempo e está na metade que menos gastou · Relógios e presentes · chance de nova compra: 12,34%");
   assert.equal(l.meta, "Janela de contato aberta desde 28/08/2018");
   assert.equal(l.selos.length, 0);
   const fechada = linhaDoCliente({ cliente_pseudo: pseudo(8), abertura_janela: "2018-10-30", motivo_agendamento: "janela_fechada", categoria_principal: "categoria_sem_nome" }, { nomes: NOMES });
@@ -273,4 +273,15 @@ test("código da API com nome de propriedade do objeto ('toString', 'constructor
     assert.equal(typeof el.resumo, "string");
     assert.ok(html(el.selos).includes(codigo === "__proto__" ? "__proto__" : codigo));
   }
+});
+test("microcopy revisada pelo designer-ux-a11y: um termo por conceito na Reativação (FE Req 14.3, 14.6; Req 43.2, 43.8)", async () => {
+  const { rotuloDaAcao } = await import("../../Prototipo/components/acoes.js");
+  // O Card é uma mensagem: os rótulos falam de "mensagem", não de "rascunho".
+  assert.deepEqual([rotuloDaAcao("aprovar", "reativacao_mensagem"), rotuloDaAcao("rejeitar", "reativacao_mensagem"), rotuloDaAcao("rejeitar", "review_resposta")], ["aprovar mensagem", "rejeitar mensagem", "rejeitar rascunho"]);
+  // Limite mensal com o mesmo termo no selo, no agendamento e na oferta indisponível.
+  for (const t of [T.selo_agendamento.ja_enviado_no_mes, T.motivos_agendamento.ja_enviado_no_mes(), T.motivos_indisponivel.ja_enviado_no_mes]) assert.match(t, /limite/);
+  // "Excluídos" no resumo, no chip e no vazio.
+  assert.deepEqual([T.excluidos, T.lista_excluido, T.vazio_excluidos], ["Clientes excluídos", "Excluídos", "Nenhum cliente excluído agora."]);
+  // Cluster com o termo de referência (mediana da base como "metade").
+  for (const t of Object.values(T.clusters)) assert.match(t, /metade que (mais|menos) gastou$/);
 });
