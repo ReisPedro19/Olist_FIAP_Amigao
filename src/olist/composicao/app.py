@@ -28,6 +28,7 @@ from olist.composicao.amigao import (
 from olist.composicao.barramento import montar_barramento
 from olist.composicao.chat import montar_servico_chat
 from olist.composicao.eliminacao import montar_servico_eliminacao
+from olist.composicao.llm import montar_gateway_llm
 from olist.composicao.mercado import (
     montar_agente_mercado,
     montar_fonte_mercado,
@@ -50,8 +51,6 @@ from olist.composicao.reviews import (
     montar_sinteticos,
 )
 from olist.dados.categoria_canonica import ler_nomes
-from olist.llm.adaptadores.simulado import AdaptadorSimulado
-from olist.llm.gateway import GatewayLLM
 from olist.nucleo.acoes import RepositorioCardsEmMemoria, ServicoAcoes
 from olist.nucleo.caixa_do_chat import CaixaDoServicoCasos
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
@@ -75,8 +74,9 @@ def montar_app(
     """Monta os serviços de todos os agentes sobre a conexão única e chama ``criar``."""
     # Uma só Fila de Análise Humana e um só Barramento para Reviews e Amigão (13.10).
     fila, barramento = montar_barramento(configuracao, log)
-    # Um só Gateway_LLM: o Orcamento_LLM do Amigão conta a análise e o chat juntos.
-    gateway = GatewayLLM({"simulado": AdaptadorSimulado()})
+    # Um só Gateway_LLM: o Orcamento_LLM do Amigão conta a análise e o chat juntos. Os adaptadores
+    # reais só são chamados quando um perfil deles está na cadeia e o segredo existe (23.1).
+    gateway = montar_gateway_llm()
     sinteticos = montar_sinteticos()
     fonte_reviews = montar_fabrica_fonte_reviews(con, ambiente=ambiente, lgpd_md=lgpd_md)
     pipeline_reviews = montar_pipeline_reviews(
