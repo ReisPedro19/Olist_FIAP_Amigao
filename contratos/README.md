@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.12.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.13.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -48,6 +48,14 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel 1.13.0 (tarefa 21.2, métricas e Orcamento_LLM: engenheiro-dados, para revisão do arquiteto-python e do engenheiro-ia)
+Só acréscimos compatíveis. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/metricas-llm.md`. **Merge com a 22.1:** a 22.1 corre em paralelo e também pode subir para 1.13.0. Quem fizer o merge por último sobe para 1.14.0 e mantém as duas seções. As mudanças desta seção ficam todas em `Taxa`, `OrcamentoLlm` e na operação `consultar_orcamento_llm`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `Taxa.motivo` aceita `sem_fonte` e `amostra_baixa`, além de `sem_base` (valor novo de enumeração em resposta). Vêm de `v_metricas_agente`: clique sem fonte e grupo da Reativação abaixo da amostra mínima | `openapi.yaml`, `components/schemas/Taxa` | 22.7, 22.11 |
+| `GET /v1/admin/orcamento-llm` aceita `agente` (opcional, `AgenteFiltro`) e responde 400 (parâmetro fora do domínio) e 404 `RECURSO_NAO_ENCONTRADO` (agente sem Orcamento_LLM) | `openapi.yaml`, `consultar_orcamento_llm` | 34.2, 34.4, 34.8 |
+| `OrcamentoLlm.agente` (opcional): o agente descrito. Sem o parâmetro, a resposta é a do agente em alerta com maior consumo relativo | `openapi.yaml`, `components/schemas/OrcamentoLlm` | 34.4, 34.9 |
+| `GET /v1/metricas` documenta o mês padrão (o da Data_Referencia) e a resposta sem Data_Referencia (`periodo` nulo, `agentes` vazio). Só descrição | `openapi.yaml`, `consultar_metricas` | 34.7, 34.8 |
 ### API_Painel 1.12.0 (tarefa 20.7, chat da Reativação: engenheiro-ia, para revisão do arquiteto-python e do seguranca-lgpd)
 Só descrição. Nenhum esquema muda e o Esquema_Card continua `1.1`. Premissas em `docs/decisoes/reativacao-chat.md`.
 | Mudança | Onde | Requisitos |

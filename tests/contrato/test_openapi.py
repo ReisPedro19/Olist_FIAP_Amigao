@@ -55,6 +55,7 @@ from tests.api.ambiente_acoes import conferir_erro_padronizado
 from tests.api.apoio_amigao import FonteFalsa, configuracao_amigao, formulario, montar_amigao
 from tests.api.apoio_configuracao import RelogioMonotonico, configuracao_viva, global_com
 from tests.api.apoio_mercado import servico_de_contrato
+from tests.api.apoio_metricas import servico_de_contrato as servico_metricas_de_contrato
 from tests.api.apoio_reativacao import controle as pseudo_controle
 from tests.api.apoio_reativacao import servico_de_contrato as servico_reativacao_de_contrato
 from tests.api.apoio_reativacao import tratamento as pseudo_tratamento
@@ -158,9 +159,6 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/cards"),
         ("GET", "/v1/cards/{card_id}"),
         ("GET", "/v1/categorias"),
-        # Tarefa 21.2: métricas e orçamento do LLM.
-        ("GET", "/v1/metricas"),
-        ("GET", "/v1/admin/orcamento-llm"),
         # Tarefa 21.3: indicadores e tela Início.
         ("GET", "/v1/indicadores"),
         ("GET", "/v1/inicio"),
@@ -250,6 +248,7 @@ DEPENDENCIAS: Final = (
     "servico_casos",
     "servico_mercado",
     "servico_reativacao",
+    "servico_metricas",
 )
 
 
@@ -341,6 +340,7 @@ class Cenario:
             "servico_casos": servico_casos_de_exemplo(),
             "configuracao": self.viva,
             "servico_eliminacao": eliminacao_falsa,
+            "servico_metricas": servico_metricas_de_contrato(),
         }
         for nome in sem:
             dependencias[nome] = None
@@ -476,6 +476,8 @@ FILA_REATIVACAO: Final = "/v1/reativacao/fila"
 RESUMO_REATIVACAO: Final = "/v1/reativacao/resumo"
 MENSAGEM_REATIVACAO: Final = "/v1/reativacao/mensagens/" + pseudo_tratamento(0)
 MENSAGEM_CONTROLE: Final = "/v1/reativacao/mensagens/" + pseudo_controle(0)
+METRICAS: Final = "/v1/metricas"
+ORCAMENTO_LLM: Final = "/v1/admin/orcamento-llm"
 
 
 def _config_global_sem_ia(cenario: Cenario) -> dict[str, Any]:
@@ -1568,6 +1570,107 @@ CASOS: Final[tuple[Caso, ...]] = (
         Pedido("GET", RESUMO_REATIVACAO),
         CodigoErro.ERRO_INTERNO,
         cenario={"sem": ("servico_reativacao",)},
+    ),
+    # ------------------------------------------------------------------ GET /v1/metricas
+    Caso("consultar_metricas", 200, "todos", Pedido("GET", METRICAS, CAB_ADMIN)),
+    Caso(
+        "consultar_metricas",
+        200,
+        "reativacao-no-mes",
+        Pedido("GET", METRICAS + "?agente=reativacao&periodo=2018-10", CAB_ADMIN),
+    ),
+    Caso(
+        "consultar_metricas",
+        400,
+        "periodo-malformado",
+        Pedido("GET", METRICAS + "?periodo=2018-13", CAB_ADMIN),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "consultar_metricas",
+        401,
+        "sem-identidade",
+        Pedido("GET", METRICAS, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "consultar_metricas",
+        403,
+        "seller",
+        Pedido("GET", METRICAS),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "consultar_metricas",
+        429,
+        "limite-excedido",
+        Pedido("GET", METRICAS, CAB_ADMIN),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(Pedido("GET", "/v1/sellers", CAB_ADMIN),),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "consultar_metricas",
+        500,
+        "sem-servico",
+        Pedido("GET", METRICAS, CAB_ADMIN),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_metricas",)},
+    ),
+    # ------------------------------------------------------- GET /v1/admin/orcamento-llm
+    Caso("consultar_orcamento_llm", 200, "todos", Pedido("GET", ORCAMENTO_LLM, CAB_ADMIN)),
+    Caso(
+        "consultar_orcamento_llm",
+        200,
+        "por-agente",
+        Pedido("GET", ORCAMENTO_LLM + "?agente=reativacao", CAB_ADMIN),
+    ),
+    Caso(
+        "consultar_orcamento_llm",
+        400,
+        "agente-desconhecido",
+        Pedido("GET", ORCAMENTO_LLM + "?agente=chat", CAB_ADMIN),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "consultar_orcamento_llm",
+        401,
+        "sem-identidade",
+        Pedido("GET", ORCAMENTO_LLM, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "consultar_orcamento_llm",
+        403,
+        "seller",
+        Pedido("GET", ORCAMENTO_LLM),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "consultar_orcamento_llm",
+        404,
+        "agente-sem-orcamento",
+        Pedido("GET", ORCAMENTO_LLM + "?agente=mercado", CAB_ADMIN),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "consultar_orcamento_llm",
+        429,
+        "limite-excedido",
+        Pedido("GET", ORCAMENTO_LLM, CAB_ADMIN),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(Pedido("GET", "/v1/sellers", CAB_ADMIN),),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "consultar_orcamento_llm",
+        500,
+        "sem-servico",
+        Pedido("GET", ORCAMENTO_LLM, CAB_ADMIN),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_metricas",)},
     ),
     # ------------------------------------- GET /v1/reativacao/mensagens/{cliente_pseudo}
     Caso("obter_mensagem_reativacao", 200, "sugerida", Pedido("GET", MENSAGEM_REATIVACAO)),
