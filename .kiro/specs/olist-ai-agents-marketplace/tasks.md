@@ -1210,7 +1210,7 @@ Legenda:
     - _Requirements: 41.14, 43.11, 48.4, 48.5, 48.8, 25.1, 25.2, 25.4, 25.6, 25.8, 25.9, 25.10, 25.11, 25.12, 25.13, 25.14, 25.15, 25.16, 25.18, 22.3, 22.7, 25.3, 25.5_
 
 - [ ] 22. Sprint 7: Console_Admin e Log/Auditoria
-  - [ ] 22.1 API administrativa
+  - [x] 22.1 API administrativa
     - Expor configuração, configuração efetiva, versões, rollback, perfis, teste de conexão, Modo_Simulado e habilitação de agentes, com log de alterações sem segredos.
     - Arquivos: `src/olist/api/rotas/admin.py`
     - Dono: dev-backend
