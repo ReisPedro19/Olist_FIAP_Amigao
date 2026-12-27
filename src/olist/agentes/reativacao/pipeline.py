@@ -20,8 +20,9 @@ prompt mora aqui. Quem monta as peças de produção é ``olist.composicao.reati
    mais distante (data crescente: as janelas abertas vêm antes das futuras e, entre as abertas,
    a que abriu primeiro e fecha primeiro), depois ``score_propensao`` decrescente e, por fim,
    ``cliente_pseudo`` crescente, para a ordem ser total e determinística. O controle nunca entra.
-   Os excluídos (motivo do S1) seguem por ``cliente_pseudo``. Clientes de controle não aparecem
-   como excluídos nem como elegíveis: só a quantidade sai (``controle``).
+   Os excluídos (motivo do S1) seguem por ``cliente_pseudo``. Clientes do Grupo_Controle
+   elegíveis nunca aparecem; a lista de excluídos traz todos os excluídos do S1, sem distinguir o
+   grupo (RAPI-P7). Do controle elegível só sai a quantidade (``controle``).
 
 **Preparo da mensagem (``preparar_mensagem``).** S4, S5 e S6 rodam só para um cliente da fila,
 quando o seller abre a mensagem (``GET /v1/reativacao/mensagens/{cliente_pseudo}``). Preparar a

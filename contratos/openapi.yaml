@@ -668,7 +668,7 @@ paths:
       operationId: listar_fila_reativacao
       tags: [Olist Plus · Reativação]
       summary: Elegíveis e excluídos
-      description: Lista os clientes elegíveis (padrão) ou excluídos da carteira do seller, só por `cliente_pseudo` (Req 43.1, 43.2, 43.9). Clientes do Grupo_Controle nunca aparecem, nem como elegíveis nem como excluídos (R-16, Req 22.11). Paginada. Ordem fixa dos elegíveis (Req 43.11, 48.5, D-A3), por `abertura_janela` da mais próxima à mais distante (data crescente) e, em empate, por `score_propensao` decrescente, com `cliente_pseudo` crescente como último desempate. Os excluídos seguem por `cliente_pseudo` crescente. `card_id` e `estado` só vêm preenchidos quando o Card da mensagem já existe. Seller que não assina o Olist Plus recebe 200 com `assinante = false` e sem itens (F-D2).
+      description: Lista os clientes elegíveis (padrão) ou excluídos da carteira do seller, só por `cliente_pseudo` (Req 43.1, 43.2, 43.9). Clientes do Grupo_Controle elegíveis nunca aparecem; a lista de excluídos traz todos os excluídos do S1, sem distinguir o grupo (R-16, Req 22.11). Paginada. Ordem fixa dos elegíveis (Req 43.11, 48.5, D-A3), por `abertura_janela` da mais próxima à mais distante (data crescente) e, em empate, por `score_propensao` decrescente, com `cliente_pseudo` crescente como último desempate. Os excluídos seguem por `cliente_pseudo` crescente. `card_id` e `estado` só vêm preenchidos quando o Card da mensagem já existe. Seller que não assina o Olist Plus recebe 200 com `assinante = false` e sem itens (F-D2).
       x-papeis: [seller, administrador]
       parameters:
         - name: status
