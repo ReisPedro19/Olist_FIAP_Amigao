@@ -125,7 +125,7 @@ function secaoCards() {
         estado("selecionado", card({ ...base, agente: "mercado", id: "c-sel", selecionado: true, feedback: false })),
         estado("modo simulado, com IA", card({ ...base, agente: "amigao", id: "c-sim", usaLlm: true, modoSimulado: true, feedback: false })),
         estado("fallback e texto padrão", card({ ...base, agente: "amigao", id: "c-fb", textoPadrao: true, fallbackPerfil: "perfil_local", feedback: false })),
-        estado("dado-chave em frase (mais de 20 caracteres: escala de título de seção, fe 3.8)", card({ ...base, agente: "mercado", id: "c-frase", rotuloDadoChave: undefined, dadoChave: "88 concorrentes e 50% da receita nos maiores sellers.", feedback: false })),
+        estado("dado-chave em frase (mais de 20 caracteres: escala de título de seção, fe 3.8)", card({ ...base, agente: "mercado", id: "c-frase", rotuloDadoChave: undefined, dadoChave: "88 concorrentes e 50% da receita nos maiores vendedores.", feedback: false })),
         estado("resumo recolhível (summary com seta, fe 3.8): fechado e aberto", resumoRecolhivel()),
         estado("dados insuficientes (vazio de dado-chave)", card({ ...base, agente: "mercado", id: "c-ins", dadoChave: undefined, confianca: "baixa", n: 3, dadosInsuficientes: true, feedback: false })),
         estado("carregando (esqueleto)", esqueletoDeCard({ agente: "amigao" })),
