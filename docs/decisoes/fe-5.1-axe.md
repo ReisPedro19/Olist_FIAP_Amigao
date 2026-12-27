@@ -53,10 +53,12 @@ Estados cobertos:
 
 ## Achados da primeira rodada
 
-| # | Achado | Arquivo | Dono |
-|---|---|---|---|
-| A1 | **Reprova (serious).** Com o menu aberto a 360 px (modo `sobreposta`), o rótulo "Data de referência:" na barra lateral escura tem contraste de 2,61:1 (`#4d5c7e` sobre `#001647`). O mínimo é 4,5:1. A regra `.cabecalho__rotulo` usa `--cor-texto-secundario`, que é token de superfície clara, também dentro de `.barra-lateral__contexto`. Correção esperada: na barra lateral, o rótulo usa um token sobre escuro (ex.: `--cor-texto-sobre-escuro`, `#d5def5`). Nenhum script anterior passava o axe com o menu aberto | `Prototipo/components/layout.css`, linhas 155 a 167 e 302 a 304 | `dev-frontend` |
-| A2 | **Aviso.** As 9 páginas de `Prototipo/amostras/` pedem `amostras/icons/sprite.svg`, que não existe, e o servidor responde 404. `CAMINHO_SPRITE` (`Prototipo/lib/elemento.js`, linha 15) é relativo à raiz do protótipo. Nas amostras, os ícones não aparecem | `Prototipo/lib/elemento.js` e `Prototipo/amostras/*.html` | `dev-frontend` |
+| # | Achado | Arquivo | Dono | Situação |
+|---|---|---|---|---|
+| A1 | **Reprova (serious).** Com o menu aberto a 360 px (modo `sobreposta`), o rótulo "Data de referência:" na barra lateral escura tem contraste de 2,61:1 (`#4d5c7e` sobre `#001647`). O mínimo é 4,5:1. A regra `.cabecalho__rotulo` usa `--cor-texto-secundario`, que é token de superfície clara, também dentro de `.barra-lateral__contexto`. Correção esperada: na barra lateral, o rótulo usa um token sobre escuro (ex.: `--cor-texto-sobre-escuro`, `#d5def5`). Nenhum script anterior passava o axe com o menu aberto | `Prototipo/components/layout.css`, linhas 155 a 167 e 302 a 304 | `dev-frontend` | **Corrigido** no commit `4a37492`: `.barra-lateral__contexto .cabecalho__rotulo` usa `--cor-texto-sobre-escuro` (12,93:1 sobre o marinho, E02 de `theme/contraste.md`). Na nova rodada, "navegação · menu aberto (360 px)" sai com 0 violação |
+| A2 | **Aviso.** As 9 páginas de `Prototipo/amostras/` pedem `amostras/icons/sprite.svg`, que não existe, e o servidor responde 404. `CAMINHO_SPRITE` (`Prototipo/lib/elemento.js`, linha 15) é relativo à raiz do protótipo. Nas amostras, os ícones não aparecem | `Prototipo/lib/elemento.js` e `Prototipo/amostras/*.html` | `dev-frontend` | **Corrigido** no commit `4a37492`: no navegador, `CAMINHO_SPRITE` sai de `import.meta.url`, e `amostras/componentes.html`, gerado por `gerar-amostra.mjs`, aponta para `../icons/sprite.svg`. Na nova rodada, as 18 execuções das amostras saem sem aviso de 404 |
+
+Rodada depois da correção: `node tests/frontend/axe/a11y-navegador.mjs` com 86 estados e 171 execuções, 0 violação crítica ou grave e 0 aviso. O `npm test` passa com 514 testes.
 
 ## Mutações conferidas
 
