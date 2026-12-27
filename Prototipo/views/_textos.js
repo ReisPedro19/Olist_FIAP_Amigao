@@ -116,7 +116,6 @@ export const TEXTOS = {
       antigo_baixo_valor: "comprou há mais tempo e gastou menos",
     },
     chance: (pct) => `chance de nova compra: ${pct}`,
-    dica_chance: "Parte dos clientes da mesma categoria que voltaram a comprar.",
     mensagem: "Mensagem sugerida",
     mensagem_registrada: "Mensagem",
     nao_enviada: "A Plataforma não envia a mensagem. Você a usa no seu canal.",
@@ -144,7 +143,6 @@ export const TEXTOS = {
       formato_proibido: "A mensagem tem emoji, letras maiúsculas em excesso ou exclamações seguidas. Ajuste o formato.",
       mensagem_vazia: "A mensagem está vazia. Escreva o texto antes de enviar.",
     },
-    erro_mensagem: "Não foi possível carregar a mensagem deste cliente. Tente de novo em alguns segundos.",
     cliente: (curto) => `Cliente ${curto}`,
   },
   // Log/Auditoria

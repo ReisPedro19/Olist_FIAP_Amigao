@@ -36,8 +36,13 @@ export const LIMITE_PAGINA = 20;
 /** Páginas que a tela percorre atrás do cliente de um Destaque_Agente antes de desistir (trava contra cursor sem fim). */
 export const MAX_PAGINAS_FOCO = 50;
 const T = TEXTOS.reativacao;
+/** Valor de uma tabela de textos só pela chave própria: código da API como "toString" não pega o protótipo. */
+const texto = (tabela, chave) => (typeof chave === "string" && Object.hasOwn(tabela, chave) ? tabela[chave] : undefined);
 /** Nome de exibição da categoria pelo mapa de `GET /v1/categorias`, ou `null`. */
-export const nomeDaCategoria = (nomes, valor) => (valor && nomes?.get(valor)) || null;
+export const nomeDaCategoria = (nomes, valor) => {
+  const nome = valor ? nomes?.get(valor) : null;
+  return typeof nome === "string" && nome !== "" ? nome : null;
+};
 /** Origem que a tela mostra: a de outro agente. A da própria Reativação não acrescenta nada (FE Req 24.2). */
 const origemExterna = (origem) => (origem && origem !== "reativacao" ? origem : null);
 /** `score_propensao` (proporção de 0 a 1) como percentual pt-BR. Só formata. */
@@ -51,18 +56,18 @@ export function linhaDoCliente(item, { nomes, card = null } = {}) {
   if (item.motivo_exclusao) {
     const origem = origemExterna(item.motivo_exclusao === "atendimento_recentemente_aberto" ? "reviews_alertas" : item.origem_exclusao);
     const nome = origem ? (nomeDoAgenteDeOrigem(origem) ?? origem) : null;
-    return { id: item.cliente_pseudo, titulo, resumo: T.motivos_exclusao[item.motivo_exclusao] ?? item.motivo_exclusao, meta: nome ? `${SINAIS.exclusao.origem}: ${nome}` : undefined };
+    return { id: item.cliente_pseudo, titulo, resumo: texto(T.motivos_exclusao, item.motivo_exclusao) ?? String(item.motivo_exclusao), meta: nome ? `${SINAIS.exclusao.origem}: ${nome}` : undefined };
   }
   const data = item.abertura_janela ? formatarData(item.abertura_janela) : null;
   const estado = card?.estado ?? item.estado ?? null;
   return {
     id: item.cliente_pseudo,
     titulo,
-    resumo: [T.clusters[item.cluster_rfm], nomeDaCategoria(nomes, item.categoria_principal), chance(item.score_propensao)].filter(Boolean).join(" · "),
+    resumo: [texto(T.clusters, item.cluster_rfm), nomeDaCategoria(nomes, item.categoria_principal), chance(item.score_propensao)].filter(Boolean).join(" · "),
     meta: data ? (item.motivo_agendamento === "janela_fechada" ? T.janela_abre(data) : T.janela_aberta(data)) : undefined,
     selos: [
-      item.motivo_agendamento && selo({ cor: "atencao", icone: "triangle-alert", texto: T.selo_agendamento[item.motivo_agendamento] ?? item.motivo_agendamento }),
-      estado && selo({ cor: "info", icone: "info", texto: ESTADOS_CARD[estado] ?? estado }),
+      item.motivo_agendamento && selo({ cor: "atencao", icone: "triangle-alert", texto: texto(T.selo_agendamento, item.motivo_agendamento) ?? String(item.motivo_agendamento) }),
+      estado && selo({ cor: "info", icone: "info", texto: texto(ESTADOS_CARD, estado) ?? String(estado) }),
     ].filter(Boolean),
   };
 }
@@ -105,7 +110,7 @@ export function detalheDoCliente(item, { mensagem, card, checks, textoEditado, n
     return el("div", { class: "tela__secao" }, motivoDeExclusao({ clientePseudo: item.cliente_pseudo, motivo: item.motivo_exclusao, origem }), el("p", { class: "texto-apoio" }, T.excluido_detalhe));
   }
   if (item.motivo_agendamento && !item.card_id) {
-    return estadoVazio(T.motivos_agendamento[item.motivo_agendamento]?.(formatarData(item.abertura_janela)) ?? T.sem_mensagem, "agendado");
+    return estadoVazio(texto(T.motivos_agendamento, item.motivo_agendamento)?.(formatarData(item.abertura_janela)) ?? T.sem_mensagem, "agendado");
   }
   if (mensagem === undefined) return estadoVazio(ESTADOS_TELA.carregando, "carregando");
   if (mensagem === false) return estadoVazio(T.sem_mensagem, "sem-mensagem");

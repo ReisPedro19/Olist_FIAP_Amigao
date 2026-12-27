@@ -265,3 +265,12 @@ test("dado da API não vira marcação na linha, no detalhe nem no Card", () => 
   for (const s of [h, l]) assert.ok(!s.includes("<img") && s.includes("&lt;img"));
   assert.ok(!readFileSync(new URL("../../Prototipo/views/reativacao.js", import.meta.url), "utf8").includes("innerHTML"));
 });
+test("código da API com nome de propriedade do objeto ('toString', 'constructor') aparece como texto (regressão do fast-check)", () => {
+  for (const codigo of ["toString", "constructor", "valueOf", "__proto__"]) {
+    const ex = linhaDoCliente({ cliente_pseudo: pseudo(1), motivo_exclusao: codigo, origem_exclusao: null }, { nomes: NOMES });
+    assert.equal(ex.resumo, codigo);
+    const el = linhaDoCliente({ cliente_pseudo: pseudo(2), abertura_janela: "2018-08-28", cluster_rfm: codigo, estado: codigo, motivo_agendamento: codigo, motivo_exclusao: null }, { nomes: NOMES });
+    assert.equal(typeof el.resumo, "string");
+    assert.ok(html(el.selos).includes(codigo === "__proto__" ? "__proto__" : codigo));
+  }
+});

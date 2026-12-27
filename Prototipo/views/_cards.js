@@ -350,7 +350,7 @@ export function cardMensagem(c, { checks, textoEditado, nomeCategoria = () => nu
         ...comuns(c),
         titulo: t.cliente(clienteCurto(corpo.cliente_pseudo)),
         nivelTitulo: 3,
-        texto: indisponivel ? (t.motivos_indisponivel[corpo.oferta?.motivo] ?? t.indisponivel_padrao) : [oferta, t.nao_enviada].filter(Boolean).join(" "),
+        texto: indisponivel ? ((Object.hasOwn(t.motivos_indisponivel, String(corpo.oferta?.motivo)) ? t.motivos_indisponivel[corpo.oferta.motivo] : null) ?? t.indisponivel_padrao) : [oferta, t.nao_enviada].filter(Boolean).join(" "),
         acoes: [...leitura, ...campoTexto, editavel ? avisoExcede(c, { visivel: excede }) : null, ...bloquearAprovar(acoesDoCard(c), c, excede)].filter(Boolean),
       }),
       trilhaDoCard(c),
