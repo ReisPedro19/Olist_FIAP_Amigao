@@ -141,6 +141,10 @@ test("contadores de caracteres e de frases (Req 10.9)", () => {
   assert.deepEqual([e.usado, e.atingido, e.excedido, e.rotulo], [3, true, false, "3 de 3 caracteres"]);
   assert.deepEqual([estadoDoContador({ texto: "abcd", limite: 3 }).excedido, estadoDoContador({ texto: "ab", limite: 3 }).atingido], [true, false]);
   assert.equal(estadoDoContador({ texto: "A. B.", limite: 3, tipo: "frases" }).rotulo, "2 de 3 frases");
+  // Aviso da região dinâmica: no limite, "atingido"; acima, "passou" (WCAG 4.1.3; Req 43.4).
+  assert.equal(e.aviso, "Limite de caracteres atingido.");
+  assert.equal(estadoDoContador({ texto: "abcd", limite: 3 }).aviso, "Você passou do limite de caracteres. Reduza o texto.");
+  assert.equal(estadoDoContador({ texto: "A. B. C. D.", limite: 3, tipo: "frases" }).aviso, "Você passou do limite de frases. Reduza o texto.");
   assert.throws(() => estadoDoContador({ limite: 0 }), RangeError);
   assert.throws(() => estadoDoContador({ limite: 3, tipo: "palavras" }), RangeError);
   fc.assert(

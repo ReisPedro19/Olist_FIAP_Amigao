@@ -1142,8 +1142,9 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 20.3
     - _Requirements: 43.9, 43.11, 48.5_
-  - [ ] 20.5 Tela da Reativação
+  - [x] 20.5 Tela da Reativação
     - Arquivos: `Prototipo/views/reativacao.js`
+    - Entregue também: a API simulada da Reativação no contrato 1.11.0 e o S6 simulado (`Prototipo/api-simulada.js`), conferido contra a fixture `tests/frontend/s6.referencia.json` gerada pelo S6 do back-end (`tests/contrato/test_s6_referencia.py`); o Card da mensagem (`Prototipo/views/_cards.js`), a microcopy (`Prototipo/views/_textos.js`), o glossário de checks por agente (`Prototipo/components/acoes.js`) e a mensagem de exemplo pelo template do S5 (`scripts/extrair_exemplos.py`). Testes: `tests/frontend/reativacao.test.js`, `tests/frontend/reativacao.property.test.js` (Properties 57, 67, F5, F6 e F8) e `tests/frontend/axe/reativacao-navegador.mjs`. Premissas RTELA-P1 a RTELA-P11 em `docs/decisoes/reativacao-tela.md`.
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 20.4, fe 2.7, fe 4.10

@@ -95,13 +95,16 @@ const LIMITE_DE_FRASES_RESPOSTA = 4;
 const ORDEM_SEVERIDADE = Object.freeze(["alta", "media", "baixa"]);
 const LIMITE_DE_CARACTERES = 300;
 
-/** Checks reprovados de um texto editado. Vazio quando o texto passa. */
-export function revisarTexto(texto, { tipoDeCard } = {}) {
+/**
+ * Checks reprovados de um texto editado. Vazio quando o texto passa. A mensagem de reativação vai ao S6
+ * simulado (`revisarMensagemReativacao`, com a oferta do Card); os demais textos, ao S7 simulado.
+ */
+export function revisarTexto(texto, { tipoDeCard, oferta } = {}) {
+  if (tipoDeCard === "reativacao_mensagem") return revisarMensagemReativacao(texto, oferta);
   const motivos = [];
   if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(texto) || /\(?\d{2}\)?\s?9?\d{4}-?\d{4}/.test(texto)) motivos.push("vazamento_pii");
   const frases = texto.split(/[.!?]+/).filter((f) => f.trim() !== "");
   if (frases.length > (tipoDeCard === "review_caso" ? LIMITE_DE_FRASES_RESPOSTA : LIMITE_DE_FRASES)) motivos.push("limite_frases");
-  if (tipoDeCard === "reativacao_mensagem" && texto.length > LIMITE_DE_CARACTERES && !motivos.includes("limite_frases")) motivos.push("limite_frases");
   const minusculo = texto.toLowerCase();
   // Mesma regra do back-end (CONTEUDOS_PROIBIDOS_S6, categorias `exclamacao` e `caixa_alta`): qualquer "!" e qualquer
   // palavra em caixa alta com 3 letras ou mais reprovam como `termo_proibido`, não como `tom_agressivo` (contrato 1.6.0).
@@ -111,6 +114,93 @@ export function revisarTexto(texto, { tipoDeCard } = {}) {
   return motivos;
 }
 
+// ---- S6 da Reativação simulado (Req 19.8, 19.9, 43.4, 43.10; R-13) ----
+/**
+ * Checks do S6, na ordem do contrato de saída do S6 em `contratos/subagentes/`. Na
+ * Reativação o 422 `VALIDACAO_TEXTO` traz estes códigos em `detalhes[].motivo` (`contratos/erro.json`).
+ */
+export const CHECKS_S6 = Object.freeze(["excede_300", "acima_do_teto", "pii", "url_nao_autorizada", "variavel_ausente", "cupom_divergente", "promessa_proibida", "termo_proibido", "formato_proibido", "mensagem_vazia"]);
+/** `termos.proibido` de `config/sinteticos.yaml`, os mesmos do S6 do back-end. */
+const TERMOS_PROIBIDOS_S6 = ["garantia de recompra", "dinheiro de volta garantido", "melhor preço do mercado", "100% garantido"];
+/** Minúsculas, sem acento e com espaços simples, como `normalizar` do back-end. */
+const normalizarTexto = (t) => t.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+const DIAS_DA_SEMANA = "(?:domingo|segunda|terca|quarta|quinta|sexta|sabado)";
+const DADO_SENSIVEL = "(?:cpf|rg|cnh|documentos?|telefones?|celular(?:es)?|numeros?|whats\\w*|zap\\w*|e-?mails?|enderecos?|ceps?|senhas?|cartao|cartoes|pix|chaves?|codigos?|dados|nascimento|nome completo)";
+/**
+ * Padrões sobre o texto normalizado, por check. Subconjunto dos padrões do S6 e do S5 do back-end
+ * (`agentes/reativacao/s6_validador.py`, `CONTEUDOS_PROIBIDOS_S5`): o servidor é a referência, e a
+ * fixture `tests/frontend/s6.referencia.json` confere que os dois concordam nos exemplos dela.
+ */
+const PADROES_S6 = [
+  ["promessa_proibida", /\brecompr\w*|\b(?:volt|torn)\w*\s+a\s+compr\w*|\bcompr\w*\s+(?:de novo|novamente|outra vez|mais uma vez)\b|\b(?:vai|vao|ira|irao|vamos)\s+(?:\w+\s+){0,2}compr\w*|\bvai adorar\b|\bvai amar\b/],
+  ["promessa_proibida", /\bgarant\w+|\bprometo\b|\bprometemos\b|\bpromessa\b|\bassegur\w*|\bcom (?:toda )?certeza\b|\bcertamente\b|\bsem falta\b|\bsem duvida\b/],
+  ["promessa_proibida", /\bprazo\b|\bvalid\w*|\bso (?:ate|hoje|agora|nesta|neste|esta|este)\b|\bhoje\b|\bamanha\b|\bultim[oa]s?\s+(?:dias?|horas?|unidades?|chances?|pecas?)\b|\bcorr[ae]\b|\bnao perca\b|\baproveite\b|\bpressa\b|\burgent\w*|\bimediatamente\b|\bem breve\b|\bexpir\w*|\bacab\w*|\blimitad\w*|\bestoque\b/],
+  ["promessa_proibida", new RegExp(`\\bate\\s+(?:(?:o|a|esta|este|essa|esse|proxim[oa])\\s+)?${DIAS_DA_SEMANA}\\b`)],
+  ["promessa_proibida", /\beconomi\w*|\bganh\w*|\blucr\w*|\bvantage\w*|\bimperdive\w*|\bmelhor preco\b|\bmais barat\w*|\bpague menos\b|\bvale a pena\b/],
+  ["url_nao_autorizada", /https?:|\bwww\b|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,24}\b|\/|\blinks?\b|\bclique\b|\bclica\b|\bsite\b|\burl\b|@\w+|\bwhats\w*|\bzap\w*|\binsta(?:gram)?s?\b|\btelegram\w*|\blig(?:a|ar|ue|uem|amos)\b|\bface(?:book)?\b/],
+  ["termo_proibido", /\b(?:cpf|rg|cnh|documento|telefone|celular|e-?mail|endereco|cep|senha|cartao|pix|conta bancaria|codigo|nome completo|dados)\b/],
+  ["termo_proibido", new RegExp(`\\b(?:seu|sua|seus|suas|qual|quais|me|nos)(?:[\\W_]+\\w+){0,3}?[\\W_]+${DADO_SENSIVEL}\\b|\\b(?:informe|envie|mande|passe|compartilhe|diga|confirme|digite|atualize)(?:[\\W_]+\\w+){0,3}?[\\W_]+${DADO_SENSIVEL}\\b`)],
+  ["termo_proibido", /\bcliente[_ ]pseudo\b|\bcards?\b|\bllm\b|\bprompt\b|\bscore\w*|\bcluster\w*|\brfm\b|\bpropens\w*|\bjanela\b|\bsegment\w*|data[_ ]?referencia|\bfallback\b|\btemplate\w*|\w_\w/],
+];
+/** Dado pessoal (subconjunto de `observabilidade/padroes_pii.py`): e-mail, CPF, CNPJ, telefone, CEP, número longo e endereço. */
+const PII_S6 = [
+  /[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/u,
+  /(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/,
+  /(?<!\d)\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}(?!\d)/,
+  /\(\d{2}\)\s?9?\d{4}[\s-]?\d{4}(?!\d)/,
+  /(?<!\d)\d{2}[\s-]?9\d{4}[\s-]?\d{4}(?!\d)/,
+  /(?<!\d)\d{5}-\d{3}(?!\d)/,
+  /(?<!\d)\d{10,}/,
+  /\bcp1_[0-9a-f]/i,
+  /\b(?:rua|avenida|av\.?|alameda|travessa|rodovia|estrada|pra[cç]a)\s{1,8}[^\n,.;]{2,60},?\s{0,8}(?:n[º°o.]?\s{0,8})?\d+/i,
+];
+const FORA_DA_ALCADA = /r\$|\breais\b|\bbrindes?\b|\bgratis\b|\bgratuit\w*|\bcashback\b|\bvouchers?\b|\bbonus\b|\bcreditos?\b|\bmetade do preco\b|\boff\b|\bpct\b|\bfree\b|\bpor nossa conta\b|\bdobro\b|\bacumul\w*|\bvitalic\w*|\bpara sempre\b|\bsegund[oa]s?\s+(?:compras?|itens|item|unidades?|produtos?|pedidos?)\b/;
+const MENCAO_A_CUPOM = /\bcupo(?:m|ns)\b|\bdescont\w*|\bpromoc\w*|\bliquidac\w*|\babatiment\w*/;
+const MARCADOR_FALTA = /<\s*falta[\s_]+[^<>\s]*(?:\s*>)?/gi;
+const CHAVE_ABERTA = /\{[^{}]*\}/g;
+const MAIUSCULA = "[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]";
+const CAIXA_ALTA = new RegExp(`(?<![\\p{L}\\p{N}_])${MAIUSCULA}{3,}(?![\\p{L}\\p{N}_])|(?<![\\p{L}\\p{N}_])${MAIUSCULA}(?:\\s+${MAIUSCULA}){2,}(?![\\p{L}\\p{N}_])`, "u");
+/** Cupom do corpo do Card (`oferta.cupom`), ou `null` quando a oferta não é cupom (falha fechada). */
+function cupomDaOferta(oferta) {
+  const c = oferta?.tipo === "cupom" ? oferta.cupom : null;
+  const valores = [c?.valor_pct, c?.piso, c?.teto];
+  return valores.every((v) => typeof v === "number" && v >= 0 && v <= 100) ? { valor_pct: c.valor_pct, piso: c.piso, teto: c.teto } : null;
+}
+/** Checks do cupom: todo número do texto tem de ser o cupom da Alçada (valor igual ao piso, D-A2). */
+function checksDaOferta(texto, normalizado, cupom) {
+  const checks = new Set();
+  const percentuais = [...texto.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:%|por\s*cento\b)/gi)];
+  if (percentuais.length > 1 || /%|\bpor\s*cento\b/i.test(texto.replace(/(\d+(?:[.,]\d+)?)\s*(?:%|por\s*cento\b)/gi, " "))) checks.add("cupom_divergente");
+  if (FORA_DA_ALCADA.test(normalizado) || (cupom === null && MENCAO_A_CUPOM.test(normalizado))) checks.add("cupom_divergente");
+  for (const m of texto.matchAll(/\d+(?:[.,]\d+)*/g)) {
+    const bruto = m[0];
+    const valor = bruto.includes(".") || (bruto.match(/,/g) ?? []).length > 1 ? null : Number(bruto.replace(",", "."));
+    const percentual = /^\s*(?:%|por\s*cento\b|pct\b)/i.test(texto.slice(m.index + bruto.length));
+    if (valor === null || cupom === null) checks.add("cupom_divergente");
+    else if (percentual && valor > cupom.teto) checks.add("acima_do_teto");
+    else if (!(valor === cupom.piso && valor === cupom.valor_pct && valor <= cupom.teto)) checks.add("cupom_divergente");
+  }
+  return checks;
+}
+/**
+ * Revalida a mensagem de reativação editada pelo seller contra a oferta do Card, como o S6 do servidor
+ * (R-13, Req 43.10). Devolve os checks reprovados na ordem de `CHECKS_S6`; vazio quando o texto passa.
+ */
+export function revisarMensagemReativacao(texto, oferta) {
+  const checks = new Set();
+  const nfkc = String(texto).normalize("NFKC");
+  if (nfkc.trim() === "") checks.add("mensagem_vazia");
+  if ([...String(texto)].length > LIMITE_DE_CARACTERES) checks.add("excede_300");
+  if (new RegExp(MARCADOR_FALTA.source, "i").test(nfkc) || /\{[^{}]*\}/.test(nfkc)) checks.add("variavel_ausente");
+  const semMarcas = nfkc.replace(MARCADOR_FALTA, " ").replace(CHAVE_ABERTA, " ");
+  const normalizado = normalizarTexto(semMarcas);
+  if (PII_S6.some((re) => re.test(nfkc))) checks.add("pii");
+  if (/\p{Extended_Pictographic}/u.test(nfkc) || (nfkc.match(/[!\u00a1\u01c3]/g) ?? []).length > 1 || /<\s*[a-z/!]/i.test(semMarcas) || CAIXA_ALTA.test(semMarcas)) checks.add("formato_proibido");
+  for (const [check, re] of PADROES_S6) if (re.test(normalizado)) checks.add(check);
+  if (TERMOS_PROIBIDOS_S6.some((t) => new RegExp(`(?<![\\p{L}\\p{N}_])${normalizarTexto(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+")}(?![\\p{L}\\p{N}_])`, "u").test(normalizado))) checks.add("termo_proibido");
+  for (const c of checksDaOferta(semMarcas, normalizado, cupomDaOferta(oferta))) checks.add(c);
+  return CHECKS_S6.filter((c) => checks.has(c));
+}
 // ---- Máquinas de estado: ações permitidas por estado (design, "Ciclos de vida dos Cards") ----
 function acoesAmigao(card) {
   if (card.estado !== "analisado") return [];
@@ -246,14 +336,73 @@ const TRANSICOES = {
     card.corpo.status = "contato_confirmado";
   },
   // Registro do pedido do cliente (Req 21.4, 21.9): o contato passa a bloqueado e a mensagem não segue.
-  registrar_pedido_opt_out(card) {
+  // A política de contato é única (R-08): o cliente sai da fila da Reativação como `sem_opt_in` (RAPI-P7).
+  registrar_pedido_opt_out(card, _p, ctx) {
     if (card.tipo === "review_caso") card.corpo.contato = { opt_in: false, bloqueio: "opt_out" };
     else card.corpo.status = "rejeitada";
+    if (card.corpo.cliente_pseudo) ctx.registrarOptOut(card.corpo.cliente_pseudo);
   },
   feedback_util: () => ({ semMudanca: true }),
   feedback_nao_util: () => ({ semMudanca: true }),
 };
 
+// ---- Olist Plus · Reativação: fila, resumo e mensagem (OpenAPI 1.11.0; Req 43.1, 43.2, 43.9, 43.11; R-16, R-17) ----
+/** Motivos de exclusão do S1, na ordem de `ResumoReativacao.por_motivo_exclusao` (Req 18.9). */
+export const MOTIVOS_EXCLUSAO = Object.freeze(["ja_comprou_mais_de_uma_vez", "sem_opt_in", "opt_in_expirado", "reclamacao_em_aberto", "categoria_sem_janela", "atendimento_recentemente_aberto"]);
+/** Motivos do S3 que impedem preparar a mensagem na Data_Referencia (`ItemFilaReativacao.motivo_agendamento`). */
+export const MOTIVOS_AGENDAMENTO = Object.freeze(["janela_fechada", "ja_enviado_no_mes"]);
+/** Estados de `ResumoReativacao.por_estado_mensagem`: `sem_mensagem` enquanto o Card não existe. */
+const ESTADOS_DO_RESUMO = Object.freeze(["sem_mensagem", "sugerida", "aprovada", "rejeitada", "contato_confirmado", "indisponivel"]);
+/** Agente que originou a exclusão, como `ORIGEM_POR_MOTIVO` do pipeline; os demais motivos são da própria Reativação. */
+const ORIGEM_DA_EXCLUSAO = Object.freeze({ reclamacao_em_aberto: "reviews_alertas", atendimento_recentemente_aberto: "reviews_alertas" });
+/** Bloqueio de contato do exemplo que vira motivo do S1: o opt-out cai em `sem_opt_in` (pipeline, RAPI-P7). */
+const MOTIVO_DO_BLOQUEIO = Object.freeze({ opt_out: "sem_opt_in" });
+/** Estados que contam para o limite mensal (R-17): o próprio Card aprovado leva o cliente a `ja_enviado_no_mes`. */
+const CONTAM_NO_MES = Object.freeze(["aprovada", "contato_confirmado"]);
+/** Paginação de `GET /v1/reativacao/fila` (`limite` padrão 20, máximo 100). */
+export const LIMITE_PADRAO_FILA = 20;
+export const LIMITE_MAXIMO_FILA = 100;
+/** Ordem D-A3 (Req 43.11, 48.5): abertura da janela crescente, `score_propensao` decrescente e `cliente_pseudo`. Excluídos por `cliente_pseudo`. */
+const chaveDaFila = (status, i) => (status === "elegivel" ? [i.abertura_janela ?? "", -(i.score_propensao ?? 0), i.cliente_pseudo] : [i.cliente_pseudo]);
+const compararChaves = (a, b) => {
+  for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] < b[k] ? -1 : 1;
+  return 0;
+};
+/** Cursor opaco: `status` e chave do último item da página, em JSON base64url (o mesmo formato do servidor). */
+const codificarCursor = (status, chave) => btoa(JSON.stringify([status, chave])).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function decodificarCursor(cursor, status) {
+  try {
+    const base = cursor.replace(/-/g, "+").replace(/_/g, "/");
+    const [s, chave] = JSON.parse(atob(base + "=".repeat((4 - (base.length % 4)) % 4)));
+    if (s !== status || !Array.isArray(chave)) return null;
+    const valida = status === "excluido" ? chave.length === 1 && typeof chave[0] === "string" : chave.length === 3 && typeof chave[0] === "string" && typeof chave[1] === "number" && typeof chave[2] === "string";
+    return valida ? chave : null;
+  } catch {
+    return null;
+  }
+}
+/**
+ * Fila do exemplo (`dados.reativacao_fila`) no formato de `ItemFilaReativacao`. Falha na criação se o exemplo
+ * tiver um motivo fora do contrato: a simulação não inventa motivo.
+ */
+function itensDaFila(linhas) {
+  return linhas.map((i) => {
+    if (i.elegivel) {
+      const motivo = i.motivo_agendamento ?? null;
+      if (motivo !== null && !MOTIVOS_AGENDAMENTO.includes(motivo)) throw new RangeError(`api-simulada: motivo_agendamento "${motivo}" fora do contrato.`);
+      return { seller_id: i.seller_id, elegivel: true, card_id: i.card_id ?? null, cliente_pseudo: i.cliente_pseudo, abertura_janela: i.abertura_janela ?? i.janela_abre_em ?? null, cluster_rfm: i.cluster_rfm, categoria_principal: i.categoria_principal, score_propensao: i.score_propensao, janela: i.janela, motivo_agendamento: motivo };
+    }
+    const bloqueio = i.contato?.bloqueio ?? null;
+    const motivo = i.motivo_exclusao ?? MOTIVO_DO_BLOQUEIO[bloqueio] ?? bloqueio;
+    if (!MOTIVOS_EXCLUSAO.includes(motivo)) throw new RangeError(`api-simulada: motivo de exclusão "${motivo}" fora do contrato.`);
+    return { seller_id: i.seller_id, elegivel: false, cliente_pseudo: i.cliente_pseudo, categoria_principal: i.categoria_principal, motivo_exclusao: motivo };
+  });
+}
+const contagem = (chaves, valores) => {
+  const c = Object.fromEntries(chaves.map((k) => [k, 0]));
+  for (const v of valores) c[v] += 1;
+  return c;
+};
 // ---- Tela Início: indicadores e prioridades (Req 48.8; FE Req 6) ----
 const LIMITE_INDICADORES = 4;
 const LIMITE_PRIORIDADES = 3;
@@ -334,6 +483,8 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
   // Fila_Analise_Humana (R-10). Premissa: o exemplo não traz padrões; sem `dados.analise_humana` entram 2 itens sintéticos, sem PII.
   const analise = new Map(clonar(dados.analise_humana ?? ANALISE_HUMANA_PADRAO).map((i) => [i.id, i]));
   const habilitados = { amigao: true, reviews_alertas: true, mercado: true, reativacao: true };
+  const filaReativacao = itensDaFila(dados.reativacao_fila ?? []);
+  const optOuts = new Set(); // cliente_pseudo com pedido de opt-out registrado (política de contato única, R-08)
 
   const erro = (codigo, mensagem, detalhes = []) => new ErroDaApi({ status: STATUS_DO_CODIGO[codigo], codigo, mensagem, correlacao: novaCorrelacao(), detalhes });
   const esperar = () => (atrasoMs > 0 ? new Promise((r) => setTimeout(r, atrasoMs)) : Promise.resolve());
@@ -391,19 +542,39 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
     }
   }
 
+  const assinanteDe = (sellerId) => dados.personas.find((p) => p.seller_id === sellerId)?.assinante_olist_plus === true;
+  /** Elegíveis e excluídos do seller no estado atual (`ItemFilaReativacao`, sem ordem). */
+  function analisarFila(sellerId) {
+    const elegivel = [];
+    const excluido = [];
+    for (const i of filaReativacao) {
+      if (i.seller_id !== sellerId) continue;
+      const { seller_id: _s, elegivel: ehElegivel, ...item } = i;
+      if (!ehElegivel || optOuts.has(i.cliente_pseudo)) {
+        const motivo = ehElegivel ? "sem_opt_in" : item.motivo_exclusao;
+        excluido.push({ cliente_pseudo: item.cliente_pseudo, card_id: null, estado: null, abertura_janela: null, motivo_exclusao: motivo, origem_exclusao: ORIGEM_DA_EXCLUSAO[motivo] ?? "reativacao", ...(item.categoria_principal ? { categoria_principal: item.categoria_principal } : {}) });
+        continue;
+      }
+      const card = item.card_id ? cards.get(item.card_id) : null;
+      const motivo = card && CONTAM_NO_MES.includes(card.estado) ? "ja_enviado_no_mes" : item.motivo_agendamento;
+      elegivel.push({ ...item, card_id: card ? card.card_id : null, estado: card ? card.estado : null, motivo_exclusao: null, origem_exclusao: null, motivo_agendamento: motivo });
+    }
+    return { elegivel, excluido };
+  }
   const contexto = (sellerId) => ({ seller_id: sellerId, data_referencia: meta.data_referencia, perfil_ativo: PERFIL_ATIVO, modo_simulado: meta.modo_simulado, modo_autenticacao: "simulado", agentes: Object.entries(habilitados).map(([agente, habilitado]) => ({ agente, habilitado })) });
 
   const ctxDaAcao = (card) => ({
     erro,
     agora,
+    registrarOptOut: (pseudo) => optOuts.add(pseudo),
     textoDoRascunho: "Olá, entendemos a sua preocupação com a entrega e ficamos à disposição para esclarecimentos.",
     revisar(texto) {
-      const motivos = revisarTexto(texto, { tipoDeCard: card.tipo });
+      const motivos = revisarTexto(texto, { tipoDeCard: card.tipo, oferta: card.corpo?.oferta });
       if (motivos.length > 0) throw erro("VALIDACAO_TEXTO", "O texto editado não passou na validação.", motivos.map((motivo) => ({ campo: "texto_editado", motivo })));
     },
     reescreverMensagem(c, texto) {
       this.revisar(texto);
-      c.corpo.mensagem = { ...c.corpo.mensagem, versao: c.corpo.mensagem.versao + 1, texto, caracteres: texto.length };
+      c.corpo.mensagem = { ...c.corpo.mensagem, versao: c.corpo.mensagem.versao + 1, texto, caracteres: [...texto].length };
       c.corpo.validacao = { valida: true, motivo: null };
     },
     rascunhoDeCadastro: (c) => ({
@@ -668,37 +839,64 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
         const oportunidades = mercado.motivo_lista_vazia ? [] : Number.isInteger(mercado.itens) ? cards.slice(0, mercado.itens) : cards;
         return clonar({ ...relatorio, conteudo: { ...conteudo, oportunidades } });
       }),
-    // ---- Olist Plus · Reativação ----
-    listarFilaReativacao: ({ sellerId, status = "elegivel" } = {}) =>
+    // ---- Olist Plus · Reativação (OpenAPI 1.11.0) ----
+    /**
+     * `GET /v1/reativacao/fila`. Faz o papel do servidor: elegíveis na ordem D-A3 e excluídos por `cliente_pseudo`,
+     * paginados por `limite` e `cursor`. O Grupo_Controle não aparece (R-16). `card_id` e `estado` só vêm com o Card
+     * existente. Opt-out registrado leva o cliente aos excluídos (`sem_opt_in`), e o Card aprovado ou com contato
+     * confirmado leva o elegível a `ja_enviado_no_mes` (R-17). Não assinante: 200 com `assinante = false` e sem itens.
+     */
+    listarFilaReativacao: ({ sellerId, status = "elegivel", limite = LIMITE_PADRAO_FILA, cursor = null } = {}) =>
       ler(() => {
+        if (!habilitados.reativacao) throw erro("AGENTE_DESABILITADO", "A Reativação está desabilitada nesta instalação.");
         sellerValido(sellerId);
-        const todos = dados.reativacao_fila.filter((i) => i.seller_id === sellerId);
-        const itens = cenarioAtual === "vazio" ? [] : todos.filter((i) => (status === "elegivel" ? i.elegivel : !i.elegivel));
+        if (!["elegivel", "excluido"].includes(status)) throw erro("REQUISICAO_INVALIDA", "Status inválido.", [{ campo: "status", motivo: "fora_do_dominio" }]);
+        if (!Number.isInteger(limite) || limite < 1 || limite > LIMITE_MAXIMO_FILA) throw erro("REQUISICAO_INVALIDA", "Limite inválido.", [{ campo: "limite", motivo: "fora_do_intervalo" }]);
+        const chave = cursor === null || cursor === undefined ? null : decodificarCursor(String(cursor), status);
+        if (cursor !== null && cursor !== undefined && chave === null) throw erro("REQUISICAO_INVALIDA", "O cursor não é válido.", [{ campo: "cursor", motivo: "nao_reconhecido" }]);
+        const base = { seller_id: sellerId, data_referencia: meta.data_referencia, status };
+        if (!assinanteDe(sellerId)) return { ...base, assinante: false, itens: [], total: 0, proximo_cursor: null };
+        const todos = cenarioAtual === "vazio" ? [] : analisarFila(sellerId)[status].sort((a, b) => compararChaves(chaveDaFila(status, a), chaveDaFila(status, b)));
+        const inicio = chave === null ? 0 : (() => {
+          const n = todos.findIndex((i) => compararChaves(chaveDaFila(status, i), chave) > 0);
+          return n === -1 ? todos.length : n;
+        })();
+        const fatia = todos.slice(inicio, inicio + limite);
+        const temMais = inicio + limite < todos.length;
+        return { ...base, assinante: true, itens: fatia, total: todos.length, proximo_cursor: temMais && fatia.length > 0 ? codificarCursor(status, chaveDaFila(status, fatia.at(-1))) : null };
+      }),
+    /** `GET /v1/reativacao/resumo`: só quantidades (R-16, Req 22.6). O Grupo_Controle vem de `dados.reativacao_controle[seller]` (0 sem ele). */
+    obterResumoReativacao: ({ sellerId }) =>
+      ler(() => {
+        if (!habilitados.reativacao) throw erro("AGENTE_DESABILITADO", "A Reativação está desabilitada nesta instalação.");
+        sellerValido(sellerId);
+        const assinante = assinanteDe(sellerId);
+        const { elegivel, excluido } = assinante && cenarioAtual !== "vazio" ? analisarFila(sellerId) : { elegivel: [], excluido: [] };
         return {
           seller_id: sellerId,
           data_referencia: meta.data_referencia,
-          status,
-          itens: itens.map((i) =>
-            status === "elegivel"
-              ? { cliente_pseudo: i.cliente_pseudo, cluster_rfm: i.cluster_rfm, categoria_principal: i.categoria_principal, score_propensao: i.score_propensao, janela: i.janela }
-              : { cliente_pseudo: i.cliente_pseudo, motivo_exclusao: i.contato?.bloqueio ?? "fora_da_janela", origem_exclusao: i.contato?.bloqueio === "atendimento_recentemente_aberto" ? "reviews_alertas" : null },
-          ),
+          assinante,
+          elegiveis: elegivel.length,
+          excluidos: excluido.length,
+          controle: assinante && cenarioAtual !== "vazio" ? (dados.reativacao_controle?.[sellerId] ?? 0) : 0,
+          por_motivo_exclusao: contagem(MOTIVOS_EXCLUSAO, excluido.map((i) => i.motivo_exclusao)),
+          por_agendamento: contagem(["mensagem_disponivel", ...MOTIVOS_AGENDAMENTO], elegivel.map((i) => i.motivo_agendamento ?? "mensagem_disponivel")),
+          por_estado_mensagem: contagem(ESTADOS_DO_RESUMO, elegivel.map((i) => i.estado ?? "sem_mensagem")),
         };
       }),
-    obterResumoReativacao: ({ sellerId }) =>
-      ler(() => {
-        sellerValido(sellerId);
-        const todos = cenarioAtual === "vazio" ? [] : dados.reativacao_fila.filter((i) => i.seller_id === sellerId);
-        // Premissa: o exemplo não traz Grupo_Controle; o resumo informa 0, ou `dados.reativacao_controle[seller]` quando existir (R-16).
-        return { seller_id: sellerId, data_referencia: meta.data_referencia, elegiveis: todos.filter((i) => i.elegivel).length, excluidos: todos.filter((i) => !i.elegivel).length, controle: cenarioAtual === "vazio" ? 0 : (dados.reativacao_controle?.[sellerId] ?? 0) };
-      }),
+    /**
+     * `GET /v1/reativacao/mensagens/{cliente_pseudo}`: o Card do cliente elegível. Qualquer outro caso (excluído, de
+     * outra carteira, desconhecido, sem mensagem preparada, não assinante) dá o mesmo 404 (R-16, Req 19.16).
+     */
     obterMensagemReativacao: ({ sellerId, clientePseudo }) =>
       ler(() => {
-        const c = doSeller(sellerId, (x) => x.tipo === "reativacao_mensagem" && x.corpo.cliente_pseudo === clientePseudo)[0];
-        if (!c) throw erro("RECURSO_NAO_ENCONTRADO", "Sem mensagem sugerida para este cliente.");
+        if (!habilitados.reativacao) throw erro("AGENTE_DESABILITADO", "A Reativação está desabilitada nesta instalação.");
+        sellerValido(sellerId);
+        const item = assinanteDe(sellerId) ? analisarFila(sellerId).elegivel.find((i) => i.cliente_pseudo === clientePseudo) : null;
+        const c = item?.card_id ? cards.get(item.card_id) : null;
+        if (!c) throw erro("RECURSO_NAO_ENCONTRADO", "Não há mensagem de reativação para este cliente.");
         return c;
       }),
-
     // ---- Análise humana (só Administrador, R-10) ----
     listarAnaliseHumana: ({ papel = "seller", status } = {}) =>
       ler(() => {
