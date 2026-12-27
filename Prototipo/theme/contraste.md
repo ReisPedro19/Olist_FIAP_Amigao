@@ -20,7 +20,7 @@ Mínimos aplicados (FE Req 2.8):
 
 ## Resultado
 
-- 76 combinações de uso: todas passam.
+- 77 combinações de uso: todas passam.
 - 7 combinações proibidas: todas reprovam, o que confirma as regras de uso de cor (FE Req 2.4 e 2.5).
 - Os números abaixo vêm da saída real do script.
 
@@ -73,7 +73,6 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 ## Tabelas geradas pelo script
 
 ### Combinações de uso
-
 | ID | Uso | Primeiro plano | Fundo | Tipo | Razão | Mínimo | Resultado | FE Req |
 |---|---|---|---|---|---|---|---|---|
 | T01 | Texto e título padrão sobre Card | `cor-texto` #001647 | `cor-branco` #ffffff | texto | 17,42:1 | 4,50:1 | passa | 2.1, 8.1 |
@@ -109,9 +108,8 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 | E09 | Contador de pendências contra o item ativo | `cor-destaque` #8dd7d7 | `cor-marca` #0a4ee4 | componente | 3,98:1 | 3,00:1 | passa | 5.3, 5.5 |
 | E10 | Barra_Aviso promocional | `cor-marinho` #001647 | `cor-promocional` #f0a028 | texto | 8,10:1 | 4,50:1 | passa | 2.5, 4.4 |
 | E11 | Notificação temporária (texto) | `cor-branco` #ffffff | `cor-marinho` #001647 | texto | 17,42:1 | 4,50:1 | passa | 12.5 |
-| E12 | Ação “desfazer” na notificação (estado padrão, CSS: `.notificacao .botao--terciario`) | `cor-branco` #ffffff | `cor-marinho` #001647 | texto | 17,42:1 | 4,50:1 | passa | 12.6 |
-| E12b | Ação “desfazer” na notificação em hover e pressionado (fundo `--cor-hover-barra`) | `cor-branco` #ffffff | `cor-hover-barra` #52659d | texto | 5,66:1 | 4,50:1 | passa | 12.6, 5.4 |
-| E13 | Notificação durante a entrada com esmaecimento (medida pelo axe em um quadro intermediário) | `cor-branco` #ffffff misturado (`#f9fafc`) | `cor-marinho` misturado (`#7d89a3`) | texto | 3,36:1 | 4,50:1 | não é cor final | 12.5, 20.7 |
+| E12 | Ação “desfazer” na notificação (estado padrão) | `cor-branco` #ffffff | `cor-marinho` #001647 | texto | 17,42:1 | 4,50:1 | passa | 12.6 |
+| E12b | Ação “desfazer” na notificação em hover e pressionado | `cor-branco` #ffffff | `cor-hover-barra` #52659d | texto | 5,66:1 | 4,50:1 | passa | 12.6, 5.4 |
 | S01 | Sucesso: texto e ícone sobre o fundo do selo | `cor-sucesso` #127a3d | `cor-sucesso-fundo` #e3f5ea | texto | 4,78:1 | 4,50:1 | passa | 2.6, 9.1 |
 | S02 | Atenção: texto e ícone sobre o fundo do selo | `cor-atencao` #8a5a00 | `cor-atencao-fundo` #fff3d6 | texto | 5,37:1 | 4,50:1 | passa | 2.6, 9.1 |
 | S03 | Erro: texto e ícone sobre o fundo do selo | `cor-erro` #a4210f | `cor-erro-fundo` #fde8e4 | texto | 6,36:1 | 4,50:1 | passa | 2.6, 10.6 |
@@ -154,9 +152,7 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 | A08 | Acento de Reativação sobre marinho | `cor-sucesso` #127a3d | `cor-marinho` #001647 | componente | 3,22:1 | 3,00:1 | passa | 22.3 |
 | A09 | Acento de Mercado sobre seção alternada | `cor-destaque-escura` #0f766e | `cor-fundo-neutro` #f9f8f4 | componente | 5,15:1 | 3,00:1 | passa | 22.3 |
 | A10 | Acento de Reviews + Alertas sobre seção alternada | `cor-atencao` #8a5a00 | `cor-fundo-neutro` #f9f8f4 | componente | 5,58:1 | 3,00:1 | passa | 22.3 |
-
 ### Combinações proibidas (devem reprovar)
-
 | ID | Uso | Primeiro plano | Fundo | Tipo | Razão | Mínimo | Resultado | FE Req |
 |---|---|---|---|---|---|---|---|---|
 | P01 | Branco sobre Cor_Promocional | `cor-branco` #ffffff | `cor-promocional` #f0a028 | texto | 2,15:1 | 4,50:1 | reprova | 2.5 |
@@ -166,9 +162,7 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 | P05 | Cor_Marca sobre marinho (ícone da barra lateral) | `cor-marca` #0a4ee4 | `cor-marinho` #001647 | componente | 2,67:1 | 3,00:1 | reprova | 2.2 |
 | P06 | Cor_Borda como borda de campo | `cor-borda` #e5e8ed | `cor-branco` #ffffff | componente | 1,23:1 | 3,00:1 | reprova | 10.2 |
 | P07 | Cor_Atencao sobre marinho | `cor-atencao` #8a5a00 | `cor-marinho` #001647 | componente | 2,94:1 | 3,00:1 | reprova | 22.3 |
-
 ### Paleta auditada
-
 | Token | Valor |
 |---|---|
 | `--cor-marinho` | #001647 |
@@ -201,8 +195,8 @@ Estes itens são corrigidos pela tarefa fe 1.2, que troca os tokens antigos:
 | `--cor-desabilitado-fundo` | #e5e8ed |
 | `--cor-marca-clara` | #7fa4ff |
 | `--cor-atencao-clara` | #f2c36b |
-
 ## Nota sobre E13 (issue #355)
+E13 não é uma combinação de tokens e por isso não entra nas tabelas geradas. Ela era uma linha escrita à mão e saiu na fe 5.5, junto com a correção de E12 e a entrada de E12b no script.
 
 O `mov-esmaecer` leva a notificação de opacidade 0 a 1 em 150 ms. Um axe rodado dentro dessa janela lê a cor misturada (`#f9fafc` sobre `#7d89a3`, 3,36:1) e reporta `color-contrast`. A cor final é a de E11 e E12 (as duas em branco sobre marinho, 17,42:1), então nenhum token mudou. Os scripts `catalogo-navegador.mjs` e `ajustes-gate-navegador.mjs` agora esperam o fim das animações finitas antes de rodar o axe, como os demais scripts de navegador.
 
