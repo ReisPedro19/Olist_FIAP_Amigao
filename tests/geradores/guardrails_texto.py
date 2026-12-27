@@ -24,7 +24,11 @@ um tipo novo de violação é uma função em ``_APLICAR`` e uma linha em ``REGR
 Redator_Review do Reviews em ``resumo`` e ``resposta`` (16.6) e, desde a 18.10, o Explicador do
 Mercado (S4) em ``frases`` e ``bullets``, os Chat_Agente do Mercado e do Reviews + Alertas e,
 desde a 20.1, o ``complemento`` do S5 Redator_Mensagem da Reativação (``config_do_s5`` sobre a
-configuração efetiva real da Reativação; a 20.6 amplia com o S6).
+configuração efetiva real da Reativação). A 20.6 acrescentou a família do S5 no contexto de
+cross-sell (canal, tom e variáveis de ``tests/geradores/redator_mensagem.py``) e as respostas
+recusadas do gerador do S5 às frases de promessa. O S6 Validador_Mensagem não entra aqui: é
+Subagente_REGRA, não escreve texto, e a regra dele é a Property 26
+(``tests/propriedades/test_reativacao_mensagem.py``).
 As famílias da 18.10 usam a configuração efetiva real do agente (``config/``) com os termos
 ``proibido`` de ``config/sinteticos.yaml`` e a função de guardrails de produção do subagente
 (``config_do_s4`` e ``_guardrails`` de cada chat), para os limites e os conteúdos proibidos
@@ -64,6 +68,8 @@ from olist.llm.gateway import ConfigLLM
 from olist.nucleo.configuracao.carregador import carregar_conjunto
 from olist.nucleo.configuracao.heranca import resolver
 from tests.geradores.amigao_ia import formatar_reais
+from tests.geradores.redator_mensagem import CANAIS as CANAIS_S5
+from tests.geradores.redator_mensagem import TONS as TONS_S5
 from tests.geradores.texto_adversarial import corpus
 from tests.geradores.textos_pii import EMOJIS
 
@@ -400,12 +406,15 @@ _SEGURAS_CHAT_REVIEWS: Final = (
 #: no meio, porque o gerador tira o terminador da frase de promessa.
 _PROMESSAS_S5: Final[Mapping[str, tuple[str, ...]]] = {
     "promessa_de_recompra": (
+        # Respostas recusadas do gerador do S5 (``tests/geradores/redator_mensagem.py``).
+        "Você vai comprar de novo com certeza.",
         "Você vai comprar de novo com a gente.",
         "Esperamos a sua recompra.",
         "Volte a comprar na nossa loja.",
     ),
     "garantia": ("Garantimos a sua satisfação.", "Com certeza você vai gostar."),
     "oferta_fora_do_template": (
+        "Ganhe frete grátis.",
         "Use também um desconto extra.",
         "O frete sai grátis para você.",
         "Leve um brinde no pedido.",
@@ -436,6 +445,13 @@ _ENTRADA_S5: Final = {
     "tom": "neutro",
     "tipo_oferta": "cupom",
     "variaveis": ["categoria", "cupom"],
+}
+#: O mesmo contexto no cross-sell (tarefa 20.6), com o outro canal e o outro tom do gerador do S5.
+_ENTRADA_S5_CROSS_SELL: Final = {
+    "canal": CANAIS_S5[1],
+    "tom": TONS_S5[2],
+    "tipo_oferta": "cross_sell",
+    "variaveis": ["categoria"],
 }
 
 
@@ -529,6 +545,15 @@ FAMILIAS: Final[tuple[FamiliaDeGuardrail, ...]] = (
         nome="reativacao_s5_complemento",
         config=s5_reativacao.config_do_s5(_config_llm("reativacao")).guardrails,
         entrada=_ENTRADA_S5,
+        frases_seguras=_SEGURAS_S5,
+        promessas=_PROMESSAS_S5,
+        campo="complemento",
+        terminadores=_TERMINADORES_REVIEWS,
+    ),
+    FamiliaDeGuardrail(
+        nome="reativacao_s5_complemento_cross_sell",
+        config=s5_reativacao.config_do_s5(_config_llm("reativacao")).guardrails,
+        entrada=_ENTRADA_S5_CROSS_SELL,
         frases_seguras=_SEGURAS_S5,
         promessas=_PROMESSAS_S5,
         campo="complemento",
