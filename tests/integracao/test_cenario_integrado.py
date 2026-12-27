@@ -465,6 +465,7 @@ def test_amigao_emite_o_risco_logistico_alto_com_a_sua_origem(cenario: Cenario) 
 
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason=(
         "FE Req 24.1 sem back-end: nenhum Card sai com sinais_contexto. O destino detector_atraso "
         "não tem consumidor no Barramento (só a caixa da Reativação é registrada, em "
