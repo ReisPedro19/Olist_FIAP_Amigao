@@ -122,6 +122,10 @@ export const USOS = [
   ["C12", "Ícone de status sobre Card (atenção)", "cor-atencao", "cor-branco", C, "2.7"],
   ["C13", "Ícone de status sobre Card (erro)", "cor-erro", "cor-branco", C, "2.7"],
   ["C14", "Ícone de status sobre Card (informação)", "cor-info", "cor-branco", C, "2.7"],
+  // Gráfico de barras (FE Req 20.6, components/grafico.css). O trilho (--cor-borda) é decorativo.
+  ["G01", "Preenchimento da barra sobre Card", "cor-marca", "cor-branco", C, "2.8, 20.6"],
+  ["G02", "Preenchimento da barra sobre fundo da área de conteúdo", "cor-marca", "cor-fundo-app", C, "2.8, 20.6"],
+  ["G03", "Preenchimento da barra contra o trilho", "cor-marca", "cor-borda", C, "2.8, 20.6"],
   // Acento dos agentes (FE Req 22.3 e 22.5)
   ["A01", "Acento do Amigão sobre Card", "cor-marca", "cor-branco", C, "22.3"],
   ["A02", "Acento de Reviews + Alertas sobre Card", "cor-atencao", "cor-branco", C, "22.3"],

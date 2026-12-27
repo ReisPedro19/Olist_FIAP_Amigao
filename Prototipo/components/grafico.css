@@ -1,0 +1,73 @@
+/*
+ * Gráfico de barras (FE Req 20.6, tarefa fe 5.4). Carregue depois de theme/tokens.css, theme/base.css,
+ * components/tabela.css e views/telas.css (o `summary` da tabela alternativa usa `.tela__detalhes`).
+ * Só Tokens_Design. Abaixo de 768 px o rótulo sobe para cima da barra.
+ *
+ * Contraste (theme/contraste.md, G01 a G03): o preenchimento usa --cor-marca, com 6,52:1 sobre branco,
+ * 6,02:1 sobre --cor-fundo-app e 5,30:1 sobre o trilho, acima dos 3:1 de componente gráfico (FE Req 2.8).
+ * O trilho usa --cor-borda (1,23:1 sobre branco). Ele é decorativo, como a borda do Card: o valor está
+ * escrito ao lado da barra. Não use --cor-fundo-neutro no trilho (1,06:1 sobre branco, 1,02:1 sobre
+ * --cor-fundo-app): a barra de valor zero ficaria sem nenhuma marca visível.
+ */
+.grafico {
+  display: grid;
+  gap: var(--esp-3);
+  margin: 0;
+  min-width: 0;
+}
+.grafico__titulo {
+  color: var(--cor-marinho);
+  font-weight: var(--peso-forte);
+}
+.grafico__vazio {
+  margin: 0;
+  color: var(--cor-texto-secundario);
+}
+.grafico__barras {
+  display: grid;
+  gap: var(--esp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grafico__item {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--esp-3);
+  font-size: var(--texto-apoio);
+}
+.grafico__rotulo {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--cor-texto);
+}
+.grafico__barra {
+  display: block;
+  width: 100%;
+  height: var(--esp-6);
+}
+.grafico__trilho {
+  fill: var(--cor-borda);
+  rx: var(--raio-xs);
+}
+.grafico__preenchimento {
+  fill: var(--cor-marca);
+  rx: var(--raio-xs);
+}
+.grafico__valor {
+  color: var(--cor-marinho);
+  font-weight: var(--peso-forte);
+  font-variant-numeric: var(--numeros-tabulares);
+  text-align: right;
+  white-space: nowrap;
+}
+@media (max-width: 767px) {
+  .grafico__item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--esp-1) var(--esp-3);
+  }
+  .grafico__rotulo {
+    grid-column: 1 / -1;
+  }
+}

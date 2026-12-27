@@ -11,7 +11,7 @@
  */
 
 const NS_SVG = "http://www.w3.org/2000/svg";
-const TAGS_SVG = new Set(["svg", "use"]);
+const TAGS_SVG = new Set(["svg", "use", "rect"]);
 /**
  * Caminho do sprite. No navegador sai do endereço deste módulo, para funcionar na raiz
  * do Painel e nas páginas de `amostras/` (achado A2 da fe 5.1). Fora do navegador

@@ -339,8 +339,9 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 3.3
     - _Requirements: 20.7_
-  - [ ] 5.2 Roteiro manual de acessibilidade
+  - [x] 5.2 Roteiro manual de acessibilidade
     - Cobrir NVDA, teclado, zoom de 200%, espaçamento de texto e contraste em uso. A execução fica com o usuário, porque a validação manual é obrigatória.
+    - Entregue (issue #178): roteiro com registro da execução (leitor, versão, navegador, sistema, commit), teclas de NVDA e Orca, passos numerados por tela (casca C1 a C14, Início, Amigão, Reviews + Alertas, Mercado, Reativação, Log/Auditoria e Configurações) com o que deve ser ouvido, matriz por tela de zoom de 200% e 400% (WCAG 1.4.10), espaçamento de texto (favorito com os valores do FE Req 20.5) e contraste em uso com os IDs de `Prototipo/theme/contraste.md`, registro de falhas e fechamento para o gate 23.10 (#410). Inclui as 11 linhas da seção 8 de `docs/aceite/roteiro-prototipo.md`, marcadas "(8.n)", e os achados conhecidos: contador acima de 300 e "aprovar mensagem" desabilitado (RTELA-P7, P8), checks do S6 e `aria-describedby` do campo da mensagem, "ver mais" (RTELA-P9), chat, desfazer e A-12. Não executado: a execução com leitor de tela é do usuário no gate 23.10.
     - Arquivos: `docs/aceite/roteiro-acessibilidade.md`
     - Dono: designer-ux-a11y
     - Revisão: qa-testes
@@ -353,8 +354,8 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: 3.3
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.6, 19.7_
-  - [ ] 5.4 Gráficos com alternativa textual em tabela
-    - Arquivos: `Prototipo/components/grafico.js`
+  - [x] 5.4 Gráficos com alternativa textual em tabela
+    - Arquivos: `Prototipo/components/grafico.js`, `Prototipo/components/grafico.css`, `tests/frontend/grafico.test.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 2.7

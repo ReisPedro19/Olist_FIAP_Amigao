@@ -203,8 +203,9 @@ def contar_frases(texto: str) -> int:
 # ----------------------------------------------------------------------------------------------
 
 _NUMERO: Final = re.compile(r"\d+(?:[.,]\d+)*")
-_MILHAR_PT: Final = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?")
-_MILHAR_EN: Final = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?")
+#: Grupo de milhar não começa com zero: "0,125" e "0.500" só têm a leitura decimal (#400).
+_MILHAR_PT: Final = re.compile(r"[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?")
+_MILHAR_EN: Final = re.compile(r"[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
 _SIMPLES_PT: Final = re.compile(r"\d+,\d+")
 _SIMPLES_EN: Final = re.compile(r"\d+\.\d+")
 
@@ -217,7 +218,14 @@ def _decimal(texto: str) -> Decimal | None:
 
 
 def valores_do_token(token: str) -> set[Decimal]:
-    """Valores possíveis de um número escrito em formato pt-BR ou internacional."""
+    """Valores possíveis de um número escrito em formato pt-BR ou internacional.
+
+    Token com leitura de milhar ("1.000", "1,000", "2,500") não ganha também a leitura de três
+    casas decimais (1,000 e 2,5). Com as duas, o número passava em ``numeros_ausentes`` por
+    qualquer uma: 1 na entrada liberava "1.000 unidades" na saída, e "1.000" na entrada liberava
+    "1" (Req 2.4, issue #400). Fica a leitura de milhar. Três casas sem leitura de milhar
+    continuam valendo ("0,125", "1.2345").
+    """
     interpretacoes: list[str] = []
     if token.isdigit():
         interpretacoes.append(token)
@@ -225,10 +233,11 @@ def valores_do_token(token: str) -> set[Decimal]:
         interpretacoes.append(token.replace(".", "").replace(",", "."))
     if _MILHAR_EN.fullmatch(token):
         interpretacoes.append(token.replace(",", ""))
-    if _SIMPLES_PT.fullmatch(token):
-        interpretacoes.append(token.replace(",", "."))
-    if _SIMPLES_EN.fullmatch(token):
-        interpretacoes.append(token)
+    if not interpretacoes:
+        if _SIMPLES_PT.fullmatch(token):
+            interpretacoes.append(token.replace(",", "."))
+        if _SIMPLES_EN.fullmatch(token):
+            interpretacoes.append(token)
     return {v for v in map(_decimal, interpretacoes) if v is not None}
 
 
@@ -421,10 +430,10 @@ class GuardaPreco:
 def _valores_monetarios(token: str) -> set[Decimal]:
     """Leituras de ``token`` que podem ser um valor em reais: no máximo duas casas decimais.
 
-    "1.000" e "1,000" têm duas leituras em ``valores_do_token``: mil (milhar) e 1,000 (três
-    casas). Valor em reais não tem três casas, então a segunda leitura sai. Sem isso, "R$ 1.000"
-    passava como o Preco_Alvo de R$ 1,00, porque 1,000 e 1,00 têm o mesmo valor (Property 60).
-    Token só com leituras de três casas ou mais ("1,0001") fica sem valor e reprova.
+    Valor em reais não tem três casas. ``valores_do_token`` já lê "1.000" e "1,000" só como mil
+    (#400), o que impede "R$ 1.000" de passar como o Preco_Alvo de R$ 1,00 (Property 60). Este
+    filtro tira as leituras de três casas ou mais que sobram sem milhar ("0,125", "1,0001"). Token
+    só com essas leituras fica sem valor e reprova.
     """
     return {
         _normalizado(v)

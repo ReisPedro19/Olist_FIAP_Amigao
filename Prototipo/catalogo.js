@@ -17,6 +17,7 @@ import { chipFiltro, chipSugestao, ligarChipFiltro } from "./components/chip.js"
 import { campo, ligarContador, ligarSelecaoComBusca, UNIDADES } from "./components/formulario.js";
 import { lista, listaEDetalhe, ligarListaEDetalhe, paginacao, paginar } from "./components/lista.js";
 import { tabela } from "./components/tabela.js";
+import { graficoDeBarras } from "./components/grafico.js";
 import { acoesDoCard } from "./components/acoes.js";
 import { confirmar, opcoesDaConfirmacao } from "./components/modal.js";
 import { criarNotificacoes, notificacao } from "./components/notificacao.js";
@@ -228,6 +229,29 @@ function secaoListas() {
   );
 }
 
+// ---- Gráficos (FE Req 20.6, tarefa fe 5.4) ----
+function secaoGraficos() {
+  const vendas = [
+    { id: "cama", rotulo: "Cama, mesa e banho", valor: 1280, valorFormatado: "1.280" },
+    { id: "beleza", rotulo: "Beleza e saúde", valor: 964, valorFormatado: "964" },
+    { id: "esporte", rotulo: "Esporte e lazer", valor: 715, valorFormatado: "715" },
+    { id: "moveis", rotulo: "Móveis e decoração", valor: 402, valorFormatado: "402" },
+    { id: "informatica", rotulo: "Informática e acessórios", valor: 0, valorFormatado: "0" },
+  ];
+  const base = { rotuloCategoria: "Categoria", rotuloValor: "Vendas na semana" };
+  return secao(
+    "graficos",
+    "Gráficos",
+    "Barras com rótulo direto e valor escrito ao lado: a cor nunca é a única informação. Todo gráfico traz os mesmos dados em tabela, que o leitor de tela lê no lugar das barras.",
+    el(
+      "div",
+      { class: "catalogo__grade catalogo__grade--larga" },
+      estado("padrão (tabela recolhida), com uma categoria em zero", graficoDeBarras({ id: "cat-grafico", titulo: "Vendas por categoria na semana", dados: vendas, ...base })),
+      estado("tabela aberta", graficoDeBarras({ id: "cat-grafico-aberto", titulo: "Vendas por categoria na semana (tabela aberta)", dados: vendas.slice(0, 3), tabelaAberta: true, ...base })),
+      estado("sem dados", graficoDeBarras({ id: "cat-grafico-vazio", titulo: "Vendas por categoria no mês", dados: [], ...base })),
+    ),
+  );
+}
 // ---- Modal e notificações ----
 function secaoModaisENotificacoes() {
   const aviso = (tipo, texto, desfazer = false) => estado(tipo + (desfazer ? " com desfazer" : ""), el("div", { class: "notificacoes-estatica" }, notificacao({ id: `est-${tipo}-${desfazer}`, texto, tipo, desfazer })));
@@ -330,7 +354,7 @@ function secaoEstadosDeTela() {
 
 // ---- Montagem e comportamento ----
 const raiz = document.getElementById("principal");
-const corpo = [secaoBotoes(), secaoCards(), secaoSelosEChips(), secaoFormularios(), secaoListas(), secaoModaisENotificacoes(), secaoAcoes(), secaoChat(), secaoEstadosDeTela()];
+const corpo = [secaoBotoes(), secaoCards(), secaoSelosEChips(), secaoFormularios(), secaoListas(), secaoGraficos(), secaoModaisENotificacoes(), secaoAcoes(), secaoChat(), secaoEstadosDeTela()];
 const indice = el("nav", { class: "catalogo__indice", "aria-label": "Seções do catálogo" }, el("ul", {}, secoes.map((s) => el("li", {}, el("a", { href: `#${s.id}` }, s.titulo)))));
 const cabecalho = el(
   "header",
