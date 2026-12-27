@@ -330,6 +330,18 @@ class ServicoVersoes:
                 return linha
         raise KeyError(f"{agente_id}@{versao}")
 
+    def linha_ativa(self, agente_id: str, versao: int | None = None) -> VersaoConfiguracao:
+        """Linha do item vigente na ``versao`` da configuração (a ativa, se omitida).
+
+        ``KeyError`` se o item não existe ou não tinha linha até essa versão.
+        """
+        linhas = [
+            v for v in self._linhas_do_item(agente_id) if versao is None or v.versao <= versao
+        ]
+        if not linhas:
+            raise KeyError(f"{agente_id}@{versao}")
+        return linhas[-1]
+
     def historico(self, agente_id: str) -> list[RegistroHistorico]:
         """Versões do item, da mais recente para a mais antiga, com o diff de cada uma (30.6)."""
         registros: list[RegistroHistorico] = []

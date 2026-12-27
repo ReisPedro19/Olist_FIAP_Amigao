@@ -76,6 +76,13 @@ _MENSAGENS: Final = {
     "agente_duplicado": "O mesmo agente aparece em mais de um arquivo.",
     "agente_divergente": "O campo 'agente' deve ser igual ao id do agente alterado.",
     "responsavel_obrigatorio": "Informe o responsável pela alteração.",
+    "perfil_duplicado": "Já existe um Perfil_LLM com este id e conteúdo diferente.",
+    "id_divergente": "O id do corpo deve ser igual ao id do perfil na rota.",
+    "teste_conexao_falhou": "O teste de conexão falhou. O perfil não pode ser ativado.",
+    "ripd_ausente": "Fora da demonstração, perfil não local só ativa com o RIPD aprovado.",
+    "sem_perfil_real_ativo": (
+        "Para desligar o Modo_Simulado, ative antes um Perfil_LLM real com segredo presente."
+    ),
 }
 
 _MOTIVO_POR_VALIDADOR: Final = {
