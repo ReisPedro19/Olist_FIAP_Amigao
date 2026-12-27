@@ -347,7 +347,7 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: 3.3
     - _Requirements: 20.5, 3.10, 2.8, 7.8_
-  - [x] 5.3 Desempenho
+  - [ ] 5.3 Desempenho
     - Aplicar `import()` por tela, imagens e ícones vetoriais com dimensões declaradas e carregamento do Amigão em até 100 ms, e medir LCP, CLS e INP em perfil móvel 4G.
     - Arquivos: `Prototipo/app.js`, `docs/aceite/desempenho.md`
     - Dono: dev-frontend
