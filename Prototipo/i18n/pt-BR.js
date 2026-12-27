@@ -537,6 +537,8 @@ export const FORMULARIO = {
   contador_frases: (usado, limite) => `${usado.toLocaleString("pt-BR")} de ${limite.toLocaleString("pt-BR")} frases`,
   limite_caracteres: "Limite de caracteres atingido.",
   limite_frases: "Limite de frases atingido.",
+  excedeu_caracteres: "Você passou do limite de caracteres. Reduza o texto.",
+  excedeu_frases: "Você passou do limite de frases. Reduza o texto.",
   busca_dica: "Digite para buscar na lista.",
   opcoes_encontradas: (n) => (n === 0 ? "Nenhuma opção encontrada." : pluralizar(n, "opção encontrada.", "opções encontradas.")),
   resumo_titulo: "Revise o formulário",
