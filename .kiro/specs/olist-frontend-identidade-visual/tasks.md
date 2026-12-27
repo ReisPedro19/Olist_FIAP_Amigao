@@ -353,8 +353,8 @@ Legenda:
     - Revisão: qa-testes
     - Depende de: 3.3
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.6, 19.7_
-  - [ ] 5.4 Gráficos com alternativa textual em tabela
-    - Arquivos: `Prototipo/components/grafico.js`
+  - [x] 5.4 Gráficos com alternativa textual em tabela
+    - Arquivos: `Prototipo/components/grafico.js`, `Prototipo/components/grafico.css`, `tests/frontend/grafico.test.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 2.7
