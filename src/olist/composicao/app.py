@@ -40,6 +40,7 @@ from olist.composicao.mercado_app import (
     montar_efeitos_mercado_da_app,
     montar_efeitos_reversao_mercado_da_app,
 )
+from olist.composicao.metricas import montar_servico_metricas
 from olist.composicao.reativacao import montar_reativacao_da_app
 from olist.composicao.reativacao_app import montar_efeitos_reativacao_da_app
 from olist.composicao.reviews import (
@@ -52,7 +53,14 @@ from olist.composicao.reviews import (
 from olist.dados.categoria_canonica import ler_nomes
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
-from olist.nucleo.acoes import RepositorioCardsEmMemoria, ServicoAcoes
+from olist.llm.orcamento import OrcamentoLLM
+from olist.llm.registro_log import RegistroNoLog
+from olist.nucleo.acoes import (
+    RepositorioAcoesEmMemoria,
+    RepositorioCardsEmMemoria,
+    RepositorioFeedbackEmMemoria,
+    ServicoAcoes,
+)
 from olist.nucleo.caixa_do_chat import CaixaDoServicoCasos
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
@@ -75,8 +83,17 @@ def montar_app(
     """Monta os serviços de todos os agentes sobre a conexão única e chama ``criar``."""
     # Uma só Fila de Análise Humana e um só Barramento para Reviews e Amigão (13.10).
     fila, barramento = montar_barramento(configuracao, log)
-    # Um só Gateway_LLM: o Orcamento_LLM do Amigão conta a análise e o chat juntos.
-    gateway = GatewayLLM({"simulado": AdaptadorSimulado()})
+    # Um só Gateway_LLM: o Orcamento_LLM do Amigão conta a análise e o chat juntos. Os eventos
+    # do Gateway vão ao Log_Estruturado, de onde ``v_metricas_llm`` lê as chamadas (21.2), e o
+    # mesmo ``OrcamentoLLM`` atende ``GET /v1/admin/orcamento-llm``.
+    registro_llm = RegistroNoLog(log)
+    orcamento = OrcamentoLLM(registro=registro_llm)
+    gateway = GatewayLLM(
+        {"simulado": AdaptadorSimulado()}, registro=registro_llm, orcamento=orcamento
+    )
+    # Os repositórios de ações e de feedback são lidos também por ``GET /v1/metricas`` (21.2).
+    acoes = RepositorioAcoesEmMemoria()
+    feedback = RepositorioFeedbackEmMemoria()
     sinteticos = montar_sinteticos()
     fonte_reviews = montar_fabrica_fonte_reviews(con, ambiente=ambiente, lgpd_md=lgpd_md)
     pipeline_reviews = montar_pipeline_reviews(
@@ -137,6 +154,8 @@ def montar_app(
         efeitos_reativacao=montar_efeitos_reativacao_da_app(
             con=con, log=log, config_validador=config_s6, ambiente=ambiente, lgpd_md=lgpd_md
         ),
+        acoes=acoes,
+        feedback=feedback,
     )
     reviews = montar_servico_reviews(
         configuracao=configuracao,
@@ -185,5 +204,14 @@ def montar_app(
         servico_casos=reviews.casos,
         servico_rascunhos=reviews.rascunhos,
         servico_reviews=reviews,
+        servico_metricas=montar_servico_metricas(
+            con=con,
+            configuracao=configuracao,
+            log=log,
+            repositorio_cards=repositorio_cards,
+            acoes=acoes,
+            feedback=feedback,
+            orcamento=orcamento,
+        ),
         configuracao=configuracao,
     )
