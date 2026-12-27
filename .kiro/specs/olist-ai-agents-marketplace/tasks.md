@@ -1135,7 +1135,7 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 20.2, 10.5
     - _Requirements: 19.11, 19.16, 19.17, 20.12, 21.4, 21.8_
-  - [ ] 20.4 API da Reativação: fila ordenada, excluídos, resumo e mensagens
+  - [x] 20.4 API da Reativação: fila ordenada, excluídos, resumo e mensagens
     - Ordenar a fila pela abertura da janela mais próxima e, em empate, por `score_propensao` decrescente, sem clientes do Grupo_Controle (43.11, D-A3).
     - Arquivos: `src/olist/api/rotas/reativacao.py`
     - Dono: dev-backend

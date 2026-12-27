@@ -13,8 +13,8 @@ Ações e os efeitos do Amigão), ``chat`` (Chat_Agente de cada agente), ``barra
 Análise Humana e o Barramento únicos, entregues ao Reviews e ao Amigão) e ``eliminacao``. Este
 ``__init__`` guarda a configuração viva e ``app_do_ambiente``, e reexporta os ``montar_*`` para o
 caminho ``olist.composicao.<nome>`` não mudar. Cada agente novo ganha o seu
-``montar_servico_<agente>`` num arquivo próprio. ``reativacao_app`` liga os efeitos das ações da
-Reativação (20.3) e a porta do limite mensal do S3.
+``montar_servico_<agente>`` num arquivo próprio. ``reativacao`` monta o pipeline e a API da
+Reativação (20.4), e ``reativacao_app`` os efeitos das ações (20.3) e o limite mensal do S3.
 
 Servidor: ``uvicorn olist.composicao:app_do_ambiente --factory``.
 """
@@ -57,6 +57,11 @@ from olist.composicao.mercado import (
 from olist.composicao.mercado_app import (
     montar_efeitos_mercado_da_app,
     montar_efeitos_reversao_mercado_da_app,
+)
+from olist.composicao.reativacao import (
+    montar_pipeline_reativacao,
+    montar_reativacao_da_app,
+    montar_servico_reativacao,
 )
 from olist.composicao.reativacao_app import (
     montar_contador_mensagens_reativacao,
@@ -117,12 +122,15 @@ __all__ = [
     "montar_orquestrador_mercado",
     "montar_pipeline_amigao",
     "montar_pipeline_mercado",
+    "montar_pipeline_reativacao",
     "montar_pipeline_reviews",
+    "montar_reativacao_da_app",
     "montar_servico_acoes",
     "montar_servico_amigao",
     "montar_servico_chat",
     "montar_servico_eliminacao",
     "montar_servico_mercado",
+    "montar_servico_reativacao",
     "montar_servico_relatorio_semanal",
     "montar_servico_reviews",
     "montar_sinteticos",
@@ -212,6 +220,20 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
             configuracao=configuracao, log=log, agente=agente_mercado
         ),
     )
+    servico_reativacao = montar_reativacao_da_app(
+        configuracao=configuracao,
+        log=log,
+        repositorio_cards=repositorio_cards,
+        con=con,
+        barramento=barramento,
+        sinteticos=sinteticos,
+        config_validador=config_s6,
+        ambiente=ambiente,
+        lgpd_md=lgpd_md,
+        gateway=gateway,
+        assinante=pipeline_mercado.assinante,
+        nomes_categoria=nomes_categoria,
+    )
     servico_acoes = montar_servico_acoes(
         log=log,
         repositorio_cards=repositorio_cards,
@@ -268,6 +290,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
             fonte_mercado=montar_fonte_mercado(servico_mercado, nomes_categoria),
         ),
         servico_mercado=servico_mercado,
+        servico_reativacao=servico_reativacao,
         servico_acoes=servico_acoes,
         servico_casos=reviews.casos,
         servico_rascunhos=reviews.rascunhos,

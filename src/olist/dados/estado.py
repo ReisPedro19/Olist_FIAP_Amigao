@@ -923,6 +923,36 @@ class ArmazemReativacaoMensagem:
         ).fetchall()
         return [(str(p), str(e), a) for p, e, a in linhas]
 
+    def por_card(self, card_ids: Sequence[str]) -> dict[str, dict[str, object]]:
+        """Linhas dos ``card_ids`` pedidos, por ``card_id`` (tarefa 20.4). A API da Reativação lê
+        numa consulta só o estado e o texto aprovado das mensagens da fila (Req 43.9)."""
+        if not card_ids:
+            return {}
+        cursor = self._con.execute(
+            f"SELECT {_COLUNAS_MENSAGEM} FROM {ALIAS_ESTADO}.reativacao_mensagem "  # nosec B608
+            "WHERE card_id IN (SELECT unnest(CAST(? AS VARCHAR[])))",
+            [list(card_ids)],
+        )
+        nomes = [c[0] for c in cursor.description]
+        return {str(linha[0]): dict(zip(nomes, linha, strict=True)) for linha in cursor.fetchall()}
+
+
+def marca_da_reativacao(con: duckdb.DuckDBPyConnection) -> tuple[int, ...]:
+    """Marca do Estado que muda a elegibilidade ou o limite mensal da Reativação (tarefa 20.4):
+    ``opt_out``, ``bloqueio_contato``, o estado de cada ``caso_review`` (reclamação em aberto) e o
+    estado de cada ``reativacao_mensagem``. A API guarda a análise do seller pela Data_Referencia,
+    pela ``versao_config`` e por esta marca: qualquer opt-out, reclamação ou ação nova invalida o
+    guardado. ``grupo_reativacao`` fica fora: a própria análise grava a atribuição, e o grupo de
+    um cliente não muda no período (22.10). Só contagens e somas de ``hash``, sem pseudônimo."""
+    linha = con.execute(
+        f"SELECT (SELECT count(*) FROM {ALIAS_ESTADO}.opt_out), "  # nosec B608
+        f"(SELECT count(*) FROM {ALIAS_ESTADO}.bloqueio_contato), "
+        f"(SELECT coalesce(sum(hash(id, estado)), 0) FROM {ALIAS_ESTADO}.caso_review), "
+        "(SELECT coalesce(sum(hash(card_id, estado, aprovada_em)), 0) "
+        f"FROM {ALIAS_ESTADO}.reativacao_mensagem)"
+    ).fetchone()
+    return () if linha is None else tuple(int(v) for v in linha)
+
 
 # ------------------------------------------------------------------------ eliminação
 def data_referencia_da_carga(con: duckdb.DuckDBPyConnection) -> date | None:

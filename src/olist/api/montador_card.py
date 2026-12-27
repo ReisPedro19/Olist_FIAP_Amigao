@@ -229,9 +229,10 @@ REGRAS_AMIGAO: Final[tuple[RegraDecisao, ...]] = (
     ),
 )
 REGRAS_POR_TIPO: Final[Mapping[str, tuple[RegraDecisao, ...]]] = {"amigao": REGRAS_AMIGAO}
-#: Tipos cujo pipeline entrega ``decisoes`` já calculadas por Subagente_REGRA (o Mercado: os três
-#: fatores do ``score_comb``, Req 48.3). Só valem se o tipo não tem ``regras_por_tipo``.
-TIPOS_COM_DECISOES_PRONTAS: Final = frozenset({"mercado_oportunidade"})
+#: Tipos cujo pipeline entrega ``decisoes`` já calculadas por Subagente_SQL e Subagente_REGRA (o
+#: Mercado: os três fatores do ``score_comb``; a Reativação: S1 a S4, tarefa 20.4; Req 48.3). Só
+#: valem se o tipo não tem ``regras_por_tipo``.
+TIPOS_COM_DECISOES_PRONTAS: Final = frozenset({"mercado_oportunidade", "reativacao_mensagem"})
 
 
 class _FalhaNoCard(Exception):

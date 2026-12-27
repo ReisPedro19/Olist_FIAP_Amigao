@@ -52,6 +52,7 @@ CONSULTAS_POR_AGENTE: Mapping[str, Mapping[str, str]] = {
         "mercado_concorrencia_ranking": "mercado_concorrencia_ranking.sql",
     },
     "reativacao": {
+        "reativacao_carteira": "reativacao_carteira.sql",
         "reativacao_elegibilidade": "reativacao_elegibilidade.sql",
         "reativacao_segmentacao_categoria": "reativacao_segmentacao_categoria.sql",
         "reativacao_segmentacao_cliente": "reativacao_segmentacao_cliente.sql",

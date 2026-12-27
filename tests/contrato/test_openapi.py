@@ -55,6 +55,9 @@ from tests.api.ambiente_acoes import conferir_erro_padronizado
 from tests.api.apoio_amigao import FonteFalsa, configuracao_amigao, formulario, montar_amigao
 from tests.api.apoio_configuracao import RelogioMonotonico, configuracao_viva, global_com
 from tests.api.apoio_mercado import servico_de_contrato
+from tests.api.apoio_reativacao import controle as pseudo_controle
+from tests.api.apoio_reativacao import servico_de_contrato as servico_reativacao_de_contrato
+from tests.api.apoio_reativacao import tratamento as pseudo_tratamento
 from tests.api.cliente_asgi import ClienteAsgi, Resposta
 from tests.api.contratos import erros_de_esquema, erros_de_schema_openapi
 from tests.api.fonte_eventos_falsa import FonteEventosFalsa
@@ -155,10 +158,6 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/cards"),
         ("GET", "/v1/cards/{card_id}"),
         ("GET", "/v1/categorias"),
-        # Tarefa 20.4: API da Reativação.
-        ("GET", "/v1/reativacao/fila"),
-        ("GET", "/v1/reativacao/resumo"),
-        ("GET", "/v1/reativacao/mensagens/{cliente_pseudo}"),
         # Tarefa 21.2: métricas e orçamento do LLM.
         ("GET", "/v1/metricas"),
         ("GET", "/v1/admin/orcamento-llm"),
@@ -250,6 +249,7 @@ DEPENDENCIAS: Final = (
     "servico_rascunhos",
     "servico_casos",
     "servico_mercado",
+    "servico_reativacao",
 )
 
 
@@ -275,6 +275,7 @@ class Cenario:
         rascunho_corrida: bool = False,
         mercado_desabilitado: bool = False,
         mercado_sem_relatorio: bool = False,
+        reativacao_desabilitada: bool = False,
     ) -> None:
         assert set(sem) <= set(DEPENDENCIAS), sem
         self.fonte = FonteEventosFalsa()
@@ -312,6 +313,9 @@ class Cenario:
         )
         dependencias: dict[str, Any] = {
             "servico_mercado": servico_mercado,
+            "servico_reativacao": servico_reativacao_de_contrato(
+                habilitado=not reativacao_desabilitada
+            ),
             "servico_amigao": self.montagem_amigao.servico,
             "servico_chat": montar_servico_chat(
                 configuracao=self.montagem_amigao.viva,
@@ -466,6 +470,10 @@ GERAR_RASCUNHO: Final = Pedido("POST", RASCUNHO)
 CASOS_REVIEWS: Final = "/v1/reviews/casos"
 OPORTUNIDADES: Final = "/v1/mercado/oportunidades"
 RELATORIO_SEMANAL: Final = "/v1/mercado/relatorio-semanal"
+FILA_REATIVACAO: Final = "/v1/reativacao/fila"
+RESUMO_REATIVACAO: Final = "/v1/reativacao/resumo"
+MENSAGEM_REATIVACAO: Final = "/v1/reativacao/mensagens/" + pseudo_tratamento(0)
+MENSAGEM_CONTROLE: Final = "/v1/reativacao/mensagens/" + pseudo_controle(0)
 
 
 def _config_global_sem_ia(cenario: Cenario) -> dict[str, Any]:
@@ -1427,6 +1435,197 @@ CASOS: Final[tuple[Caso, ...]] = (
         Pedido("GET", RELATORIO_SEMANAL),
         CodigoErro.ERRO_INTERNO,
         cenario={"sem": ("servico_mercado",)},
+    ),
+    # ------------------------------------------------------- GET /v1/reativacao/fila
+    Caso("listar_fila_reativacao", 200, "elegiveis", Pedido("GET", FILA_REATIVACAO)),
+    Caso(
+        "listar_fila_reativacao",
+        200,
+        "excluidos",
+        Pedido("GET", FILA_REATIVACAO + "?status=excluido"),
+    ),
+    Caso(
+        "listar_fila_reativacao",
+        200,
+        "nao-assinante",
+        Pedido("GET", FILA_REATIVACAO, CAB_OUTRO),
+    ),
+    Caso(
+        "listar_fila_reativacao",
+        200,
+        "administrador-com-seller",
+        Pedido("GET", FILA_REATIVACAO + "?seller_id=" + SELLER, CAB_ADMIN),
+    ),
+    Caso(
+        "listar_fila_reativacao",
+        400,
+        "administrador-sem-seller",
+        Pedido("GET", FILA_REATIVACAO, CAB_ADMIN),
+        CodigoErro.REQUISICAO_INVALIDA,
+        motivo="obrigatorio_para_administrador",
+    ),
+    Caso(
+        "listar_fila_reativacao",
+        400,
+        "cursor-desconhecido",
+        Pedido("GET", FILA_REATIVACAO + "?cursor=xyz"),
+        CodigoErro.REQUISICAO_INVALIDA,
+        motivo="nao_reconhecido",
+    ),
+    Caso(
+        "listar_fila_reativacao",
+        401,
+        "sem-identidade",
+        Pedido("GET", FILA_REATIVACAO, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "listar_fila_reativacao",
+        403,
+        "seller-de-outro-seller",
+        Pedido("GET", FILA_REATIVACAO + "?seller_id=" + OUTRO_SELLER),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "listar_fila_reativacao",
+        409,
+        "agente-desabilitado",
+        Pedido("GET", FILA_REATIVACAO),
+        CodigoErro.AGENTE_DESABILITADO,
+        cenario={"reativacao_desabilitada": True},
+    ),
+    Caso(
+        "listar_fila_reativacao",
+        429,
+        "limite-excedido",
+        Pedido("GET", FILA_REATIVACAO),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "listar_fila_reativacao",
+        500,
+        "sem-servico",
+        Pedido("GET", FILA_REATIVACAO),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_reativacao",)},
+    ),
+    # ------------------------------------------------------- GET /v1/reativacao/resumo
+    Caso("obter_resumo_reativacao", 200, "seller", Pedido("GET", RESUMO_REATIVACAO)),
+    Caso(
+        "obter_resumo_reativacao",
+        200,
+        "administrador-com-seller",
+        Pedido("GET", RESUMO_REATIVACAO + "?seller_id=" + SELLER, CAB_ADMIN),
+    ),
+    Caso(
+        "obter_resumo_reativacao",
+        400,
+        "administrador-sem-seller",
+        Pedido("GET", RESUMO_REATIVACAO, CAB_ADMIN),
+        CodigoErro.REQUISICAO_INVALIDA,
+        motivo="obrigatorio_para_administrador",
+    ),
+    Caso(
+        "obter_resumo_reativacao",
+        401,
+        "sem-identidade",
+        Pedido("GET", RESUMO_REATIVACAO, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "obter_resumo_reativacao",
+        403,
+        "seller-de-outro-seller",
+        Pedido("GET", RESUMO_REATIVACAO + "?seller_id=" + OUTRO_SELLER),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "obter_resumo_reativacao",
+        409,
+        "agente-desabilitado",
+        Pedido("GET", RESUMO_REATIVACAO),
+        CodigoErro.AGENTE_DESABILITADO,
+        cenario={"reativacao_desabilitada": True},
+    ),
+    Caso(
+        "obter_resumo_reativacao",
+        429,
+        "limite-excedido",
+        Pedido("GET", RESUMO_REATIVACAO),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "obter_resumo_reativacao",
+        500,
+        "sem-servico",
+        Pedido("GET", RESUMO_REATIVACAO),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_reativacao",)},
+    ),
+    # ------------------------------------- GET /v1/reativacao/mensagens/{cliente_pseudo}
+    Caso("obter_mensagem_reativacao", 200, "sugerida", Pedido("GET", MENSAGEM_REATIVACAO)),
+    Caso(
+        "obter_mensagem_reativacao",
+        200,
+        "administrador-com-seller",
+        Pedido("GET", MENSAGEM_REATIVACAO + "?seller_id=" + SELLER, CAB_ADMIN),
+    ),
+    Caso(
+        "obter_mensagem_reativacao",
+        400,
+        "pseudonimo-fora-do-formato",
+        Pedido("GET", "/v1/reativacao/mensagens/cliente-1"),
+        CodigoErro.REQUISICAO_INVALIDA,
+    ),
+    Caso(
+        "obter_mensagem_reativacao",
+        401,
+        "sem-identidade",
+        Pedido("GET", MENSAGEM_REATIVACAO, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "obter_mensagem_reativacao",
+        403,
+        "seller-de-outro-seller",
+        Pedido("GET", MENSAGEM_REATIVACAO + "?seller_id=" + OUTRO_SELLER),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "obter_mensagem_reativacao",
+        404,
+        "cliente-do-controle",
+        Pedido("GET", MENSAGEM_CONTROLE),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "obter_mensagem_reativacao",
+        409,
+        "agente-desabilitado",
+        Pedido("GET", MENSAGEM_REATIVACAO),
+        CodigoErro.AGENTE_DESABILITADO,
+        cenario={"reativacao_desabilitada": True},
+    ),
+    Caso(
+        "obter_mensagem_reativacao",
+        429,
+        "limite-excedido",
+        Pedido("GET", MENSAGEM_REATIVACAO),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "obter_mensagem_reativacao",
+        500,
+        "sem-servico",
+        Pedido("GET", MENSAGEM_REATIVACAO),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_reativacao",)},
     ),
     # ------------------------------------------------------------------ GET /v1/openapi.json
     Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),
