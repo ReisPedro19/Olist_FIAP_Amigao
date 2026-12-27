@@ -26,14 +26,15 @@ Nenhuma decisão aberta bloqueou a tarefa. Os pontos abaixo seguem o padrão pro
 | RTELA-P5 | Origem da exclusão | A linha e o detalhe mostram a origem só quando ela é de outro agente (`reviews_alertas`). A origem `reativacao` não acrescenta informação ao seller | FE 24.2 |
 | RTELA-P6 | Cliente com `motivo_agendamento` e sem `card_id` | A tela não pede a mensagem (o servidor daria 404) e mostra a situação com a data de `abertura_janela`. Com `card_id` (Card aprovado no mês, RAPI-P6) a mensagem é pedida | 43.1, R-17 |
 | RTELA-P7 | Bloqueio acima de 300 | Só o botão "aprovar" fica desabilitado, ligado ao aviso por `aria-describedby`. "editar" continua e recebe o 422 `excede_300` do servidor. O limite vem de `corpo.mensagem.limite` (300 sem ele) | 43.4 |
-| RTELA-P8 | Formato do contador | O contador do componente de formulário diz "150 de 300 caracteres". O Req 43.3 escreve "n/300". Mantido o texto do componente (designer-ux-a11y) | 43.3 |
+| RTELA-P8 | Formato do contador | **Decidido pelo designer-ux-a11y:** fica "150 de 300 caracteres", o texto do componente. "n/300" é lido como "usado sobre o limite 300", e o formato com unidade é o mesmo do Reviews ("2 de 4 frases") e do formulário (FE Req 10.9, 14.6). O leitor de tela fala a unidade, e "150/300" seria lido como "150 barra 300". Acima do limite, a região dinâmica diz "Você passou do limite de caracteres. Reduza o texto." (WCAG 4.1.3). Pedido ao product-owner: reescrever o Req 43.3 e a linha 43.3 do design para "n de 300 caracteres" | 43.3, FE 10.9 |
 | RTELA-P9 | Paginação | Página de 20 e "ver mais" que acrescenta a página seguinte, com "Mostrando 1 a N de T clientes". O foco vai ao primeiro cliente novo. O foco de um Destaque_Agente percorre até 50 páginas atrás do cliente | FE 11.7, FE 6.7 |
 | RTELA-P10 | Opt-out e aprovação no simulador | Como o servidor recalcula a fila pela marca do Estado (RAPI-P12), o simulador leva o cliente com pedido de opt-out aos excluídos (`sem_opt_in`) e o Card aprovado ou com contato confirmado a `ja_enviado_no_mes` | 21.4, R-17 |
-| RTELA-P11 | Microcopy | Os textos novos de `TEXTOS.reativacao` são provisórios. Os 6 motivos de exclusão repetem `SINAIS.exclusao.motivos` (um teste confere) | FE 14 |
+| RTELA-P11 | Microcopy | Revisados pelo designer-ux-a11y na 20.5. Ajustes: clusters com "metade que mais (ou menos) gastou" (mediana da base do S2); limite mensal com o mesmo termo no selo, no agendamento e na oferta indisponível; "excluídos" no resumo, no chip e no vazio; "rejeitar mensagem" no Card da Reativação. Os 6 motivos de exclusão repetem `SINAIS.exclusao.motivos` (um teste confere) | FE 14 |
 
 ## Pendências
 
-- **designer-ux-a11y:** revisar a microcopy nova de `TEXTOS.reativacao` (agendamento, clusters, chance, oferta, indisponível, checks do S6, excesso de caracteres) e decidir o formato do contador (RTELA-P8). `SINAIS.exclusao.motivos` ainda tem `opt_out` e `fora_da_janela`, que não são motivos do contrato.
+- **product-owner:** reescrever o Req 43.3 para "n de 300 caracteres" (RTELA-P8).
+- **designer-ux-a11y:** dica para "chance de nova compra" (RTELA-P4) e limpeza de `opt_out` e `fora_da_janela` em `SINAIS.exclusao.motivos`, que não são motivos do contrato.
 - **arquiteto-python:** avaliar `nome_exibicao` da categoria em `ItemFilaReativacao` (RTELA-P3) e corrigir o exemplo do Esquema_Card (RTELA-P1).
 - **engenheiro-dados:** o `exemplo.json` tem 3 clientes na fila. Mais clientes, janela fechada, limite mensal e Grupo_Controle ajudariam a demonstração. Hoje o teste de navegador amplia o exemplo por interceptação.
 - **dev-frontend (Painel final):** a implementação real de `listarFilaReativacao`, `obterResumoReativacao` e `obterMensagemReativacao` (`fetch` em `/v1/reativacao`).
