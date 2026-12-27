@@ -17,7 +17,7 @@ quando a plataforma ligar o estado (ADR-006).
 from __future__ import annotations
 
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Final, Literal, Protocol
@@ -137,6 +137,30 @@ class ArmazemEmMemoria:
             novo = self._valores.get((agente, periodo_chave), 0.0) + quantidade
             self._valores[(agente, periodo_chave)] = novo
             return novo
+
+
+def estados_por_agente(
+    orcamento: OrcamentoLLM,
+    agentes: Iterable[str],
+    valores: Callable[[str], Mapping[str, Any]],
+    data_referencia: date | None,
+) -> list[EstadoOrcamento]:
+    """Situação do Orcamento_LLM de cada agente com ``orcamento_llm`` configurado (Req 34.4, 34.8).
+
+    ``valores(agente)`` devolve os valores efetivos do agente, os mesmos que o Gateway lê. Agente
+    sem orçamento fica de fora. Sem Data_Referencia não houve chamada ao LLM no período, então o
+    consumo é zero e ``periodo_chave`` fica vazio. Leitura de ``GET /v1/admin/orcamento-llm``.
+    """
+    estados: list[EstadoOrcamento] = []
+    for agente in agentes:
+        config = ConfigOrcamento.de_valores(valores(agente))
+        if config is None:
+            continue
+        if data_referencia is None:
+            estados.append(OrcamentoLLM._estado(agente, config, "", 0.0))
+        else:
+            estados.append(orcamento.estado(agente, config, data_referencia))
+    return estados
 
 
 class OrcamentoLLM:
