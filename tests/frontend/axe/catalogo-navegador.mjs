@@ -42,7 +42,7 @@ for (const w of [360, 768, 1024, 1920]) {
 // 2. Estados presentes (FE Req 21.4).
 const { p, erros } = await abrir(1024);
 const contagem = (seletor) => p.locator(seletor).count();
-ok((await contagem("section.catalogo__secao")) === 9, "9 seções de componentes");
+ok((await contagem("section.catalogo__secao")) === 10, "10 seções de componentes");
 ok((await contagem("button.botao:disabled")) >= 4, "botões desabilitados nas quatro variantes");
 ok((await contagem("button.botao--carregando[aria-busy=true]")) >= 4, "botões carregando nas quatro variantes");
 ok((await contagem(".card--esqueleto")) >= 2, "esqueletos de carregamento");
@@ -53,6 +53,32 @@ ok((await contagem("#selos-confianca .selo")) === 3 && (await contagem("#selos-s
 ok((await contagem("[data-agente].card:not(.card--esqueleto)")) >= 4, "Cards dos quatro agentes");
 ok((await contagem(".notificacao")) === 3, "prévia das três notificações");
 ok((await contagem("[data-chat]")) === 7 && (await contagem("[data-chat-digitando]")) === 2 && (await contagem('[data-status="substituida"]')) === 1 && (await contagem(".chat__cards .card")) === 1, "Chat_Agente: vazio, digitando, resposta, substituído e com Card");
+// Gráficos (FE Req 20.6): toda barra tem linha na tabela alternativa, barras fora da árvore de acessibilidade.
+{
+  const g = await p.$$eval("figure.grafico", (figs) =>
+    figs.map((f) => ({
+      barras: [...f.querySelectorAll(".grafico__item")].map((li) => `${li.querySelector(".grafico__rotulo").textContent}|${li.querySelector(".grafico__valor").textContent}`),
+      linhas: [...f.querySelectorAll("tbody tr")].map((tr) => `${tr.children[0].textContent}|${tr.children[1].textContent}`),
+      oculto: f.querySelector(".grafico__barras")?.getAttribute("aria-hidden") ?? "true",
+      vazio: f.classList.contains("grafico--vazio"),
+      nome: document.getElementById(f.getAttribute("aria-labelledby"))?.textContent ?? "",
+    })),
+  );
+  ok(g.length === 3 && g.filter((x) => x.vazio).length === 1, "gráficos: padrão, tabela aberta e sem dados");
+  ok(g.every((x) => x.nome && x.oculto === "true" && JSON.stringify(x.barras) === JSON.stringify(x.linhas)), "gráficos: nome pelo figcaption e uma linha de tabela por barra, com o mesmo texto");
+  const largura = await p.$eval("#cat-grafico .grafico__item:first-child .grafico__preenchimento", (r) => [r.getBoundingClientRect().width, r.ownerSVGElement.getBoundingClientRect().width]);
+  ok(largura[0] > 0 && Math.abs(largura[0] - largura[1]) < 1, "gráficos: a maior barra ocupa toda a largura");
+  const resumo = p.locator("#cat-grafico summary");
+  await resumo.focus();
+  await p.keyboard.press("Enter");
+  ok(await p.$eval("#cat-grafico details", (d) => d.open), "gráficos: Enter no resumo abre a tabela");
+  const alto = await resumo.evaluate((e) => e.getBoundingClientRect().height);
+  ok(alto >= 44, `gráficos: resumo com alvo de 44 px (${Math.round(alto)} px)`);
+  const axeGrafico = await axe(p);
+  ok(axeGrafico.violations.length === 0, `axe com a tabela do gráfico aberta: ${axeGrafico.violations.length} violações`);
+  for (const v of axeGrafico.violations) console.log(`      ${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join("; ")}`);
+  await p.keyboard.press("Enter");
+}
 // Chat de exemplo (FE Req 13.3, 13.4, 13.6): chip envia, anúncio só no fim, campo visível na base.
 {
   const chatEx = p.locator('[data-chat-exemplo="chat-vazio"]');
