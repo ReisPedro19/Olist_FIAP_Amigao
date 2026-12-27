@@ -1120,7 +1120,7 @@ Novos casos chegam pelo evento SSE `caso.novo` (10.8). Estado vazio: "Nenhum cas
 |---|---|---|---|
 | Fila de elegíveis | cliente_pseudo, cluster RFM, categoria principal, score de propensão, abertura da janela | `GET /v1/reativacao/fila` | 43.1 |
 | Excluídos | Lista com motivo de exclusão | `GET /v1/reativacao/fila?status=excluido` | 43.2 |
-| Mensagem sugerida | Texto editável com contador "n/300" | `GET /v1/reativacao/mensagens/{cliente_pseudo}` | 43.3 |
+| Mensagem sugerida | Texto editável com contador "n de 300 caracteres" (RTELA-P8) | `GET /v1/reativacao/mensagens/{cliente_pseudo}` | 43.3 |
 | Excesso | Acima de 300 caracteres, "Aprovar" fica desabilitado e aparece `excede_300` | função pura `contarCaracteres` | 43.4 |
 | Ações | Aprovar, editar, rejeitar | `POST /v1/acoes` | 43.5, 43.7 |
 | Aprovar | Registra a aprovação. Não envia mensagem | `POST /v1/acoes` | 43.6 |

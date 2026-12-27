@@ -919,7 +919,7 @@ Legenda: BE = back-end; FE = front-end (Painel, Console_Admin e Prototipo_Navega
 
 1. THE Painel SHALL exibir, na ordem recebida da API_Painel (critério 43.11), na aba Reativação a fila de clientes elegíveis identificados por cliente_pseudo, com cluster RFM, categoria principal, score de propensão e data de abertura da janela.
 2. THE Painel SHALL exibir a lista de clientes excluídos com o motivo de exclusão.
-3. WHEN o seller seleciona um cliente elegível, THE Painel SHALL exibir a mensagem sugerida com o contador de caracteres no formato "n/300".
+3. WHEN o seller seleciona um cliente elegível, THE Painel SHALL exibir a mensagem sugerida com o contador de caracteres no formato "n de 300 caracteres", como "150 de 300 caracteres" (FE Req 10.9; decisão do designer-ux-a11y na tarefa 20.5, RTELA-P8, por acessibilidade).
 4. IF a mensagem editada excede 300 caracteres, THEN THE Painel SHALL bloquear a aprovação e indicar "excede_300".
 5. THE Painel SHALL oferecer as ações aprovar, editar e rejeitar para cada mensagem validada.
 6. WHEN o seller aprova uma mensagem, THE Painel SHALL registrar a aprovação no Log_Estruturado sem enviar a mensagem ao cliente.
