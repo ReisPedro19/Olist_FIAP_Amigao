@@ -294,7 +294,7 @@ Legenda:
     - Revisão: engenheiro-ia
     - Depende de: principal 14.3
     - _Requirements: 23.5_
-  - [ ] 4.8 Teste de integração do cenário integrado com Data_Referencia fixa (Sprint 6)
+  - [x] 4.8 Teste de integração do cenário integrado com Data_Referencia fixa (Sprint 6)
     - Arquivos: `tests/integracao/test_cenario_integrado.py`
     - Dono: qa-testes
     - Revisão: dev-backend, dev-frontend
