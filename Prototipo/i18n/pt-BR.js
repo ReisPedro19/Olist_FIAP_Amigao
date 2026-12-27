@@ -380,6 +380,12 @@ export const TERMOS = {
     tecnico: "Perfil_LLM",
     dica: "O modelo de linguagem que escreve os textos. Os números não vêm dele.",
   },
+  // Score de propensão do S2 na fila da Reativação (RTELA-P4, fe 5.5). A tela mostra "chance de nova compra: 0,40%".
+  chance_de_nova_compra: {
+    texto: "chance de nova compra",
+    tecnico: "score_propensao",
+    dica: "Parte dos clientes desta categoria que fizeram uma segunda compra. É uma taxa do histórico, não uma garantia.",
+  },
   grupo_de_comparacao: {
     texto: "grupo de comparação",
     tecnico: "Grupo_Controle",
