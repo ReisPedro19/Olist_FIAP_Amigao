@@ -11,7 +11,7 @@
  */
 
 const NS_SVG = "http://www.w3.org/2000/svg";
-const TAGS_SVG = new Set(["svg", "use"]);
+const TAGS_SVG = new Set(["svg", "use", "rect"]);
 export const CAMINHO_SPRITE = "icons/sprite.svg";
 
 export function el(tag, attrs = {}, ...filhos) {
