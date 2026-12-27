@@ -250,6 +250,8 @@ export const SINAIS = {
   nota: (nome) => `Informação de ${nome}`,
   dado_oculto: "dado oculto",
   cliente: (curto) => `Cliente ${curto}`,
+  // Os 6 valores de `motivo_exclusao` do contrato (S1 Elegibilidade, Req 18.9). Pedido de opt-out vira
+  // `sem_opt_in` no S1; "fora da janela" é `motivo_agendamento` do S3, não exclusão (fe 5.5).
   exclusao: {
     motivo: "Motivo da exclusão",
     origem: "Origem",
@@ -260,8 +262,6 @@ export const SINAIS = {
       reclamacao_em_aberto: "tem reclamação em aberto",
       categoria_sem_janela: "a categoria não tem janela de contato",
       atendimento_recentemente_aberto: "tem atendimento recente em aberto",
-      opt_out: "pediu para não receber mensagens",
-      fora_da_janela: "fora da janela de contato",
     },
   },
   controle: {
