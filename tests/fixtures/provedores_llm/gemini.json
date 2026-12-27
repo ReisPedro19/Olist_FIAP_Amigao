@@ -1,0 +1,468 @@
+{
+  "cenarios": {
+    "sucesso": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "candidates": [
+            {
+              "finishReason": "STOP",
+              "index": 0,
+              "content": {
+                "parts": [
+                  {
+                    "text": "O preço sugerido segue o mercado."
+                  }
+                ],
+                "role": "model"
+              }
+            }
+          ],
+          "modelVersion": "modelo-teste",
+          "responseId": "resposta-exemplo",
+          "usageMetadata": {
+            "promptTokenCount": 12,
+            "candidatesTokenCount": 8,
+            "totalTokenCount": 20
+          }
+        }
+      },
+      "esperado": {
+        "texto": "O preço sugerido segue o mercado.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 12,
+        "tokens_saida": 8
+      }
+    },
+    "com_pensamento": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "candidates": [
+            {
+              "finishReason": "STOP",
+              "index": 0,
+              "content": {
+                "parts": [
+                  {
+                    "text": "rascunho interno",
+                    "thought": true
+                  },
+                  {
+                    "text": "Resposta final."
+                  }
+                ],
+                "role": "model"
+              }
+            }
+          ],
+          "modelVersion": "modelo-teste",
+          "responseId": "resposta-exemplo",
+          "usageMetadata": {
+            "promptTokenCount": 12,
+            "candidatesTokenCount": 8,
+            "totalTokenCount": 50,
+            "thoughtsTokenCount": 30
+          }
+        }
+      },
+      "esperado": {
+        "texto": "Resposta final.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 12,
+        "tokens_saida": 38
+      }
+    },
+    "json_em_cerca": {
+      "esquema": true,
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "candidates": [
+            {
+              "finishReason": "STOP",
+              "index": 0,
+              "content": {
+                "parts": [
+                  {
+                    "text": "```json\n{\"frases\": [\"Ok.\"]}\n```"
+                  }
+                ],
+                "role": "model"
+              }
+            }
+          ],
+          "modelVersion": "modelo-teste",
+          "responseId": "resposta-exemplo",
+          "usageMetadata": {
+            "promptTokenCount": 12,
+            "candidatesTokenCount": 8,
+            "totalTokenCount": 20
+          }
+        }
+      },
+      "esperado": {
+        "texto": "{\"frases\": [\"Ok.\"]}",
+        "motivo_termino": "stop",
+        "tokens_entrada": 12,
+        "tokens_saida": 8
+      }
+    },
+    "limite_de_saida": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "candidates": [
+            {
+              "finishReason": "MAX_TOKENS",
+              "index": 0,
+              "content": {
+                "parts": [
+                  {
+                    "text": "Texto cortado"
+                  }
+                ],
+                "role": "model"
+              }
+            }
+          ],
+          "modelVersion": "modelo-teste",
+          "responseId": "resposta-exemplo",
+          "usageMetadata": {
+            "promptTokenCount": 12,
+            "candidatesTokenCount": 400,
+            "totalTokenCount": 412
+          }
+        }
+      },
+      "esperado": {
+        "texto": "Texto cortado",
+        "motivo_termino": "length",
+        "tokens_entrada": 12,
+        "tokens_saida": 400
+      }
+    },
+    "seguranca": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "candidates": [
+            {
+              "finishReason": "SAFETY",
+              "index": 0
+            }
+          ],
+          "modelVersion": "modelo-teste",
+          "responseId": "resposta-exemplo",
+          "usageMetadata": {
+            "promptTokenCount": 12,
+            "candidatesTokenCount": 0,
+            "totalTokenCount": 12
+          }
+        }
+      },
+      "esperado": {
+        "texto": "",
+        "motivo_termino": "filtro",
+        "tokens_entrada": 12,
+        "tokens_saida": 0
+      }
+    },
+    "prompt_bloqueado": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "promptFeedback": {
+            "blockReason": "SAFETY",
+            "safetyRatings": []
+          },
+          "usageMetadata": {
+            "promptTokenCount": 12,
+            "totalTokenCount": 12
+          }
+        }
+      },
+      "esperado": {
+        "texto": "",
+        "motivo_termino": "filtro",
+        "tokens_entrada": 12,
+        "tokens_saida": 0
+      }
+    },
+    "outro_motivo": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "candidates": [
+            {
+              "finishReason": "OTHER",
+              "index": 0,
+              "content": {
+                "parts": [
+                  {
+                    "text": "x"
+                  }
+                ],
+                "role": "model"
+              }
+            }
+          ],
+          "modelVersion": "modelo-teste",
+          "responseId": "resposta-exemplo",
+          "usageMetadata": {
+            "promptTokenCount": 12,
+            "candidatesTokenCount": 8,
+            "totalTokenCount": 20
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "sem_usage": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "candidates": [
+            {
+              "finishReason": "STOP",
+              "index": 0,
+              "content": {
+                "parts": [
+                  {
+                    "text": "Resumo pronto."
+                  }
+                ],
+                "role": "model"
+              }
+            }
+          ],
+          "modelVersion": "modelo-teste",
+          "responseId": "resposta-exemplo"
+        }
+      },
+      "esperado": {
+        "texto": "Resumo pronto.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 10,
+        "tokens_saida": 4
+      }
+    },
+    "nao_autorizado_401": {
+      "resposta": {
+        "status": 401,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": {
+            "code": 401,
+            "message": "Mensagem de erro da documentação.",
+            "status": "UNAUTHENTICATED"
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "proibido_403": {
+      "resposta": {
+        "status": 403,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": {
+            "code": 403,
+            "message": "Mensagem de erro da documentação.",
+            "status": "PERMISSION_DENIED"
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "limite_taxa_429": {
+      "resposta": {
+        "status": 429,
+        "cabecalhos": {
+          "content-type": "application/json",
+          "retry-after": "2"
+        },
+        "corpo": {
+          "error": {
+            "code": 429,
+            "message": "Mensagem de erro da documentação.",
+            "status": "RESOURCE_EXHAUSTED"
+          }
+        }
+      },
+      "esperado": {
+        "erro": "limite_taxa"
+      }
+    },
+    "erro_interno_500": {
+      "resposta": {
+        "status": 500,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": {
+            "code": 500,
+            "message": "Mensagem de erro da documentação.",
+            "status": "INTERNAL"
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "indisponivel_503": {
+      "resposta": {
+        "status": 503,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": {
+            "code": 503,
+            "message": "Mensagem de erro da documentação.",
+            "status": "UNAVAILABLE"
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "gateway_timeout_504": {
+      "resposta": {
+        "status": 504,
+        "cabecalhos": {
+          "content-type": "text/html"
+        },
+        "corpo_bruto": "<html><body>504 Gateway Timeout</body></html>"
+      },
+      "esperado": {
+        "erro": "timeout"
+      }
+    },
+    "corpo_nao_json": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "text/html"
+        },
+        "corpo_bruto": "<html><body>proxy</body></html>"
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "json_truncado": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo_bruto": "{\"id\": \"x\", \"choices\": ["
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "objeto_vazio": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {}
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    }
+  },
+  "descricao": "Respostas gravadas escritas a partir da documentação oficial do provedor (tarefa 23.1). Sem cabeçalho de autenticação, chave ou token: o nome do cabeçalho de autenticação fica no teste, que injeta um segredo fictício.",
+  "fonte": [
+    "https://ai.google.dev/api/generate-content",
+    "https://ai.google.dev/gemini-api/docs/troubleshooting",
+    "https://ai.google.dev/gemini-api/docs/api-key"
+  ],
+  "perfil": {
+    "id": "gemini-teste",
+    "provedor": "gemini",
+    "local": false,
+    "modelo": "modelo-teste",
+    "segredo_ref": "CHAVE_TESTE_GEMINI",
+    "regiao_processamento": "regiao-a-definir"
+  },
+  "prompt": {
+    "sistema": "Instrução de sistema.",
+    "usuario": "Dados do pedido.",
+    "temperatura": 0.2,
+    "max_tokens": 400,
+    "timeout_ms": 1500
+  },
+  "requisicao": {
+    "metodo": "POST",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/modelo-teste:generateContent",
+    "cabecalhos": {
+      "Content-Type": "application/json",
+      "Accept": "application/json"
+    },
+    "corpo": {
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "Instrução de sistema."
+          }
+        ]
+      },
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Dados do pedido."
+            }
+          ]
+        }
+      ],
+      "generationConfig": {
+        "temperature": 0.2,
+        "maxOutputTokens": 400
+      }
+    }
+  }
+}

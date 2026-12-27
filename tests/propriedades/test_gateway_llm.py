@@ -5,8 +5,8 @@ Requisitos: 31.1, 31.6, 33.2, 33.3, 33.7, 33.9, 34.3, 35.2 a 35.7, 36.1 a 36.3, 
 com relógio injetado. O profile do Hypothesis (``ci`` ou ``padrao``) garante ao menos 100
 exemplos por propriedade.
 
-Limite conhecido da Property 38: só o adaptador do provedor ``simulado`` existe nesta sprint. Os
-adaptadores reais (tarefa 23.1) trarão respostas gravadas por provedor para a mesma propriedade.
+A Property 38 dos adaptadores reais, com respostas gravadas por provedor, fica em
+``tests/propriedades/test_adaptadores_reais.py`` (tarefa 23.1).
 """
 
 from __future__ import annotations

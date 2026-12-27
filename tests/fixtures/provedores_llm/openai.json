@@ -1,0 +1,564 @@
+{
+  "cenarios": {
+    "sucesso": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "chatcmpl-exemplo",
+          "object": "chat.completion",
+          "created": 1741569952,
+          "model": "modelo-teste",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "O preço sugerido segue o mercado.",
+                "refusal": null,
+                "annotations": []
+              },
+              "logprobs": null,
+              "finish_reason": "stop"
+            }
+          ],
+          "service_tier": "default",
+          "usage": {
+            "prompt_tokens": 19,
+            "completion_tokens": 10,
+            "total_tokens": 29,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        }
+      },
+      "esperado": {
+        "texto": "O preço sugerido segue o mercado.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 19,
+        "tokens_saida": 10
+      }
+    },
+    "json_em_cerca": {
+      "esquema": true,
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "chatcmpl-exemplo",
+          "object": "chat.completion",
+          "created": 1741569952,
+          "model": "modelo-teste",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "```json\n{\"frases\": [\"Ok.\"]}\n```",
+                "refusal": null,
+                "annotations": []
+              },
+              "logprobs": null,
+              "finish_reason": "stop"
+            }
+          ],
+          "service_tier": "default",
+          "usage": {
+            "prompt_tokens": 19,
+            "completion_tokens": 10,
+            "total_tokens": 29,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        }
+      },
+      "esperado": {
+        "texto": "{\"frases\": [\"Ok.\"]}",
+        "motivo_termino": "stop",
+        "tokens_entrada": 19,
+        "tokens_saida": 10
+      }
+    },
+    "limite_de_saida": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "chatcmpl-exemplo",
+          "object": "chat.completion",
+          "created": 1741569952,
+          "model": "modelo-teste",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "Texto cortado",
+                "refusal": null,
+                "annotations": []
+              },
+              "logprobs": null,
+              "finish_reason": "length"
+            }
+          ],
+          "service_tier": "default",
+          "usage": {
+            "prompt_tokens": 19,
+            "completion_tokens": 400,
+            "total_tokens": 419,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        }
+      },
+      "esperado": {
+        "texto": "Texto cortado",
+        "motivo_termino": "length",
+        "tokens_entrada": 19,
+        "tokens_saida": 400
+      }
+    },
+    "filtro_de_conteudo": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "chatcmpl-exemplo",
+          "object": "chat.completion",
+          "created": 1741569952,
+          "model": "modelo-teste",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "refusal": null,
+                "annotations": []
+              },
+              "logprobs": null,
+              "finish_reason": "content_filter"
+            }
+          ],
+          "service_tier": "default",
+          "usage": {
+            "prompt_tokens": 19,
+            "completion_tokens": 0,
+            "total_tokens": 19,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        }
+      },
+      "esperado": {
+        "texto": "",
+        "motivo_termino": "filtro",
+        "tokens_entrada": 19,
+        "tokens_saida": 0
+      }
+    },
+    "recusa_do_modelo": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "chatcmpl-exemplo",
+          "object": "chat.completion",
+          "created": 1741569952,
+          "model": "modelo-teste",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "refusal": "Não posso ajudar com isso.",
+                "annotations": []
+              },
+              "logprobs": null,
+              "finish_reason": "stop"
+            }
+          ],
+          "service_tier": "default",
+          "usage": {
+            "prompt_tokens": 19,
+            "completion_tokens": 5,
+            "total_tokens": 24,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        }
+      },
+      "esperado": {
+        "texto": "",
+        "motivo_termino": "filtro",
+        "tokens_entrada": 19,
+        "tokens_saida": 5
+      }
+    },
+    "chamada_de_ferramenta": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "chatcmpl-exemplo",
+          "object": "chat.completion",
+          "created": 1741569952,
+          "model": "modelo-teste",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "refusal": null,
+                "annotations": []
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "service_tier": "default",
+          "usage": {
+            "prompt_tokens": 19,
+            "completion_tokens": 10,
+            "total_tokens": 29,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "sem_usage": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "chatcmpl-exemplo",
+          "object": "chat.completion",
+          "created": 1741569952,
+          "model": "modelo-teste",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "Resumo pronto.",
+                "refusal": null,
+                "annotations": []
+              },
+              "logprobs": null,
+              "finish_reason": "stop"
+            }
+          ],
+          "service_tier": "default"
+        }
+      },
+      "esperado": {
+        "texto": "Resumo pronto.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 10,
+        "tokens_saida": 4
+      }
+    },
+    "tokens_negativos": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "chatcmpl-exemplo",
+          "object": "chat.completion",
+          "created": 1741569952,
+          "model": "modelo-teste",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "content": "Resumo pronto.",
+                "refusal": null,
+                "annotations": []
+              },
+              "logprobs": null,
+              "finish_reason": "stop"
+            }
+          ],
+          "service_tier": "default",
+          "usage": {
+            "prompt_tokens": -1,
+            "completion_tokens": 10,
+            "total_tokens": 9,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "audio_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "audio_tokens": 0,
+              "accepted_prediction_tokens": 0,
+              "rejected_prediction_tokens": 0
+            }
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "nao_autorizado_401": {
+      "resposta": {
+        "status": 401,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": {
+            "message": "Mensagem de erro da documentação.",
+            "type": "invalid_request_error",
+            "param": null,
+            "code": "invalid_api_key"
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "proibido_403": {
+      "resposta": {
+        "status": 403,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": {
+            "message": "Mensagem de erro da documentação.",
+            "type": "invalid_request_error",
+            "param": null,
+            "code": "unsupported_country_region_territory"
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "limite_taxa_429": {
+      "resposta": {
+        "status": 429,
+        "cabecalhos": {
+          "content-type": "application/json",
+          "retry-after": "2"
+        },
+        "corpo": {
+          "error": {
+            "message": "Mensagem de erro da documentação.",
+            "type": "requests",
+            "param": null,
+            "code": "rate_limit_exceeded"
+          }
+        }
+      },
+      "esperado": {
+        "erro": "limite_taxa"
+      }
+    },
+    "erro_interno_500": {
+      "resposta": {
+        "status": 500,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": {
+            "message": "Mensagem de erro da documentação.",
+            "type": "server_error",
+            "param": null,
+            "code": null
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "indisponivel_503": {
+      "resposta": {
+        "status": 503,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": {
+            "message": "Mensagem de erro da documentação.",
+            "type": "server_error",
+            "param": null,
+            "code": null
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "gateway_timeout_504": {
+      "resposta": {
+        "status": 504,
+        "cabecalhos": {
+          "content-type": "text/html"
+        },
+        "corpo_bruto": "<html><body>504 Gateway Timeout</body></html>"
+      },
+      "esperado": {
+        "erro": "timeout"
+      }
+    },
+    "corpo_nao_json": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "text/html"
+        },
+        "corpo_bruto": "<html><body>proxy</body></html>"
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "json_truncado": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo_bruto": "{\"id\": \"x\", \"choices\": ["
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "objeto_vazio": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {}
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    }
+  },
+  "descricao": "Respostas gravadas escritas a partir da documentação oficial do provedor (tarefa 23.1). Sem cabeçalho de autenticação, chave ou token: o nome do cabeçalho de autenticação fica no teste, que injeta um segredo fictício.",
+  "fonte": [
+    "https://platform.openai.com/docs/api-reference/chat/create",
+    "https://platform.openai.com/docs/api-reference/chat/object",
+    "https://platform.openai.com/docs/guides/error-codes"
+  ],
+  "perfil": {
+    "id": "openai-teste",
+    "provedor": "openai",
+    "local": false,
+    "modelo": "modelo-teste",
+    "segredo_ref": "CHAVE_TESTE_OPENAI",
+    "regiao_processamento": "regiao-a-definir"
+  },
+  "prompt": {
+    "sistema": "Instrução de sistema.",
+    "usuario": "Dados do pedido.",
+    "temperatura": 0.2,
+    "max_tokens": 400,
+    "timeout_ms": 1500
+  },
+  "requisicao": {
+    "metodo": "POST",
+    "url": "https://api.openai.com/v1/chat/completions",
+    "cabecalhos": {
+      "Content-Type": "application/json",
+      "Accept": "application/json"
+    },
+    "corpo": {
+      "model": "modelo-teste",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Instrução de sistema."
+        },
+        {
+          "role": "user",
+          "content": "Dados do pedido."
+        }
+      ],
+      "temperature": 0.2,
+      "max_completion_tokens": 400
+    }
+  }
+}

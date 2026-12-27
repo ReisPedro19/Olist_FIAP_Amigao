@@ -1,0 +1,478 @@
+{
+  "cenarios": {
+    "sucesso": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "msg_exemplo",
+          "type": "message",
+          "role": "assistant",
+          "model": "modelo-teste",
+          "content": [
+            {
+              "type": "text",
+              "text": "O preço sugerido segue o mercado."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 21,
+            "output_tokens": 9,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0
+          }
+        }
+      },
+      "esperado": {
+        "texto": "O preço sugerido segue o mercado.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 21,
+        "tokens_saida": 9
+      }
+    },
+    "varios_blocos": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "msg_exemplo",
+          "type": "message",
+          "role": "assistant",
+          "model": "modelo-teste",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "rascunho interno",
+              "signature": "assinatura-exemplo"
+            },
+            {
+              "type": "text",
+              "text": "Parte um. "
+            },
+            {
+              "type": "text",
+              "text": "Parte dois."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 21,
+            "output_tokens": 9,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0
+          }
+        }
+      },
+      "esperado": {
+        "texto": "Parte um. Parte dois.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 21,
+        "tokens_saida": 9
+      }
+    },
+    "json_em_cerca": {
+      "esquema": true,
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "msg_exemplo",
+          "type": "message",
+          "role": "assistant",
+          "model": "modelo-teste",
+          "content": [
+            {
+              "type": "text",
+              "text": "```json\n{\"frases\": [\"Ok.\"]}\n```"
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 21,
+            "output_tokens": 9,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0
+          }
+        }
+      },
+      "esperado": {
+        "texto": "{\"frases\": [\"Ok.\"]}",
+        "motivo_termino": "stop",
+        "tokens_entrada": 21,
+        "tokens_saida": 9
+      }
+    },
+    "sequencia_de_parada": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "msg_exemplo",
+          "type": "message",
+          "role": "assistant",
+          "model": "modelo-teste",
+          "content": [
+            {
+              "type": "text",
+              "text": "Fim."
+            }
+          ],
+          "stop_reason": "stop_sequence",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 21,
+            "output_tokens": 9,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0
+          }
+        }
+      },
+      "esperado": {
+        "texto": "Fim.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 21,
+        "tokens_saida": 9
+      }
+    },
+    "limite_de_saida": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "msg_exemplo",
+          "type": "message",
+          "role": "assistant",
+          "model": "modelo-teste",
+          "content": [
+            {
+              "type": "text",
+              "text": "Texto cortado"
+            }
+          ],
+          "stop_reason": "max_tokens",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 21,
+            "output_tokens": 400,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0
+          }
+        }
+      },
+      "esperado": {
+        "texto": "Texto cortado",
+        "motivo_termino": "length",
+        "tokens_entrada": 21,
+        "tokens_saida": 400
+      }
+    },
+    "recusa": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "msg_exemplo",
+          "type": "message",
+          "role": "assistant",
+          "model": "modelo-teste",
+          "content": [],
+          "stop_reason": "refusal",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 21,
+            "output_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0
+          }
+        }
+      },
+      "esperado": {
+        "texto": "",
+        "motivo_termino": "filtro",
+        "tokens_entrada": 21,
+        "tokens_saida": 0
+      }
+    },
+    "uso_de_ferramenta": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "msg_exemplo",
+          "type": "message",
+          "role": "assistant",
+          "model": "modelo-teste",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_exemplo",
+              "name": "f",
+              "input": {}
+            }
+          ],
+          "stop_reason": "tool_use",
+          "stop_sequence": null,
+          "usage": {
+            "input_tokens": 21,
+            "output_tokens": 9,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "sem_usage": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "id": "msg_exemplo",
+          "type": "message",
+          "role": "assistant",
+          "model": "modelo-teste",
+          "content": [
+            {
+              "type": "text",
+              "text": "Resumo pronto."
+            }
+          ],
+          "stop_reason": "end_turn",
+          "stop_sequence": null
+        }
+      },
+      "esperado": {
+        "texto": "Resumo pronto.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 10,
+        "tokens_saida": 4
+      }
+    },
+    "sobrecarregado_529": {
+      "resposta": {
+        "status": 529,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "type": "error",
+          "error": {
+            "type": "overloaded_error",
+            "message": "Overloaded"
+          }
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "nao_autorizado_401": {
+      "resposta": {
+        "status": 401,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "type": "error",
+          "error": {
+            "type": "authentication_error",
+            "message": "Mensagem de erro da documentação."
+          },
+          "request_id": "req_exemplo"
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "proibido_403": {
+      "resposta": {
+        "status": 403,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "type": "error",
+          "error": {
+            "type": "permission_error",
+            "message": "Mensagem de erro da documentação."
+          },
+          "request_id": "req_exemplo"
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "limite_taxa_429": {
+      "resposta": {
+        "status": 429,
+        "cabecalhos": {
+          "content-type": "application/json",
+          "retry-after": "2"
+        },
+        "corpo": {
+          "type": "error",
+          "error": {
+            "type": "rate_limit_error",
+            "message": "Mensagem de erro da documentação."
+          },
+          "request_id": "req_exemplo"
+        }
+      },
+      "esperado": {
+        "erro": "limite_taxa"
+      }
+    },
+    "erro_interno_500": {
+      "resposta": {
+        "status": 500,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "type": "error",
+          "error": {
+            "type": "api_error",
+            "message": "Mensagem de erro da documentação."
+          },
+          "request_id": "req_exemplo"
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "indisponivel_503": {
+      "resposta": {
+        "status": 503,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "type": "error",
+          "error": {
+            "type": "api_error",
+            "message": "Mensagem de erro da documentação."
+          },
+          "request_id": "req_exemplo"
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "gateway_timeout_504": {
+      "resposta": {
+        "status": 504,
+        "cabecalhos": {
+          "content-type": "text/html"
+        },
+        "corpo_bruto": "<html><body>504 Gateway Timeout</body></html>"
+      },
+      "esperado": {
+        "erro": "timeout"
+      }
+    },
+    "corpo_nao_json": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "text/html"
+        },
+        "corpo_bruto": "<html><body>proxy</body></html>"
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "json_truncado": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo_bruto": "{\"id\": \"x\", \"choices\": ["
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "objeto_vazio": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {}
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    }
+  },
+  "descricao": "Respostas gravadas escritas a partir da documentação oficial do provedor (tarefa 23.1). Sem cabeçalho de autenticação, chave ou token: o nome do cabeçalho de autenticação fica no teste, que injeta um segredo fictício.",
+  "fonte": [
+    "https://docs.anthropic.com/en/api/messages",
+    "https://docs.anthropic.com/en/api/errors",
+    "https://docs.anthropic.com/en/api/versioning"
+  ],
+  "perfil": {
+    "id": "anthropic-teste",
+    "provedor": "anthropic",
+    "local": false,
+    "modelo": "modelo-teste",
+    "segredo_ref": "CHAVE_TESTE_ANTHROPIC",
+    "regiao_processamento": "regiao-a-definir"
+  },
+  "prompt": {
+    "sistema": "Instrução de sistema.",
+    "usuario": "Dados do pedido.",
+    "temperatura": 0.2,
+    "max_tokens": 400,
+    "timeout_ms": 1500
+  },
+  "requisicao": {
+    "metodo": "POST",
+    "url": "https://api.anthropic.com/v1/messages",
+    "cabecalhos": {
+      "Content-Type": "application/json",
+      "Accept": "application/json",
+      "anthropic-version": "2023-06-01"
+    },
+    "corpo": {
+      "model": "modelo-teste",
+      "max_tokens": 400,
+      "temperature": 0.2,
+      "system": "Instrução de sistema.",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Dados do pedido."
+        }
+      ]
+    }
+  }
+}
