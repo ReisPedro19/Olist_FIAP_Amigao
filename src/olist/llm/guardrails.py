@@ -424,7 +424,7 @@ def _valores_monetarios(token: str) -> set[Decimal]:
     "1.000" e "1,000" têm duas leituras em ``valores_do_token``: mil (milhar) e 1,000 (três
     casas). Valor em reais não tem três casas, então a segunda leitura sai. Sem isso, "R$ 1.000"
     passava como o Preco_Alvo de R$ 1,00, porque 1,000 e 1,00 têm o mesmo valor (Property 60).
-    Token só com leituras de três casas ou mais ("89,899") fica sem valor e reprova.
+    Token só com leituras de três casas ou mais ("1,0001") fica sem valor e reprova.
     """
     return {
         _normalizado(v)
