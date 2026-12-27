@@ -27,6 +27,9 @@ from olist.dados.visoes import AMOSTRA_MINIMA_PADRAO, SQL_METRICAS_AGENTE, ler_s
 #: Tabelas do Estado que a macro lê.
 TABELAS_DO_ESTADO: Final = ("caso_review", "grupo_reativacao", "reativacao_mensagem", "opt_out")
 
+#: Tabelas TEMP de entrada criadas por ``sql/metricas_agente.sql``; únicas aceitas em ``_copiar``.
+TABELAS_DE_ENTRADA: Final = frozenset({"metricas_card", "metricas_feedback", "metricas_acao"})
+
 
 class LinhaCard(NamedTuple):
     """Um Card emitido (Req 22.3). ``preco_alvo_presente`` vale só no Amigão e ``oferta_cupom``
@@ -62,7 +65,9 @@ class LinhaMetrica(NamedTuple):
 
     ``unidade`` é ``taxa`` (em [0, 1]), ``horas``, ``contagem`` ou ``diferenca`` (ganho
     incremental, em [-1, 1]). ``periodo`` e ``grupo`` só existem nas linhas da Reativação.
-    ``valor`` nulo vem com ``motivo``: ``sem_base`` (denominador zero) ou ``sem_fonte``.
+    ``valor`` nulo vem com ``motivo``: ``sem_base`` (denominador zero), ``sem_fonte`` ou
+    ``amostra_baixa`` (grupo da Reativação com menos clientes que ``amostra_minima``; o numerador
+    também sai nulo, Req 22.11).
     """
 
     agente: str
@@ -97,10 +102,12 @@ def linha_do_card(card: Mapping[str, Any]) -> LinhaCard:
 def _copiar(
     cursor: duckdb.DuckDBPyConnection, tabela: str, linhas: Sequence[tuple[Any, ...]]
 ) -> None:
+    if tabela not in TABELAS_DE_ENTRADA:
+        raise ValueError(f"tabela de entrada desconhecida: {tabela!r}")
     if not linhas:
         return
     marcas = ", ".join("?" * len(linhas[0]))
-    # ``tabela`` é uma das três constantes de ``metricas_agente``; os valores vão como parâmetro
+    # ``tabela`` foi conferida contra ``TABELAS_DE_ENTRADA``; os valores vão como parâmetro
     cursor.executemany(f"INSERT INTO {tabela} VALUES ({marcas})", linhas)  # nosec B608
 
 

@@ -16,6 +16,9 @@
 -- nenhuma consulta lê a data atual. minimo é limites.amostra_minima (Req 25.3, 28.4). Toda taxa fica
 -- em [0, 1]. Denominador zero devolve valor nulo com motivo 'sem_base'. Medida sem fonte de dados
 -- (clique) devolve valor nulo com motivo 'sem_fonte'. O mês é o primeiro dia do mês civil.
+-- Grupo da Reativação com clientes entre 1 e minimo - 1 devolve numerador e valor nulos com motivo
+-- 'amostra_baixa', e o ganho incremental também, se qualquer grupo estiver abaixo do mínimo: com
+-- poucos clientes a taxa revela o desfecho de um cliente_pseudo do Log_Estruturado (22.11, MA-P15).
 
 CREATE OR REPLACE TEMP TABLE metricas_card (
     card_id VARCHAR PRIMARY KEY CHECK (length(trim(card_id)) > 0),
@@ -44,6 +47,9 @@ CREATE OR REPLACE TEMP MACRO metricas_taxa(num, den) AS
     CASE WHEN den > 0 THEN CAST(num AS DOUBLE) / den END;
 CREATE OR REPLACE TEMP MACRO metricas_motivo(den) AS
     CASE WHEN den > 0 THEN NULL ELSE 'sem_base' END;
+-- Taxa de um grupo da Reativação: sem cliente, 'sem_base'; abaixo do mínimo, 'amostra_baixa'.
+CREATE OR REPLACE TEMP MACRO metricas_motivo_grupo(clientes, minimo) AS
+    CASE WHEN clientes = 0 THEN 'sem_base' WHEN clientes < minimo THEN 'amostra_baixa' END;
 
 CREATE OR REPLACE TEMP MACRO v_metricas_agente(ref, minimo) AS TABLE
 WITH
@@ -245,21 +251,38 @@ grupo_agregado AS (
     LEFT JOIN desfecho AS d ON d.periodo = c.periodo AND d.mes = c.mes AND d.grupo = c.grupo
     GROUP BY c.periodo, c.mes, c.grupo
 ),
-grupo_medida AS (
+grupo_medida_bruta AS (
     SELECT periodo, mes, grupo, 'entrega' AS metrica, entregas AS num, clientes AS den
     FROM grupo_agregado
     UNION ALL SELECT periodo, mes, grupo, 'compra', compras, clientes FROM grupo_agregado
     UNION ALL SELECT periodo, mes, grupo, 'opt_out', opt_outs, clientes FROM grupo_agregado
     UNION ALL SELECT periodo, mes, grupo, 'janela_aberta', abertas, clientes FROM grupo_agregado
 ),
-ganho AS (
+-- Supressão por amostra mínima (22.11, MA-P15): o numerador sai nulo antes de virar taxa.
+grupo_medida AS (
+    SELECT
+        periodo, mes, grupo, metrica,
+        CASE WHEN metricas_motivo_grupo(den, minimo) IS NULL THEN num END AS num,
+        den,
+        metricas_motivo_grupo(den, minimo) AS motivo
+    FROM grupo_medida_bruta
+),
+ganho_bruto AS (
     SELECT
         t.periodo,
         t.mes,
-        metricas_taxa(t.compras, t.clientes) - metricas_taxa(c.compras, c.clientes) AS valor
+        metricas_taxa(t.compras, t.clientes) - metricas_taxa(c.compras, c.clientes) AS diferenca,
+        CASE
+            WHEN t.clientes = 0 OR c.clientes = 0 THEN 'sem_base'
+            WHEN least(t.clientes, c.clientes) < minimo THEN 'amostra_baixa'
+        END AS motivo
     FROM grupo_agregado AS t
     JOIN grupo_agregado AS c ON c.periodo = t.periodo AND c.mes = t.mes AND c.grupo = 'controle'
     WHERE t.grupo = 'tratamento'
+),
+ganho AS (
+    SELECT periodo, mes, CASE WHEN motivo IS NULL THEN diferenca END AS valor, motivo
+    FROM ganho_bruto
 )
 SELECT
     agente, mes, CAST(NULL AS VARCHAR) AS periodo, CAST(NULL AS VARCHAR) AS grupo, metrica,
@@ -281,8 +304,7 @@ SELECT 'reativacao', mes, periodo, grupo, 'clientes', 'contagem', clientes, NULL
 FROM grupo_agregado
 UNION ALL
 SELECT
-    'reativacao', mes, periodo, grupo, metrica, 'taxa', num, den,
-    metricas_taxa(num, den), metricas_motivo(den)
+    'reativacao', mes, periodo, grupo, metrica, 'taxa', num, den, metricas_taxa(num, den), motivo
 FROM grupo_medida
 UNION ALL
 -- Sem fonte: a Plataforma não envia a mensagem nem leva link (Req 19.11; S6 recusa URL).
@@ -291,7 +313,6 @@ FROM grupo_agregado
 UNION ALL
 -- Ganho incremental = taxa de compra do tratamento − taxa do controle, em [-1, 1] (22.6, 22.7).
 SELECT
-    'reativacao', mes, periodo, NULL, 'ganho_incremental', 'diferenca', NULL, NULL, valor,
-    CASE WHEN valor IS NULL THEN 'sem_base' END
+    'reativacao', mes, periodo, NULL, 'ganho_incremental', 'diferenca', NULL, NULL, valor, motivo
 FROM ganho
 ORDER BY agente, mes, periodo NULLS FIRST, grupo NULLS FIRST, metrica;

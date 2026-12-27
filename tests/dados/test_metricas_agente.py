@@ -19,6 +19,7 @@ from olist.dados.metricas_agente import (
     LinhaCard,
     LinhaFeedback,
     LinhaMetrica,
+    _copiar,
     linha_do_card,
     metricas_agente,
 )
@@ -28,6 +29,8 @@ CHAVE_ID = "0123456789ab"
 SEGREDO_ID = "abcdef012345"
 PERIODO = f"gc1|0.1000|{SEGREDO_ID}"
 OUT = date(2018, 10, 1)
+#: Corte de amostra que não suprime nada, para os exemplos com grupos pequenos calculados à mão.
+SEM_CORTE = 1
 
 
 def _pseudo(i: int) -> str:
@@ -308,7 +311,7 @@ def test_compra_na_janela_de_90_dias(con: duckdb.DuckDBPyConnection) -> None:
     _pedido(con, 2, datetime(2018, 6, 2, 0))  # dia 1
     _pedido(con, 3, datetime(2018, 8, 30, 12))  # dia 90
     _pedido(con, 4, datetime(2018, 8, 31, 0))  # dia 91
-    m = _indice(metricas_agente(con, REF))
+    m = _indice(metricas_agente(con, REF, amostra_minima=SEM_CORTE))
     assert m["reativacao", date(2018, 6, 1), "tratamento", "compra"][6:8] == (2, 4)
 
 
@@ -318,11 +321,11 @@ def test_janela_cortada_na_data_referencia(con: duckdb.DuckDBPyConnection) -> No
     _grupo(con, 1, "tratamento", d0)
     _grupo(con, 2, "tratamento", date(2018, 6, 1))
     _pedido(con, 1, datetime(2018, 10, 20))
-    m = _indice(metricas_agente(con, REF))
+    m = _indice(metricas_agente(con, REF, amostra_minima=SEM_CORTE))
     assert m["reativacao", date(2018, 9, 1), "tratamento", "compra"][6:8] == (0, 1)
     assert m["reativacao", date(2018, 9, 1), "tratamento", "janela_aberta"].valor == 1.0
     assert m["reativacao", date(2018, 6, 1), "tratamento", "janela_aberta"].valor == 0.0
-    linhas = metricas_agente(con, date(2018, 10, 25))
+    linhas = metricas_agente(con, date(2018, 10, 25), amostra_minima=SEM_CORTE)
     m2 = _indice(linhas)
     assert m2["reativacao", date(2018, 9, 1), "tratamento", "compra"][6:8] == (1, 1)
 
@@ -345,7 +348,7 @@ def test_entrega_e_contato_confirmado(con: duckdb.DuckDBPyConnection) -> None:
                 d0,
             ],
         )
-    m = _indice(metricas_agente(con, REF))
+    m = _indice(metricas_agente(con, REF, amostra_minima=SEM_CORTE))
     assert m["reativacao", date(2018, 9, 1), "tratamento", "entrega"][6:8] == (1, 3)
 
 
@@ -364,7 +367,7 @@ def test_opt_out_por_grupo(con: duckdb.DuckDBPyConnection) -> None:
             "INSERT INTO estado.opt_out VALUES (?, ?, ?, 'cliente', 'seller_1')",
             [_pseudo(i), CHAVE_ID, ts],
         )
-    m = _indice(metricas_agente(con, REF))
+    m = _indice(metricas_agente(con, REF, amostra_minima=SEM_CORTE))
     assert m["reativacao", date(2018, 9, 1), "tratamento", "opt_out"][6:8] == (1, 1)
     assert m["reativacao", date(2018, 9, 1), "controle", "opt_out"][6:8] == (1, 2)
 
@@ -378,7 +381,7 @@ def test_ganho_incremental_e_clique_sem_fonte(con: duckdb.DuckDBPyConnection) ->
         _grupo(con, i, "controle", d0)
     for i in (1, 2, 3, 5):
         _pedido(con, i, datetime(2018, 7, 1))
-    linhas = metricas_agente(con, REF)
+    linhas = metricas_agente(con, REF, amostra_minima=SEM_CORTE)
     m = _indice(linhas)
     mes = date(2018, 6, 1)
     assert m["reativacao", mes, "tratamento", "clientes"].valor == 4
@@ -393,11 +396,60 @@ def test_ganho_incremental_e_clique_sem_fonte(con: duckdb.DuckDBPyConnection) ->
 def test_grupo_vazio_sai_sem_base_e_ganho_nulo(con: duckdb.DuckDBPyConnection) -> None:
     """O controle sem cliente no mês aparece com ``sem_base``, e o ganho fica nulo."""
     _grupo(con, 1, "tratamento", date(2018, 6, 1))
-    m = _indice(metricas_agente(con, REF))
+    m = _indice(metricas_agente(con, REF, amostra_minima=SEM_CORTE))
     mes = date(2018, 6, 1)
     assert m["reativacao", mes, "controle", "compra"].motivo == "sem_base"
     ganho = m["reativacao", mes, None, "ganho_incremental"]
     assert (ganho.valor, ganho.motivo) == (None, "sem_base")
+
+
+def test_grupo_abaixo_do_minimo_suprime_desfechos(con: duckdb.DuckDBPyConnection) -> None:
+    """22.11, 22.6: com o controle de 1 cliente e ``amostra_minima`` 30, nenhum desfecho do
+    controle sai (o pseudônimo está no evento ``grupo_controle`` do Log_Estruturado). Numerador e
+    valor ficam nulos com ``amostra_baixa``, o ganho também, e a contagem de clientes continua."""
+    d0 = date(2018, 6, 1)
+    mes = date(2018, 6, 1)
+    for i in range(1, 31):
+        _grupo(con, i, "tratamento", d0)
+    _grupo(con, 99, "controle", d0)
+    for i in (1, 2, 99):
+        _pedido(con, i, datetime(2018, 7, 1))
+    con.execute(
+        "INSERT INTO estado.opt_out VALUES (?, ?, ?, 'cliente', 'seller_1')",
+        [_pseudo(99), CHAVE_ID, datetime(2018, 6, 10)],
+    )
+    m = _indice(metricas_agente(con, REF, amostra_minima=30))
+    for metrica in ("entrega", "compra", "opt_out", "janela_aberta"):
+        controle = m["reativacao", mes, "controle", metrica]
+        assert (controle.numerador, controle.denominador, controle.valor, controle.motivo) == (
+            None,
+            1,
+            None,
+            "amostra_baixa",
+        ), metrica
+    assert m["reativacao", mes, "controle", "clientes"].valor == 1
+    tratamento = m["reativacao", mes, "tratamento", "compra"]
+    assert (tratamento.numerador, tratamento.denominador, tratamento.motivo) == (2, 30, None)
+    assert tratamento.valor == pytest.approx(2 / 30)
+    ganho = m["reativacao", mes, None, "ganho_incremental"]
+    assert (ganho.valor, ganho.motivo) == (None, "amostra_baixa")
+
+
+def test_tratamento_abaixo_do_minimo_tambem_anula_o_ganho(
+    con: duckdb.DuckDBPyConnection,
+) -> None:
+    """22.6: basta um grupo abaixo do mínimo para o ganho sair nulo com ``amostra_baixa``."""
+    d0 = date(2018, 6, 1)
+    for i in range(1, 3):
+        _grupo(con, i, "tratamento", d0)
+    for i in range(3, 6):
+        _grupo(con, i, "controle", d0)
+    m = _indice(metricas_agente(con, REF, amostra_minima=3))
+    mes = date(2018, 6, 1)
+    assert m["reativacao", mes, "tratamento", "compra"].motivo == "amostra_baixa"
+    assert m["reativacao", mes, "controle", "compra"][6:10] == (0, 3, 0.0, None)
+    ganho = m["reativacao", mes, None, "ganho_incremental"]
+    assert (ganho.valor, ganho.motivo) == (None, "amostra_baixa")
 
 
 def test_periodos_de_medicao_ficam_separados(con: duckdb.DuckDBPyConnection) -> None:
@@ -428,7 +480,7 @@ def test_taxas_em_zero_a_um_e_nulas_com_motivo(con: duckdb.DuckDBPyConnection) -
     assert linhas
     for x in linhas:
         if x.valor is None:
-            assert x.motivo in {"sem_base", "sem_fonte"}
+            assert x.motivo in {"sem_base", "sem_fonte", "amostra_baixa"}
         elif x.unidade == "taxa":
             assert 0.0 <= x.valor <= 1.0
             assert x.numerador is not None and x.denominador
@@ -495,3 +547,9 @@ def test_linha_do_card_amigao_e_reativacao() -> None:
     assert not cross.oferta_cupom
     mercado = linha_do_card(_card_dict("mercado", {"preco_alvo": 1, "oferta": {"tipo": "cupom"}}))
     assert (mercado.preco_alvo_presente, mercado.oferta_cupom) == (False, False)
+
+
+def test_copiar_recusa_tabela_fora_das_entradas(con: duckdb.DuckDBPyConnection) -> None:
+    """A tabela do INSERT é conferida contra ``TABELAS_DE_ENTRADA``, não só por comentário."""
+    with con.cursor() as cursor, pytest.raises(ValueError, match="tabela de entrada"):
+        _copiar(cursor, "estado.opt_out", [("x",)])
