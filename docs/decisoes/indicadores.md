@@ -60,7 +60,7 @@ Todas aguardam a confirmação do `product-owner`, salvo indicação.
 
 ## Contrato
 
-Seção "a definir versão no merge" em `contratos/README.md`. Só um acréscimo de enumeração em resposta (`Indicador.motivo` aceita `amostra_baixa`) e descrições. O PR #420 (21.2) sobe o contrato para 1.14.0. Quem fizer o merge por último sobe para a próxima menor e troca o título da seção.
+Seção "API_Painel 1.15.0" em `contratos/README.md`. Só um acréscimo de enumeração em resposta (`Indicador.motivo` aceita `amostra_baixa`) e descrições. A 1.15.0 vem depois da 1.14.0 do PR #420 (21.2).
 
 ## Privacidade
 
