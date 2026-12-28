@@ -14,7 +14,7 @@ Nenhuma decisão aberta (D1 a D20, F-D1 a F-D7) bloqueou a tarefa. Os pontos aba
 | `GET` e `POST /v1/admin/pdca`, só Administrador, e `montar_retrato` | `src/olist/api/rotas/pdca.py`, `src/olist/api/app.py` |
 | Nome completo do parâmetro (`<config>.<caminho>`) e valores por versão | `src/olist/nucleo/configuracao/parametros.py` |
 | Ligação: `pdca_checkpoint` e `indicador_snapshot` no Estado, `registrar_snapshot`, o mesmo `ServicoMetricas` de `GET /v1/metricas`, o Log_Estruturado e os tipos do Barramento | `src/olist/composicao/pdca.py`, `src/olist/composicao/app.py` |
-| Contrato: seção "versão a definir no merge" | `contratos/openapi.yaml`, `contratos/README.md` |
+| Contrato: seção "API_Painel 1.18.0" | `contratos/openapi.yaml`, `contratos/README.md` |
 | Retenção e eliminação da tabela nova | `docs/governanca/lgpd.md` (linha `pdca_checkpoint`) |
 
 ## Premissas
@@ -38,7 +38,7 @@ Nenhuma decisão aberta (D1 a D20, F-D1 a F-D7) bloqueou a tarefa. Os pontos aba
 
 ## Contrato
 
-Seção "API_Painel, versão a definir no merge" em `contratos/README.md`. `info.version` continua 1.16.0 neste PR, porque o #430 leva a 1.17.0. Mudanças: `ValorParametroCalibravel` aceita lista de números (afrouxamento; `amigao.parametros_amigao.faixas_cubagem` é `[4000, 12837]` e o esquema anterior o recusava) e descrições de `listar_pdca`, `registrar_pdca` e `CheckpointPdca`. O Esquema_Card continua `1.1`.
+Seção "API_Painel 1.18.0" em `contratos/README.md`, a versão seguinte à 1.17.0 do #430. Mudanças: `ValorParametroCalibravel` aceita lista de números (afrouxamento; `amigao.parametros_amigao.faixas_cubagem` é `[4000, 12837]` e o esquema anterior o recusava) `maxLength: 2000` em cada fase Plan, Do, Check e Act de `PdcaRegistro.decisoes` e `CheckpointPdca.decisoes` (estreitamento; acima do limite, 400 `REQUISICAO_INVALIDA` sem eco do texto) e descrições de `listar_pdca`, `registrar_pdca` e `CheckpointPdca`. O Esquema_Card continua `1.1`.
 
 ## Propriedades
 
@@ -102,7 +102,7 @@ Cada mutante foi aplicado no código de produção por um roteiro em `/tmp` (for
 ## Pendências
 
 - **P1 (`product-owner`).** Confirmar PD-P1 (abertura na leitura em vez do Agendador), PD-P3 (meses pulados) e PD-P5 (o checkpoint registra a proposta e o Administrador aplica pela rota de configuração).
-- **P2 (`arquiteto-python`).** Fixar a versão do contrato no merge (depois da 1.17.0 do #430) e revisar o afrouxamento de `ValorParametroCalibravel`.
+- **P2 (`arquiteto-python`).** Revisar a 1.18.0: o afrouxamento de `ValorParametroCalibravel` e o `maxLength: 2000` das fases.
 - **P3 (`seguranca-lgpd`).** Confirmar PD-P10 e a linha `pdca_checkpoint` de `docs/governanca/lgpd.md` (manter por auditoria, fora da eliminação do Titular).
 - **P4 (`dev-frontend`, aba PDCA da 22.3).** A lista vem do mês mais recente ao mais antigo. `alterado` só fecha depois do `PUT` da configuração; a tela pode levar o Administrador da revisão à edição do parâmetro. O `api-admin-simulada.js` precisa aceitar lista de números em `valor_efetivo`.
 - **P5 (`product-owner`).** O `tasks.md` lista só `src/olist/observabilidade/pdca.py`. A tarefa também criou a migração 011, o armazém, a rota, a ligação na raiz e mexeu no catálogo de parâmetros e no contrato.

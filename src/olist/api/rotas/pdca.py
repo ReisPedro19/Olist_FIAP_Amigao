@@ -62,6 +62,8 @@ MENSAGEM_INDISPONIVEL: Final = (
 )
 MENSAGEM_NAO_ENCONTRADO: Final = "Checkpoint PDCA não encontrado."
 MENSAGEM_RECUSADO: Final = "Registro do checkpoint recusado. Nada foi gravado."
+#: ``maxLength`` de cada fase em ``PdcaRegistro.decisoes`` no OpenAPI.
+MAXIMO_FASE: Final = 2000
 PADRAO_NOME: Final = r"^(global|amigao|reviews_alertas|mercado|reativacao)(\.[a-z][a-z0-9_]*)+$"
 
 #: Valor de um Parametro_Calibravel (``ValorParametroCalibravel``): nunca objeto.
@@ -89,10 +91,10 @@ class DecisoesPdca(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    plan: StrictStr | None = None
-    do: StrictStr | None = None
-    check: StrictStr | None = None
-    act: StrictStr | None = None
+    plan: StrictStr | None = Field(default=None, max_length=MAXIMO_FASE)
+    do: StrictStr | None = Field(default=None, max_length=MAXIMO_FASE)
+    check: StrictStr | None = Field(default=None, max_length=MAXIMO_FASE)
+    act: StrictStr | None = Field(default=None, max_length=MAXIMO_FASE)
 
     @field_validator("plan", "do", "check", "act", mode="before")
     @classmethod

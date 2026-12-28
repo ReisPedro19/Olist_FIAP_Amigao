@@ -254,6 +254,26 @@ def test_corpo_fora_da_forma_da_400(cliente: ClienteAsgi, corpo: dict[str, Any])
     assert resposta.json()["codigo"] == "REQUISICAO_INVALIDA"
 
 
+@pytest.mark.parametrize("fase", ["plan", "do", "check", "act"])
+def test_fase_no_limite_de_2000_caracteres_e_aceita(cliente: ClienteAsgi, fase: str) -> None:
+    _listar(cliente)
+    resposta = _registrar(cliente, {"checkpoint_id": ID, "decisoes": {fase: "x" * 2000}})
+    assert resposta.status == 200, resposta.corpo
+    assert resposta.json()["decisoes"][fase] == "x" * 2000
+
+
+@pytest.mark.parametrize("fase", ["plan", "do", "check", "act"])
+def test_fase_acima_de_2000_caracteres_da_400_sem_eco(cliente: ClienteAsgi, fase: str) -> None:
+    _listar(cliente)
+    resposta = _registrar(cliente, {"checkpoint_id": ID, "decisoes": {fase: "y" * 2001}})
+    assert resposta.status == 400, resposta.corpo
+    assert resposta.json()["codigo"] == "REQUISICAO_INVALIDA"
+    assert resposta.json()["detalhes"] == [
+        {"campo": f"decisoes.{fase}", "motivo": "string_too_long"}
+    ]
+    assert b"y" * 50 not in resposta.corpo
+
+
 # --------------------------------------------------------------------------- acesso e falha
 
 
