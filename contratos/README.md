@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.16.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.17.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -47,6 +47,13 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `ia_habilitada` (booleano, padrão verdadeiro), `retencao_dias` (por tabela) e `rate_limit.requisicoes_por_minuto` na Configuracao_Global | `configuracao/configuracao_global.json`, `config/global.yaml` | 47.3, 47.6, 47.7 |
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
+
+### API_Painel 1.17.0 (tarefa 23.2, teste de conexão de perfis: engenheiro-ia, para revisão do dev-backend, do arquiteto-python e do seguranca-lgpd)
+Só descrição. Nenhum esquema muda, e o Esquema_Card continua `1.1`. Premissas em `docs/decisoes/teste-de-conexao.md`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `ResultadoTeste.motivo` lista a lista fechada de motivos: `segredo_ausente`, `provedor_nao_suportado`, `configuracao_invalida`, `endpoint_recusado`, `sem_conexao`, `timeout`, `nao_autorizado`, `limite_taxa`, `erro_provedor`, `resposta_invalida`, `teste_indisponivel` e `falha_desconhecida`. O campo continua `string` ou nulo, sem `enum`, para não apertar a validação dentro de `/v1` | `openapi.yaml` (`ResultadoTeste`) | 34.5, 34.8 |
+| `ResultadoTeste.latencia_ms` é nula quando nenhuma conexão foi aberta | `openapi.yaml` (`ResultadoTeste`) | 34.5 |
 
 ### API_Painel 1.16.0 (tarefa 21.5, consulta ao log e Análise humana: dev-backend, para revisão do arquiteto-python e do seguranca-lgpd)
 Um afrouxamento e um estreitamento que valem como menor (nenhum cliente consome a rota ainda) e descrições. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/consulta-ao-log.md`.

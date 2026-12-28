@@ -14,7 +14,11 @@ from typing import Any, Final
 
 from olist.api.app import criar_app
 from olist.nucleo.configuracao.carregador import carregar_conjunto
-from olist.nucleo.configuracao.console_admin import ResultadoConexao, ServicoConsoleAdmin
+from olist.nucleo.configuracao.console_admin import (
+    ResultadoConexao,
+    ServicoConsoleAdmin,
+    Testador,
+)
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.configuracao.versoes import RepositorioVersoesEmMemoria, ServicoVersoes
 from olist.observabilidade.log_estruturado import (
@@ -62,7 +66,7 @@ class MontagemAdmin:
         self,
         *,
         segredos: Mapping[str, str] | None = None,
-        testador: FalsoTestador | None = None,
+        testador: FalsoTestador | Testador | None = None,
         exige_ripd: bool = False,
         ripd_cobre: frozenset[str] = frozenset(),
     ) -> None:
