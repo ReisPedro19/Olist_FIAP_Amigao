@@ -44,6 +44,14 @@ MotivoTransporte = Literal[
 #: NAT64 bem conhecido (RFC 6052): os últimos 32 bits são um IPv4.
 _NAT64: Final = ipaddress.ip_network("64:ff9b::/96")
 
+#: Faixas IPv6 que o ``is_global`` do Python ainda aceita e que o perfil não local recusa:
+#: IPv4-compatível (RFC 4291, obsoleto, carrega um IPv4 nos últimos 32 bits) e site-local
+#: (RFC 3879, obsoleto, rede interna).
+_IPV6_RECUSADAS: Final = (
+    ipaddress.ip_network("::/96"),
+    ipaddress.ip_network("fec0::/10"),
+)
+
 
 class FalhaTransporte(Exception):
     """Falha antes de haver resposta HTTP. A mensagem traz só o motivo, nunca URL nem cabeçalho."""
@@ -154,7 +162,11 @@ def _embutidos(ip: Endereco) -> list[Endereco]:
 
 
 def endereco_permitido(endereco: str, *, local: bool) -> bool:
-    """Perfil_Local: só loopback. Não local: só endereço público, também no IPv4 embutido."""
+    """Perfil_Local: só loopback. Não local: só endereço público, também no IPv4 embutido.
+
+    O perfil não local também recusa endereço com zona (``%``), IPv4-compatível (``::/96``) e
+    site-local (``fec0::/10``).
+    """
     try:
         ip = ipaddress.ip_address(endereco)
     except ValueError:
@@ -162,6 +174,10 @@ def endereco_permitido(endereco: str, *, local: bool) -> bool:
     if local:
         efetivo = ip.ipv4_mapped if isinstance(ip, ipaddress.IPv6Address) else None
         return (efetivo or ip).is_loopback
+    if isinstance(ip, ipaddress.IPv6Address) and (
+        ip.scope_id is not None or any(ip in rede for rede in _IPV6_RECUSADAS)
+    ):
+        return False  # zona (``%eth0``) amarra a uma interface; ::/96 e fec0::/10 são internos
     return all(e.is_global and not e.is_multicast for e in _embutidos(ip))
 
 
@@ -174,6 +190,8 @@ def endereco_conferido(
     do ``except``, sem a mensagem do resolvedor.
     """
     porta = destino.porta or (443 if destino.seguro else 80)
+    if not local and "%" in destino.host:
+        raise FalhaTransporte("destino_recusado")
     try:
         ipaddress.ip_address(destino.host)
         literal = True

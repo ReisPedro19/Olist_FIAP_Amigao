@@ -255,6 +255,10 @@ def _perfil_com_endpoint(endpoint: str, *, local: bool = False) -> dict[str, Any
         ["::ffff:169.254.169.254"],
         ["64:ff9b::a9fe:a9fe"],  # NAT64 para 169.254.169.254
         ["2002:a9fe:a9fe::1"],  # 6to4 de 169.254.169.254
+        ["::a9fe:a9fe"],  # IPv4-compatível (::/96) de 169.254.169.254
+        ["::808:808"],  # IPv4-compatível de um IPv4 público: a faixa toda é recusada
+        ["fec0::1"],  # site-local (fec0::/10)
+        ["2001:4860:4860::8888%eth0"],  # endereço público com zona
         ["8.8.8.8", "10.0.0.7"],  # um registro privado entre os públicos basta
     ],
 )
@@ -277,6 +281,9 @@ def test_endpoint_nao_local_que_resolve_para_rede_interna_e_recusado(
         "https://127.0.0.1:8443/v1",
         "https://[::1]:8443/v1",
         "https://[::ffff:a9fe:a9fe]/v1",
+        "https://[::a9fe:a9fe]/v1",
+        "https://[fec0::1]/v1",
+        "https://[2001:4860:4860::8888%25eth0]/v1",  # zona no host literal
     ],
 )
 def test_endpoint_nao_local_com_ip_interno_literal_e_recusado(
