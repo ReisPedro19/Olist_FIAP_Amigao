@@ -1284,9 +1284,10 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 22.1
     - _Requirements: 1.6, 2.8, 9.5, 20.8, 24.2, 24.3, 24.7_
-  - [ ] 23.6 Testes de integração final
+  - [x] 23.6 Testes de integração final
     - Cobrir o Painel com os três agentes, a entrega por resposta e por SSE, os eventos SSE, agente desabilitado, Recarga_Quente e o cenário integrado com Data_Referencia fixa.
     - Arquivos: `tests/integracao/test_plataforma.py`
+    - Cobertura, premissas IF-P1 a IF-P6, pendências P1 a P6 (`xfail(strict=True)`: Req 15.1, 46.3 `caso.novo` e `config.versao_mudou`, 29.11, 22.14 e 22.8) e tabela de mutação (13 de 15 mortos) em `docs/aceite/integracao-final.md`. Também mexeu em `tests/integracao/test_cenario_integrado.py` (parâmetro `avaliacoes` de `_montar_banco`).
     - Dono: qa-testes
     - Revisão: dev-backend, dev-frontend
     - Depende de: 23.3
