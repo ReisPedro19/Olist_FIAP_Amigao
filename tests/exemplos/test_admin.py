@@ -176,7 +176,7 @@ def raiz_limpa(ambiente_amigao: Path, monkeypatch: pytest.MonkeyPatch) -> Path: 
     log_original = LogEstruturado
     monkeypatch.setattr(composicao, "agora_utc", _relogio)
     monkeypatch.setattr(
-        composicao, "LogEstruturado", lambda repo: log_original(repo, relogio=_relogio)
+        composicao, "LogEstruturado", lambda repo, **kw: log_original(repo, relogio=_relogio, **kw)
     )
     monkeypatch.setattr(
         composicao_app, "montar_console_admin", partial(montar_console_admin, relogio=_relogio)
