@@ -277,7 +277,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 5. THE Painel SHALL omitir emojis, pontos de exclamação repetidos e texto em caixa alta nos textos de interface.
 6. THE Painel SHALL manter um glossário de termos de interface e usar o mesmo termo para o mesmo conceito em todas as telas.
 7. THE Painel SHALL omitir textos promocionais, ofertas comerciais e chamadas de venda do Site_Referencia, como "teste grátis" e "Black Friday".
-8. THE Painel SHALL omitir dos textos de interface do seller os nomes de domínio internos, como "Data_Referencia" e "Card", e usar termos do seller, como "dia de referência" e "análise", com o mesmo termo em todas as telas conforme o critério 14.6 (gate 6.6, ajuste A-10).
+8. THE Painel SHALL omitir dos textos de interface do seller os nomes de domínio internos, como "Data_Referencia" e "Card", e usar termos do seller, como "data de referência" e "análise", com o mesmo termo em todas as telas conforme o critério 14.6 (gate 6.6, ajuste A-10). THE Painel SHALL exibir os identificadores de evento do Log_Estruturado, como "card.criado", sem tradução somente no Log/Auditoria e no Console_Admin, como no critério 14.9 (revisão fe 5.5, ID-21).
 9. THE Painel SHALL exibir a Categoria_Canonica pelo nome de exibição recebido da API_Painel, em português do Brasil e com acentos (critério 46.16 da spec principal), e SHALL usar o identificador interno da categoria somente na Trilha_Pipeline, no Log/Auditoria e no Console_Admin (gate 6.6, ajuste A-07).
 
 ### Requirement 15: Ícones, ilustrações e marca
@@ -377,7 +377,7 @@ As palavras-chave EARS (WHEN, WHILE, IF, THEN, WHERE, THE, SHALL) permanecem em 
 
 #### Acceptance Criteria
 
-1. THE Painel SHALL exibir os agentes somente com os nomes "Amigão", "Reviews + Alertas", "Olist Plus · Mercado" e "Olist Plus · Reativação".
+1. THE Painel SHALL exibir os agentes somente com os nomes "Amigão", "Reviews + Alertas", "Olist Plus · Mercado" e "Olist Plus · Reativação". WHERE o nome aparece como subitem do grupo "Olist Plus" na barra lateral ou em rótulo de ação dentro da Secao_Agente do próprio agente, THE Painel SHALL usar o nome curto "Mercado" ou "Reativação" (revisão fe 5.5, ID-09).
 2. THE Painel SHALL usar os nomes dos subagentes definidos na spec principal somente na Trilha_Pipeline, no Log/Auditoria e no Console_Admin.
 3. THE Painel SHALL atribuir a cada agente um ícone fixo e uma cor de acento, usados na barra lateral, no cabeçalho do Card, no Destaque_Agente e no Chat_Agente.
 4. THE Painel SHALL exibir o nome do agente em texto junto ao ícone em todo Card e em todo Destaque_Agente.
