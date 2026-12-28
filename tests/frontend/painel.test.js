@@ -454,6 +454,8 @@ for (const modo of MODOS) {
           const vazio = p.main.querySelector('[data-estado-tela="vazio"]');
           assert.ok(vazio, `${id}: estado vazio`);
           assert.ok(textoVisivel(vazio).includes(VAZIO[id]), `${id}: motivo "${VAZIO[id]}" em "${textoVisivel(vazio)}"`);
+          // Req 38.8: o estado vazio é anunciado por região dinâmica.
+          assert.equal(vazio.getAttribute("role"), "status", `${id}: vazio com role=status`);
           assert.equal(p.main.querySelectorAll("[data-card-id]").length, 0, `${id}: nenhum Card`);
         }
       });
@@ -509,9 +511,9 @@ for (const modo of MODOS) {
   });
 }
 
-// Defeito encontrado pela 23.7 (pendência para o dev-frontend): no estado vazio do Início, `views/inicio.js` passa o
-// corpo da API (`data_referencia`) a `secaoPrioridades`, que lê `dataReferencia`, e a data sai como "—" (FE Req 6.8).
-test("FE Req 6.8, Req 38.5: o estado vazio do Início mostra a Data_Referencia", { todo: "views/inicio.js: secaoPrioridades lê `dataReferencia`, mas recebe o corpo da API com `data_referencia`" }, async () => {
+// Defeito encontrado pela 23.7: no estado vazio do Início, `views/inicio.js` passava o corpo da API
+// (`data_referencia`) a `secaoPrioridades`, que lê `dataReferencia`, e a data saía como "—" (FE Req 6.8).
+test("FE Req 6.8, Req 38.5: o estado vazio do Início mostra a Data_Referencia", async () => {
   await comPainel({ cenario: "vazio" }, async (p) => {
     const vazio = p.main.querySelector('[data-estado-tela="vazio"]');
     assert.equal(vazio.querySelector("time").getAttribute("datetime"), DATA_REF);
