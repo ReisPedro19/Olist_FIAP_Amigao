@@ -371,6 +371,8 @@ Legenda:
   - [ ] 5.6 GATE: ajustes visuais da validação do protótipo registrados nesta spec
     - Registrar os pedidos do usuário como alterações a `requirements.md` e `design.md` desta spec antes do Painel final.
     - Os ajustes do gate 6.6 (A-01 a A-16) já foram registrados nesta spec na principal 6.6. Falta registrar o resultado das revisões 3.7 e 3.8 e o que surgir no aceite final.
+    - Parte 1 feita (issue #182): os ajustes aceitos nas revisões 3.7 e 3.8 e nas tarefas seguintes entraram na spec. `requirements.md`: critérios 7.4 e 8.8 alterados pelo diff da 3.7, critério novo 10.11 (contador "n de 300 caracteres", RTELA-P8 da principal 20.5) e premissas atualizadas. `design.md`: linha A-14 resolvida, seção "Ajustes visuais aceitos depois do gate 6.6" e seção "Premissas pendentes de confirmação do usuário (fe 5.6)" (RAPI-P1 a P17, RTELA-P1 a P11, RCHAT-P1 a P12, MA-P1 a MA-P15, k sem limite no S3, Grupo_Controle ao longo do tempo e gatilhos da Reativação). Na spec principal, o critério 43.3 e a linha 43.3 do design passaram a "n de 300 caracteres".
+    - Parte 2 pendente, por isso a tarefa continua `[ ]`: registrar os achados do aceite do usuário nos gates principal 22.5, 23.10 e 23.9 como alterações a esta spec, depois que esses gates rodarem.
     - Arquivos: `.kiro/specs/olist-frontend-identidade-visual/requirements.md`, `design.md`
     - Dono: product-owner
     - Revisão: designer-ux-a11y
@@ -389,10 +391,10 @@ Legenda:
 | 4 Cabeçalho e Barra_Aviso | 2.1, 3.4 |
 | 5 Barra lateral e navegação | 2.1 |
 | 6 Tela Início | 3.2 |
-| 7 Botões e links | 2.12, 3.3, 3.7, 3.8, 3.10, 3.11, 5.2 |
-| 8 Cards e Destaque_Agente | 2.4, 3.4, 3.7, 3.8 |
+| 7 Botões e links | 2.12, 3.3, 3.7, 3.8, 3.10, 3.11, 5.2, 5.6 |
+| 8 Cards e Destaque_Agente | 2.4, 3.4, 3.7, 3.8, 5.6 |
 | 9 Selos e chips | 2.5, 3.5 |
-| 10 Formulários | 2.6, 2.13, 3.9, principal 14.6 (10.10) |
+| 10 Formulários | 2.6, 2.13, 3.9, principal 14.6 (10.10), principal 20.5 e 5.6 (10.11) |
 | 11 Listas, tabelas e caixa de entrada | 2.7, 3.4 |
 | 12 Modais e notificações | 2.8, 3.4, 4.12 (12.9 já atendido pelo protótipo, principal 6.4) |
 | 13 Chat_Agente: aparência | 4.1 |
@@ -441,4 +443,5 @@ Legenda:
 | F-D1 a F-D6 | Ver a spec principal. F-D4 agora distingue `risco_logistico_alto` (90 dias) de `atendimento_recentemente_aberto` (30 dias, provisório) | 4.3, 4.5, 4.6 |
 | Hospedagem (FE Req 19) | Medição local em perfil 4G simulado | 5.3 |
 | Limite da pilha de avisos (FE 12.8, gate 6.6) | Até 3 avisos visíveis | 3.4 |
-| Rótulos "útil" e "não útil" e dado-chave (A-14, A-16) | Mantidos como estão até a revisão do `designer-ux-a11y` | 3.7, 3.8 |
+| Rótulos "útil" e "não útil" e dado-chave (A-14, A-16) | Resolvidos: critérios 7.10 e 8.10 (3.8) e 7.4 e 8.8 (3.7, registrados na 5.6) | 3.7, 3.8, 5.6 |
+| Premissas das tarefas principais 19.4, 19.3, 20.4, 20.5, 20.7 e 21.1 (RAPI, RTELA, RCHAT, MA, k do S3, Grupo_Controle, gatilhos da Reativação) | Padrões provisórios listados no `design.md`, "Premissas pendentes de confirmação do usuário (fe 5.6)". Aguardam o usuário | 5.6 (parte 2), principal 21.4, 23.3, 23.6 |

@@ -36,7 +36,7 @@ Requirement 7, critério 10 (novo):
 > 10. THE Painel SHALL redigir o nome de uma seção recolhível (elemento de resumo) como substantivo em caixa de frase, com inicial maiúscula, como "Números da oportunidade", em exceção ao critério 7.4. THE Painel SHALL exibir esse nome com texto na Cor_Marca, um indicador de seta que muda de direção quando a seção abre ou fecha, e área de toque mínima de 44 × 44 px (critério 7.7).
 
 ## Fe 3.7: rótulos "útil" e "não útil" (A-14)
-Requisitos: FE Req 7.4, 8.8, 14.6 e 2.8. Origem: `docs/decisoes/gate-6-6-prototipo.md` (A-14). Decisão tomada pelo `designer-ux-a11y` com autonomia delegada pelo responsável da sprint. Revisão pendente: `product-owner`.
+Requisitos: FE Req 7.4, 8.8, 14.6 e 2.8. Origem: `docs/decisoes/gate-6-6-prototipo.md` (A-14). Decisão tomada pelo `designer-ux-a11y` com autonomia delegada pelo responsável da sprint. Revisada pelo `product-owner` e aplicada na fe 5.6 (issue #182).
 
 ### Decisão
 Manter os rótulos visíveis "útil" e "não útil" como exceção registrada ao critério 7.4. O `aria-label` continua "marcar como útil" e "marcar como não útil".
@@ -52,8 +52,8 @@ Manter os rótulos visíveis "útil" e "não útil" como exceção registrada ao
 ### Mudança de microcopy ligada ao critério 14.6
 O nome do grupo era "Este resultado ajudou?". O glossário e o critério 14.8 usam "análise" para o Card. Passou a "Esta análise foi útil?" em `Prototipo/i18n/pt-BR.js` (`CARD.feedback`). O nome só é lido por tecnologia assistiva, sem efeito visual.
 
-### Diff proposto para o `product-owner` (não aplicado; `requirements.md` não foi alterado)
-Hoje o critério 7.4 não cita a exceção e o 8.8 não dá o texto dos rótulos.
+### Diff aplicado em `requirements.md` na fe 5.6 (issue #182)
+Antes, o critério 7.4 não citava a exceção e o 8.8 não dava o texto dos rótulos. O 8.8 aplicado termina com a referência "(revisão fe 3.7, ajuste A-14)".
 ```diff
  Requirement 7, critério 4:
 -4. THE Painel SHALL redigir os rótulos de botões e links em letras minúsculas, exceto nomes próprios e siglas, iniciados por verbo e com até 4 palavras, como "aplicar preço sugerido", "aprovar resposta" e "ver detalhes".
