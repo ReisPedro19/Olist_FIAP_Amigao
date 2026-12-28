@@ -2,14 +2,16 @@
  * API_Painel real (tarefa principal 23.3; Req 45.9, 46.11, 46.12, 46.14; ADR-002 emenda de 2026-12-02; ADR-004).
  *
  * Mesmo contrato da simulada (`OPERACOES` de `api.js`): mesmos nomes, mesmos parâmetros e o corpo da resposta 200 (ou
- * 201) do OpenAPI `contratos/openapi.yaml` (1.15.0). As telas não sabem qual das duas recebem.
+ * 201) do OpenAPI `contratos/openapi.yaml` (1.16.0). As telas não sabem qual das duas recebem.
  *
  * Identidade (ADR-004). O único cabeçalho de identidade é `X-Demo-Usuario`, montado só em `cabecalhoDeIdentidade`.
  * O cliente nunca envia papel: o parâmetro `papel` que as telas passam à simulada é descartado aqui, e quem decide o
- * acesso é o servidor. A demonstração tem dois usuários simulados (API-P2 em `docs/decisoes/api-real.md`):
- *  - rotas do seller (Cards, ações, chat, telas dos agentes, log) vão como `seller:<seller_id>` da Persona_Seller;
- *  - rotas só do Administrador (`/v1/admin/*`, `/v1/analise-humana`, `/v1/metricas`) vão como `admin-demo` quando a
- *    página foi aberta como Administrador. Sem isso vão como o seller, e o servidor responde 403 `ACESSO_NEGADO`.
+ * acesso é o servidor. Uma identidade por página (API-P2 em `docs/decisoes/api-real.md`, ADR-004 seção 4):
+ *  - página do Administrador: toda requisição vai como `admin-demo`. A leitura de um seller passa o `seller_id` como
+ *    parâmetro, onde o contrato o aceita. O Administrador não age em nome do seller: `POST /v1/acoes` e a reversão
+ *    vão como `admin-demo`, o servidor responde 403 `ACESSO_NEGADO` e o componente `acoes` mostra a recusa
+ *    (Req 2.5, 23.5);
+ *  - página do seller: toda requisição vai como `seller:<seller_id>` da Persona_Seller.
  * Nenhum segredo, token ou senha passa por este módulo.
  *
  * SSE. O `EventSource` não envia cabeçalhos, então `assinarEventos` e `conversarComAgente` usam `fetch` e leem o
@@ -208,20 +210,19 @@ export function criarApiReal({
   const relogio = { agendar, cancelarAgenda };
 
   /**
-   * Único ponto que monta a identidade (ADR-004). `escopo`: "seller" (rotas do seller), "admin" (rotas só do
-   * Administrador) ou "sessao" (quem está na página). Devolve o valor de `X-Demo-Usuario` ou `null`.
+   * Único ponto que monta a identidade (ADR-004). Uma identidade por página: `admin-demo` em toda requisição da
+   * página do Administrador e `seller:<Persona_Seller>` na do seller. O `seller_id` da chamada não muda a
+   * identidade do Administrador (vai só como parâmetro) e, para o seller, só entra antes de haver persona
+   * (abertura). Devolve o valor de `X-Demo-Usuario` ou `null`.
    */
-  function cabecalhoDeIdentidade(escopo, sellerId) {
+  function cabecalhoDeIdentidade(sellerId) {
     const id = identidade() ?? {};
-    const admin = id.administrador === true;
-    // A Persona_Seller do estado vale primeiro. O `seller_id` da chamada só entra antes de haver persona (abertura).
+    if (id.administrador === true) return ADMIN_DEMO;
     const persona = [id.sellerId, sellerId].find((s) => typeof s === "string" && PADRAO_SELLER.test(s)) ?? null;
-    const seller = persona ? `seller:${persona}` : null;
-    if (escopo === "admin" || escopo === "sessao") return admin ? ADMIN_DEMO : seller;
-    return seller ?? (admin ? ADMIN_DEMO : null);
+    return persona ? `seller:${persona}` : null;
   }
-  const cabecalhos = (escopo, sellerId, extras = {}) => {
-    const valor = cabecalhoDeIdentidade(escopo, sellerId);
+  const cabecalhos = (sellerId, extras = {}) => {
+    const valor = cabecalhoDeIdentidade(sellerId);
     return valor ? { ...extras, "X-Demo-Usuario": valor } : { ...extras };
   };
   const url = (caminho, consulta = {}) => {
@@ -233,9 +234,9 @@ export function criarApiReal({
   const seg = (v) => encodeURIComponent(String(v ?? ""));
 
   /** Requisição JSON com tempo limite. Devolve o corpo 2xx ou rejeita com `ErroDaApi`. */
-  async function pedir({ metodo = "GET", caminho, consulta, corpo, escopo = "seller", sellerId }) {
+  async function pedir({ metodo = "GET", caminho, consulta, corpo, sellerId }) {
     const tempo = controleDeTempo(tempoLimiteMs, null, relogio);
-    const headers = cabecalhos(escopo, sellerId, { Accept: "application/json", ...(corpo !== undefined ? { "Content-Type": "application/json" } : {}) });
+    const headers = cabecalhos(sellerId, { Accept: "application/json", ...(corpo !== undefined ? { "Content-Type": "application/json" } : {}) });
     try {
       let resposta;
       try {
@@ -274,12 +275,12 @@ export function criarApiReal({
    * Abre um stream SSE. Resolve com a resposta 200 `text/event-stream` ou rejeita com `ErroDaApi`. O tempo limite
    * vale até os cabeçalhos; depois, o mesmo controle vira vigia de silêncio.
    */
-  async function abrirStream({ metodo = "GET", caminho, consulta, corpo, escopo, sellerId, sinal, ultimoId }) {
+  async function abrirStream({ metodo = "GET", caminho, consulta, corpo, sellerId, sinal, ultimoId }) {
     const tempo = controleDeTempo(tempoLimiteMs, sinal, relogio);
     const extras = { Accept: "text/event-stream", "Cache-Control": "no-cache", ...(corpo !== undefined ? { "Content-Type": "application/json" } : {}), ...(ultimoId ? { "Last-Event-ID": ultimoId } : {}) };
     let resposta;
     try {
-      resposta = await fetchImpl(url(caminho, consulta), { method: metodo, headers: cabecalhos(escopo, sellerId, extras), body: corpo !== undefined ? JSON.stringify(corpo) : undefined, signal: tempo.sinal, cache: "no-store", credentials: "same-origin" });
+      resposta = await fetchImpl(url(caminho, consulta), { method: metodo, headers: cabecalhos(sellerId, extras), body: corpo !== undefined ? JSON.stringify(corpo) : undefined, signal: tempo.sinal, cache: "no-store", credentials: "same-origin" });
     } catch (e) {
       tempo.parar();
       if (tempo.motivo() === "externo") throw e;
@@ -298,15 +299,13 @@ export function criarApiReal({
     return { resposta, tempo };
   }
 
-  const somenteAdmin = (opcoes) => ({ escopo: "admin", ...opcoes });
-
   return {
     modo: "real",
 
     // ---- Contexto e sessão ----
     listarSellers: () => pedir({ caminho: "/v1/sellers" }),
     /** `GET /v1/sessao`: a identidade como o servidor a resolveu. Os parâmetros da simulada são ignorados. */
-    obterSessao: () => pedir({ caminho: "/v1/sessao", escopo: "sessao" }),
+    obterSessao: () => pedir({ caminho: "/v1/sessao" }),
     obterContexto: ({ sellerId } = {}) => pedir({ caminho: "/v1/contexto", consulta: { seller_id: sellerId }, sellerId }),
     obterInicio: ({ sellerId } = {}) => pedir({ caminho: "/v1/inicio", consulta: { seller_id: sellerId }, sellerId }),
 
@@ -320,7 +319,10 @@ export function criarApiReal({
       return { itens, total: itens.length };
     },
     obterCard: (cardId) => pedir({ caminho: `/v1/cards/${seg(cardId)}` }),
-    /** `POST /v1/acoes`. O corpo vai como veio: `id_acao`, `versao_card` e `ator` são do componente `acoes`. */
+    /**
+     * `POST /v1/acoes`. O corpo vai como veio: `id_acao`, `versao_card` e `ator` são do componente `acoes`. Na página
+     * do Administrador vai como `admin-demo` e o servidor recusa com 403 (ADR-004, seção 4; Req 2.5, 23.5).
+     */
     enviarAcao: (pedido) => pedir({ metodo: "POST", caminho: "/v1/acoes", corpo: pedido ?? {} }),
     reverterAcao: (idAcaoRevertida, pedido) => pedir({ metodo: "POST", caminho: `/v1/acoes/${seg(idAcaoRevertida)}/reversao`, corpo: pedido ?? {} }),
 
@@ -340,28 +342,35 @@ export function criarApiReal({
     obterResumoReativacao: ({ sellerId } = {}) => pedir({ caminho: "/v1/reativacao/resumo", consulta: { seller_id: sellerId }, sellerId }),
     obterMensagemReativacao: ({ sellerId, clientePseudo } = {}) => pedir({ caminho: `/v1/reativacao/mensagens/${seg(clientePseudo)}`, consulta: { seller_id: sellerId }, sellerId }),
 
-    // ---- Análise humana (o servidor decide quem é Administrador) ----
-    listarAnaliseHumana: ({ status } = {}) => pedir(somenteAdmin({ caminho: "/v1/analise-humana", consulta: { status } })),
-    decidirAnaliseHumana: ({ id, decisao } = {}) => pedir(somenteAdmin({ metodo: "POST", caminho: `/v1/analise-humana/${seg(id)}/decisao`, corpo: { decisao } })),
+    // ---- Análise humana e Console_Admin: só o Administrador passa (o servidor decide) ----
+    listarAnaliseHumana: ({ status } = {}) => pedir({ caminho: "/v1/analise-humana", consulta: { status } }),
+    decidirAnaliseHumana: ({ id, decisao } = {}) => pedir({ metodo: "POST", caminho: `/v1/analise-humana/${seg(id)}/decisao`, corpo: { decisao } }),
 
     // ---- Log e métricas ----
-    async consultarLog({ sellerId, agente, tipoEvento, correlacao } = {}) {
-      return { itens: await todasAsPaginas("/v1/log", { seller_id: sellerId, agente, tipo_evento: tipoEvento, correlacao }, { sellerId }) };
-    },
-    consultarMetricas: ({ agente, periodo } = {}) => pedir(somenteAdmin({ caminho: "/v1/metricas", consulta: { agente, periodo } })),
+    /**
+     * `GET /v1/log`: uma página `{itens, total, proximo_cursor}`, como a simulada (tarefa 22.3, "ver mais"). O
+     * Administrador sem `sellerId` recebe todas as entradas, e com `sellerId` só as daquele seller (contrato 1.16.0).
+     */
+    consultarLog: ({ sellerId, agente, periodo, tipoEvento, correlacao, limite, cursor } = {}) =>
+      pedir({ caminho: "/v1/log", consulta: { seller_id: sellerId, agente, periodo, tipo_evento: tipoEvento, correlacao, limite, cursor }, sellerId }),
+    consultarMetricas: ({ agente, periodo } = {}) => pedir({ caminho: "/v1/metricas", consulta: { agente, periodo } }),
+    /** `GET /v1/indicadores` (contrato 1.16.0): `{periodo, itens}`. Só o Administrador passa. */
+    consultarIndicadores: ({ periodo } = {}) => pedir({ caminho: "/v1/indicadores", consulta: { periodo } }),
+    /** `GET /v1/admin/pdca`: `{itens}`, do mês mais recente ao mais antigo. Só o Administrador passa. */
+    listarPdca: () => pedir({ caminho: "/v1/admin/pdca" }),
 
     // ---- Console_Admin ----
-    obterConfigAgente: ({ id } = {}) => pedir(somenteAdmin({ caminho: `/v1/admin/agentes/${seg(id)}/config` })),
-    atualizarConfigAgente: ({ id, conteudo } = {}) => pedir(somenteAdmin({ metodo: "PUT", caminho: `/v1/admin/agentes/${seg(id)}/config`, corpo: conteudo ?? {} })),
-    obterConfigEfetiva: ({ id } = {}) => pedir(somenteAdmin({ caminho: `/v1/admin/agentes/${seg(id)}/config/efetiva` })),
-    listarVersoesConfig: ({ id } = {}) => pedir(somenteAdmin({ caminho: `/v1/admin/agentes/${seg(id)}/versoes` })),
-    reverterConfigAgente: ({ id, versao } = {}) => pedir(somenteAdmin({ metodo: "POST", caminho: `/v1/admin/agentes/${seg(id)}/rollback`, corpo: { versao } })),
-    listarPerfisLlm: () => pedir(somenteAdmin({ caminho: "/v1/admin/perfis-llm" })),
-    criarPerfilLlm: ({ perfil } = {}) => pedir(somenteAdmin({ metodo: "POST", caminho: "/v1/admin/perfis-llm", corpo: perfil ?? {} })),
-    atualizarPerfilLlm: ({ id, perfil } = {}) => pedir(somenteAdmin({ metodo: "PUT", caminho: `/v1/admin/perfis-llm/${seg(id)}`, corpo: perfil ?? {} })),
-    testarPerfilLlm: ({ id } = {}) => pedir(somenteAdmin({ metodo: "POST", caminho: `/v1/admin/perfis-llm/${seg(id)}/testar` })),
-    alternarModoSimulado: ({ modo_simulado } = {}) => pedir(somenteAdmin({ metodo: "PUT", caminho: "/v1/admin/modo-simulado", corpo: { modo_simulado } })),
-    consultarOrcamentoLlm: ({ agente } = {}) => pedir(somenteAdmin({ caminho: "/v1/admin/orcamento-llm", consulta: { agente } })),
+    obterConfigAgente: ({ id } = {}) => pedir({ caminho: `/v1/admin/agentes/${seg(id)}/config` }),
+    atualizarConfigAgente: ({ id, conteudo } = {}) => pedir({ metodo: "PUT", caminho: `/v1/admin/agentes/${seg(id)}/config`, corpo: conteudo ?? {} }),
+    obterConfigEfetiva: ({ id } = {}) => pedir({ caminho: `/v1/admin/agentes/${seg(id)}/config/efetiva` }),
+    listarVersoesConfig: ({ id } = {}) => pedir({ caminho: `/v1/admin/agentes/${seg(id)}/versoes` }),
+    reverterConfigAgente: ({ id, versao } = {}) => pedir({ metodo: "POST", caminho: `/v1/admin/agentes/${seg(id)}/rollback`, corpo: { versao } }),
+    listarPerfisLlm: () => pedir({ caminho: "/v1/admin/perfis-llm" }),
+    criarPerfilLlm: ({ perfil } = {}) => pedir({ metodo: "POST", caminho: "/v1/admin/perfis-llm", corpo: perfil ?? {} }),
+    atualizarPerfilLlm: ({ id, perfil } = {}) => pedir({ metodo: "PUT", caminho: `/v1/admin/perfis-llm/${seg(id)}`, corpo: perfil ?? {} }),
+    testarPerfilLlm: ({ id } = {}) => pedir({ metodo: "POST", caminho: `/v1/admin/perfis-llm/${seg(id)}/testar` }),
+    alternarModoSimulado: ({ modo_simulado } = {}) => pedir({ metodo: "PUT", caminho: "/v1/admin/modo-simulado", corpo: { modo_simulado } }),
+    consultarOrcamentoLlm: ({ agente } = {}) => pedir({ caminho: "/v1/admin/orcamento-llm", consulta: { agente } }),
 
     // ---- Chat_Agente (POST + SSE por fetch) ----
     /**
@@ -374,7 +383,7 @@ export function criarApiReal({
       const id = ID_TECNICO[agente] ?? agente;
       let aberto;
       try {
-        aberto = await abrirStream({ metodo: "POST", caminho: `/v1/agentes/${seg(id)}/chat`, corpo: { seller_id: sellerId, mensagem }, escopo: "seller", sellerId, sinal });
+        aberto = await abrirStream({ metodo: "POST", caminho: `/v1/agentes/${seg(id)}/chat`, corpo: { seller_id: sellerId, mensagem }, sellerId, sinal });
       } catch (e) {
         if (sinal?.aborted) return;
         throw e;
@@ -443,12 +452,11 @@ export function criarApiReal({
         }).finally(() => {
           espera = null;
         });
-      const escopo = identidade()?.administrador === true ? "admin" : "seller";
       async function laco() {
         while (ativo) {
           let aberto = null;
           try {
-            aberto = await abrirStream({ caminho: "/v1/stream/eventos", consulta: { seller_id: sellerId }, escopo, sellerId, sinal: parado.signal, ultimoId });
+            aberto = await abrirStream({ caminho: "/v1/stream/eventos", consulta: { seller_id: sellerId }, sellerId, sinal: parado.signal, ultimoId });
           } catch (e) {
             if (!ativo) return;
             if (e instanceof ErroDaApi && FALHA_DEFINITIVA.has(e.status)) {

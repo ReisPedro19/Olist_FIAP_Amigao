@@ -39,7 +39,7 @@ async function abrir(caminho, { sessao = null, largura = 1280 } = {}) {
   let configMudou = false;
   await p.route("**/v1/**", async (route) => {
     const u = new URL(route.request().url());
-    p.cabecalhos.push({ caminho: u.pathname, cabecalhos: route.request().headers() });
+    p.cabecalhos.push({ caminho: u.pathname, consulta: u.searchParams, cabecalhos: route.request().headers() });
     if (u.pathname === "/v1/stream/eventos") {
       conexoesDoStream++;
       const primeiro = conexoesDoStream === 1;
@@ -69,8 +69,9 @@ try {
     () => ok(true, "config.versao_mudou: o cabeçalho mostra o Perfil_LLM novo sem recarregar a tela"),
     () => ok(false, "config.versao_mudou: o cabeçalho mostra o Perfil_LLM novo sem recarregar a tela"),
   );
-  const doAdmin = adm.cabecalhos.filter((c) => c.caminho.startsWith("/v1/admin") || c.caminho === "/v1/sessao");
-  ok(doAdmin.length > 0 && doAdmin.every((c) => c.cabecalhos["x-demo-usuario"] === "admin-demo"), "rotas do Administrador vão como admin-demo");
+  // Uma identidade por página (ADR-004, seção 4): a página do Administrador manda `admin-demo` em toda requisição.
+  ok(adm.cabecalhos.length > 0 && adm.cabecalhos.every((c) => c.cabecalhos["x-demo-usuario"] === "admin-demo"), "Administrador: toda requisição vai como admin-demo");
+  ok(adm.cabecalhos.some((c) => c.caminho === "/v1/inicio" && c.consulta.has("seller_id")), "Administrador: leitura do seller (GET /v1/inicio) também vai como admin-demo, com seller_id na consulta");
   ok(adm.cabecalhos.every((c) => !c.cabecalhos.authorization && !("papel" in c.cabecalhos)), "nenhum Authorization nem papel nos cabeçalhos");
   await adm.goto(`${origem}/index.html?api=real#/config`, { waitUntil: "load" });
   await adm.waitForSelector("main section[data-view='config'] [data-conteudo] > *", { timeout: 10_000 }).then(

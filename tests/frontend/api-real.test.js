@@ -9,6 +9,8 @@ import { OPERACOES, conferirContrato, modoDaPagina } from "../../Prototipo/api.j
 import { CODIGOS_DO_CONTRATO, EVENTOS_DO_STREAM, criarApiReal, lerQuadroSse } from "../../Prototipo/api-real.js";
 import { ErroDaApi, criarApiSimulada } from "../../Prototipo/api-simulada.js";
 import { prepararApiReal } from "../../Prototipo/app.js";
+import { criarControladorDeAcoes } from "../../Prototipo/components/acoes.js";
+import { ERROS } from "../../Prototipo/i18n/pt-BR.js";
 import { criarEstado } from "../../Prototipo/state.js";
 import { abrirSse, iniciarServidorHttp, json, quadroSse, rotasDaSimulada, rotasDoContrato } from "./api-falsa-http.mjs";
 
@@ -29,7 +31,6 @@ const esperarAte = async (condicao, ms = 2000) => {
     await new Promise((r) => setTimeout(r, 2));
   }
 };
-const ROTAS_DO_ADMIN = /^\/v1\/(admin\/|analise-humana|metricas)/;
 
 /** Resultado normalizado de uma chamada: o valor, ou os campos do erro padronizado. */
 async function resultado(fn) {
@@ -66,14 +67,15 @@ async function roteiro(api, papel) {
   const alvo = cards.itens.find((c) => c.acoes_permitidas.includes("ignorar_recomendacao")) ?? cards.itens.find((c) => c.acoes_permitidas.includes("ignorar"));
   await passo("card", () => api.obterCard(alvo.card_id));
   await passo("card 404", () => api.obterCard("card-que-nao-existe"));
-  const ator = { usuario_id: `seller:${SELLER}`, papel: "seller" };
+  // Na página do Administrador, quem age é o Administrador, e o servidor recusa (ADR-004, seção 4; Req 2.5, 23.5).
+  const ator = papel === "administrador" ? { usuario_id: "admin-demo", papel: "administrador" } : { usuario_id: `seller:${SELLER}`, papel: "seller" };
   const tipo = alvo.acoes_permitidas.includes("ignorar_recomendacao") ? "ignorar_recomendacao" : "ignorar";
   const pedido = { id_acao: "11111111-1111-4111-8111-111111111111", tipo, card_id: alvo.card_id, versao_card: alvo.versao_card, payload: { texto_editado: null, preco: null }, ator };
   const acao = await passo("acao", () => api.enviarAcao(pedido));
   await passo("acao repetida", () => api.enviarAcao(pedido));
   await passo("acao 409", () => api.enviarAcao({ ...pedido, id_acao: "22222222-2222-4222-8222-222222222222", versao_card: alvo.versao_card }));
   await passo("acao 403", () => api.enviarAcao({ ...pedido, id_acao: "33333333-3333-4333-8333-333333333333", ator: undefined }));
-  await passo("reversao", () => api.reverterAcao(pedido.id_acao, { id_acao: "44444444-4444-4444-8444-444444444444", versao_card: acao.card.versao_card, ator }));
+  await passo("reversao", () => api.reverterAcao(pedido.id_acao, { id_acao: "44444444-4444-4444-8444-444444444444", versao_card: acao?.card.versao_card ?? alvo.versao_card, ator }));
   const casos = await passo("casos", () => api.listarCasosReviews({ sellerId: SELLER }));
   await passo("casos alta", () => api.listarCasosReviews({ sellerId: SELLER, severidade: "alta" }));
   await passo("caso", () => api.obterCaso(casos.itens[0]?.corpo.caso_id ?? "x"));
@@ -92,10 +94,20 @@ async function roteiro(api, papel) {
   await passo("analise pendente", () => api.listarAnaliseHumana({ papel, status: "pendente" }));
   await passo("decisao", () => api.decidirAnaliseHumana({ papel, id: "ah-001", decisao: "sem_acao" }));
   await passo("decisao repetida", () => api.decidirAnaliseHumana({ papel, id: "ah-001", decisao: "sem_acao" }));
-  await passo("log", () => api.consultarLog({ sellerId: SELLER }));
-  await passo("log amigao", () => api.consultarLog({ sellerId: SELLER, agente: "amigao", tipoEvento: "card.criado" }));
+  await passo("log", () => api.consultarLog({ papel, sellerId: SELLER }));
+  await passo("log amigao", () => api.consultarLog({ papel, sellerId: SELLER, agente: "amigao", tipoEvento: "card.criado" }));
+  const log1 = await passo("log p1", () => api.consultarLog({ papel, sellerId: SELLER, limite: 2 }));
+  if (log1?.proximo_cursor) await passo("log p2", () => api.consultarLog({ papel, sellerId: SELLER, limite: 2, cursor: log1.proximo_cursor }));
+  await passo("log periodo", () => api.consultarLog({ papel, sellerId: SELLER, periodo: DADOS.meta.data_referencia.slice(0, 7) }));
+  await passo("log 400", () => api.consultarLog({ papel, sellerId: SELLER, periodo: "2018-13" }));
+  // O Administrador sem `seller_id` lê o log de todos (contrato 1.16.0).
+  if (papel === "administrador") await passo("log todos", () => api.consultarLog({ papel, limite: 100 }));
   await passo("metricas", () => api.consultarMetricas({ papel }));
   await passo("metricas 400", () => api.consultarMetricas({ papel, periodo: "2018-13" }));
+  await passo("indicadores", () => api.consultarIndicadores({ papel }));
+  await passo("indicadores mes", () => api.consultarIndicadores({ papel, periodo: DADOS.meta.data_referencia.slice(0, 7) }));
+  await passo("indicadores 400", () => api.consultarIndicadores({ papel, periodo: "2018-13" }));
+  await passo("pdca", () => api.listarPdca({ papel }));
   const config = await passo("config", () => api.obterConfigAgente({ papel, id: "amigao" }));
   await passo("config 404", () => api.obterConfigAgente({ papel, id: "inexistente" }));
   await passo("efetiva", () => api.obterConfigEfetiva({ papel, id: "amigao" }));
@@ -162,11 +174,11 @@ for (const [rotulo, administrador, papel] of [
       }
       assert.ok(direta.some(([, r]) => r.erro) && direta.some(([, r]) => r.ok), "o roteiro cobre sucesso e erro");
       for (const op of OPERACOES.filter((o) => o !== "assinarEventos")) assert.ok(chamadas.has(op), `roteiro sem ${op}`);
-      // Toda requisição é uma rota do contrato 1.15.0, com a identidade certa e sem papel vindo do cliente (ADR-004).
+      // Toda requisição é uma rota do contrato 1.16.0, com uma identidade só por página e sem papel vindo do cliente
+      // (ADR-004, seção 4): a página do Administrador manda `admin-demo` em tudo, inclusive em `POST /v1/acoes`.
       for (const req of registro) {
         assert.ok(CONTRATO.some((c) => c.metodo === req.metodo && c.padrao.test(req.caminho)), `${req.metodo} ${req.caminho} fora do contrato`);
-        const doAdmin = ROTAS_DO_ADMIN.test(req.caminho) || req.caminho === "/v1/sessao";
-        assert.equal(req.cabecalhos["x-demo-usuario"], doAdmin && administrador ? "admin-demo" : `seller:${SELLER}`, req.caminho);
+        assert.equal(req.cabecalhos["x-demo-usuario"], administrador ? "admin-demo" : `seller:${SELLER}`, req.caminho);
         assert.ok(!("papel" in req.consulta), req.caminho);
         assert.ok(!(req.corpo && typeof req.corpo === "object" && "papel" in req.corpo), req.caminho);
         assert.equal(req.cabecalhos.authorization, undefined);
@@ -174,26 +186,34 @@ for (const [rotulo, administrador, papel] of [
       }
       // Listas paginadas: a real seguiu o cursor até o fim (limite 100, o máximo do contrato).
       assert.ok(registro.filter((r) => r.caminho === "/v1/cards").every((r) => r.consulta.limite === "100"));
+      // O Administrador não age em nome do seller: toda ação e reversão dele é recusada com 403 (Req 2.5, 23.5).
+      if (administrador) {
+        const acoes = pelaRede.filter(([r]) => r.startsWith("acao") || r === "reversao");
+        assert.ok(acoes.length > 0 && acoes.every(([, r]) => r.erro?.status === 403 && r.erro.codigo === "ACESSO_NEGADO"));
+      }
     } finally {
       await srv.fechar();
     }
   });
 }
 
-test("listas longas: a real junta todas as páginas e para em cursor repetido (FE Req 11.7)", async () => {
+test("listas longas: a real junta todas as páginas e para em cursor repetido; o log vem por página (FE Req 11.7, 22.15)", async () => {
   let paginas = 0;
   const srv = await iniciarServidorHttp((req, res) => {
     const u = new URL(req.url, "http://x");
     paginas++;
     const c = Number(u.searchParams.get("cursor") ?? 0);
-    if (u.pathname === "/v1/log") return json(res, 200, { itens: [{ id: `log-${u.searchParams.get("cursor") ?? "inicio"}` }], total: 9, proximo_cursor: "repetido" });
+    if (u.pathname === "/v1/log") return json(res, 200, { itens: [{ id: `log-${u.searchParams.get("cursor") ?? "inicio"}`, consulta: Object.fromEntries(u.searchParams) }], total: 9, proximo_cursor: "seguinte" });
     return json(res, 200, { itens: [{ card_id: `c${c}`, versao_card: 1 }], total: 3, proximo_cursor: c < 2 ? String(c + 1) : null });
   });
   try {
     const real = criarApiReal({ base: srv.origem, identidade: () => ({ sellerId: SELLER }) });
     assert.deepEqual(await real.listarCards({ sellerId: SELLER }), { itens: [{ card_id: "c0", versao_card: 1 }, { card_id: "c1", versao_card: 1 }, { card_id: "c2", versao_card: 1 }], total: 3 });
     assert.equal(paginas, 3);
-    assert.deepEqual(await real.consultarLog({ sellerId: SELLER }), { itens: [{ id: "log-inicio" }, { id: "log-repetido" }] });
+    paginas = 0;
+    const consulta = { seller_id: SELLER, periodo: "2018-09", limite: "5", cursor: "abc" };
+    assert.deepEqual(await real.consultarLog({ sellerId: SELLER, periodo: "2018-09", limite: 5, cursor: "abc", papel: "seller" }), { itens: [{ id: "log-abc", consulta }], total: 9, proximo_cursor: "seguinte" });
+    assert.equal(paginas, 1, "consultarLog não segue o cursor sozinho: a tela pede a próxima página");
   } finally {
     await srv.fechar();
   }
@@ -309,21 +329,26 @@ test("Feature: olist-ai-agents-marketplace, Property 44: Segredos nunca vazam �
   });
   try {
     const chamadas = [
-      ["seller", (a, s) => a.listarCards({ sellerId: s })],
-      ["seller", (a) => a.obterCard("c")],
-      ["seller", (a, s) => a.enviarAcao({ id_acao: "i", ator: { usuario_id: `seller:${s}`, papel: "seller" } })],
-      ["admin", (a) => a.listarPerfisLlm({ papel: "administrador" })],
-      ["admin", (a) => a.consultarMetricas({ papel: "administrador" })],
-      ["admin", (a) => a.decidirAnaliseHumana({ papel: "administrador", id: "ah-1", decisao: "sem_acao" })],
-      ["sessao", (a) => a.obterSessao({ papel: "administrador" })],
+      (a, s) => a.listarCards({ sellerId: s }),
+      (a) => a.obterCard("c"),
+      (a, s) => a.enviarAcao({ id_acao: "i", ator: { usuario_id: `seller:${s}`, papel: "seller" } }),
+      (a, s) => a.reverterAcao("i", { id_acao: "j", ator: { usuario_id: `seller:${s}`, papel: "seller" } }),
+      (a, s) => a.consultarLog({ papel: "administrador", sellerId: s }),
+      (a) => a.listarPerfisLlm({ papel: "administrador" }),
+      (a) => a.consultarMetricas({ papel: "administrador" }),
+      (a) => a.consultarIndicadores({ papel: "administrador" }),
+      (a) => a.listarPdca({ papel: "administrador" }),
+      (a) => a.decidirAnaliseHumana({ papel: "administrador", id: "ah-1", decisao: "sem_acao" }),
+      (a) => a.obterSessao({ papel: "administrador" }),
     ];
     await fc.assert(
-      fc.asyncProperty(fc.option(sellerIds, { nil: null }), fc.boolean(), fc.constantFrom(...chamadas), async (sellerId, administrador, [escopo, chamar]) => {
+      fc.asyncProperty(fc.option(sellerIds, { nil: null }), fc.boolean(), fc.constantFrom(...chamadas), async (sellerId, administrador, chamar) => {
         vistos.length = 0;
         const real = criarApiReal({ base: srv.origem, identidade: () => ({ sellerId, administrador }) });
         await chamar(real, sellerId ?? undefined);
         const { url, cabecalhos, texto } = vistos[0];
-        const esperado = escopo === "seller" ? (sellerId ? `seller:${sellerId}` : administrador ? "admin-demo" : undefined) : administrador ? "admin-demo" : sellerId ? `seller:${sellerId}` : undefined;
+        // Uma identidade por página (ADR-004, seção 4): a rota e o `seller_id` da chamada não mudam quem pede.
+        const esperado = administrador ? "admin-demo" : sellerId ? `seller:${sellerId}` : undefined;
         assert.equal(cabecalhos["x-demo-usuario"], esperado);
         for (const proibido of ["authorization", "cookie", "x-api-key", "papel"]) assert.equal(cabecalhos[proibido], undefined, proibido);
         assert.ok(!url.searchParams.has("papel"));
@@ -521,7 +546,7 @@ test("eventos: 401 e 403 param as tentativas, 5xx e silêncio reconectam, cancel
 });
 
 test("eventos de ponta a ponta: ação na real chega como card.atualizado e config.versao_mudou só é tratado se vier (Req 46.3)", async () => {
-  const { srv, real } = await montarReal({ sellerId: SELLER, administrador: true });
+  const { srv, real } = await montarReal({ sellerId: SELLER, administrador: false });
   try {
     const recebidos = [];
     const cancelar = real.assinarEventos({ sellerId: SELLER, aoEvento: (e) => recebidos.push(e) });
@@ -534,6 +559,32 @@ test("eventos de ponta a ponta: ação na real chega como card.atualizado e conf
     assert.equal(recebidos[0].tipo, "card.atualizado");
     assert.equal(recebidos[0].dado.card.versao_card, card.versao_card + 1);
     assert.ok(EVENTOS_DO_STREAM.includes("config.versao_mudou"));
+  } finally {
+    await srv.fechar();
+  }
+});
+test("página do Administrador: a ação vai como admin-demo, o servidor recusa e o componente `acoes` avisa sem perder o texto editado (ADR-004 seção 4; Req 2.5, 23.5)", async () => {
+  const { srv, real, registro } = await montarReal({ sellerId: SELLER, administrador: true });
+  try {
+    const estado = criarEstado();
+    estado.trocarPersona(SELLER);
+    const { itens } = await real.listarCards({ sellerId: SELLER });
+    for (const c of itens) estado.aplicarCard(c);
+    const card = itens.find((c) => c.acoes_permitidas.includes("editar")) ?? itens.find((c) => c.acoes_permitidas.length > 0);
+    const acao = card.acoes_permitidas.includes("editar") ? "editar" : card.acoes_permitidas[0];
+    const avisos = [];
+    const controlador = criarControladorDeAcoes({ api: real, estado, confirmar: async () => true, notificar: (n) => avisos.push(n), ator: () => ({ usuario_id: `seller:${SELLER}`, papel: "seller" }) });
+    const logAntes = (await real.consultarLog({ sellerId: SELLER, tipoEvento: "acao.humana", limite: 100 })).total;
+    const r = await controlador.executar({ card, acao, payload: { texto_editado: "Texto que o seller não perde.", preco: null } });
+    assert.deepEqual([r.resultado, r.codigo], ["erro", "ACESSO_NEGADO"]);
+    assert.equal(avisos.at(-1).tipo, "erro");
+    assert.ok(avisos.at(-1).texto.startsWith(ERROS.ACESSO_NEGADO), avisos.at(-1).texto);
+    assert.equal(estado.textoEditado(card.card_id), "Texto que o seller não perde.");
+    assert.equal(estado.card(card.card_id).versao_card, card.versao_card);
+    const enviadas = registro.filter((q) => q.caminho === "/v1/acoes");
+    assert.equal(enviadas.length, 1, "403 não é transitório: sem nova tentativa");
+    assert.equal(enviadas[0].cabecalhos["x-demo-usuario"], "admin-demo");
+    assert.equal((await real.consultarLog({ sellerId: SELLER, tipoEvento: "acao.humana", limite: 100 })).total, logAntes, "o log não registra o seller como autor");
   } finally {
     await srv.fechar();
   }

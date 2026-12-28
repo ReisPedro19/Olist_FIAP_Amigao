@@ -68,6 +68,7 @@ const PAPEIS = (valor) => {
   return null;
 };
 
+const comoAtor = (corpo, quem) => (quem.papel === "administrador" && corpo && typeof corpo === "object" ? { ...corpo, ator: { usuario_id: "admin-demo", papel: "administrador" } } : corpo);
 function erroPadrao(res, e) {
   if (e && typeof e.status === "number" && typeof e.codigo === "string") {
     return json(res, e.status, { codigo: e.codigo, mensagem: e.message, correlacao: e.correlacao ?? "c-falso", detalhes: e.detalhes ?? [] });
@@ -99,8 +100,10 @@ export function rotasDaSimulada(sim, { registro = [], aoAssinar = () => {}, retr
     ["POST", /^\/v1\/agentes\/amigao\/analises$/, ({ corpo }) => sim.gerarAnaliseAmigao(corpo)],
     ["GET", /^\/v1\/cards$/, async ({ q }) => paginar((await sim.listarCards({ sellerId: q.get("seller_id"), agente: q.get("agente") ?? undefined })).itens, q)],
     ["GET", /^\/v1\/cards\/([^/]+)$/, ({ m }) => sim.obterCard(m[1])],
-    ["POST", /^\/v1\/acoes$/, ({ corpo }) => sim.enviarAcao(corpo)],
-    ["POST", /^\/v1\/acoes\/([^/]+)\/reversao$/, ({ m, corpo }) => sim.reverterAcao(m[1], corpo)],
+    // ADR-004, seção 4: o Administrador não age em nome do seller. Como no servidor, quem age é a identidade, e o
+    // `ator` do corpo do Administrador vira o dele, que a simulada recusa com 403 `ACESSO_NEGADO`.
+    ["POST", /^\/v1\/acoes$/, ({ corpo, quem }) => sim.enviarAcao(comoAtor(corpo, quem))],
+    ["POST", /^\/v1\/acoes\/([^/]+)\/reversao$/, ({ m, corpo, quem }) => sim.reverterAcao(m[1], comoAtor(corpo, quem))],
     ["GET", /^\/v1\/reviews\/casos$/, async ({ q }) => paginar((await sim.listarCasosReviews({ sellerId: q.get("seller_id"), tipo: q.get("tipo") ?? undefined, severidade: q.get("severidade") ?? undefined, status: q.get("status") ?? undefined })).itens, q)],
     ["GET", /^\/v1\/reviews\/casos\/([^/]+)$/, ({ m }) => sim.obterCaso(m[1])],
     ["GET", /^\/v1\/mercado\/oportunidades$/, ({ q }) => sim.listarOportunidadesMercado({ sellerId: q.get("seller_id") })],
@@ -110,7 +113,9 @@ export function rotasDaSimulada(sim, { registro = [], aoAssinar = () => {}, retr
     ["GET", /^\/v1\/reativacao\/mensagens\/([^/]+)$/, ({ m, q }) => sim.obterMensagemReativacao({ sellerId: q.get("seller_id"), clientePseudo: m[1] })],
     ["GET", /^\/v1\/analise-humana$/, ({ q, quem }) => sim.listarAnaliseHumana({ papel: quem.papel, status: q.get("status") ?? undefined })],
     ["POST", /^\/v1\/analise-humana\/([^/]+)\/decisao$/, ({ m, corpo, quem }) => sim.decidirAnaliseHumana({ papel: quem.papel, id: m[1], decisao: corpo?.decisao })],
-    ["GET", /^\/v1\/log$/, async ({ q }) => paginar((await sim.consultarLog({ sellerId: q.get("seller_id"), agente: q.get("agente") ?? undefined, tipoEvento: q.get("tipo_evento") ?? undefined, correlacao: q.get("correlacao") ?? undefined })).itens, q)],
+    ["GET", /^\/v1\/log$/, ({ q, quem }) => sim.consultarLog({ papel: quem.papel, sellerId: q.get("seller_id") ?? quem.sellerId ?? undefined, agente: q.get("agente") ?? undefined, periodo: q.get("periodo") ?? undefined, tipoEvento: q.get("tipo_evento") ?? undefined, correlacao: q.get("correlacao") ?? undefined, limite: q.has("limite") ? Number(q.get("limite")) : undefined, cursor: q.get("cursor") ?? undefined })],
+    ["GET", /^\/v1\/indicadores$/, ({ q, quem }) => sim.consultarIndicadores({ papel: quem.papel, periodo: q.get("periodo") ?? undefined })],
+    ["GET", /^\/v1\/admin\/pdca$/, ({ quem }) => sim.listarPdca({ papel: quem.papel })],
     ["GET", /^\/v1\/metricas$/, ({ q, quem }) => sim.consultarMetricas({ papel: quem.papel, agente: q.get("agente") ?? undefined, periodo: q.get("periodo") ?? undefined })],
     ["GET", /^\/v1\/admin\/agentes\/([^/]+)\/config$/, ({ m, quem }) => sim.obterConfigAgente({ papel: quem.papel, id: m[1] })],
     ["PUT", /^\/v1\/admin\/agentes\/([^/]+)\/config$/, ({ m, quem, corpo }) => sim.atualizarConfigAgente({ papel: quem.papel, id: m[1], conteudo: corpo })],

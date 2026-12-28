@@ -28,6 +28,10 @@
  *    (`GET /v1/admin/orcamento-llm`) e `consultarMetricas({papel, agente, periodo})` (`GET /v1/metricas`). O 422 traz
  *    `detalhes[{campo, motivo}]`; no Perfil_LLM o campo vem como `perfis[i].campo` (ADM-P10). Na API real o papel sai
  *    da sessão, e não do parâmetro: `papel` só existe para a simulada recusar quem não é Administrador (Req 44.9).
+ *  - Log/Auditoria (principal 22.3, contrato 1.16.0): `consultarLog({papel, sellerId, agente, periodo, tipoEvento, correlacao,
+ *    limite, cursor})` é `GET /v1/log` e devolve uma página `{itens, total, proximo_cursor}` (o Painel segue o cursor
+ *    com "ver mais"). `consultarIndicadores({papel, periodo})` é `GET /v1/indicadores` e `listarPdca({papel})` é
+ *    `GET /v1/admin/pdca` (PR #433), do mês mais recente ao mais antigo.
  */
 import { criarApiSimulada } from "./api-simulada.js";
 
@@ -60,6 +64,9 @@ export const OPERACOES = Object.freeze([
   "decidirAnaliseHumana",
   "consultarLog",
   "consultarMetricas",
+  // Log/Auditoria (tarefa 22.3): `GET /v1/indicadores` (contrato 1.16.0) e `GET /v1/admin/pdca` (PR #433). Só Administrador.
+  "consultarIndicadores",
+  "listarPdca",
   // Console_Admin (tarefa 22.2; contrato 1.13.0, tag Console_Admin). Todas recebem `papel` e só o Administrador passa.
   "obterConfigAgente",
   "atualizarConfigAgente",
