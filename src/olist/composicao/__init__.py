@@ -70,7 +70,12 @@ from olist.composicao.reviews import (
 from olist.composicao.reviews_app import montar_efeitos_reviews_da_app
 from olist.dados.estado import conectar
 from olist.nucleo.acoes import RepositorioCardsEmMemoria
-from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria, agora_utc
+from olist.observabilidade.log_estruturado import (
+    LogEstruturado,
+    RegistroAutoria,
+    RepositorioLogEmMemoria,
+    agora_utc,
+)
 
 __all__ = [
     "EVENTO_AVISO_ESTADO",
@@ -120,7 +125,8 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
     ``criar_app`` são lidos do pacote a cada chamada, para os testes os trocarem."""
     ambiente = os.environ.get("OLIST_AMBIENTE", "piloto")
     repositorio_log = RepositorioLogEmMemoria()
-    log = LogEstruturado(repositorio_log)
+    autoria = RegistroAutoria()  # o mesmo no log e na API: GET /v1/log filtra o seller por ele
+    log = LogEstruturado(repositorio_log, autoria=autoria)
     raiz = Path.cwd()
     lgpd_md = raiz / "docs" / "governanca" / "lgpd.md"
     con = montar_conexao_do_ambiente(
@@ -141,6 +147,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
         repositorio_log=repositorio_log,
         lgpd_md=lgpd_md,
         repositorio_cards=RepositorioCardsEmMemoria(),
+        autoria=autoria,
         montar_acoes=montar_servico_acoes,
         criar=criar_app,
     )

@@ -67,7 +67,11 @@ from olist.nucleo.acoes import (
 )
 from olist.nucleo.caixa_do_chat import CaixaDoServicoCasos
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
-from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
+from olist.observabilidade.log_estruturado import (
+    LogEstruturado,
+    RegistroAutoria,
+    RepositorioLogEmMemoria,
+)
 
 
 def montar_app(
@@ -81,10 +85,14 @@ def montar_app(
     repositorio_log: RepositorioLogEmMemoria,
     lgpd_md: Path,
     repositorio_cards: RepositorioCardsEmMemoria,
+    autoria: RegistroAutoria | None = None,
     montar_acoes: Callable[..., ServicoAcoes] = montar_servico_acoes,
     criar: Callable[..., Aplicacao] = criar_app,
 ) -> Aplicacao:
-    """Monta os serviços de todos os agentes sobre a conexão única e chama ``criar``."""
+    """Monta os serviços de todos os agentes sobre a conexão única e chama ``criar``.
+
+    ``autoria`` é o ``RegistroAutoria`` dado ao ``log``: a API o alimenta e ``GET /v1/log`` filtra
+    o seller por ele (tarefa 21.5)."""
 
     def modo_simulado() -> bool:
         """Modo_Simulado da Configuracao_Global vigente, lido a cada uso (Req 36.4, 36.7)."""
@@ -248,4 +256,6 @@ def montar_app(
         ),
         configuracao=configuracao,
         console_admin=console_admin,
+        fila_analise_humana=fila,
+        autoria=autoria,
     )
