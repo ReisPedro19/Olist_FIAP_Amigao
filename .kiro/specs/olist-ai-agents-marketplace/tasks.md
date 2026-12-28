@@ -1270,7 +1270,7 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 6.6, 10.8, 22.2
     - _Requirements: 45.9, 46.11, 46.12, 46.14_
-  - [ ] 23.4 Revisão de segurança e LGPD da Plataforma
+  - [x] 23.4 Revisão de segurança e LGPD da Plataforma
     - Rodar bandit e pip-audit e revisar, contra o `docs/governanca/lgpd.md` (3.8) e o `docs/governanca/ameacas.md` (3.9), o prompt injection, a política LGPD única, a retenção e a eliminação do Titular, as visões, os segredos, o RBAC, o rate limit e o interruptor `ia_habilitada`. Revisão final: as tarefas 3.8 e 3.9 já desenharam os controles na Sprint 1.
     - Arquivos: `docs/revisoes/seguranca-lgpd.md`
     - Dono: seguranca-lgpd
