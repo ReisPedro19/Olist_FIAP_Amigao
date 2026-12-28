@@ -29,9 +29,9 @@
       "allOf": [{ "$ref": "comum.json#/$defs/sem_chave_em_claro" }]
     },
     "segredo_ref": {
-      "description": "NOME do segredo no Cofre_Segredos ou na variável de ambiente do servidor (Req 32.1, 32.2). Obrigatório e não nulo para openai, anthropic, gemini, azure_openai e bedrock. Null ou ausente só nos perfis sem credencial (ollama, openai_compativel local, simulado). Segredo ausente em tempo de execução marca o perfil como indisponivel (Req 32.6).",
+      "description": "NOME do segredo no Cofre_Segredos ou na variável de ambiente do servidor (Req 32.1, 32.2), da lista de nomes permitidos para LLM (comum.json#/$defs/nome_segredo_llm). Obrigatório e não nulo para openai, anthropic, gemini, azure_openai e bedrock. Null ou ausente só nos perfis sem credencial (ollama, openai_compativel local, simulado). Segredo ausente em tempo de execução marca o perfil como indisponivel (Req 32.6).",
       "oneOf": [
-        { "$ref": "comum.json#/$defs/nome_segredo" },
+        { "$ref": "comum.json#/$defs/nome_segredo_llm" },
         { "type": "null" }
       ]
     },

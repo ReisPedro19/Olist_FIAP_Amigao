@@ -187,7 +187,7 @@ segredos = st.one_of(
     ).map(lambda s: "sk-" + s),
     st.text(letras, min_size=16, max_size=48),
 )
-nomes_de_segredo = st.from_regex(r"[A-Z][A-Z0-9_]{2,20}", fullmatch=True).filter(
+nomes_de_segredo = st.from_regex(r"OLIST_LLM_[A-Z0-9_]{2,20}", fullmatch=True).filter(
     lambda n: len(n) < 32
 )
 

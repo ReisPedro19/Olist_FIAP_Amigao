@@ -438,7 +438,7 @@ def test_parametros_invalidos_sao_recusados(kw: dict[str, int]) -> None:
 def test_montar_cadeia_ordem_sem_repeticao_e_disponibilidade() -> None:
     perfis = {
         "loc": _perfil("loc"),
-        "nuvem": _perfil("nuvem", local=False, segredo="CHAVE_NUVEM"),
+        "nuvem": _perfil("nuvem", local=False, segredo="OLIST_LLM_CHAVE_NUVEM"),
         "outro": _perfil("outro"),
     }
     rel = RelogioFalso()
@@ -450,7 +450,7 @@ def test_montar_cadeia_ordem_sem_repeticao_e_disponibilidade() -> None:
         ("outro", False),  # sem adaptador
     ]
     com_chave = montar_cadeia(
-        "loc", ["nuvem"], perfis, adaptadores, CofreAmbiente({"CHAVE_NUVEM": "valor-x"})
+        "loc", ["nuvem"], perfis, adaptadores, CofreAmbiente({"OLIST_LLM_CHAVE_NUVEM": "valor-x"})
     )
     assert [e.disponivel for e in com_chave] == [True, True]
 

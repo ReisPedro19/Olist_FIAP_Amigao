@@ -330,7 +330,11 @@ def test_cadastro_repetido_e_idempotente_e_conteudo_diferente_e_duplicado() -> N
         ({"provedor": "provedor_x"}, "provedor_nao_suportado"),
         ({"endpoint": f"https://api.exemplo.com/{SEGREDO}"}, "segredo_em_configuracao"),
         ({"regiao_processamento": None}, "campo_obrigatorio"),
-        ({"segredo_ref": "nome minusculo"}, "tipo_invalido"),
+        # 23.1 (B2): ``nome_segredo_llm`` restringe o nome. O motivo passou a ser o do padrão.
+        ({"segredo_ref": "nome minusculo"}, "formato_invalido"),
+        # Segredo da Plataforma não pode ser segredo_ref de Perfil_LLM (Req 32.1, Property 44).
+        ({"segredo_ref": "PSEUDONIMO_CHAVE"}, "formato_invalido"),
+        ({"segredo_ref": "REATIVACAO_SALT"}, "formato_invalido"),
     ],
 )
 def test_cadastro_invalido_da_422_com_campo_e_motivo(troca: dict[str, Any], motivo: str) -> None:

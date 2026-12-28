@@ -5,8 +5,8 @@ Requisitos: 31.1, 31.6, 33.2, 33.3, 33.7, 33.9, 34.3, 35.2 a 35.7, 36.1 a 36.3, 
 com relógio injetado. O profile do Hypothesis (``ci`` ou ``padrao``) garante ao menos 100
 exemplos por propriedade.
 
-Limite conhecido da Property 38: só o adaptador do provedor ``simulado`` existe nesta sprint. Os
-adaptadores reais (tarefa 23.1) trarão respostas gravadas por provedor para a mesma propriedade.
+A Property 38 dos adaptadores reais, com respostas gravadas por provedor, fica em
+``tests/propriedades/test_adaptadores_reais.py`` (tarefa 23.1).
 """
 
 from __future__ import annotations
@@ -362,7 +362,7 @@ def test_property_39_cadeia_fallback_e_degradacao(cenario: CenarioFallback, data
     )
     n = len(cenario.perfis)
     docs = {
-        f"p{i}": perfil_doc(f"p{i}", f"prov{i}", local=True, segredo_ref=f"SEGREDO_{i}")
+        f"p{i}": perfil_doc(f"p{i}", f"prov{i}", local=True, segredo_ref=f"OLIST_LLM_SEGREDO_{i}")
         for i in range(n)
     }
     adaptadores = {
@@ -370,7 +370,11 @@ def test_property_39_cadeia_fallback_e_degradacao(cenario: CenarioFallback, data
         for i, p in enumerate(cenario.perfis)
     }
     cofre = CofreAmbiente(
-        {f"SEGREDO_{i}": "valor" for i, p in enumerate(cenario.perfis) if p.segredo_presente}
+        {
+            f"OLIST_LLM_SEGREDO_{i}": "valor"
+            for i, p in enumerate(cenario.perfis)
+            if p.segredo_presente
+        }
     )
     executor = _ExecutorEspiao(registro, relogio=relogio, esperar=lambda _s: None)
     gateway = GatewayLLM(adaptadores, cofre=cofre, executor=executor, registro=registro)
@@ -748,7 +752,7 @@ def test_property_43_modo_simulado_deterministico_e_no_esquema(
 # Property 44: segredos nunca vazam
 # ==============================================================================================
 
-NOME_DO_SEGREDO = "CHAVE_PROVEDOR_EXTERNO"
+NOME_DO_SEGREDO = "OLIST_LLM_CHAVE_PROVEDOR_EXTERNO"
 _PARECE_NOME = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
 
 

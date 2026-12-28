@@ -82,6 +82,7 @@ Estas regras valem no `perfil_llm.json` (Req 32.1, 32.2, 35.5, 35.6). O Serviço
 | Regra | Efeito |
 |---|---|
 | `segredo_ref` obrigatório e não nulo para `openai`, `anthropic`, `gemini`, `azure_openai` e `bedrock` | Perfil de nuvem sem referência de segredo é rejeitado. |
+| `segredo_ref` só da lista `nome_segredo_llm` (tarefa 23.1): prefixo `OLIST_LLM_` ou `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `AZURE_OPENAI_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK` | Perfil que aponta para segredo da Plataforma (`PSEUDONIMO_CHAVE`, `REATIVACAO_SALT`) é rejeitado com `formato_invalido`. O `CofreLLM` dos adaptadores aplica a mesma lista, então o valor nunca vai ao provedor (Req 32.1, Property 44). |
 | `local: false` | `endpoint`, quando presente, começa com `https://`. |
 | `local: true` | `endpoint`, quando presente, só pode ser `localhost`, `127.0.0.0/8` ou `[::1]`. Impede `openai_compativel` com `local: true` apontando para host externo e contornando `dado_sensivel` (Property 41). |
 | `sem_chave_em_claro` | Cobre `sk-`, AWS, Google, GitHub, Slack, `Bearer <token>`, JWT (`eyJ...`), chave Azure de 32 hexadecimais e PEM. Aplicado a `modelo`, `endpoint` e `texto_padrao`. Chave sem prefixo reconhecível não é detectada por regex sem falso positivo. |

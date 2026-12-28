@@ -1094,7 +1094,7 @@ Estados: carregando durante a análise, erro com "Tentar novamente", "dados insu
 | Filtros | Tipo, severidade e status (aberto, em tratamento, escalado, resolvido) como parâmetros de consulta | `GET /v1/reviews/casos?tipo=&severidade=&status=` | 41.3 |
 | Card do caso | Resumo, resposta sugerida editável e Selo_IA quando não escalado | `GET /v1/reviews/casos/{id}` | 41.4 |
 | Ações | Aprovar, editar, rejeitar e escalar | `POST /v1/acoes` | 41.5, 41.7 |
-| Contador de frases | Mostra "n/4 frases" e marca excesso com texto e cor | função pura `contarFrases` | 41.6 |
+| Contador de frases | Mostra "n de 4 frases" (FE Req 10.11) e marca excesso com texto e cor | função pura `contarFrases` | 41.6 |
 | Caso escalado | Mostra o motivo e oculta a resposta sugerida | `GET /v1/reviews/casos/{id}` | 41.8 |
 | Mensagem do cliente | Só texto mascarado | `GET /v1/reviews/casos/{id}` | 41.9 |
 | Gerar novo rascunho | Disponível quando o caso não tem rascunho, por exemplo depois de rejeitar (R-19) | `POST /v1/reviews/casos/{id}/rascunhos` | 41.5, 2.7 |
@@ -1120,7 +1120,7 @@ Novos casos chegam pelo evento SSE `caso.novo` (10.8). Estado vazio: "Nenhum cas
 |---|---|---|---|
 | Fila de elegíveis | cliente_pseudo, cluster RFM, categoria principal, score de propensão, abertura da janela | `GET /v1/reativacao/fila` | 43.1 |
 | Excluídos | Lista com motivo de exclusão | `GET /v1/reativacao/fila?status=excluido` | 43.2 |
-| Mensagem sugerida | Texto editável com contador "n/300" | `GET /v1/reativacao/mensagens/{cliente_pseudo}` | 43.3 |
+| Mensagem sugerida | Texto editável com contador "n de 300 caracteres" (RTELA-P8) | `GET /v1/reativacao/mensagens/{cliente_pseudo}` | 43.3 |
 | Excesso | Acima de 300 caracteres, "Aprovar" fica desabilitado e aparece `excede_300` | função pura `contarCaracteres` | 43.4 |
 | Ações | Aprovar, editar, rejeitar | `POST /v1/acoes` | 43.5, 43.7 |
 | Aprovar | Registra a aprovação. Não envia mensagem | `POST /v1/acoes` | 43.6 |
