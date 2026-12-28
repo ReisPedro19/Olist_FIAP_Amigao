@@ -712,7 +712,7 @@ def test_log_e_auditoria_ligam_a_acao_a_correlacao_e_respeitam_o_seller(cenario:
     """Req 2.9, 22.8 e 22.14: a ação aceita entra no log, antes do Card, com a correlação da
     resposta, e o Administrador reconstitui a decisão por ela. O outro seller não vê a entrada nem
     pode pedir o log de outro seller, e a auditoria da configuração fica no log. A visibilidade da
-    própria ação para o seller está em ``test_o_seller_ve_no_log_a_propria_acao`` (xfail)."""
+    própria ação para o seller está em ``test_o_seller_ve_no_log_a_propria_acao``."""
     card = _analisar(cenario)
     resposta = _acao(cenario, card, "aplicar_preco_sugerido", ID_ACAO)
     _ok(resposta)
@@ -744,15 +744,6 @@ def test_log_e_auditoria_ligam_a_acao_a_correlacao_e_respeitam_o_seller(cenario:
     assert proprio.status == 200 and "cp1_" not in proprio.corpo.decode("utf-8")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Req 22.14: src/olist/nucleo/acoes.py:928 grava detalhes.seller_id sem chaves_isentas, "
-        "e o seller_id de 32 hexadecimais do Olist vira [omitido] (também em "
-        "decisao_humana.usuario_id). src/olist/api/rotas/log.py:100-102 então esconde do seller a "
-        "própria ação. Pendência do dev-backend (isentar seller_id validado, como na RAPI-P17)."
-    ),
-)
 def test_o_seller_ve_no_log_a_propria_acao(cenario: Cenario) -> None:
     card = _analisar(cenario)
     resposta = _acao(cenario, card, "aplicar_preco_sugerido", ID_ACAO)
@@ -768,16 +759,6 @@ def test_o_seller_ve_no_log_a_propria_acao(cenario: Cenario) -> None:
 HEX_COM_DIGITOS: Final = "19e8162188364217"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Req 22.8: src/olist/api/rotas/log.py:106 (_limpar) aplica os padrões de PII a todo "
-        "texto de acao, inclusive ao card_id. Um card_id cujo hexadecimal tem uma sequência longa "
-        "de dígitos sai como card-amigao-19e<mascarado>, e a decisão não se reconstitui pelo log. "
-        "Com uuid4 isso acontece ao acaso (achado como falha intermitente). Pendência do "
-        "dev-backend, com seguranca-lgpd."
-    ),
-)
 def test_o_log_mostra_o_card_id_da_acao_inteiro(
     cenario: Cenario, monkeypatch: pytest.MonkeyPatch
 ) -> None:

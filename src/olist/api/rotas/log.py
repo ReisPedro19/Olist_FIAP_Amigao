@@ -23,7 +23,10 @@ empate, ``id`` decrescente. Premissas em ``docs/decisoes/consulta-ao-log.md``.
 texto (JSON compacto) depois de três limpezas: ``omitir_segredos`` de novo (o log já grava sem
 segredo, esta é a segunda barreira), os padrões de PII de ``padroes_pii`` (e-mail, CPF, telefone,
 CEP...) viram ``<mascarado>`` e, para o seller, o ``cliente_pseudo`` também vira ``<mascarado>``.
-O Administrador vê o ``cliente_pseudo``, que o critério 38.9 permite.
+O Administrador vê o ``cliente_pseudo``, que o critério 38.9 permite. Os identificadores da
+Plataforma (``seller_id``, ``usuario_id`` do seller, ``card_id`` e ``id_acao``) ficam de fora das
+três limpezas só quando a chave e o formato batem (``observabilidade.identificadores``): sem isso
+um ``card_id`` com dígitos seguidos saía como CPF mascarado e a decisão não se reconstituía.
 
 **Tempo.** O período filtra pelo mês (UTC) do ``ts`` da entrada, o instante da gravação. Nenhuma
 regra desta rota lê a data atual.
@@ -47,6 +50,7 @@ from fastapi.responses import JSONResponse
 from olist.api.autorizacao import exigir_acesso_seller
 from olist.api.erros import MENSAGEM_ACESSO_NEGADO, CodigoErro, ErroApi
 from olist.api.identidade import Papel, Principal, obter_principal
+from olist.observabilidade.identificadores import IDS_DA_PLATAFORMA, eh_id_da_plataforma
 from olist.observabilidade.log_estruturado import (
     EntradaLog,
     FiltroLog,
@@ -109,8 +113,12 @@ def _limpar(valor: Any, mascarar_pseudonimo: bool) -> Any:
             valor = padrao.sub(MASCARA, valor)
         return _PSEUDONIMO.sub(MASCARA, valor) if mascarar_pseudonimo else valor
     if isinstance(valor, Mapping):
+        # Req 22.8 e 22.14: identificador da Plataforma no formato dela sai inteiro. Os dígitos de
+        # um card_id ou de um seller_id não são CPF nem telefone (achado da 23.6).
         return {
-            _limpar(str(k), mascarar_pseudonimo): _limpar(v, mascarar_pseudonimo)
+            _limpar(str(k), mascarar_pseudonimo): v
+            if eh_id_da_plataforma(str(k), v)
+            else _limpar(v, mascarar_pseudonimo)
             for k, v in valor.items()
         }
     if isinstance(valor, list):
@@ -122,7 +130,7 @@ def _texto(valor: Any, mascarar_pseudonimo: bool) -> str | None:
     """Campo livre da entrada como texto, sem segredo e sem PII."""
     if valor is None:
         return None
-    limpo = _limpar(omitir_segredos(valor), mascarar_pseudonimo)
+    limpo = _limpar(omitir_segredos(valor, formatos_isentos=IDS_DA_PLATAFORMA), mascarar_pseudonimo)
     if isinstance(limpo, str):
         return limpo
     return json.dumps(limpo, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
