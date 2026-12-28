@@ -1189,7 +1189,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 21.1
     - _Requirements: 25.1, 25.2, 25.6, 25.7, 25.18, 48.8_
-  - [ ] 21.4 Checkpoint PDCA mensal com revisão de todos os Parametros_Calibraveis e `/v1/admin/pdca`
+  - [x] 21.4 Checkpoint PDCA mensal com revisão de todos os Parametros_Calibraveis e `/v1/admin/pdca`
     - Arquivos: `src/olist/observabilidade/pdca.py`
     - Dono: dev-backend
     - Revisão: product-owner

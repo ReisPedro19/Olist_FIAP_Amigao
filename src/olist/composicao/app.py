@@ -44,6 +44,7 @@ from olist.composicao.mercado_app import (
     montar_efeitos_reversao_mercado_da_app,
 )
 from olist.composicao.metricas import montar_servico_metricas
+from olist.composicao.pdca import montar_servico_pdca
 from olist.composicao.reativacao import montar_reativacao_da_app
 from olist.composicao.reativacao_app import (
     montar_efeitos_reativacao_da_app,
@@ -189,6 +190,15 @@ def montar_app(
         acoes=acoes,
         feedback=feedback,
     )
+    servico_metricas = montar_servico_metricas(
+        con=con,
+        configuracao=configuracao,
+        log=log,
+        repositorio_cards=repositorio_cards,
+        acoes=acoes,
+        feedback=feedback,
+        orcamento=orcamento,
+    )
     reviews = montar_servico_reviews(
         configuracao=configuracao,
         log=log,
@@ -238,21 +248,18 @@ def montar_app(
         servico_casos=reviews.casos,
         servico_rascunhos=reviews.rascunhos,
         servico_reviews=reviews,
-        servico_metricas=montar_servico_metricas(
-            con=con,
-            configuracao=configuracao,
-            log=log,
-            repositorio_cards=repositorio_cards,
-            acoes=acoes,
-            feedback=feedback,
-            orcamento=orcamento,
-        ),
+        servico_metricas=servico_metricas,
         # Indicadores e tela Início (21.3): leem os Cards já guardados, sem rodar pipeline.
         servico_indicadores=montar_servico_indicadores(
             con=con,
             configuracao=configuracao,
             repositorio_cards=repositorio_cards,
             assinante=pipeline_mercado.assinante,
+        ),
+        # Checkpoint PDCA mensal (21.4): grava o snapshot dos indicadores e lê as métricas do
+        # mesmo ``ServicoMetricas`` de ``GET /v1/metricas``. Não muda configuração.
+        servico_pdca=montar_servico_pdca(
+            con=con, configuracao=configuracao, log=log, metricas=servico_metricas
         ),
         configuracao=configuracao,
         console_admin=console_admin,
