@@ -17,6 +17,13 @@
         "pattern": "^((AKIA|ASIA)[A-Z0-9]{16}|[A-Z0-9]{32,})$"
       }
     },
+    "nome_segredo_llm": {
+      "description": "NOME do segredo de um Perfil_LLM (segredo_ref). Restringe nome_segredo a uma lista de nomes permitidos: o prefixo OLIST_LLM_ ou o nome padrão de um provedor suportado (OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, AZURE_OPENAI_API_KEY, AWS_BEARER_TOKEN_BEDROCK). Assim um perfil não aponta para um segredo da Plataforma (PSEUDONIMO_CHAVE, REATIVACAO_SALT e afins), que seria enviado ao provedor no cabeçalho de autenticação (Req 32.1, Property 3, Property 44). O Cofre_Segredos dos adaptadores aplica a mesma lista.",
+      "allOf": [
+        { "$ref": "#/$defs/nome_segredo" },
+        { "pattern": "^(OLIST_LLM_[A-Z0-9_]{1,54}|OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|AZURE_OPENAI_API_KEY|AWS_BEARER_TOKEN_BEDROCK)$" }
+      ]
+    },
     "sem_chave_em_claro": {
       "description": "Recusa texto que casa com padrões conhecidos de chave de API, token ou chave privada (Req 32.3): sk-, AWS, Google, GitHub, Slack, cabeçalho Bearer com token, JWT (eyJ...), chave Azure (32 caracteres hexadecimais isolados) e PEM. Lista provisória, sob revisão de seguranca-lgpd. Chaves sem prefixo reconhecível (por exemplo, chave Azure em base64 ou token opaco) não são detectadas por regex sem falso positivo. O Serviço de Configuração ainda varre todos os valores do arquivo, e não só os campos que usam esta definição.",
       "not": {

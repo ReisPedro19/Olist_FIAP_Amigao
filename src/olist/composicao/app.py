@@ -29,6 +29,7 @@ from olist.composicao.barramento import montar_barramento
 from olist.composicao.chat import montar_servico_chat
 from olist.composicao.console_admin import montar_console_admin
 from olist.composicao.eliminacao import montar_servico_eliminacao
+from olist.composicao.llm import montar_gateway_llm
 from olist.composicao.mercado import (
     montar_agente_mercado,
     montar_fonte_mercado,
@@ -41,22 +42,28 @@ from olist.composicao.mercado_app import (
     montar_efeitos_mercado_da_app,
     montar_efeitos_reversao_mercado_da_app,
 )
+from olist.composicao.metricas import montar_servico_metricas
 from olist.composicao.reativacao import montar_reativacao_da_app
 from olist.composicao.reativacao_app import (
     montar_efeitos_reativacao_da_app,
     montar_validade_reclamacao,
 )
 from olist.composicao.reviews import (
-    montar_efeitos_reviews_da_app,
     montar_fabrica_fonte_reviews,
     montar_pipeline_reviews,
     montar_servico_reviews,
     montar_sinteticos,
 )
+from olist.composicao.reviews_app import montar_efeitos_reviews_da_app
 from olist.dados.categoria_canonica import ler_nomes
-from olist.llm.adaptadores.simulado import AdaptadorSimulado
-from olist.llm.gateway import GatewayLLM
-from olist.nucleo.acoes import RepositorioCardsEmMemoria, ServicoAcoes
+from olist.llm.orcamento import OrcamentoLLM
+from olist.llm.registro_log import RegistroNoLog
+from olist.nucleo.acoes import (
+    RepositorioAcoesEmMemoria,
+    RepositorioCardsEmMemoria,
+    RepositorioFeedbackEmMemoria,
+    ServicoAcoes,
+)
 from olist.nucleo.caixa_do_chat import CaixaDoServicoCasos
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
@@ -77,10 +84,32 @@ def montar_app(
     criar: Callable[..., Aplicacao] = criar_app,
 ) -> Aplicacao:
     """Monta os serviços de todos os agentes sobre a conexão única e chama ``criar``."""
+
+    def modo_simulado() -> bool:
+        """Modo_Simulado da Configuracao_Global vigente, lido a cada uso (Req 36.4, 36.7)."""
+        return configuracao.vigente().modo_simulado()
+
     # Uma só Fila de Análise Humana e um só Barramento para Reviews e Amigão (13.10).
     fila, barramento = montar_barramento(configuracao, log)
-    # Um só Gateway_LLM: o Orcamento_LLM do Amigão conta a análise e o chat juntos.
-    gateway = GatewayLLM({"simulado": AdaptadorSimulado()})
+    # Um só Gateway_LLM: o Orcamento_LLM do Amigão conta a análise e o chat juntos. Os adaptadores
+    # reais só são chamados fora do Modo_Simulado, com perfil ativo na cadeia e segredo presente.
+    # Os eventos do Gateway vão ao Log_Estruturado, de onde ``v_metricas_llm`` lê as chamadas
+    # (21.2), e o mesmo ``OrcamentoLLM`` atende ``GET /v1/admin/orcamento-llm``.
+    console_admin = montar_console_admin(
+        ambiente=ambiente, configuracao=configuracao, lgpd_md=lgpd_md
+    )
+    registro_llm = RegistroNoLog(log)
+    orcamento = OrcamentoLLM(registro=registro_llm)
+    # Modo_Simulado ligado ou perfil inativo: nenhum adaptador real é chamado (Req 36.1, 34.6).
+    gateway = montar_gateway_llm(
+        modo_simulado=modo_simulado,
+        perfil_ativo=console_admin.perfil_ativo,
+        registro=registro_llm,
+        orcamento=orcamento,
+    )
+    # Os repositórios de ações e de feedback são lidos também por ``GET /v1/metricas`` (21.2).
+    acoes = RepositorioAcoesEmMemoria()
+    feedback = RepositorioFeedbackEmMemoria()
     sinteticos = montar_sinteticos()
     fonte_reviews = montar_fabrica_fonte_reviews(con, ambiente=ambiente, lgpd_md=lgpd_md)
     pipeline_reviews = montar_pipeline_reviews(
@@ -110,8 +139,9 @@ def montar_app(
         con=con,
         nomes_categoria=nomes_categoria,
         orquestrador=montar_orquestrador_mercado(
-            configuracao=configuracao, log=log, agente=agente_mercado
+            configuracao=configuracao, log=log, agente=agente_mercado, modo_simulado=modo_simulado
         ),
+        modo_simulado=modo_simulado,
     )
     servico_reativacao = montar_reativacao_da_app(
         configuracao=configuracao,
@@ -126,6 +156,7 @@ def montar_app(
         gateway=gateway,
         assinante=pipeline_mercado.assinante,
         nomes_categoria=nomes_categoria,
+        modo_simulado=modo_simulado,
     )
     servico_acoes = montar_acoes(
         log=log,
@@ -146,6 +177,8 @@ def montar_app(
             ambiente=ambiente,
             lgpd_md=lgpd_md,
         ),
+        acoes=acoes,
+        feedback=feedback,
     )
     reviews = montar_servico_reviews(
         configuracao=configuracao,
@@ -159,6 +192,7 @@ def montar_app(
         barramento=barramento,
         fabrica_fonte=fonte_reviews,
         sinteticos=sinteticos,
+        modo_simulado=modo_simulado,
     )
     return criar(
         ambiente=ambiente,
@@ -177,6 +211,7 @@ def montar_app(
             fabrica_emissor=barramento.emissor_para,
             armazem_historico=montar_armazem_historico_amigao(con),
             padrao_pendente=fila.padrao_pendente,
+            modo_simulado=modo_simulado,
         ),
         servico_chat=montar_servico_chat(
             con=con,
@@ -194,8 +229,15 @@ def montar_app(
         servico_casos=reviews.casos,
         servico_rascunhos=reviews.rascunhos,
         servico_reviews=reviews,
-        configuracao=configuracao,
-        console_admin=montar_console_admin(
-            ambiente=ambiente, configuracao=configuracao, lgpd_md=lgpd_md
+        servico_metricas=montar_servico_metricas(
+            con=con,
+            configuracao=configuracao,
+            log=log,
+            repositorio_cards=repositorio_cards,
+            acoes=acoes,
+            feedback=feedback,
+            orcamento=orcamento,
         ),
+        configuracao=configuracao,
+        console_admin=console_admin,
     )

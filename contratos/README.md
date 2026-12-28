@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.13.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.14.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -47,6 +47,22 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `ia_habilitada` (booleano, padrão verdadeiro), `retencao_dias` (por tabela) e `rate_limit.requisicoes_por_minuto` na Configuracao_Global | `configuracao/configuracao_global.json`, `config/global.yaml` | 47.3, 47.6, 47.7 |
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
+
+### API_Painel 1.14.0 (tarefa 21.2, métricas e Orcamento_LLM: engenheiro-dados, para revisão do arquiteto-python e do engenheiro-ia)
+Só acréscimos compatíveis. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/metricas-llm.md`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `Taxa.motivo` aceita `sem_fonte` e `amostra_baixa`, além de `sem_base` (valor novo de enumeração em resposta). Vêm de `v_metricas_agente`: clique sem fonte e grupo da Reativação abaixo da amostra mínima | `openapi.yaml`, `components/schemas/Taxa` | 22.7, 22.11 |
+| `GET /v1/admin/orcamento-llm` aceita `agente` (opcional, `AgenteFiltro`) e responde 400 (parâmetro fora do domínio) e 404 `RECURSO_NAO_ENCONTRADO` (agente sem Orcamento_LLM) | `openapi.yaml`, `consultar_orcamento_llm` | 34.2, 34.4, 34.8 |
+| `OrcamentoLlm.agente` (opcional): o agente descrito. Sem o parâmetro, a resposta é a do agente em alerta com maior consumo relativo | `openapi.yaml`, `components/schemas/OrcamentoLlm` | 34.4, 34.9 |
+| `GET /v1/metricas` documenta o mês padrão (o da Data_Referencia) e a resposta sem Data_Referencia (`periodo` nulo, `agentes` vazio). Só descrição | `openapi.yaml`, `consultar_metricas` | 34.7, 34.8 |
+### Configuração: segredo de Perfil_LLM (tarefa 23.1, engenheiro-ia, para revisão do arquiteto-python e do seguranca-lgpd)
+
+Só restrição. Não muda a versão da API_Painel: o `segredo_ref` de `PerfilLlmEntrada` não tem padrão no `openapi.yaml`, e a recusa sai no 422 `CONFIG_INVALIDA` que já existe. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/adaptadores-reais.md` (AR-P16 e AR-P17).
+
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `$defs/nome_segredo_llm`: `nome_segredo` restrito ao prefixo `OLIST_LLM_` ou aos nomes padrão dos provedores (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `AZURE_OPENAI_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`). O `segredo_ref` do Perfil_LLM passa a usá-lo. Segredo da Plataforma (`PSEUDONIMO_CHAVE`, `REATIVACAO_SALT`) é recusado com `formato_invalido`, e o `segredo_ref` em minúsculas também passa a sair com `formato_invalido` (antes `tipo_invalido`). O `segredo_experimento_ref` da Reativação continua em `nome_segredo` | `configuracao/comum.json`, `configuracao/perfil_llm.json`, `_exemplos_invalidos/perfil_llm__segredo_ref_da_plataforma.json` | 32.1, 32.2, Property 3, Property 44 |
 
 ### API_Painel 1.13.0 (tarefa 22.1, API administrativa: dev-backend, para revisão do arquiteto-python e do seguranca-lgpd)
 Só acréscimos e descrições. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/api-administrativa.md`.

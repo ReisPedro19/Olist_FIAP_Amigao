@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// Confere os textos de pt-BR.js contra as regras de microcopy (FE Req 7.4, 14.1 a 14.7).
+// Confere os textos de pt-BR.js e de ../views/_textos.js contra as regras de microcopy (FE Req 7.4, 14.1 a 14.8).
 // Uso: node Prototipo/i18n/verificar-microcopy.mjs   (sai com código 1 se algo reprovar)
 // Sem dependências.
 
 import * as t from "./pt-BR.js";
+import { TEXTOS } from "../views/_textos.js";
 
 const falhas = [];
 const falha = (onde, msg) => falhas.push(`${onde}: ${msg}`);
@@ -15,6 +16,8 @@ const NOMES_PROPRIOS = new Set([
 const SIGLAS = new Set(["IA", "UF", "SQL", "PII", "PDCA"]);
 const PROIBIDOS = [/\bLis\b/, /\bERP\b/, /\bPDV\b/, /\bEnvios\b/, /teste gr[aá]tis/i, /black friday/i, /\bgr[aá]tis\b/i, /\boferta\b/i, /\bpromo[cç][aã]o\b/i];
 const EMOJI = /\p{Extended_Pictographic}/u;
+// Nomes de domínio internos e termos em inglês fora do glossário (FE 14.6, 14.8).
+const INTERNOS = [/\bCard\b/, /Data_Referencia/, /\bsellers?\b/i, /\bfallback\b/i, /\bopt-(in|out)\b/i];
 
 /** Percorre o módulo e devolve [caminho, texto] de cada string. Funções são chamadas com exemplos. */
 function* textos(valor, caminho) {
@@ -39,7 +42,14 @@ function checarTextoGeral(onde, s) {
   for (const p of palavras(s.replace(/[.,;:()…"“”?]/g, " "))) {
     if (p.length >= 2 && p === p.toUpperCase() && /\p{L}/u.test(p) && !SIGLAS.has(p)) falha(onde, `palavra em caixa alta: ${p} (FE 14.5)`);
   }
-  for (const re of PROIBIDOS) if (re.test(s)) falha(onde, `termo proibido ${re} (FE 14.7, 15.7)`);
+  for (const re of PROIBIDOS) {
+    // "oferta" na Reativação é o cupom ou o cross-sell que o seller oferece ao próprio cliente (S4), não
+    // chamada de venda do site (revisão de identidade, fe 5.5).
+    if (re.source === "\\boferta\\b" && onde.startsWith("TEXTOS.reativacao.")) continue;
+    if (re.test(s)) falha(onde, `termo proibido ${re} (FE 14.7, 15.7)`);
+  }
+  // O termo técnico pode aparecer na dica (FE 14.3).
+  if (!/\.dica$/.test(onde)) for (const re of INTERNOS) if (re.test(s)) falha(onde, `termo interno ${re}; use o termo do glossário (FE 14.6, 14.8)`);
   for (const frase of s.split(/[.?]\s+|[.?]$/).filter(Boolean)) {
     const n = palavras(frase).length;
     if (n > 20) falha(onde, `frase com ${n} palavras, máximo 20 (FE 14.1): "${frase.slice(0, 50)}…"`);
@@ -58,6 +68,11 @@ for (const [nome, valor] of Object.entries(t)) {
   }
 }
 
+// Microcopy das telas que ainda está em views/_textos.js (mesmas regras gerais).
+for (const [caminho, s] of textos(TEXTOS, "TEXTOS")) {
+  total++;
+  checarTextoGeral(caminho, s);
+}
 // Mensagens geradas por função.
 for (const [onde, s] of [
   ["carregarFalhou", t.carregarFalhou("os casos")],
@@ -78,6 +93,8 @@ for (const [id, a] of Object.entries(t.ACOES)) {
 }
 for (const [id, r] of Object.entries(t.CONTROLES)) if (id !== "abrir_em_outra_aba") rotulos.push([`CONTROLES.${id}`, r]);
 rotulos.push(["AMIGAO.enviar", t.AMIGAO.enviar]);
+rotulos.push(["TEXTOS.tentar_de_novo", TEXTOS.tentar_de_novo]);
+for (const [id, r] of Object.entries(TEXTOS.inicio.rotulos_prioridade)) rotulos.push([`TEXTOS.inicio.rotulos_prioridade.${id}`, r]);
 rotulos.push(["NAVEGACAO.menu", t.NAVEGACAO.menu.rotulo], ["NAVEGACAO.pular", t.NAVEGACAO.pular.rotulo]);
 
 for (const [onde, r] of rotulos) {

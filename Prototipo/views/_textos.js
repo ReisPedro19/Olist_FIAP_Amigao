@@ -24,10 +24,10 @@ export const TEXTOS = {
     sem_previa: "Ainda não há análises deste agente.",
     desligado: "Agente desligado.",
     descricoes: {
-      amigao: "Confira o preço e o frete do seu produto antes de publicar. Ele mostra a faixa de mercado e o risco de entrega.",
+      amigao: "Confira o preço e o frete do seu produto antes de publicar. Ele mostra a faixa de preço e o risco de atraso na entrega.",
       reviews: "Veja os casos que pedem resposta e decida com o rascunho pronto. Os casos delicados vão para atendimento humano.",
       mercado: "Descubra categorias e destinos com espaço para vender mais. O relatório sai toda semana.",
-      reativacao: "Escolha quais clientes receber uma mensagem para a segunda compra. Você aprova cada texto antes de usar.",
+      reativacao: "Escolha quais clientes vão receber uma mensagem para a segunda compra. Você aprova cada texto antes de usar.",
     },
     rotulos_prioridade: { reviews_alertas: "abrir o caso", reativacao: "ver a mensagem", mercado: "ver a oportunidade", amigao: "ver a análise" },
     previas: { reativacao_cliente: (curto) => `Cliente ${curto}`, preco: "Preço sugerido" },
