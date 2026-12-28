@@ -68,6 +68,8 @@ Mesma ideia da Opção 1, mas hospedada na `api`. A matriz ganha "`api.composica
 
 Quando passar de 300 linhas, vira o pacote `src/olist/composicao/` (`__init__.py`, `amigao.py`, `reviews.py` etc.), sob as mesmas regras. Não criar o pacote antes (YAGNI).
 
+**Atualização (registrada na revisão 23.5).** A virada aconteceu (commits 4eacaff e 468c46b, #408). Hoje a raiz é o pacote `src/olist/composicao/` com 21 arquivos e 3.928 linhas: `__init__.py` lê o ambiente e reexporta, `ambiente.py` abre a conexão e a configuração viva, `app.py` (`montar_app`) liga os serviços e chama `criar_app`, e há um submódulo por agente ou serviço. O limite de 300 linhas e as demais regras valem por arquivo. O comando continua `uvicorn olist.composicao:app_do_ambiente --factory`. Os limites que a revisão achou estão em `docs/revisoes/arquitetura.md`, seção 3.
+
 Dono: `dev-backend`. As peças de `dados` e de `llm` continuam de `engenheiro-dados` e `engenheiro-ia`. Mudança no módulo exige revisão de `arquiteto-python`.
 
 ### O que ele pode importar
