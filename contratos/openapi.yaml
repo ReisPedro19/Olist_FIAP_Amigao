@@ -748,7 +748,14 @@ paths:
       operationId: consultar_log
       tags: [Log, métricas e indicadores]
       summary: Log/Auditoria
-      description: Consulta o Log_Estruturado com PII mascarada, com filtros por agente, período e tipo de evento (Req 22.8, 22.14, 22.15). O filtro `correlacao` reconstitui uma decisão (Req 22.8). Paginado. Ordem fixa, da entrada mais recente para a mais antiga (`ts` decrescente) e, em empate, por `id` decrescente.
+      description: >-
+        Consulta o Log_Estruturado com PII mascarada, com filtros por agente, período e tipo de evento (Req 22.8, 22.14, 22.15).
+        O filtro `correlacao` reconstitui uma decisão (Req 22.8). Paginado. Ordem fixa, da entrada mais recente para a mais antiga (`ts` decrescente) e, em empate, por `id` decrescente.
+        `periodo` filtra pelo mês (UTC) do `ts` da entrada, o instante da gravação; sem ele, todos os meses.
+        Quem vê o quê: o Administrador vê todas as entradas e, com `seller_id`, só as das requisições daquele seller.
+        O seller vê só as entradas das próprias requisições à API_Painel, sem as do Administrador, as de outro seller, as sem autor (Agendador, subida) e as do Grupo_Controle (Req 22.6).
+        Cada entrada sai sem `prompt` e sem `resposta` (texto livre do LLM, só para auditoria interna). `decisao_humana`, `acao` e `resultado` saem como texto JSON, sem segredo (Req 32.5) e com PII trocada por `<mascarado>`.
+        Para o seller, `cliente_pseudo` também vira `<mascarado>`; o Administrador o vê (Req 38.9).
       x-papeis: [seller, administrador]
       parameters:
         - {$ref: "#/components/parameters/AgenteFiltro"}
@@ -756,12 +763,16 @@ paths:
         - name: tipo_evento
           in: query
           required: false
-          schema: {type: string, minLength: 1}
+          schema: {type: string, minLength: 1, maxLength: 128}
         - name: correlacao
           in: query
           required: false
-          schema: {$ref: "esquema_card/comum.json#/$defs/identificador"}
-        - {$ref: "#/components/parameters/SellerIdOpcional"}
+          schema: {type: string, minLength: 1, maxLength: 128}
+        - name: seller_id
+          in: query
+          required: false
+          description: Seller da consulta. Para o papel seller o padrão é o `seller_id` da identidade, e outro valor dá 403 `ACESSO_NEGADO`. Para o Administrador é opcional, e sem ele a resposta traz todas as entradas.
+          schema: {type: string, minLength: 1, maxLength: 128}
         - {$ref: "#/components/parameters/Limite"}
         - {$ref: "#/components/parameters/Cursor"}
       responses:
@@ -833,7 +844,7 @@ paths:
       operationId: listar_analise_humana
       tags: [Análise humana]
       summary: Fila de Análise Humana
-      description: Lista os itens de `padrao_recorrente` (R-10, Req 20.7). Só Administrador.
+      description: Lista os itens de `padrao_recorrente` (R-10, Req 20.7), em ordem de `id` (a ordem de entrada na fila). `sinal` é o `payload` do sinal. Só Administrador.
       x-papeis: [administrador]
       parameters:
         - name: status
@@ -864,7 +875,7 @@ paths:
       operationId: decidir_analise_humana
       tags: [Análise humana]
       summary: Registra a decisão humana
-      description: Registra `piloto_mercado`, `revisao_pdca` ou `sem_acao` para o item pendente e grava a decisão no log (R-10, Req 20.7). Item já decidido devolve 422 `ACAO_NAO_PERMITIDA`. Só Administrador.
+      description: Registra `piloto_mercado`, `revisao_pdca` ou `sem_acao` para o item pendente e grava a decisão no log (R-10, Req 20.7). O `responsavel` é a identidade autenticada, nunca um campo do corpo. Nada aciona agente. Item já decidido devolve 422 `ACAO_NAO_PERMITIDA` com `detalhes[].motivo = ja_decidido`. Item inexistente devolve 404 `RECURSO_NAO_ENCONTRADO`. Só Administrador.
       x-papeis: [administrador]
       parameters:
         - name: id
@@ -2143,8 +2154,8 @@ components:
         tipo_evento: {type: string, minLength: 1}
         versao_config: {type: [integer, "null"]}
         modelo: {type: [string, "null"]}
-        prompt: {type: [string, "null"], description: "Prompt enviado, já mascarado."}
-        resposta: {type: [string, "null"], description: "Resposta recebida, já mascarada."}
+        prompt: {type: [string, "null"], description: "Prompt enviado, já mascarado. `GET /v1/log` não o devolve."}
+        resposta: {type: [string, "null"], description: "Resposta recebida, já mascarada. `GET /v1/log` não a devolve."}
         decisao_humana: {type: [string, "null"]}
         acao: {type: [string, "null"]}
         resultado: {type: [string, "null"]}
