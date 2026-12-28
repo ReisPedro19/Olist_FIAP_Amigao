@@ -1291,9 +1291,10 @@ Legenda:
     - Revisão: dev-backend, dev-frontend
     - Depende de: 23.3
     - _Requirements: 1.1, 1.7, 29.7, 30.3, 46.2, 46.3, 15.1, 18.1, 34.5_
-  - [ ] 23.7 Testes de exemplo do Painel
+  - [x] 23.7 Testes de exemplo do Painel
     - Cobrir textos em pt-BR, itens da barra lateral, cabeçalho, troca de persona, menu abaixo de 768 px, Configurações oculta, estados, PII mascarada e feedback.
-    - Arquivos: `tests/frontend/painel.test.js`
+    - Evidência (issue #143): o Painel inteiro (`iniciarApp`) montado em Node num DOM mínimo de teste, nas APIs simulada e real (servidor falso em 127.0.0.1), com página de Administrador e de seller. 45 testes: 44 passam e 1 fica `todo` com o defeito achado (data "—" no estado vazio do Início, pendência do dev-frontend). `npm test` com 642 testes, 641 passam e 1 `todo`; `a11y-navegador.mjs` com 105 estados e 209 execuções, 0 violações críticas ou graves, código 0.
+    - Arquivos: `tests/frontend/painel.test.js`, `tests/frontend/dom-minimo.mjs`
     - Dono: qa-testes
     - Revisão: dev-frontend
     - Depende de: 23.3
