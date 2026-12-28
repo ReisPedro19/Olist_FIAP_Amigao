@@ -24,6 +24,8 @@
  * `dados.relatorio_semanal_cenarios` (`null` = sem relatório, 404), gerados por `scripts/extrair_exemplos.py`.
  */
 const PERFIL_ATIVO = "simulado-padrao";
+/** Operações do Console_Admin, servidas por `api-admin-simulada.js` (contrato 1.13.0, tag Console_Admin). */
+const OPERACOES_ADMIN = Object.freeze(["obterConfigAgente", "atualizarConfigAgente", "obterConfigEfetiva", "listarVersoesConfig", "reverterConfigAgente", "listarPerfisLlm", "criarPerfilLlm", "atualizarPerfilLlm", "testarPerfilLlm", "alternarModoSimulado", "consultarOrcamentoLlm"]);
 const PERFIL_RESERVA = "simulado-reserva";
 
 /** Erro da API: `status` HTTP, `codigo` do erro padronizado (`contratos/erro.json`) e `detalhes`. */
@@ -47,6 +49,9 @@ const STATUS_DO_CODIGO = Object.freeze({
   AGENTE_DESABILITADO: 409,
   ACAO_NAO_PERMITIDA: 422,
   VALIDACAO_TEXTO: 422,
+  CONFIG_INVALIDA: 422,
+  LLM_NAO_PERMITIDO: 422,
+  PERFIL_INDISPONIVEL: 422,
   ERRO_INTERNO: 500,
 });
 
@@ -465,7 +470,7 @@ function montarInicio({ sellerId, dataReferencia, cards, habilitados, assinante,
  * @param {string} [o.cenarioMercado] "normal" ou uma chave de `dados.mercado_cenarios`
  * @param {(ms:number)=>Promise<void>} [o.agendaChat] espera entre os eventos do chat (injetável: os testes passam uma agenda sem espera)
  */
-export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0, cenario = "normal", cenarioMercado = "normal", agendaChat = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0, cenario = "normal", cenarioMercado = "normal", agendaChat = (ms) => new Promise((r) => setTimeout(r, ms)), segredosPresentes, testarConexao } = {}) {
   if (!dados?.cards) throw new TypeError("api-simulada: informe `dados` (Prototipo/dados/exemplo.json).");
   const meta = dados.meta;
   /** Categorias do exemplo para `GET /v1/categorias`: `valor` para a API e `rotulo` (nome de exibição) em pt-BR, de `dados.categorias`. */
@@ -496,6 +501,28 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
     return clonar(fn());
   }
   const lerSempre = (fn) => ler(fn, { falhaNoCenarioErro: false });
+  // Console_Admin (tarefa 22.2): configuração versionada, Perfis_LLM e Modo_Simulado, em `api-admin-simulada.js`.
+  // O módulo só é baixado na primeira operação administrativa (`import()`), para não pesar nas telas do seller
+  // (FE Req 19.1, 19.4). Ligar ou desligar um agente, trocar o perfil da Global ou o Modo_Simulado muda o que o
+  // contexto e as telas recebem (Req 29.9, 29.10, 36.7).
+  const estadoAdmin = { modoSimulado: meta.modo_simulado !== false, perfilAtivo: PERFIL_ATIVO };
+  let admin = null;
+  const obterAdmin = () =>
+    (admin ??= import("./api-admin-simulada.js").then(({ criarAdminSimulado }) =>
+      criarAdminSimulado({
+        erro,
+        agora,
+        ler,
+        modoSimulado: estadoAdmin.modoSimulado,
+        ...(segredosPresentes ? { segredosPresentes } : {}),
+        ...(testarConexao ? { testarConexao } : {}),
+        aoMudarHabilitado: (agente, valor) => {
+          habilitados[agente] = valor;
+        },
+        aoMudarContexto: ({ modoSimulado, perfilAtivo }) => Object.assign(estadoAdmin, { modoSimulado, perfilAtivo }),
+      }),
+    ));
+  const operacoesAdmin = Object.fromEntries(OPERACOES_ADMIN.map((nome) => [nome, async (pedido) => (await obterAdmin()).operacoes[nome](pedido)]));
   /** Cenário "fallback": o Cadeia_Fallback usou o perfil de reserva nos Cards com texto de IA (Req 38.6). */
   const aplicarFallback = () => {
     for (const c of cards.values()) {
@@ -561,7 +588,7 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
     }
     return { elegivel, excluido };
   }
-  const contexto = (sellerId) => ({ seller_id: sellerId, data_referencia: meta.data_referencia, perfil_ativo: PERFIL_ATIVO, modo_simulado: meta.modo_simulado, modo_autenticacao: "simulado", agentes: Object.entries(habilitados).map(([agente, habilitado]) => ({ agente, habilitado })) });
+  const contexto = (sellerId) => ({ seller_id: sellerId, data_referencia: meta.data_referencia, perfil_ativo: estadoAdmin.perfilAtivo, modo_simulado: estadoAdmin.modoSimulado, modo_autenticacao: "simulado", agentes: Object.entries(habilitados).map(([agente, habilitado]) => ({ agente, habilitado })) });
 
   const ctxDaAcao = (card) => ({
     erro,
@@ -915,6 +942,37 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
         registrarLog({ correlacao: novaCorrelacao(), agente: item.sinal.origem, tipo_evento: "analise_humana.decisao", acao: decisao, decisao_humana: "admin:demo", resultado: "decidido" });
         return item;
       }),
+    // ---- Console_Admin (só Administrador; Req 44, 34.9, 34.10) ----
+    ...operacoesAdmin,
+    /**
+     * `GET /v1/metricas` (`consultar_metricas`, só Administrador). Faz o papel do servidor: conta a confiança dos
+     * Cards de exemplo por agente e devolve o uso de IA por Perfil_LLM. Sem feedback, decisão nem envio no
+     * protótipo, as taxas de precisão, adoção, escalonamento e Reativação vêm sem base (`valor = null`, Req 22.3).
+     */
+    consultarMetricas: async ({ papel, agente, periodo } = {}) => {
+      const { usoLlm } = await obterAdmin();
+      return ler(() => {
+        if (papel !== "administrador") throw erro("ACESSO_NEGADO", "Seu perfil não tem acesso a este recurso.");
+        if (periodo !== undefined && !/^\d{4}-(0[1-9]|1[0-2])$/.test(periodo)) throw erro("REQUISICAO_INVALIDA", "Período inválido.", [{ campo: "periodo", motivo: "formato_invalido" }]);
+        const semBase = () => ({ valor: null, motivo: "sem_base" });
+        const grupo = () => ({ entrega: semBase(), clique: semBase(), compra: semBase(), opt_out: semBase() });
+        const agentes = Object.keys(habilitados).filter((a) => !agente || a === agente).map((a) => {
+          const doAgente = [...cards.values()].filter((c) => c.agente === a);
+          const conta = (nivel) => doAgente.filter((c) => c.confianca === nivel).length;
+          const insuficientes = doAgente.filter((c) => c.dados_insuficientes === true).length;
+          return {
+            agente: a,
+            confianca: { alta: conta("alta"), media: conta("media"), baixa: conta("baixa"), dados_insuficientes: doAgente.length ? { valor: insuficientes / doAgente.length, motivo: null } : semBase() },
+            precisao: semBase(),
+            adocao: semBase(),
+            escalonamento: a === "reviews_alertas" ? semBase() : null,
+            reativacao: a === "reativacao" ? { tratamento: grupo(), controle: grupo(), ganho_incremental: null } : null,
+            llm: usoLlm(a),
+          };
+        });
+        return { periodo: periodo ?? meta.data_referencia.slice(0, 7), agentes };
+      });
+    },
     // ---- Log/Auditoria ----
     consultarLog: ({ sellerId, agente, tipoEvento, correlacao } = {}) =>
       ler(() => {

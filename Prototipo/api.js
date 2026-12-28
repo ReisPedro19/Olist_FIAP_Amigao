@@ -17,6 +17,15 @@
  *    (`reverter_acao`, principal 13.7; Req 46.15, FE 12.10). Devolve `{aceita, id_acao, id_acao_revertida, card}`.
  *    Na implementação real: `fetch(`${base}/v1/acoes/${encodeURIComponent(idAcaoRevertida)}/reversao`, {method: "POST"})`
  *    com o corpo de `contratos/reversao_requisicao.json`.
+ *  - Console_Admin (principal 22.2, contrato 1.13.0): `obterConfigAgente({papel, id})` (`GET /v1/admin/agentes/{id}/config`),
+ *    `atualizarConfigAgente({papel, id, conteudo})` (`PUT`), `obterConfigEfetiva({papel, id})` (`.../config/efetiva`),
+ *    `listarVersoesConfig({papel, id})` (`.../versoes`), `reverterConfigAgente({papel, id, versao})` (`POST .../rollback`),
+ *    `listarPerfisLlm({papel})`, `criarPerfilLlm({papel, perfil})` (`POST /v1/admin/perfis-llm`),
+ *    `atualizarPerfilLlm({papel, id, perfil})` (`PUT .../{id}`), `testarPerfilLlm({papel, id})` (`POST .../{id}/testar`),
+ *    `alternarModoSimulado({papel, modo_simulado})` (`PUT /v1/admin/modo-simulado`), `consultarOrcamentoLlm({papel})`
+ *    (`GET /v1/admin/orcamento-llm`) e `consultarMetricas({papel, agente, periodo})` (`GET /v1/metricas`). O 422 traz
+ *    `detalhes[{campo, motivo}]`; no Perfil_LLM o campo vem como `perfis[i].campo` (ADM-P10). Na API real o papel sai
+ *    da sessão, e não do parâmetro: `papel` só existe para a simulada recusar quem não é Administrador (Req 44.9).
  */
 import { criarApiSimulada } from "./api-simulada.js";
 
@@ -49,6 +58,19 @@ export const OPERACOES = Object.freeze([
   "listarAnaliseHumana",
   "decidirAnaliseHumana",
   "consultarLog",
+  "consultarMetricas",
+  // Console_Admin (tarefa 22.2; contrato 1.13.0, tag Console_Admin). Todas recebem `papel` e só o Administrador passa.
+  "obterConfigAgente",
+  "atualizarConfigAgente",
+  "obterConfigEfetiva",
+  "listarVersoesConfig",
+  "reverterConfigAgente",
+  "listarPerfisLlm",
+  "criarPerfilLlm",
+  "atualizarPerfilLlm",
+  "testarPerfilLlm",
+  "alternarModoSimulado",
+  "consultarOrcamentoLlm",
   "conversarComAgente",
   "assinarEventos",
 ]);

@@ -10,8 +10,8 @@ recebe da API para mostrar a interação entre agentes:
   excluído pelo sinal ``atendimento_recentemente_aberto`` aparece na lista de excluídos com esse
   motivo e com ``origem_exclusao = reviews_alertas`` (o Painel mostra "Reviews + Alertas").
 - FE Req 24.1: o sinal ``risco_logistico_alto`` sai do Amigão com ``origem = amigao`` e só para o
-  Detector_Atraso. A nota no Card do caso (``sinais_contexto``) ainda não existe no back-end:
-  ``xfail(strict=True)`` com a causa.
+  Detector_Atraso, que o guarda como contexto. O Card do caso do Reviews na rota de risco traz a
+  nota em ``sinais_contexto`` (#406).
 - FE Req 24.3: ``seguir`` uma oportunidade do Olist Plus · Mercado devolve o ``rascunho_cadastro``
   com a origem e os campos reaproveitados, e o Amigão analisa o cadastro guiado.
 
@@ -450,8 +450,8 @@ def test_sinal_de_outro_destino_nao_chega_a_reativacao(cenario: Cenario) -> None
     assert resposta.status == 200, resposta.corpo
     assert resposta.json()["corpo"]["risco"]["classe"] == "alta"
     assert cenario.sinais_recebidos_pela_reativacao() == ()
-    assert cenario.eventos("sinal_entregue") == []
-    assert [e.agente for e in cenario.eventos("sinal_sem_consumidor")] == ["reviews_alertas"]
+    assert [e.agente for e in cenario.eventos("sinal_entregue")] == ["reviews_alertas"]
+    assert cenario.eventos("sinal_sem_consumidor") == []
     assert [i["cliente_pseudo"] for i in cenario.fila("elegivel")] == elegiveis_antes
 
 
@@ -470,7 +470,7 @@ def test_amigao_emite_o_risco_logistico_alto_com_a_sua_origem(cenario: Cenario) 
     risco = card["corpo"]["risco"]
     assert risco == {"classe": "alta", "confianca_rota": "media", "destinos_alto_risco": ["RJ"]}
     assert cenario.eventos("sinal_rejeitado") == []
-    (sinal,) = cenario.eventos("sinal_sem_consumidor")
+    (sinal,) = cenario.eventos("sinal_entregue")
     assert sinal.detalhes == {
         "tipo": "risco_logistico_alto",
         "origem": "amigao",
@@ -478,17 +478,6 @@ def test_amigao_emite_o_risco_logistico_alto_com_a_sua_origem(cenario: Cenario) 
     }
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "FE Req 24.1 sem back-end: nenhum Card sai com sinais_contexto. O destino detector_atraso "
-        "não tem consumidor no Barramento (só a caixa da Reativação é registrada, em "
-        "src/olist/composicao/reativacao.py; o sinal vira sinal_sem_consumidor) e nenhum "
-        "chamador preenche EntradaCard.sinais_contexto (padrão vazio em "
-        "src/olist/api/montador_card.py:336). Dono: dev-backend."
-    ),
-)
 def test_caso_do_reviews_na_rota_de_risco_traz_a_nota_do_amigao(cenario: Cenario) -> None:
     """Design de front-end: "No Card do caso: Amigão indicou risco logístico alto nesta rota"."""
     resposta = cenario.cliente.post(

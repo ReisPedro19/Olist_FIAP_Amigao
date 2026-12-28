@@ -17,6 +17,9 @@
 - **Limite de taxa.** ``limite_taxa.py``: 429 ``LIMITE_EXCEDIDO`` por ``usuario_id``, antes da
   autorização por papel (tarefa 10.9). O limite vem da Configuracao_Global vigente, e limite nulo
   falha fechado fora de ``demo`` e ``sandbox``.
+- **Autoria.** Com ``autoria`` (``RegistroAutoria``, o mesmo do ``LogEstruturado``), a
+  identidade autenticada fica ligada à correlação enquanto a requisição dura, e cada entrada de
+  log dela leva o papel e o ``seller_id`` do autor. ``GET /v1/log`` filtra por isso (tarefa 21.5).
 - **Log de erros.** Registra método, rota (o modelo ``/v1/x/{id}``, nunca o caminho real, que pode
   ter ``cliente_pseudo``), status, código e identidade. Nunca o corpo nem os cabeçalhos.
 
@@ -61,28 +64,35 @@ from olist.api.rotas import (
     acoes,
     admin,
     amigao,
+    analise_humana,
     chat,
     contexto,
+    indicadores,
     mercado,
+    metricas,
     reativacao,
     reviews,
     stream,
     titulares,
 )
+from olist.api.rotas import log as log_rotas
 from olist.api.rotas.amigao import ServicoAmigao
 from olist.api.rotas.chat import ChatDoAgente
 from olist.api.rotas.contexto import FontesDeContexto
+from olist.api.rotas.indicadores import ServicoIndicadores
 from olist.api.rotas.mercado import ServicoMercado
+from olist.api.rotas.metricas import ServicoMetricas
 from olist.api.rotas.reativacao import ServicoReativacao
 from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
 from olist.nucleo.acoes import ServicoAcoes
+from olist.nucleo.analise_humana import FilaAnaliseHumana
 from olist.nucleo.casos import ServicoCasos
 from olist.nucleo.configuracao.console_admin import ServicoConsoleAdmin
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.rascunhos import ServicoRascunhos
 from olist.nucleo.servico_reviews import ServicoReviews
-from olist.observabilidade.log_estruturado import LogEstruturado
+from olist.observabilidade.log_estruturado import LogEstruturado, RegistroAutoria
 
 CONTRATO_OPENAPI: Final = Path(__file__).resolve().parents[3] / "contratos" / "openapi.yaml"
 CABECALHO_CORRELACAO: Final = "X-Correlacao"
@@ -113,9 +123,15 @@ class CorrelacaoMiddleware:
     resposta padronizada aqui e não chega ao servidor, que a imprimiria com pilha no log dele.
     """
 
-    def __init__(self, app: ASGIApp, gerar_correlacao: Callable[[], str]) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        gerar_correlacao: Callable[[], str],
+        autoria: RegistroAutoria | None = None,
+    ) -> None:
         self.app = app
         self._gerar = gerar_correlacao
+        self._autoria = autoria
 
     async def __call__(self, scope: Scope, receive: Receive, saida: CanalSaida) -> None:
         if scope["type"] != "http":
@@ -143,6 +159,10 @@ class CorrelacaoMiddleware:
                 await emitir({"type": "http.response.body", "body": b"", "more_body": False})
                 return
             await resposta(scope, receive, emitir)
+        finally:
+            # A correlação morre com a requisição: entrada gravada depois fica sem autoria.
+            if self._autoria is not None:
+                self._autoria.desvincular(correlacao)
 
 
 def _registrador_de_erros(log: LogEstruturado) -> RegistrarErro:
@@ -194,8 +214,12 @@ def criar_app(
     servico_rascunhos: ServicoRascunhos | None = None,
     servico_casos: ServicoCasos | None = None,
     servico_reviews: ServicoReviews | None = None,
+    servico_metricas: ServicoMetricas | None = None,
+    servico_indicadores: ServicoIndicadores | None = None,
     configuracao: ConfiguracaoViva | None = None,
     console_admin: ServicoConsoleAdmin | None = None,
+    fila_analise_humana: FilaAnaliseHumana | None = None,
+    autoria: RegistroAutoria | None = None,
     intervalo_keepalive_s: float = INTERVALO_KEEPALIVE_PADRAO_S,
     relogio_monotonico: Callable[[], float] = time.monotonic,
 ) -> FastAPI:
@@ -226,6 +250,10 @@ def criar_app(
     ``servico_reviews`` é o conjunto do Reviews (casos, rascunhos, Fila de Análise Humana e a
     varredura diária por Data_Referencia, tarefa 17.4). Nenhuma rota o chama: o Agendador e o teste
     de integração usam ``app.state.servico_reviews.varrer_dia``.
+    ``servico_metricas`` atende ``GET /v1/metricas`` e ``GET /v1/admin/orcamento-llm`` (tarefa
+    21.2), só do Administrador. Sem ele, as duas rotas respondem 500 ``ERRO_INTERNO``.
+    ``servico_indicadores`` atende ``GET /v1/indicadores`` (só Administrador) e ``GET /v1/inicio``
+    (tarefa 21.3). Sem ele, as duas rotas respondem 500 ``ERRO_INTERNO``.
     ``configuracao`` é a Configuração viva: dela saem o limite de taxa (``rate_limit``, Req 47.6) e
     a rota ``PUT /v1/admin/agentes/{id}/config`` (interruptor ``ia_habilitada``, Req 47.7). Sem ela
     não há limite, o que a subida só aceita em ``demo`` e ``sandbox``: nos demais ambientes o
@@ -234,6 +262,11 @@ def criar_app(
     rollback de ``/v1/admin/agentes/{id}`` (tarefa 22.1). ``console_admin`` atende
     ``/v1/admin/perfis-llm`` e ``/v1/admin/modo-simulado`` (tarefa 22.1). Sem eles, as rotas
     respondem 500 ``ERRO_INTERNO``.
+    ``fila_analise_humana`` atende ``GET /v1/analise-humana`` e
+    ``POST /v1/analise-humana/{id}/decisao`` (tarefa 21.5). Sem ela, as duas rotas respondem 500
+    ``ERRO_INTERNO``. ``autoria`` é o ``RegistroAutoria`` dado ao ``log``: sem ele nenhuma entrada
+    tem autor, e ``GET /v1/log`` não mostra nada ao seller (falha fechada).
+
     ``fonte_eventos`` atende ``GET /v1/stream/eventos`` (tarefa 10.4). Sem ela, a rota responde 500
     ``ERRO_INTERNO``. ``servico_acoes`` atende ``POST /v1/acoes`` (tarefa 10.5), e sem ele a rota
     responde 500 ``ERRO_INTERNO``. Quem monta o Serviço liga o publicador dele à ``fonte_eventos``
@@ -278,8 +311,12 @@ def criar_app(
     app.state.servico_rascunhos = servico_rascunhos
     app.state.servico_casos = servico_casos
     app.state.servico_reviews = servico_reviews
+    app.state.servico_metricas = servico_metricas
+    app.state.servico_indicadores = servico_indicadores
     app.state.configuracao = configuracao
     app.state.console_admin = console_admin
+    app.state.fila_analise_humana = fila_analise_humana
+    app.state.autoria = autoria
     app.state.intervalo_keepalive_s = intervalo_keepalive_s
     app.state.relogio_monotonico = relogio_monotonico
 
@@ -296,7 +333,7 @@ def criar_app(
         ambiente=ambiente,
         modelos=list(documento["paths"]),
     )
-    app.add_middleware(CorrelacaoMiddleware, gerar_correlacao=gerar_correlacao)
+    app.add_middleware(CorrelacaoMiddleware, gerar_correlacao=gerar_correlacao, autoria=autoria)
 
     app.include_router(contexto.router)
     app.include_router(titulares.router)
@@ -308,6 +345,10 @@ def criar_app(
     app.include_router(mercado.router)
     app.include_router(reativacao.router)
     app.include_router(admin.router)
+    app.include_router(log_rotas.router)
+    app.include_router(analise_humana.router)
+    app.include_router(metricas.router)
+    app.include_router(indicadores.router)
 
     @app.get("/v1/openapi.json", include_in_schema=False)
     async def obter_openapi() -> Response:

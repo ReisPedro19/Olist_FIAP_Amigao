@@ -1176,13 +1176,13 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 20.3, 16.5
     - _Requirements: 22.3, 22.7, 25.3, 25.4, 25.5_
-  - [ ] 21.2 Visão `v_metricas_llm` e endpoints `/v1/metricas` e `/v1/admin/orcamento-llm`
+  - [x] 21.2 Visão `v_metricas_llm` e endpoints `/v1/metricas` e `/v1/admin/orcamento-llm`
     - Arquivos: `src/olist/dados/sql/metricas_llm.sql`, `src/olist/api/rotas/metricas.py`
     - Dono: engenheiro-dados
     - Revisão: engenheiro-ia
     - Depende de: 8.8
     - _Requirements: 34.7, 34.8_
-  - [ ] 21.3 Indicadores de negócio e tela Início no back-end
+  - [x] 21.3 Indicadores de negócio e tela Início no back-end
     - Implementar `v_indicadores` e `indicador_snapshot` com metas e motivo `sem_base`, e os endpoints `/v1/indicadores` e `/v1/inicio` (R-18), este com os destaques já ordenados por caso escalado, caso de severidade alta, mensagem a aprovar com janela aberta e oportunidade nova (48.8, D-I1).
     - Arquivos: `src/olist/dados/sql/indicadores.sql`, `src/olist/api/rotas/indicadores.py`
     - Dono: engenheiro-dados
@@ -1195,7 +1195,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 21.3, 7.4
     - _Requirements: 22.4, 22.12, 7.8, 20.8_
-  - [ ] 21.5 Consulta ao Log_Estruturado com filtros: `GET /v1/log` e fila de análise humana
+  - [x] 21.5 Consulta ao Log_Estruturado com filtros: `GET /v1/log` e fila de análise humana
     - Arquivos: `src/olist/api/rotas/log.py`, `src/olist/api/rotas/analise_humana.py`
     - Dono: dev-backend
     - Revisão: seguranca-lgpd
@@ -1217,7 +1217,8 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 10.6, 7.5, 8.6
     - _Requirements: 44.10, 44.11, 44.12, 30.9, 29.11, 36.4_
-  - [ ] 22.2 Tela de Configurações (Console_Admin)
+  - [x] 22.2 Tela de Configurações (Console_Admin)
+    - Premissas CA-P1 a CA-P18 e microcopy nova em `docs/decisoes/console-admin-tela.md`. O servidor simulado do Console fica em `Prototipo/api-admin-simulada.js`.
     - Arquivos: `Prototipo/views/config.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y, seguranca-lgpd

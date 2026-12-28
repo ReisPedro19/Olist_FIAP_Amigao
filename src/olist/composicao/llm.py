@@ -25,7 +25,9 @@ from olist.llm.adaptadores.openai import (
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.adaptadores.transporte import Transporte, TransporteHTTP
 from olist.llm.cofre import CofreLLM, CofreSegredos
+from olist.llm.fallback import RegistroEventos
 from olist.llm.gateway import GatewayLLM
+from olist.llm.orcamento import OrcamentoLLM
 
 
 def montar_adaptadores_llm(
@@ -49,6 +51,8 @@ def montar_gateway_llm(
     *,
     modo_simulado: Callable[[], bool],
     perfil_ativo: Callable[[str], bool],
+    registro: RegistroEventos | None = None,
+    orcamento: OrcamentoLLM | None = None,
     cofre: CofreSegredos | None = None,
     transporte: Transporte | None = None,
 ) -> GatewayLLM:
@@ -58,11 +62,15 @@ def montar_gateway_llm(
     obrigatórios: sem eles um perfil real em ``llm.perfil`` chamaria a rede com o Modo_Simulado
     ligado (Req 36.1, 36.7, 34.6). O cofre é sempre o ``CofreLLM``, que só lê nomes de
     ``nome_segredo_llm`` e nunca um segredo da Plataforma (Req 32.1, Property 44).
+    ``registro`` leva os eventos do Gateway ao Log_Estruturado e ``orcamento`` é o mesmo
+    ``OrcamentoLLM`` lido por ``GET /v1/admin/orcamento-llm`` (21.2).
     """
     segredos = CofreLLM(cofre)
     return GatewayLLM(
         montar_adaptadores_llm(cofre=segredos, transporte=transporte),
         cofre=segredos,
+        registro=registro,
+        orcamento=orcamento,
         modo_simulado=modo_simulado,
         perfil_ativo=perfil_ativo,
     )

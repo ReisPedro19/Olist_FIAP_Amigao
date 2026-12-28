@@ -10,7 +10,7 @@ Nenhuma decisão aberta (D1 a D20, F-D1 a F-D7) bloqueou a tarefa. Modelos, temp
 | Testador real ligado ao Console_Admin no lugar de `testar_sem_rede` (pendência P1 de `api-administrativa.md`) | `src/olist/composicao/console_admin.py` (`montar_teste_conexao`, `montar_console_admin`) |
 | Motivo `nao_autorizado` (HTTP 401 e 403), sem retentativa na Cadeia_Fallback | `src/olist/llm/adaptador.py`, `adaptadores/base.py`, `fallback.py` |
 | Destino conferido depois do DNS e conexão no IP conferido (SSRF) | `src/olist/llm/adaptadores/transporte.py`, `adaptadores/base.py` (`PedidoHTTP.local`) |
-| Descrição de `ResultadoTeste` com a lista fechada de motivos. `info.version` 1.14.0, número a confirmar no merge | `contratos/openapi.yaml`, `contratos/README.md` |
+| Descrição de `ResultadoTeste` com a lista fechada de motivos. `info.version` 1.17.0 | `contratos/openapi.yaml`, `contratos/README.md` |
 
 A ativação já era impedida pelo `ServicoConsoleAdmin` quando o testador falha (ADM-P6 da 22.1). Esta tarefa troca o testador, então a regra passa a valer com o provedor real.
 
