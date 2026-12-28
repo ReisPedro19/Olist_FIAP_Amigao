@@ -56,6 +56,13 @@ Só restrição. A API_Painel continua 1.13.0: o `segredo_ref` de `PerfilLlmEntr
 |---|---|---|
 | `$defs/nome_segredo_llm`: `nome_segredo` restrito ao prefixo `OLIST_LLM_` ou aos nomes padrão dos provedores (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `AZURE_OPENAI_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`). O `segredo_ref` do Perfil_LLM passa a usá-lo. Segredo da Plataforma (`PSEUDONIMO_CHAVE`, `REATIVACAO_SALT`) é recusado com `formato_invalido`, e o `segredo_ref` em minúsculas também passa a sair com `formato_invalido` (antes `tipo_invalido`). O `segredo_experimento_ref` da Reativação continua em `nome_segredo` | `configuracao/comum.json`, `configuracao/perfil_llm.json`, `_exemplos_invalidos/perfil_llm__segredo_ref_da_plataforma.json` | 32.1, 32.2, Property 3, Property 44 |
 
+### API_Painel, a definir versão no merge (tarefa 23.2, teste de conexão de perfis: engenheiro-ia, para revisão do dev-backend, do arquiteto-python e do seguranca-lgpd)
+Só descrição. O `info.version` foi para `1.14.0` nesta branch, e o número final fica para o merge, se outra branch subir a versão antes. Nenhum esquema muda, e o Esquema_Card continua `1.1`. Premissas em `docs/decisoes/teste-de-conexao.md`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `ResultadoTeste.motivo` lista a lista fechada de motivos: `segredo_ausente`, `provedor_nao_suportado`, `configuracao_invalida`, `endpoint_recusado`, `sem_conexao`, `timeout`, `nao_autorizado`, `limite_taxa`, `erro_provedor`, `resposta_invalida`, `teste_indisponivel` e `falha_desconhecida`. O campo continua `string` ou nulo, sem `enum`, para não apertar a validação dentro de `/v1` | `openapi.yaml` (`ResultadoTeste`) | 34.5, 34.8 |
+| `ResultadoTeste.latencia_ms` é nula quando nenhuma conexão foi aberta | `openapi.yaml` (`ResultadoTeste`) | 34.5 |
+
 ### API_Painel 1.13.0 (tarefa 22.1, API administrativa: dev-backend, para revisão do arquiteto-python e do seguranca-lgpd)
 Só acréscimos e descrições. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/api-administrativa.md`.
 | Mudança | Onde | Requisitos |
