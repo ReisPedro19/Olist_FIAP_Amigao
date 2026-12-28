@@ -3,6 +3,8 @@
 -- Pedidos com mais de uma avaliação entram com a média das notas do pedido (design, "Regras de
 -- cálculo"). O Atraso_KPI é calculado aqui por pedido, em orders, e não em rota_pedido, que tem
 -- uma linha por Rota e contaria duas vezes o pedido com sellers de UFs diferentes.
+-- Razões de somas: o numerador vazio vale 0 (sem pagamento recorrente a receita recorrente é
+-- 0 p.p., Req 25.11) e a divisão vem antes do 100.0, para que a / a dê 100 exato em DOUBLE.
 CREATE OR REPLACE VIEW v_linhas_base AS
 WITH pedidos_cliente AS (
     SELECT c.customer_unique_id, count(DISTINCT o.order_id) AS n_pedidos
@@ -62,8 +64,10 @@ SELECT 'compra_unica',
 FROM pedidos_cliente
 UNION ALL
 SELECT 'receita_recorrente',
-    100.0 * CAST(sum(p.payment_value) FILTER (WHERE r.order_id IS NOT NULL) AS DOUBLE)
-        / nullif(CAST(sum(p.payment_value) AS DOUBLE), 0),
+    100.0 * (
+        CAST(coalesce(sum(p.payment_value) FILTER (WHERE r.order_id IS NOT NULL), 0) AS DOUBLE)
+        / nullif(CAST(sum(p.payment_value) AS DOUBLE), 0)
+    ),
     count(DISTINCT r.order_id),
     count(DISTINCT p.order_id),
     'pp'
@@ -101,8 +105,10 @@ SELECT 'avaliacoes_baixas_atrasados',
 FROM entregues
 UNION ALL
 SELECT 'concentracao_top10_sellers',
-    100.0 * CAST(sum(total) FILTER (WHERE posicao <= ceil(0.10 * n_sellers)) AS DOUBLE)
-        / nullif(CAST(sum(total) AS DOUBLE), 0),
+    100.0 * (
+        CAST(coalesce(sum(total) FILTER (WHERE posicao <= ceil(0.10 * n_sellers)), 0) AS DOUBLE)
+        / nullif(CAST(sum(total) AS DOUBLE), 0)
+    ),
     count(*) FILTER (WHERE posicao <= ceil(0.10 * n_sellers)),
     count(*),
     'pp'
