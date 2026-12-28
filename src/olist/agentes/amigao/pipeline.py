@@ -29,8 +29,10 @@ pipeline não interrompe a análise ao passar do orçamento: quem chama compara 
 ``ORCAMENTO_MS`` e registra no Log_Estruturado. O S6 tem timeout próprio, e a soma com o tempo de
 SQL e REGRA é validada na configuração (``orcamento_latencia_excedido``).
 **Configuração.** Nada é literal aqui. ``ParametrosAmigao.de_configuracao`` lê os valores efetivos
-do Amigão (``vigente.valores_llm("amigao")``) e monta os limiares, o fator, as faixas de cubagem e
-o ``ConfigLLM`` do S6. As faixas ficam em cm³ na configuração e o pipeline as divide pelo
+do Amigão (``vigente.valores_llm("amigao")``) e monta os limiares, o fator e as faixas de cubagem.
+O ``ConfigLLM`` do S6 sai dos valores efetivos do subagente ``explicador_amigao``
+(``vigente.valores_llm("explicador_amigao")``), os mesmos que o Console_Admin mostra (Req 29.8,
+29.11). As faixas ficam em cm³ na configuração e o pipeline as divide pelo
 ``fator_cubagem``, para ficarem na mesma unidade do ``volume_cm3`` do S1.
 Sem data atual: a Data_Referencia é argumento. Sem rede. Sem PII: o contexto do S6 só leva números
 calculados e o ``cliente_pseudo`` nunca aparece (o Amigão não lê dado de cliente).
@@ -136,8 +138,15 @@ class ParametrosAmigao:
         valores: Mapping[str, Any],
         perfis: Sequence[Mapping[str, Any]],
         termos_proibidos: tuple[str, ...] = (),
+        *,
+        valores_subagentes: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> ParametrosAmigao:
-        """``valores`` são os efetivos do Amigão mais ``ia_habilitada`` (``valores_llm``)."""
+        """``valores`` são os efetivos do Amigão mais ``ia_habilitada`` (``valores_llm``).
+
+        ``valores_subagentes`` traz os efetivos de cada Subagente_IA por nome. O ``ConfigLLM`` do
+        S6 usa os do ``explicador_amigao``, para valer o ``llm.perfil`` do subagente (Req 29.2,
+        29.8). Ausente, o S6 usa os do agente.
+        """
         try:
             parametros = valores["parametros_amigao"]
             risco = valores["risco"]
@@ -146,7 +155,9 @@ class ParametrosAmigao:
             return cls(
                 valores=dict(valores),
                 config_llm=ConfigLLM.de_valores(
-                    valores, {str(p["id"]): p for p in perfis}, termos_proibidos
+                    (valores_subagentes or {}).get(s6.SUBAGENTE_ID, valores),
+                    {str(p["id"]): p for p in perfis},
+                    termos_proibidos,
                 ),
                 fator_cubagem=float(parametros["fator_cubagem"]),
                 faixas_cubagem_cm3=tuple(float(x) for x in faixas),

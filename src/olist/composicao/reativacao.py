@@ -38,6 +38,7 @@ from olist.agentes.reativacao.pipeline import (
     conferir_sal_distinto,
 )
 from olist.agentes.reativacao.s3_agendador import ContadorMensagensDoMes
+from olist.agentes.reativacao.s5_redator import SUBAGENTE_ID as SUBAGENTE_S5
 from olist.agentes.reativacao.s6_validador import ConfigValidadorMensagem
 from olist.agentes.reviews.pipeline import termos_por_tipo
 from olist.api.montador_card import MontadorCard
@@ -84,6 +85,7 @@ def _parametros_da_versao(
         fotografia.efetiva(AGENTE_AMIGAO).valores,
         fotografia.perfis(),
         termos_proibidos,
+        valores_subagentes={SUBAGENTE_S5: fotografia.valores_llm(SUBAGENTE_S5)},
     )
 
 

@@ -18,10 +18,10 @@ métricas, indicadores, PDCA e RBAC.
   pôr uma resposta gravada na fila, e os testes contam os pedidos.
 - **Sem PII ao Gateway_LLM.** O ``AdaptadorSimulado`` real é envolvido por um espião que guarda tudo
   o que o modelo recebe.
-- **Pendências como ``xfail(strict=True)``.** Seis critérios ainda não são atendidos pela app
+- **Pendências como ``xfail(strict=True)``.** Cinco critérios ainda não são atendidos pela app
   real: ``caso.novo`` e ``config.versao_mudou`` no SSE (Req 46.3), o caminho reativo do Reviews
-  (Req 15.1), a própria ação no log do seller (Req 22.14), o ``card_id`` inteiro no log (Req
-  22.8) e o perfil do subagente do Amigão (Req 29.11). Cada um tem a
+  (Req 15.1), a própria ação no log do seller (Req 22.14) e o ``card_id`` inteiro no log (Req
+  22.8). O perfil do subagente do Amigão (Req 29.11, P4) já vale. Cada um tem a
   causa com arquivo e linha. Quando o dono corrigir, o teste passa e o ``strict`` obriga a tirar a
   marca.
 """
@@ -674,18 +674,12 @@ def test_console_admin_troca_o_perfil_e_o_modo_simulado_sem_rede_nem_segredo_exp
     assert SEGREDO not in cliente.get(perfis, cabecalhos=ADMIN).corpo.decode("utf-8")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Req 29.8 e 29.11: a config efetiva do explicador_amigao mostra llm.perfil com origem "
-        "subagente, mas src/olist/agentes/amigao/pipeline.py:148 monta o ConfigLLM do S6 com "
-        "os valores efetivos do agente, e o perfil do subagente não chega ao Gateway_LLM. "
-        "Pendência do engenheiro-ia."
-    ),
-)
 def test_perfil_do_subagente_do_amigao_vale_na_chamada_ao_gateway(
     cenario: Cenario, rede: Rede, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Req 29.8 e 29.11: o ``llm.perfil`` que a config efetiva do ``explicador_amigao`` mostra
+    com origem subagente é o que o S6 chama. Teste do qa-testes (tarefa 23.6, pendência P4). O
+    engenheiro-ia só tirou o xfail ao corrigir ``nucleo/composicao_amigao.py``."""
     monkeypatch.setenv(PERFIL_REAL["segredo_ref"], SEGREDO)  # fictício, só do teste
     cliente = cenario.cliente
     perfis = "/v1/admin/perfis-llm"

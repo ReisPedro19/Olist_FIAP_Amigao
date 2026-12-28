@@ -12,6 +12,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from olist.agentes.reviews.pipeline import AGENTE_ID, ParametrosReviews
+from olist.agentes.reviews.s3_classificador import SUBAGENTE_ID as SUBAGENTE_S3
+from olist.agentes.reviews.s6_redator import SUBAGENTE_ID as SUBAGENTE_S6
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 
 
@@ -23,7 +25,12 @@ def parametros_da_versao(
     def obter(versao: int) -> ParametrosReviews:
         fotografia = configuracao.na_versao(versao)
         return ParametrosReviews.de_configuracao(
-            fotografia.valores_llm(AGENTE_ID), fotografia.perfis(), termos_proibidos
+            fotografia.valores_llm(AGENTE_ID),
+            fotografia.perfis(),
+            termos_proibidos,
+            valores_subagentes={
+                sub: fotografia.valores_llm(sub) for sub in (SUBAGENTE_S3, SUBAGENTE_S6)
+            },
         )
 
     return obter

@@ -13,6 +13,7 @@ from collections.abc import Callable
 
 from olist.agentes.amigao.historico import LimiaresPadraoAmigao
 from olist.agentes.amigao.pipeline import AGENTE_ID, ParametrosAmigao
+from olist.agentes.amigao.s6_explicador import SUBAGENTE_ID as SUBAGENTE_S6
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 
 BLOCO_PADRAO_RECORRENTE = "padrao_recorrente"
@@ -26,7 +27,10 @@ def parametros_da_versao(
     def obter(versao: int) -> ParametrosAmigao:
         fotografia = configuracao.na_versao(versao)
         return ParametrosAmigao.de_configuracao(
-            fotografia.valores_llm(AGENTE_ID), fotografia.perfis(), termos_proibidos
+            fotografia.valores_llm(AGENTE_ID),
+            fotografia.perfis(),
+            termos_proibidos,
+            valores_subagentes={SUBAGENTE_S6: fotografia.valores_llm(SUBAGENTE_S6)},
         )
 
     return obter

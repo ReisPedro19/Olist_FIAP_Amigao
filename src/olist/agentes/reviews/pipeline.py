@@ -64,6 +64,7 @@ from olist.agentes.reviews.s5_decisor_escalonamento import (
     aplicar_escalonamento,
     decidir_escalonamento,
 )
+from olist.agentes.reviews.s6_redator import SUBAGENTE_ID as SUBAGENTE_S6
 from olist.agentes.reviews.s6_redator import ResultadoRedacao, redigir
 from olist.agentes.reviews.s7_validador import ConfigValidadorReview, validar_rascunho
 from olist.dados.repositorio import FonteConsulta, pedidos_por_dimensao
@@ -136,7 +137,10 @@ class ParametrosReviews:
     """
 
     valores: Mapping[str, Any] = field(repr=False)
+    #: ``ConfigLLM`` do S3 (``classificador``).
     config_llm: ConfigLLM = field(repr=False)
+    #: ``ConfigLLM`` do S6 (``redator_review``).
+    config_llm_redator: ConfigLLM = field(repr=False)
     detector: ParametrosDetector
     roteamento: LimiaresRoteamento
     padrao: LimiaresPadrao
@@ -148,15 +152,27 @@ class ParametrosReviews:
         valores: Mapping[str, Any],
         perfis: Sequence[Mapping[str, Any]],
         termos_proibidos: tuple[str, ...] = (),
+        *,
+        valores_subagentes: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> ParametrosReviews:
-        """``valores`` são os efetivos do Reviews mais ``ia_habilitada`` (``valores_llm``)."""
+        """``valores`` são os efetivos do Reviews mais ``ia_habilitada`` (``valores_llm``).
+
+        ``valores_subagentes`` traz os efetivos de cada Subagente_IA por nome, para valer o
+        ``llm.perfil`` que o Console_Admin mostra no subagente (Req 29.2, 29.8). Ausente, vale o
+        do agente.
+        """
         try:
             roteamento = valores["roteamento"]
             padrao = valores["padrao_recorrente"]
+            por_id = {str(p["id"]): p for p in perfis}
+            subagentes = valores_subagentes or {}
             return cls(
                 valores=dict(valores),
                 config_llm=ConfigLLM.de_valores(
-                    valores, {str(p["id"]): p for p in perfis}, termos_proibidos
+                    subagentes.get(s3.SUBAGENTE_ID, valores), por_id, termos_proibidos
+                ),
+                config_llm_redator=ConfigLLM.de_valores(
+                    subagentes.get(SUBAGENTE_S6, valores), por_id, termos_proibidos
                 ),
                 detector=ParametrosDetector.de_valores(valores),
                 roteamento=LimiaresRoteamento.de_configuracao(
@@ -500,7 +516,7 @@ class PipelineReviews:
         )
         return redigir(
             self._gateway,
-            params.config_llm,
+            params.config_llm_redator,
             enriquecimento=enriquecimento,
             escalonamento=_nao_escalar(),
             classificacao=contexto.classificacao,
