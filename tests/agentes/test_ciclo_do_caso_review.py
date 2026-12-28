@@ -144,7 +144,8 @@ def _card(caso: CasoAberto, estado: str) -> dict[str, Any]:
 def test_migracao_009_acrescenta_estado_desde(con: duckdb.DuckDBPyConnection) -> None:
     """A migração nova vem depois da 008 e cria a coluna DATE em ``caso_review``."""
     versoes = [v for v, _, _ in migracoes_disponiveis()]
-    assert versoes[-1] == 9 and versoes == sorted(versoes)
+    # A 010 (indicador_snapshot, tarefa 21.3) veio depois: a 009 é a seguinte à 008.
+    assert versoes.index(9) == versoes.index(8) + 1 and versoes == sorted(versoes)
     tipo = con.execute(
         "SELECT data_type FROM duckdb_columns() WHERE database_name = 'estado' "
         "AND table_name = 'caso_review' AND column_name = 'estado_desde'"
