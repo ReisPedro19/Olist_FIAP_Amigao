@@ -211,9 +211,10 @@ export const TEXTOS = {
       perfil_da_etapa: (nome) => `Modelo de IA da etapa ${nome}`,
       fallback_da_etapa: (nome) => `Modelos de reserva da etapa ${nome}`,
     },
-    herda: (valor, nivel) => `Vazio usa ${valor}, herdado de ${nivel}.`,
-    herdar_opcao: (valor, nivel) => `usar o de ${nivel} (${valor})`,
-    nivel: { global: "Global", agente: "agente" },
+    herda: (valor, nivel) => `Vazio usa ${valor}, herdado ${nivel}.`,
+    herdar_opcao: (valor, nivel) => `usar o ${nivel} (${valor})`,
+    // Já com a preposição: "herdado da Global", "usar o do agente".
+    nivel: { global: "da Global", agente: "do agente" },
     sem_reserva: "nenhum",
     salvar: "salvar configuração",
     salva: (versao) => `Configuração salva na versão ${versao}.`,
@@ -290,7 +291,7 @@ export const TEXTOS = {
       },
     },
     uso: {
-      legenda: "Tokens, custo, reserva e latência no período",
+      legenda: "Tokens, custo, uso da reserva e latência no período",
       colunas: { agente: "Agente", perfil: "Modelo de IA", tokens: "Tokens", custo: "Custo estimado", reserva: "Uso da reserva", latencia: "Latência média" },
       sem_base: "sem base",
       vazio: "Ainda não há uso de IA registrado no período.",
