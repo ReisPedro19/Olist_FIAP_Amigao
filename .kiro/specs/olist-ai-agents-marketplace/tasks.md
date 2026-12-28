@@ -1182,7 +1182,7 @@ Legenda:
     - Revisão: engenheiro-ia
     - Depende de: 8.8
     - _Requirements: 34.7, 34.8_
-  - [ ] 21.3 Indicadores de negócio e tela Início no back-end
+  - [x] 21.3 Indicadores de negócio e tela Início no back-end
     - Implementar `v_indicadores` e `indicador_snapshot` com metas e motivo `sem_base`, e os endpoints `/v1/indicadores` e `/v1/inicio` (R-18), este com os destaques já ordenados por caso escalado, caso de severidade alta, mensagem a aprovar com janela aberta e oportunidade nova (48.8, D-I1).
     - Arquivos: `src/olist/dados/sql/indicadores.sql`, `src/olist/api/rotas/indicadores.py`
     - Dono: engenheiro-dados

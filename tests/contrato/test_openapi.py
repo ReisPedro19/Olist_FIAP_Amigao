@@ -55,6 +55,7 @@ from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLog
 from tests.api.ambiente_acoes import conferir_erro_padronizado
 from tests.api.apoio_amigao import FonteFalsa, configuracao_amigao, formulario, montar_amigao
 from tests.api.apoio_configuracao import RelogioMonotonico, configuracao_viva, global_com
+from tests.api.apoio_indicadores import servico_de_contrato as servico_indicadores_de_contrato
 from tests.api.apoio_mercado import servico_de_contrato
 from tests.api.apoio_metricas import servico_de_contrato as servico_metricas_de_contrato
 from tests.api.apoio_reativacao import controle as pseudo_controle
@@ -160,9 +161,6 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/cards"),
         ("GET", "/v1/cards/{card_id}"),
         ("GET", "/v1/categorias"),
-        # Tarefa 21.3: indicadores e tela Início.
-        ("GET", "/v1/indicadores"),
-        ("GET", "/v1/inicio"),
         # Tarefa 21.4: checkpoint PDCA.
         ("GET", "/v1/admin/pdca"),
         ("POST", "/v1/admin/pdca"),
@@ -241,6 +239,7 @@ DEPENDENCIAS: Final = (
     "servico_mercado",
     "servico_reativacao",
     "servico_metricas",
+    "servico_indicadores",
 )
 
 
@@ -339,6 +338,7 @@ class Cenario:
             ),
             "servico_eliminacao": eliminacao_falsa,
             "servico_metricas": servico_metricas_de_contrato(),
+            "servico_indicadores": servico_indicadores_de_contrato(),
         }
         for nome in sem:
             dependencias[nome] = None
@@ -476,6 +476,8 @@ MENSAGEM_REATIVACAO: Final = "/v1/reativacao/mensagens/" + pseudo_tratamento(0)
 MENSAGEM_CONTROLE: Final = "/v1/reativacao/mensagens/" + pseudo_controle(0)
 METRICAS: Final = "/v1/metricas"
 ORCAMENTO_LLM: Final = "/v1/admin/orcamento-llm"
+INDICADORES: Final = "/v1/indicadores"
+INICIO: Final = "/v1/inicio?seller_id=" + SELLER
 
 
 def _config_global_sem_ia(cenario: Cenario) -> dict[str, Any]:
@@ -1932,6 +1934,102 @@ CASOS: Final[tuple[Caso, ...]] = (
         Pedido("GET", ORCAMENTO_LLM, CAB_ADMIN),
         CodigoErro.ERRO_INTERNO,
         cenario={"sem": ("servico_metricas",)},
+    ),
+    # ------------------------------------------------------------------ GET /v1/indicadores
+    Caso("consultar_indicadores", 200, "mes-padrao", Pedido("GET", INDICADORES, CAB_ADMIN)),
+    Caso(
+        "consultar_indicadores",
+        200,
+        "periodo",
+        Pedido("GET", INDICADORES + "?periodo=2018-09", CAB_ADMIN),
+    ),
+    Caso(
+        "consultar_indicadores",
+        400,
+        "periodo-malformado",
+        Pedido("GET", INDICADORES + "?periodo=2018-13", CAB_ADMIN),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "consultar_indicadores",
+        401,
+        "sem-identidade",
+        Pedido("GET", INDICADORES, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "consultar_indicadores",
+        403,
+        "seller",
+        Pedido("GET", INDICADORES),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "consultar_indicadores",
+        429,
+        "limite-excedido",
+        Pedido("GET", INDICADORES, CAB_ADMIN),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(Pedido("GET", "/v1/sellers", CAB_ADMIN),),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "consultar_indicadores",
+        500,
+        "sem-servico",
+        Pedido("GET", INDICADORES, CAB_ADMIN),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_indicadores",)},
+    ),
+    # ------------------------------------------------------------------ GET /v1/inicio
+    Caso("obter_inicio", 200, "seller", Pedido("GET", INICIO)),
+    Caso("obter_inicio", 200, "administrador", Pedido("GET", INICIO, CAB_ADMIN)),
+    Caso(
+        "obter_inicio",
+        400,
+        "sem-seller-id",
+        Pedido("GET", "/v1/inicio"),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "obter_inicio",
+        401,
+        "sem-identidade",
+        Pedido("GET", INICIO, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "obter_inicio",
+        403,
+        "outro-seller",
+        Pedido("GET", INICIO, CAB_OUTRO),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "obter_inicio",
+        404,
+        "seller-fora-da-carga",
+        Pedido("GET", "/v1/inicio?seller_id=seller_999", CAB_ADMIN),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "obter_inicio",
+        429,
+        "limite-excedido",
+        Pedido("GET", INICIO),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "obter_inicio",
+        500,
+        "sem-servico",
+        Pedido("GET", INICIO),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_indicadores",)},
     ),
     # ------------------------------------- GET /v1/reativacao/mensagens/{cliente_pseudo}
     Caso("obter_mensagem_reativacao", 200, "sugerida", Pedido("GET", MENSAGEM_REATIVACAO)),

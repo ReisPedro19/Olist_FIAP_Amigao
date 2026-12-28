@@ -29,6 +29,7 @@ from olist.composicao.barramento import montar_barramento
 from olist.composicao.chat import montar_servico_chat
 from olist.composicao.console_admin import montar_console_admin
 from olist.composicao.eliminacao import montar_servico_eliminacao
+from olist.composicao.indicadores import montar_servico_indicadores
 from olist.composicao.llm import montar_gateway_llm
 from olist.composicao.mercado import (
     montar_agente_mercado,
@@ -237,6 +238,13 @@ def montar_app(
             acoes=acoes,
             feedback=feedback,
             orcamento=orcamento,
+        ),
+        # Indicadores e tela Início (21.3): leem os Cards já guardados, sem rodar pipeline.
+        servico_indicadores=montar_servico_indicadores(
+            con=con,
+            configuracao=configuracao,
+            repositorio_cards=repositorio_cards,
+            assinante=pipeline_mercado.assinante,
         ),
         configuracao=configuracao,
         console_admin=console_admin,

@@ -49,6 +49,9 @@ SQL_POLITICA_SEM_ESTADO: Final = "politica_contato_sem_estado.sql"
 #: ``dados.metricas_agente``, porque lê o Estado e as entradas de Card, feedback e ação (tarefa
 #: 21.1; Req 22.3, 22.7). Nenhum agente a lê, então ela fica fora de ``VISOES_POR_AGENTE``.
 SQL_METRICAS_AGENTE: Final = "metricas_agente.sql"
+#: ``v_indicadores`` segue o mesmo padrão: macro TEMP por cursor em ``dados.indicadores``, porque
+#: lê ``caso_review`` do Estado (tarefa 21.3; Req 25.18). Nenhum agente a lê.
+SQL_INDICADORES: Final = "indicadores.sql"
 #: ``v_metricas_llm`` segue o mesmo modelo: macro TEMP por cursor em ``dados.metricas_llm``, sobre
 #: os eventos ``llm_chamada`` do Log_Estruturado (tarefa 21.2; Req 34.7).
 SQL_METRICAS_LLM: Final = "metricas_llm.sql"
