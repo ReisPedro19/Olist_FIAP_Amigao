@@ -1277,8 +1277,9 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 22.1, 23.1, 3.8, 3.9, 9.7, 10.9
     - _Requirements: 21.1, 21.5, 21.6, 32.4, 32.5, 35.1, 47.1, 47.2, 47.3, 47.4, 47.5, 47.6, 47.7, 47.13_
-  - [ ] 23.5 Revisão de arquitetura
+  - [x] 23.5 Revisão de arquitetura
     - Confirmar que o Orquestrador só roteia, que todo agente tem as cinco etapas, que o escopo do Amigão está respeitado e que os componentes são compartilhados.
+    - Resultado (issue #141): os sete critérios atendem. A ressalva é a etapa 1 da Reativação, que ainda não passa pelo Orquestrador (RAPI-P16). A aderência a cada ADR, as lacunas de `tests/arquitetura`, os limites do ADR-008 e o contrato 1.18.0 estão em `docs/revisoes/arquitetura.md`, com 14 itens de dívida técnica (DT-01 a DT-14) com dono e prioridade. DT-01 (F-D5 sem rota) é P1 e precisa de decisão do usuário antes da 23.9. Emendas só de alinhamento nos ADR-003, 004, 006, 007 (nota do #405) e 008. Nenhum código mudou.
     - Arquivos: `docs/revisoes/arquitetura.md`
     - Dono: arquiteto-python
     - Revisão: product-owner
