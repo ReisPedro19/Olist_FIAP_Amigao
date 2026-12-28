@@ -26,7 +26,11 @@ Regras comuns:
 - **Registro (Req 44.10).** Toda versão nova grava ``config_alterada`` com o responsável e o
   campo, o valor anterior e o novo de cada mudança. A Global também grava
   ``ia_habilitada_alterada`` quando o interruptor muda. A ativação de perfil grava
-  ``perfil_llm_ativacao_alterada`` e o teste grava ``perfil_llm_testado``.
+  ``perfil_llm_ativacao_alterada`` e o teste grava ``perfil_llm_testado``, com o Modo_Simulado
+  vigente nos detalhes.
+- **Rede fora do laço de eventos.** Cadastrar, editar e testar perfil podem abrir conexão com o
+  Provedor_LLM (até o timeout do transporte). O Serviço do Console é síncrono e roda em thread
+  (``run_in_threadpool``), como nas rotas de ações e do Amigão.
 - **Idempotência.** Conteúdo igual ao ativo não cria versão nem registro. Rollback para uma versão
   de conteúdo igual ao ativo devolve a versão ativa. Cadastrar de novo o mesmo perfil devolve o
   existente.
@@ -40,6 +44,7 @@ from datetime import datetime
 from typing import Annotated, Any, Final
 
 from fastapi import APIRouter, Body, Depends, Path, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from olist.api.autorizacao import exigir_administrador
@@ -58,7 +63,11 @@ from olist.nucleo.configuracao.console_admin import (
     VisaoPerfil,
 )
 from olist.nucleo.configuracao.heranca import ID_GLOBAL
-from olist.nucleo.configuracao.modelos import ErroConfiguracao, ia_habilitada_do_global
+from olist.nucleo.configuracao.modelos import (
+    ErroConfiguracao,
+    ia_habilitada_do_global,
+    modo_simulado_do_global,
+)
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.configuracao.versoes import ID_PERFIS, VersaoConfiguracao
 from olist.observabilidade.log_estruturado import LogEstruturado, omitir_segredos
@@ -554,7 +563,9 @@ async def criar_perfil_llm(
 ) -> PerfilLlm:
     console = _console(request)
     try:
-        alteracao = console.criar(entrada.model_dump(), principal.usuario_id)
+        alteracao = await run_in_threadpool(
+            console.criar, entrada.model_dump(), principal.usuario_id
+        )
     except ErroConfiguracao as erro:
         raise _erro_de_configuracao(erro) from None
     except PerfilIndisponivel as erro:
@@ -574,7 +585,9 @@ async def atualizar_perfil_llm(
 ) -> PerfilLlm:
     console = _console(request)
     try:
-        alteracao = console.atualizar(perfil_id, entrada.model_dump(), principal.usuario_id)
+        alteracao = await run_in_threadpool(
+            console.atualizar, perfil_id, entrada.model_dump(), principal.usuario_id
+        )
     except KeyError:
         raise ErroApi(CodigoErro.RECURSO_NAO_ENCONTRADO, _MENSAGEM_PERFIL_NAO_ENCONTRADO) from None
     except ErroConfiguracao as erro:
@@ -596,19 +609,21 @@ async def testar_perfil_llm(
 ) -> ResultadoTesteModelo:
     console = _console(request)
     try:
-        resultado = console.testar(perfil_id)
+        resultado = await run_in_threadpool(console.testar, perfil_id)
     except KeyError:
         raise ErroApi(CodigoErro.RECURSO_NAO_ENCONTRADO, _MENSAGEM_PERFIL_NAO_ENCONTRADO) from None
+    vigente = console.configuracao.vigente()
     _log(request).registrar(
         correlacao=correlacao_da(request),
         evento=EVENTO_TESTE_PERFIL,
-        versao_config=console.configuracao.vigente().versao,
+        versao_config=vigente.versao,
         acao="testar_perfil_llm",
         resultado={"ok": resultado.ok, "motivo": resultado.motivo},
         detalhes={
             "responsavel": principal.usuario_id,
             "perfil_id": perfil_id,
             "latencia_ms": resultado.latencia_ms,
+            "modo_simulado": modo_simulado_do_global(vigente.conjunto().global_),
         },
     )
     return ResultadoTesteModelo(

@@ -8,6 +8,7 @@ SSRF. Nada sai da máquina, e o segredo é fictício.
 from __future__ import annotations
 
 import json
+import threading
 from typing import Any
 
 import pytest
@@ -15,10 +16,12 @@ import yaml
 
 from olist.api.app import CONTRATO_OPENAPI
 from olist.composicao.console_admin import montar_console_admin, montar_teste_conexao
-from olist.llm.adaptadores.transporte import RespostaHTTP, TransporteHTTP
+from olist.llm.adaptadores.transporte import PedidoHTTP, RespostaHTTP, TransporteHTTP
 from olist.llm.cofre import CofreAmbiente
 from olist.llm.teste_conexao import MOTIVOS_TESTE
 from olist.nucleo.configuracao.carregador import carregar_conjunto
+from olist.nucleo.configuracao.console_admin import ResultadoTeste
+from olist.nucleo.configuracao.modelos import modo_simulado_do_global
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.configuracao.versoes import RepositorioVersoesEmMemoria, ServicoVersoes
 from tests.api.apoio_admin import INSTANTE, PERFIL_REAL, SEGREDO, MontagemAdmin
@@ -164,3 +167,78 @@ def test_montagem_de_producao_liga_o_teste_real_ao_console() -> None:
     assert (falho.ok, falho.motivo, falho.ts) == (False, "nao_autorizado", INSTANTE)
     assert console.testar(PERFIL_REAL["id"]).ok is True
     assert len(transporte.pedidos) == 2
+
+
+class _TransporteLento:
+    """Segura o pedido até o teste liberar: simula um provedor que demora a responder."""
+
+    def __init__(self, resposta: RespostaHTTP) -> None:
+        self.resposta = resposta
+        self.entrou = threading.Event()
+        self.liberar = threading.Event()
+
+    def requisitar(self, pedido: PedidoHTTP) -> RespostaHTTP:
+        self.entrou.set()
+        assert self.liberar.wait(5), "o teste não liberou o transporte"
+        return self.resposta
+
+
+def _testar_em_thread(m: MontagemAdmin) -> tuple[threading.Thread, list[ResultadoTeste]]:
+    saida: list[ResultadoTeste] = []
+    fio = threading.Thread(target=lambda: saida.append(m.console.testar(PERFIL_REAL["id"])))
+    fio.start()
+    return fio, saida
+
+
+def _sem_esperar(funcao: Any) -> Any:
+    """Roda ``funcao`` em outra thread e falha se ela não volta em 1 s (trava presa)."""
+    saida: list[Any] = []
+    fio = threading.Thread(target=lambda: saida.append(funcao()), daemon=True)
+    fio.start()
+    fio.join(1)
+    assert not fio.is_alive(), "a chamada esperou o teste de conexão terminar"
+    return saida[0]
+
+
+def test_teste_lento_nao_segura_perfil_ativo_do_gateway() -> None:
+    """Bloqueante 2 da revisão: o teste roda fora da trava que o ``perfil_ativo`` usa."""
+    transporte = _TransporteLento(_gravada("sucesso"))
+    m = _montagem(transporte)
+    fio, saida = _testar_em_thread(m)
+    try:
+        assert transporte.entrou.wait(5)
+        assert _sem_esperar(lambda: m.console.perfil_ativo(PERFIL_REAL["id"])) is False
+        assert _sem_esperar(m.console.listar)
+    finally:
+        transporte.liberar.set()
+        fio.join(5)
+    assert saida[0].ok is True
+    assert _perfil(m)["ultimo_teste"]["ok"] is True, "perfil igual: o resultado é gravado"
+
+
+def test_resultado_do_teste_nao_e_gravado_se_o_perfil_mudou_no_meio() -> None:
+    transporte = _TransporteLento(_gravada("sucesso"))
+    m = _montagem(transporte)
+    fio, saida = _testar_em_thread(m)
+    try:
+        assert transporte.entrou.wait(5)
+        editado = {**PERFIL_REAL, "modelo": "outro-modelo"}
+        _sem_esperar(lambda: m.console.atualizar(PERFIL_REAL["id"], editado, "admin"))
+    finally:
+        transporte.liberar.set()
+        fio.join(5)
+    assert saida[0].ok is True, "quem pediu recebe o resultado"
+    perfil = _perfil(m)
+    assert perfil["modelo"] == "outro-modelo" and perfil["ultimo_teste"] is None
+
+
+def test_teste_de_perfil_real_abre_conexao_com_o_modo_simulado_ligado() -> None:
+    """TC-P7: o teste é ação explícita do Administrador e vale com o Modo_Simulado ligado."""
+    transporte = TransporteGravado([_gravada("sucesso")])
+    m = _montagem(transporte)
+    assert modo_simulado_do_global(m.viva.vigente().conjunto().global_) is True
+    r = m.pedir("POST", f"{PERFIL}/testar")
+    assert r.status == 200 and r.json()["ok"] is True
+    assert len(transporte.pedidos) == 1, "o teste chamou o provedor"
+    (evento,) = m.eventos("perfil_llm_testado")
+    assert evento.detalhes["modo_simulado"] is True
