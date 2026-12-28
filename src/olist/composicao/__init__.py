@@ -69,6 +69,7 @@ from olist.composicao.reviews import (
 )
 from olist.composicao.reviews_app import montar_efeitos_reviews_da_app
 from olist.dados.estado import conectar
+from olist.dados.personas import ler_ids_demo
 from olist.nucleo.acoes import RepositorioCardsEmMemoria
 from olist.observabilidade.log_estruturado import (
     LogEstruturado,
@@ -121,8 +122,11 @@ __all__ = [
 def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
     """Fábrica do servidor. Sem ``OLIST_AMBIENTE`` e ``OLIST_AUTH_MODO`` explícitos, valem os
     padrões restritivos do ADR-004 e a subida é recusada. ``OLIST_BANCO`` (opcional) é a Carga, e
-    o log é em memória. ``conectar``, ``RepositorioCardsEmMemoria``, ``montar_servico_acoes`` e
-    ``criar_app`` são lidos do pacote a cada chamada, para os testes os trocarem."""
+    o log é em memória. ``OLIST_SELLERS_DEMO`` (opcional, ids separados por vírgula) escolhe as
+    Personas_Seller; sem ele, saem da carga. ``sellers_demo`` só acrescenta ids aceitos no
+    ``X-Demo-Usuario`` (testes). ``conectar``, ``RepositorioCardsEmMemoria``,
+    ``montar_servico_acoes`` e ``criar_app`` são lidos do pacote a cada chamada, para os testes
+    os trocarem."""
     ambiente = os.environ.get("OLIST_AMBIENTE", "piloto")
     repositorio_log = RepositorioLogEmMemoria()
     autoria = RegistroAutoria()  # o mesmo no log e na API: GET /v1/log filtra o seller por ele
@@ -148,6 +152,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
         lgpd_md=lgpd_md,
         repositorio_cards=RepositorioCardsEmMemoria(),
         autoria=autoria,
+        ids_demo=ler_ids_demo(os.environ.get("OLIST_SELLERS_DEMO")),
         montar_acoes=montar_servico_acoes,
         criar=criar_app,
     )
