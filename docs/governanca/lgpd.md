@@ -322,38 +322,39 @@ O conteúdo mínimo segue o art. 38, parágrafo único, da LGPD: descrição dos
 
 ## 9. Controles técnicos que sustentam esta política
 
-Os controles citam a tarefa que os implementa e o teste que os verifica. "Planejado" quer dizer que o teste consta do `tasks.md`, mas ainda não existe no repositório.
+Os controles citam a tarefa que os implementa e o teste que os verifica. Situação conferida na revisão final da tarefa 23.4 ([`docs/revisoes/seguranca-lgpd.md`](../revisoes/seguranca-lgpd.md)), sobre `main` em `9e59cef`.
 
-| Controle | Req | Tarefa | Teste |
-|---|---|---|---|
-| Mascaramento de PII antes do Gateway_LLM | 11.8, 21.2, 21.7 | 11.1 | Property 2 em `tests/propriedades/test_privacidade.py` (planejado, 11.3) |
-| `cliente_pseudo` por HMAC com chave do Cofre | 11.2, 11.10, 47.11 | 11.2 | Property 3 em `tests/propriedades/test_privacidade.py` (planejado, 11.3) |
-| Texto vazio permanece vazio | 11.11 | 11.1 | Property 4 (planejado, 11.3) |
-| Retenção, expurgo e eliminação | 47.3, 47.4, 47.5, 47.11 | 9.7 | Property 65 em `tests/propriedades/test_privacidade.py` (planejado, 11.3) |
-| Opt_In antes de preparar contato, opt-out bloqueia | 21.3, 21.4, 21.8, 23.1 | 5.3, 16.5, 20.3 | Property 50 em `tests/propriedades/test_reviews_ia.py` (planejado, 16.6) |
-| Dado sensível só em Perfil_Local | 35.5, 35.6 | 8.7 | Property 41 em `tests/propriedades/test_gateway_llm.py` (planejado, 8.9) |
-| Segredos fora de log, resposta e configuração | 32.3, 32.4, 32.5 | 8.2, 9.4 | Property 44 em `tests/propriedades/test_gateway_llm.py` (planejado, 8.9). Esquema de configuração: `tests/fumaca/test_contratos.py` (existe) |
-| Rate limit | 47.6 | 10.9 | Sem teste na 10.9 (PEND-7) |
-| Log sem operação de alteração | 47.5 | 10.9 | Sem teste na 10.9 (PEND-7) |
-| Interruptor `ia_habilitada` | 47.7 | 10.9, 8.10 | Planejado em `tests/exemplos/test_prompt_injection.py` (8.10) |
-| Região e `ripd_ausente` | 47.8, 47.10 | 7.2, 22.1 | Sem teste previsto (PEND-8) |
+| Controle | Req | Tarefa | Teste | Situação (23.4) |
+|---|---|---|---|---|
+| Mascaramento de PII antes do Gateway_LLM | 11.8, 21.2, 21.7 | 11.1 | Property 2 em `tests/propriedades/test_privacidade.py`, `test_chat_areas.py`, `test_chat_reativacao.py` | Existe e passa |
+| `cliente_pseudo` por HMAC com chave do Cofre | 11.2, 11.10, 47.11 | 11.2 | Property 3 em `tests/propriedades/test_privacidade.py` | Existe e passa. Entropia da chave: achado 9, aberto |
+| Texto vazio permanece vazio | 11.11 | 11.1 | Property 4 em `tests/propriedades/test_privacidade.py` | Existe e passa |
+| Retenção, expurgo e eliminação | 47.3, 47.4, 47.5, 47.11 | 9.7 | Property 65 em `tests/propriedades/test_privacidade.py`, `tests/api/test_eliminacao_estado_e2e.py` | Existe e passa. A eliminação não alcança os Cards e as ações em memória (N-01, PEND-3) |
+| Opt_In antes de preparar contato, opt-out bloqueia | 21.3, 21.4, 21.8, 23.1 | 5.3, 16.5, 20.3 | Property 50 em `tests/propriedades/test_reviews_ia.py`, `test_contato_bloqueado_efeitos.py`, `test_ciclo_do_caso_contato.py` | Existe e passa |
+| Dado sensível só em Perfil_Local | 35.5, 35.6 | 8.7 | Property 41 em `tests/propriedades/test_gateway_llm.py`, `tests/llm/test_gateway_dado_sensivel.py` | Existe e passa. O Chat_Agente é sempre `dado_sensivel` até a D9 |
+| Segredos fora de log, resposta e configuração | 32.3, 32.4, 32.5 | 8.2, 9.4 | Property 44 em `tests/propriedades/test_consulta_log.py`, `test_teste_conexao.py`, `tests/llm/test_rede_bloqueada.py`; sonda `tests/integracao/test_revisao_seguranca_plataforma.py` | Existe e passa |
+| Rate limit | 47.6 | 10.9 | `tests/api/test_limite_taxa.py` | Existe e passa. Sem limite de SSE nem de 401 (achado 38, PEND-T7) |
+| Log sem operação de alteração | 47.5 | 10.9 | `tests/observabilidade/test_log_sem_alteracao.py` | Existe e passa. O log vive só em memória (N-03) |
+| Interruptor `ia_habilitada` | 47.7 | 10.9, 8.10 | `tests/exemplos/test_prompt_injection.py`, `tests/api/test_admin_interruptor.py` | Existe e passa |
+| Região e `ripd_ausente` | 47.8, 47.10 | 7.2, 22.1 | `tests/api/test_admin_console.py`, `tests/frontend/config.test.js` | Existe e passa |
+| RBAC de todas as operações do contrato | 44.9, 44.11 | 10.6, 23.4 | `tests/api/test_autorizacao.py`, sonda `tests/integracao/test_revisao_seguranca_plataforma.py` | Existe e passa |
 
 ## 10. Pendências, decisões abertas e pedidos a outros donos
 
-Eu não altero código nem contratos. Cada pendência abaixo vai ao dono pelo `scrum-master`.
+Eu não altero código nem contratos. Cada pendência abaixo vai ao dono pelo `scrum-master`. A lista completa de achados e os rascunhos de issue da revisão final estão em [`docs/revisoes/seguranca-lgpd.md`](../revisoes/seguranca-lgpd.md), seções 6 e 8. A seção 7 de lá amplia as perguntas da 10.1.
 
-| id | Pendência | Dono | Quando |
-|---|---|---|---|
-| PEND-1 | Rota ou script para localizar registros de um Titular (acesso) e para calcular o `cliente_pseudo` a partir de `customer_unique_id` sem expor a chave | `arquiteto-python` (contrato), `dev-backend` (9.7) | Sprint 2 |
-| PEND-2 | Acrescentar ao objeto `retencao_dias` as tabelas da seção 4.2 marcadas como "proposta" e prever dois prazos no log (com e sem Titular) | `arquiteto-python` | Antes da 9.7 |
-| PEND-3 | Incluir `card_estado` e `acao_registrada` na eliminação do Titular e na retenção | `arquiteto-python`, `dev-backend` | Antes da 9.7 |
-| PEND-4 | Decidir o que fazer com `order_id` no registro anonimizado (seção 5.4, item 1) | Encarregado, `arquiteto-python` | Antes do piloto |
-| PEND-5 | Mascarar o `cliente_pseudo` do caminho nos logs de acesso do servidor | `dev-backend` | 10.1 e 9.7 |
-| PEND-6 | Decidir se `cliente_pseudo` sai do prompt de perfil não local | `engenheiro-ia`, `arquiteto-python` | 8.10 |
-| PEND-7 | Criar testes para rate limit e log sem alteração, hoje sem teste na 10.9 | `qa-testes` | 10.9 |
-| PEND-8 | Criar teste para `ripd_ausente` e para a região como transferência internacional | `qa-testes`, `dev-backend` | Antes da 22.1 |
-| PEND-9 | Confirmar o comportamento de prazo nulo da seção 4.3 | `dev-backend`, usuário | 9.7 |
-| PEND-10 | Indicar o encarregado, o canal de atendimento ao Titular, o canal e o prazo de incidentes, e os prazos de retenção | Olist, via `product-owner` | Antes do piloto |
+| id | Pendência | Dono | Quando | Situação (23.4) |
+|---|---|---|---|---|
+| PEND-1 | Rota ou script para localizar registros de um Titular (acesso) e para calcular o `cliente_pseudo` a partir de `customer_unique_id` sem expor a chave | `arquiteto-python` (contrato), `dev-backend` (9.7) | Sprint 2 | Aberta. Só a eliminação tem rota |
+| PEND-2 | Acrescentar ao objeto `retencao_dias` as tabelas da seção 4.2 marcadas como "proposta" e prever dois prazos no log (com e sem Titular) | `arquiteto-python` | Antes da 9.7 | Em parte: `retencao_dias` cobre as cinco tabelas da rotina (`config/global.yaml`). As tabelas marcadas como "proposta" e os dois prazos do log seguem sem contrato |
+| PEND-3 | Incluir `card_estado` e `acao_registrada` na eliminação do Titular e na retenção | `arquiteto-python`, `dev-backend` | Antes da 9.7 | Aberta: os Cards e as ações vivem em memória e ficam fora da eliminação (N-01 da 23.4) |
+| PEND-4 | Decidir o que fazer com `order_id` no registro anonimizado (seção 5.4, item 1) | Encarregado, `arquiteto-python` | Antes do piloto | Aberta, decisão do encarregado. `caso_review.order_id` é anulado, mas as visões ligam o pedido ao pseudônimo (`xfail` em `tests/integracao/test_order_id_ponta_a_ponta.py:590`) |
+| PEND-5 | Mascarar o `cliente_pseudo` do caminho nos logs de acesso do servidor | `dev-backend` | 10.1 e 9.7 | Aberta: log de acesso do uvicorn (N-02 da 23.4) |
+| PEND-6 | Decidir se `cliente_pseudo` sai do prompt de perfil não local | `engenheiro-ia`, `arquiteto-python` | 8.10 | Aberta, mas sem caso hoje: os subagentes de fluxo `normal` (Amigão S6, Mercado S4, Reativação S5) não citam `cliente_pseudo`, e o chat é sempre `dado_sensivel` |
+| PEND-7 | Criar testes para rate limit e log sem alteração, hoje sem teste na 10.9 | `qa-testes` | 10.9 | Fechada: `tests/api/test_limite_taxa.py` e `tests/observabilidade/test_log_sem_alteracao.py` |
+| PEND-8 | Criar teste para `ripd_ausente` e para a região como transferência internacional | `qa-testes`, `dev-backend` | Antes da 22.1 | Fechada: `tests/api/test_admin_console.py` |
+| PEND-9 | Confirmar o comportamento de prazo nulo da seção 4.3 | `dev-backend`, usuário | 9.7 | Implementada como na seção 4.3 (`verificar_prazos` em `src/olist/dados/retencao.py`). A confirmação do usuário não está registrada |
+| PEND-10 | Indicar o encarregado, o canal de atendimento ao Titular, o canal e o prazo de incidentes, e os prazos de retenção | Olist, via `product-owner` | Antes do piloto | Aberta, depende da Olist |
 
 ### 10.1 Perguntas para o encarregado de dados da Olist
 
@@ -385,6 +386,7 @@ Eu não altero código nem contratos. Cada pendência abaixo vai ao dono pelo `s
 - `docs/adr/001-stack-backend.md` a `004-autenticacao-papeis.md`.
 - `docs/decisoes/sprint-0-pendencias-contrato.md` (decisão A do `cliente_pseudo`).
 - `docs/revisoes/revisao-spec-feedback-fase2.md` (G1 a G7) e `Feedback_Professor_Fase2.md`.
-- Contratos da tarefa 2.5 (branch `task/principal-2.5-aplicar-nos-contratos-os-itens-agora-pendente`, ainda não em `main`): `contratos/configuracao/comum.json`, `contratos/configuracao/perfil_llm.json`, `contratos/openapi.yaml` (`eliminar_titular`), `contratos/README.md`.
+- Contratos em `main`: `contratos/configuracao/comum.json`, `contratos/configuracao/perfil_llm.json`, `contratos/openapi.yaml` (`eliminar_titular`), `contratos/README.md`.
+- Revisão final de segurança e LGPD (tarefa 23.4): `docs/revisoes/seguranca-lgpd.md`.
 - Lei nº 13.709/2018 (LGPD), arts. 5º, 7º, 11, 18, 19, 20, 33 e 38, citados de memória e sem consulta ao texto. O jurídico confere.
 - ANPD, Resolução CD/ANPD nº 15/2024, consultada por resumo público (links na seção 6.1). Conteúdo parafraseado.
