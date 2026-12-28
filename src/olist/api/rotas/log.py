@@ -9,10 +9,13 @@ empate, ``id`` decrescente. Premissas em ``docs/decisoes/consulta-ao-log.md``.
 - O Administrador vê todas as entradas. Com ``seller_id``, só as das requisições daquele seller.
 - O seller vê só as entradas das próprias requisições: a ``Autoria`` gravada na entrada
   (``RegistroAutoria``) tem papel ``seller`` e o ``seller_id`` dele. Fica de fora a entrada sem
-  autoria (Agendador, subida, LLM gravado fora do ``LogEstruturado``), a de requisição do
+  autoria (Agendador, subida, correlação gerada fora da requisição), a de requisição do
   Administrador ou de outro seller, a que cita outro ``seller_id`` em ``detalhes`` e os eventos do
   Grupo_Controle (o seller não distingue cliente do Grupo_Controle, Req 22.6 e R-16). Outro
   ``seller_id`` no parâmetro dá 403 ``ACESSO_NEGADO``.
+- As entradas do Gateway_LLM seguem a mesma regra: desde a tarefa 21.2 elas são gravadas pelo
+  ``LogEstruturado`` (``RegistroNoLog``) e herdam a autoria da requisição que as causou. A do
+  Agendador fica sem autoria e só o Administrador a vê.
 
 **O que sai de cada entrada (Req 22.15, 32.5, 38.9).** Só os campos de ``EntradaLog`` do contrato.
 ``prompt`` e ``resposta`` nunca saem: são texto livre do LLM e só servem à auditoria interna.

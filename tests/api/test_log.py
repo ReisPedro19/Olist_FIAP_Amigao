@@ -23,6 +23,8 @@ from olist.api.rotas.log import (
     codificar_cursor,
     intervalo_do_periodo,
 )
+from olist.llm.fallback import EventoLLM
+from olist.llm.registro_log import RegistroNoLog
 from olist.observabilidade.log_estruturado import EntradaLog, RegistroAutoria
 from tests.api.apoio_log import (
     CAB_ADMIN,
@@ -214,6 +216,42 @@ def test_entrada_sai_sem_prompt_resposta_detalhes_nem_hash(m: MontagemLog) -> No
         "simulado",
         7,
     )
+
+
+def test_entrada_de_llm_da_requisicao_do_seller_chega_a_ele_sem_prompt_resposta_nem_detalhes() -> (
+    None
+):
+    """Desde o #420, o Gateway_LLM grava pelo ``LogEstruturado`` (``RegistroNoLog``), então a
+    entrada de LLM herda a autoria da requisição que a causou (LOG-P2)."""
+    m = MontagemLog()
+    m.autoria.vincular("c-req-llm", DO_S1)
+    try:
+        RegistroNoLog(m.log).anexar(
+            EventoLLM(
+                "llm_chamada",
+                "amigao",
+                "explicador_amigao",
+                "c-req-llm",
+                {"perfil": "perfil-local", "tokens_entrada": 10, "cliente_pseudo": PSEUDO},
+                modelo="simulado",
+                prompt_ref={"id": "instrucao_sistema", "versao": 3},
+            )
+        )
+    finally:
+        m.autoria.desvincular("c-req-llm")
+    assert m.log.reconstituir("c-req-llm")[0].autoria == DO_S1
+    corpo = m.get("/v1/log?correlacao=c-req-llm").json()
+    assert [(i["tipo_evento"], i["modelo"]) for i in corpo["itens"]] == [
+        ("llm_chamada", "simulado")
+    ]
+    _conferir_schema(corpo)
+    item = corpo["itens"][0]
+    assert {"prompt", "resposta", "detalhes", "entrada_hash"}.isdisjoint(item)
+    bruto = json.dumps(item)
+    for vazamento in ("instrucao_sistema", "perfil-local", "tokens_entrada", PSEUDO):
+        assert vazamento not in bruto
+    assert m.get("/v1/log?correlacao=c-req-llm", CAB_S2).json()["itens"] == []
+    assert m.get("/v1/log?correlacao=c-req-llm", CAB_ADMIN).json()["total"] == 1
 
 
 def test_segredo_nunca_sai_nem_gravado_sem_omissao() -> None:
