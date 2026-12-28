@@ -24,7 +24,7 @@ from operator import itemgetter
 from pathlib import Path
 from typing import Any, cast
 
-from olist.agentes.reviews.acoes import EfeitoReview, criar_efeitos
+from olist.agentes.reviews.acoes import EfeitoReview, criar_efeitos, criar_sincronizador_do_caso
 from olist.agentes.reviews.adaptadores import (
     ArmazemSobDemanda,
     CanalPadrao,
@@ -66,6 +66,7 @@ from olist.nucleo.barramento import Barramento
 from olist.nucleo.casos import ServicoCasos
 from olist.nucleo.composicao_reviews import parametros_da_versao, parametros_vigentes
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
+from olist.nucleo.estados_card import TIPO_REVIEW, proximo_estado
 from olist.nucleo.orquestrador import Orquestrador
 from olist.nucleo.rascunhos import ServicoRascunhos
 from olist.nucleo.servico_reviews import CardsDeCasos, FatosDoReviews, ServicoReviews
@@ -188,9 +189,8 @@ def montar_efeitos_reviews_da_app(
     """Efeitos do Reviews por tipo de ação, na porta ``EfeitoAcao`` do Serviço de Ações.
 
     ``gerar_rascunho`` roda S6 e S7 (R-19). ``aprovar`` e ``editar`` conferem o contato antes de
-    registrar a ação (#324). ``registrar_pedido_opt_out`` grava em ``opt_out`` (Req 21.4).
-    ``caso_review`` usa um cursor novo por operação, porque os efeitos rodam em threads do
-    servidor."""
+    registrar a ação (#324). ``registrar_pedido_opt_out`` grava em ``opt_out`` (Req 21.4). O
+    estado de destino vai a ``caso_review`` (#405). ``caso_review`` usa um cursor por operação."""
     hoje = data_referencia if data_referencia is not None else partial(montar_data_da_carga, con)
     abridor = AbridorDeCasos(
         armazem=_armazem_por_operacao(con),
@@ -200,16 +200,22 @@ def montar_efeitos_reviews_da_app(
         publicar=lambda evento: None,
         log=log,
     )
+    sincronizar = criar_sincronizador_do_caso(
+        casos=abridor, destino_do_caso=partial(proximo_estado, TIPO_REVIEW), data_referencia=hoje
+    )
     efeitos: Mapping[str, EfeitoReview] = criar_efeitos(
         gravador=GravadorOptOutPorFuncao(_opt_out_no_estado(con), partial(_chave_id, con)),
         casos=abridor,
         instante=relogio,
         fonte=FonteSobDemanda(fabrica_fonte),
         data_referencia=hoje,
+        sincronizar=sincronizar,
     )
     return {
         **montar_efeitos_reviews(efeitos),
-        "gerar_rascunho": montar_efeito_gerar_rascunho(pipeline.gerador_de_rascunhos()),
+        "gerar_rascunho": montar_efeito_gerar_rascunho(
+            pipeline.gerador_de_rascunhos(), sincronizar
+        ),
     }
 
 

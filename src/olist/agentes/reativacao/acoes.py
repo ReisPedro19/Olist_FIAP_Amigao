@@ -20,8 +20,10 @@ efeitos daqui ele grava ``acao_registrada`` no Log_Estruturado (Req 19.17, 43.6,
   ``grupo_controle_contaminado`` no Log_Estruturado (porta ``RegistroContaminacao``), para a
   análise do experimento saber que um Card do controle chegou ao seller.
 - Contato (21.3, B5 do S5): ``aprovar`` e ``editar`` leem ``v_politica_contato`` na
-  Data_Referencia. Opt-out, Opt_In ausente ou vencido e reclamação em aberto recusam
-  (``contato_bloqueado``): o Card pode ser mais velho que o opt-out gravado no Reviews.
+  Data_Referencia. Opt-out, Opt_In ausente ou vencido e reclamação vigente recusam
+  (``contato_bloqueado``): o Card pode ser mais velho que o opt-out gravado no Reviews. A
+  reclamação vence ``validade_reclamacao_dias`` depois da última mudança de estado do caso, com a
+  mesma regra do S1 (``s1_elegibilidade.reclamacao_vigente``, #405, Req 20.14).
   ``confirmar_reativacao`` também lê, mas não recusa: com opt-out gravado, marca
   ``contato_apos_opt_out`` no ``detalhes_log`` (RA-P4).
 - ``aprovar`` sem ``texto_editado`` revalida a mensagem do Card no S6. Reprovada, o Serviço responde
@@ -58,6 +60,7 @@ from datetime import date, datetime
 from typing import Any, Final, Literal, Protocol
 
 from olist.agentes.comum.pseudonimo import eh_pseudonimo
+from olist.agentes.reativacao.s1_elegibilidade import reclamacao_vigente
 from olist.agentes.reativacao.s6_validador import (
     ConfigValidadorMensagem,
     revalidar_texto_editado,
@@ -96,6 +99,7 @@ COLUNAS_POLITICA: Final = (
     "opt_in_validade",
     "opt_out",
     "reclamacao_em_aberto",
+    "reclamacao_desde",
 )
 ORIGEM_PEDIDO_CLIENTE: Final = "cliente"
 MOTIVO_CONTATO_BLOQUEADO: Final = "contato_bloqueado"
@@ -172,18 +176,35 @@ def _como_data(valor: object) -> date | None:
     return None
 
 
+def _reclamacao_da_linha(
+    linha: Mapping[str, Any], data_referencia: date, validade_reclamacao_dias: int | None
+) -> bool:
+    """Reclamação vigente na linha (#405). Data ilegível conta como sem data: não vence."""
+    return reclamacao_vigente(
+        bool(linha.get("reclamacao_em_aberto")),
+        _como_data(linha.get("reclamacao_desde")),
+        data_referencia=data_referencia,
+        validade_dias=validade_reclamacao_dias,
+    )
+
+
 def bloqueio_de_contato(
-    linhas: Sequence[Mapping[str, Any]], data_referencia: date
+    linhas: Sequence[Mapping[str, Any]],
+    data_referencia: date,
+    validade_reclamacao_dias: int | None = None,
 ) -> Bloqueio | None:
     """Bloqueio do contato com as linhas de ``v_politica_contato`` de um cliente (Req 21.3, 18.5).
 
-    ``opt_out`` vence tudo, depois a reclamação em aberto (23.3). Sem linha, sem Opt_In, sem
+    ``opt_out`` vence tudo, depois a reclamação vigente (23.3, #405). Sem linha, sem Opt_In, sem
     validade ou com validade anterior à Data_Referencia, o resultado é ``sem_opt_in`` (falha
     fechada). A validade vale até o próprio dia (``>=``). ``None``: contato liberado.
+    ``validade_reclamacao_dias`` nulo: a reclamação em aberto não vence.
     """
     if any(bool(linha.get("opt_out")) for linha in linhas):
         return "opt_out"
-    if any(bool(linha.get("reclamacao_em_aberto")) for linha in linhas):
+    if any(
+        _reclamacao_da_linha(linha, data_referencia, validade_reclamacao_dias) for linha in linhas
+    ):
         return "reclamacao_em_aberto"
     for linha in linhas:
         validade = _como_data(linha.get("opt_in_validade"))
@@ -193,13 +214,16 @@ def bloqueio_de_contato(
 
 
 def verificar_contato(
-    fonte: FonteLeitura, cliente_pseudo: str, data_referencia: date
+    fonte: FonteLeitura,
+    cliente_pseudo: str,
+    data_referencia: date,
+    validade_reclamacao_dias: int | None = None,
 ) -> Bloqueio | None:
     """Lê ``v_politica_contato`` e avalia o contato do cliente na Data_Referencia."""
     if not eh_pseudonimo(cliente_pseudo):
         return "sem_opt_in"
     linhas = fonte.ler(VISAO_POLITICA, COLUNAS_POLITICA, {"cliente_pseudo": cliente_pseudo})
-    return bloqueio_de_contato(linhas, data_referencia)
+    return bloqueio_de_contato(linhas, data_referencia, validade_reclamacao_dias)
 
 
 # -------------------------------------------------------------------------------------- portas
@@ -425,7 +449,8 @@ class RegistroContaminacaoNoLog:
 @dataclass(frozen=True)
 class DependenciasDasAcoes:
     """Portas e parâmetros dos efeitos. ``instante`` vai no ``opt_out`` e ``data_referencia`` é a
-    da carga (Data_Referencia da ação), nunca a data atual."""
+    da carga (Data_Referencia da ação), nunca a data atual. ``validade_reclamacao_dias`` é o prazo
+    da reclamação em aberto na versão vigente da configuração (#405, Req 20.14)."""
 
     mensagens: GravadorMensagem
     opt_out: GravadorOptOut
@@ -436,6 +461,7 @@ class DependenciasDasAcoes:
     config_validador: ConfigValidadorMensagem
     instante: Callable[[], datetime]
     data_referencia: Callable[[], date]
+    validade_reclamacao_dias: Callable[[], int]
 
 
 def _recusa(mensagem: MensagemDoCard, bloqueio: Bloqueio) -> EfeitoDaReativacao:
@@ -506,7 +532,9 @@ def _detalhes_aceita(
     }
     if contexto.acao == ACAO_CONFIRMAR:
         # RA-P4: a confirmação não recusa, mas o log mostra o contato depois do opt-out (X4).
-        bloqueio = verificar_contato(d.fonte, mensagem.cliente_pseudo, hoje)
+        bloqueio = verificar_contato(
+            d.fonte, mensagem.cliente_pseudo, hoje, d.validade_reclamacao_dias()
+        )
         detalhes["contato_apos_opt_out"] = bloqueio == "opt_out"
     return detalhes
 
@@ -546,7 +574,9 @@ def executar_acao(d: DependenciasDasAcoes, contexto: ContextoDoEfeito) -> Efeito
     if d.grupo.tem_controle(mensagem.cliente_pseudo):
         return _no_controle(d, contexto, mensagem, hoje)
     if acao in ACOES_COM_CONTATO:
-        bloqueio = verificar_contato(d.fonte, mensagem.cliente_pseudo, hoje)
+        bloqueio = verificar_contato(
+            d.fonte, mensagem.cliente_pseudo, hoje, d.validade_reclamacao_dias()
+        )
         if bloqueio is not None:
             return _recusa(mensagem, bloqueio)
     texto_aprovado: str | None = None

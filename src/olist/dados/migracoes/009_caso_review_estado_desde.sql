@@ -1,0 +1,13 @@
+-- Data da última mudança de estado do caso do Reviews (issue #405; Req 18.5, 20.14, 21.1; R-08).
+-- estado_desde é a Data_Referencia em que caso_review.estado chegou ao valor atual: a da abertura
+-- (aberto, ou escalado quando o S5 escala na abertura) e a de cada transição do ciclo de vida do
+-- caso (design, "Ciclos de vida dos Cards"). Nunca a data atual (Req 27.9).
+-- v_politica_contato a expõe como reclamacao_desde, e o consumidor da política (Reativação S1 e
+-- ações) só conta a reclamação em aberto até reclamacao_desde + validade, com a validade do
+-- Parametro_Calibravel amigao.sinais.validade_atendimento_recentemente_aberto_dias (30 dias,
+-- provisório, F-D4). Decisão provisória: docs/decisoes/ciclo-do-caso-review.md.
+-- Linha gravada antes desta migração fica com estado_desde nulo: sem data, o bloqueio não vence
+-- (falha fechada, o mesmo comportamento de antes).
+-- Retenção: a coluna não identifica o Titular. O expurgo remove a linha inteira (prazo contado de
+-- aberto_em) e a eliminação mantém a data, porque o pseudônimo vira anon_ e a linha sai da visão.
+ALTER TABLE caso_review ADD COLUMN estado_desde DATE;

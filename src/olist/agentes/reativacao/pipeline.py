@@ -674,10 +674,12 @@ class PipelineReativacao:
         eleg, segmento = analise._s1[cliente_pseudo], analise._s2[cliente_pseudo]
         referencia = analise.data_referencia
         fonte = self._fabrica_fonte()
-        bloqueio = verificar_contato(fonte, cliente_pseudo, referencia)
+        parametros = self._parametros_da_versao(analise.versao_config)
+        bloqueio = verificar_contato(
+            fonte, cliente_pseudo, referencia, parametros.elegibilidade.validade_atendimento_dias
+        )
         if bloqueio is not None:
             return MensagemPreparada(None, "contato_bloqueado", {"contato_bloqueio": bloqueio})
-        parametros = self._parametros_da_versao(analise.versao_config)
         duracoes = dict(analise.duracoes_ms)
         inicio = self._agora()
         oferta = s4.ofertar(

@@ -679,6 +679,9 @@ class AgenteReviews:
             cliente_do_pedido={o: p.enriquecimento.cliente_pseudo for o, p in preparos.items()},
             seller_id=envelope.seller_id,
             correlacao=envelope.correlacao,
+            data_referencia=envelope.data_referencia,
+            # O caso que o S5 escala já nasce escalado, como o Card (#405).
+            escalados=frozenset(o for o, p in preparos.items() if p.escalonamento.escalar),
         )
         criados = [r for r in abertos if r.criado]
         return ResumoExecucao(

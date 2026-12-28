@@ -535,7 +535,7 @@ def test_eliminar_titular_anula_o_order_id_do_caso_e_nao_mexe_na_base_carga(
     try:
         con.execute(
             "INSERT INTO estado.caso_review VALUES ('caso-0001', ?, ?, ?, 'aberto', 'media', "
-            "'aberto', ?, NULL, 'proativo', 'atraso', 1)",
+            "'aberto', ?, NULL, 'proativo', 'atraso', 1, NULL)",
             [
                 pedido.order_id,
                 pedido.cliente_pseudo,
@@ -612,7 +612,7 @@ def test_titular_eliminado_nao_segue_ligado_ao_order_id_nas_visoes(
     try:
         con.execute(
             "INSERT INTO estado.caso_review VALUES ('caso-0001', ?, ?, ?, 'aberto', 'media', "
-            "'aberto', ?, NULL, 'proativo', 'atraso', 1)",
+            "'aberto', ?, NULL, 'proativo', 'atraso', 1, NULL)",
             [
                 pedido.order_id,
                 pedido.cliente_pseudo,

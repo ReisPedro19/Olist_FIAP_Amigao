@@ -87,7 +87,8 @@ def _caso(
     resposta: datetime | None = None,
 ) -> None:
     con.execute(
-        "INSERT INTO estado.caso_review VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'reativo', ?, NULL)",
+        "INSERT INTO estado.caso_review VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'reativo', ?, NULL, "
+        "NULL)",
         [
             id_,
             None if order is None else _order(order),

@@ -74,6 +74,7 @@ class Mundo:
                 con=con,
                 log=log,
                 config_validador=CONFIG_S6,
+                validade_reclamacao_dias=lambda: 30,
                 ambiente="demo",
                 data_referencia=lambda: DATA,
                 relogio=lambda: INSTANTE,

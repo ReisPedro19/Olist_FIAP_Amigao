@@ -24,10 +24,11 @@ relógio de parede de ``src`` é ``observabilidade.log_estruturado.agora_utc``, 
 Premissa (registrada na entrega): o S5 do Reviews emite ``atendimento_recentemente_aberto``
 quando escala por ``termo_critico``, ``tom_severo`` ou ``atendimento_aberto`` (Req 20.4). Pela
 cadeia real o motivo exibido na Reativação é ``reclamacao_em_aberto``, também com origem
-``reviews_alertas``, porque o caso nasce com estado ``aberto`` e nada muda esse estado
-(``agentes/reviews/casos.py:312-322``; o único UPDATE de ``caso_review`` é o de
-``primeira_resposta_em``, ``dados/estado.py:681``). Assim, todo caso do cliente o deixa com
-``reclamacao_em_aberto`` na ``v_politica_contato``, que vem antes do sinal na precedência do S1.
+``reviews_alertas``: desde a #405 o caso escalado pelo S5 nasce ``escalado`` em ``caso_review``
+(``estado_desde`` = Data_Referencia), e o caso escalado continua bloqueando o contato por 30 dias
+(``docs/decisoes/ciclo-do-caso-review.md``). Sinal e bloqueio vencem no mesmo dia, e a reclamação
+vem antes do sinal na precedência do S1, então o motivo do sinal só aparece pela cadeia real
+depois que o caso sai de ``escalado``, transição que o Painel ainda não oferece (CR, ponto 1).
 Para o motivo ``atendimento_recentemente_aberto`` o teste emite o sinal pela
 mesma porta do Reviews (``Barramento.emissor_para`` com o envelope do agente e ``montar_sinal`` do
 S5), para um cliente sem reclamação.
@@ -372,6 +373,10 @@ def test_reclamacao_escalada_no_reviews_chega_a_reativacao_pelo_barramento(
         _conferir_card(card)
     (escalado,) = [c for c in casos if c["estado"] == "escalado"]
     assert escalado["corpo"]["escalonamento"]["motivo"] == "atendimento_aberto"
+    # #405: caso_review acompanha o Card, com a Data_Referencia da mudança de estado.
+    gravado = ArmazemCasoReview(cenario.con).obter(escalado["corpo"]["caso_id"])
+    assert gravado is not None
+    assert (gravado.estado, gravado.status, gravado.estado_desde) == ("escalado", "escalado", REF)
 
     # O Barramento entregou o sinal só à Reativação, com a origem do Reviews.
     entregues = cenario.eventos("sinal_entregue")

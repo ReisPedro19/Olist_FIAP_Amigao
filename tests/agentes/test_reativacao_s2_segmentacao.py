@@ -442,7 +442,8 @@ def _memoria(compras: Sequence[Compra], embaralhar: int | None = None) -> duckdb
     )
     con.execute(
         "CREATE TABLE v_politica_contato (cliente_pseudo VARCHAR, opt_in BOOLEAN, "
-        "opt_in_validade DATE, opt_out BOOLEAN, reclamacao_em_aberto BOOLEAN)"
+        "opt_in_validade DATE, opt_out BOOLEAN, reclamacao_em_aberto BOOLEAN, "
+        "reclamacao_desde DATE)"
     )
     linhas: list[tuple[str, list[Any]]] = []
     for n, c in enumerate(compras):

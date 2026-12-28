@@ -10,7 +10,7 @@ Contrato de saída: ``contratos/subagentes/reativacao_s1_elegibilidade.json``. D
 2. ``sem_opt_in`` (18.3, 21.3): sem linha em ``v_politica_contato`` (falha fechada), ``opt_in``
    falso, opt-out registrado (21.4) ou validade ausente;
 3. ``opt_in_expirado`` (18.4): validade anterior à Data_Referencia (o dia da validade ainda vale);
-4. ``reclamacao_em_aberto`` (18.5): reclamação em aberto na política de contato. É bloqueio da
+4. ``reclamacao_em_aberto`` (18.5): reclamação vigente na política de contato. É bloqueio da
    janela vigente, e o S3 (tarefa 19.4) reavalia na Segunda_Janela;
 5. ``categoria_sem_janela`` (18.6): sem categoria principal ou categoria sem Janela_Tipica;
 6. ``atendimento_recentemente_aberto`` (18.7, 20.5): sinal ativo para o cliente.
@@ -31,6 +31,13 @@ mesma regra do ``valido_ate`` do ``risco_logistico_alto`` do Amigão. Sinal com 
 Data_Referencia não vale. A validade vem do parâmetro
 ``amigao.sinais.validade_atendimento_recentemente_aberto_dias`` (D-O2, Req 48.2) e é argumento
 obrigatório, sem valor literal aqui.
+
+**Validade da reclamação (#405, 20.14).** ``v_politica_contato`` marca ``reclamacao_em_aberto`` para
+caso ``aberto``, ``em_tratamento`` ou ``escalado`` e traz ``reclamacao_desde``, a Data_Referencia da
+última mudança de estado. A reclamação vale de ``reclamacao_desde`` até ``reclamacao_desde +
+validade`` inclusive, com a mesma validade e a mesma regra do sinal. Sem data (caso anterior à
+migração 009), vale sempre: falha fechada. Decisão provisória em
+``docs/decisoes/ciclo-do-caso-review.md``.
 
 **Sem PII e sem data atual.** O cliente aparece só como ``cliente_pseudo``. A Data_Referencia é
 argumento. O módulo não registra log e nenhuma exceção carrega pseudônimo.
@@ -113,6 +120,8 @@ class FatosCliente:
     opt_in_validade: date | None
     opt_out: bool
     reclamacao_em_aberto: bool
+    #: Data da última mudança de estado da reclamação (#405). ``None``: sem prazo (falha fechada).
+    reclamacao_desde: date | None = None
 
     @classmethod
     def de_linha(cls, linha: Mapping[str, Any]) -> FatosCliente:
@@ -120,6 +129,10 @@ class FatosCliente:
             validade = linha["opt_in_validade"]
             if validade is not None and not isinstance(validade, date):
                 raise TypeError("opt_in_validade")
+            # Coluna ausente (fonte antiga) vale como sem data: a reclamação não vence.
+            desde = linha.get("reclamacao_desde")
+            if desde is not None and (isinstance(desde, datetime) or not isinstance(desde, date)):
+                raise TypeError("reclamacao_desde")
             return cls(
                 cliente_pseudo=str(linha["cliente_pseudo"]),
                 n_pedidos=int(linha["n_pedidos"]),
@@ -132,6 +145,7 @@ class FatosCliente:
                 opt_in_validade=validade,
                 opt_out=bool(linha["opt_out"]),
                 reclamacao_em_aberto=bool(linha["reclamacao_em_aberto"]),
+                reclamacao_desde=desde,
             )
         except (KeyError, TypeError, ValueError) as erro:
             raise ErroElegibilidade(
@@ -184,11 +198,45 @@ def _sem_opt_in(fatos: FatosCliente) -> Detalhe | None:
     return None
 
 
+def reclamacao_vigente(
+    em_aberto: bool,
+    desde: date | None,
+    *,
+    data_referencia: date,
+    validade_dias: int | None,
+) -> bool:
+    """Reclamação em aberto que ainda bloqueia o contato na Data_Referencia (#405, 18.5, 20.14).
+
+    Vale de ``desde`` até ``desde + validade_dias`` inclusive, como o sinal
+    ``atendimento_recentemente_aberto``. ``desde`` ou ``validade_dias`` nulos: sem prazo, vale
+    sempre (falha fechada). Data de mudança posterior à Data_Referencia também vale (o caso existe
+    no Estado, então o bloqueio não some por causa da data).
+    """
+    if not em_aberto:
+        return False
+    if desde is None or validade_dias is None:
+        return True
+    return data_referencia <= desde + timedelta(days=validade_dias)
+
+
 def decidir(
-    fatos: FatosCliente, *, data_referencia: date, atendimento_ativo: bool
+    fatos: FatosCliente,
+    *,
+    data_referencia: date,
+    atendimento_ativo: bool,
+    validade_reclamacao_dias: int | None = None,
 ) -> ResultadoElegibilidade:
-    """REGRA pura do S1: aplica a precedência do design aos fatos de um cliente."""
+    """REGRA pura do S1: aplica a precedência do design aos fatos de um cliente.
+
+    ``validade_reclamacao_dias`` é o prazo da reclamação em aberto (#405). ``None``: sem prazo.
+    """
     detalhe = _sem_opt_in(fatos)
+    reclamacao = reclamacao_vigente(
+        fatos.reclamacao_em_aberto,
+        fatos.reclamacao_desde,
+        data_referencia=data_referencia,
+        validade_dias=validade_reclamacao_dias,
+    )
     motivo: Motivo | None
     if fatos.n_pedidos > 1:
         motivo, detalhe = "ja_comprou_mais_de_uma_vez", None
@@ -196,7 +244,7 @@ def decidir(
         motivo = "sem_opt_in"
     elif fatos.opt_in_validade is not None and fatos.opt_in_validade < data_referencia:
         motivo = "opt_in_expirado"
-    elif fatos.reclamacao_em_aberto:
+    elif reclamacao:
         motivo = "reclamacao_em_aberto"
     elif fatos.categoria_principal is None or not fatos.categoria_tem_janela:
         motivo = "categoria_sem_janela"
@@ -277,6 +325,7 @@ def avaliar(
                 fatos,
                 data_referencia=data_referencia,
                 atendimento_ativo=fatos.cliente_pseudo in ativos,
+                validade_reclamacao_dias=parametros.validade_atendimento_dias,
             )
         )
     return tuple(resultados)

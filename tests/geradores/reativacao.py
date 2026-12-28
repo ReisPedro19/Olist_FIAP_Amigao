@@ -381,7 +381,8 @@ def banco_em_memoria(
     )
     con.execute(
         "CREATE TABLE v_politica_contato (cliente_pseudo VARCHAR, opt_in BOOLEAN, "
-        "opt_in_validade DATE, opt_out BOOLEAN, reclamacao_em_aberto BOOLEAN)"
+        "opt_in_validade DATE, opt_out BOOLEAN, reclamacao_em_aberto BOOLEAN, "
+        "reclamacao_desde DATE)"
     )
     con.execute(
         "CREATE TABLE v_reativacao_cupom (seller_id VARCHAR, piso DECIMAL(12,2), "
@@ -406,7 +407,7 @@ def banco_em_memoria(
     for linha in politica:
         validade = None if linha.validade is None else ref + timedelta(days=linha.validade)
         con.execute(
-            "INSERT INTO v_politica_contato VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO v_politica_contato VALUES (?, ?, ?, ?, ?, NULL)",
             [pseudo(linha.cliente), linha.opt_in, validade, linha.opt_out, linha.reclamacao],
         )
     return con

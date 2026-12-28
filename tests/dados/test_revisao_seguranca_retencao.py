@@ -82,7 +82,7 @@ def test_eliminacao_reescreve_o_id_e_nenhuma_coluna_guarda_o_order_id() -> None:
     for tipo, order_id in (("atraso", ORDER_A), ("avaliacao", ORDER_A), ("atraso", outro_order)):
         con.execute(
             "INSERT INTO estado.caso_review VALUES (?, ?, ?, ?, 'aberto', 'media', 'aberto', ?, "
-            "NULL, 'reativo', ?, NULL)",
+            "NULL, 'reativo', ?, NULL, NULL)",
             [
                 f"caso-{tipo}-{order_id}",
                 order_id,
