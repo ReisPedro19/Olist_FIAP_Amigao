@@ -87,7 +87,7 @@ ${links}
   <body>
     <main id="conteudo" class="amostra">
       <h1>Componentes base</h1>
-${secoes.map((s) => "      " + paraHtml(s)).join("\n")}
+${secoes.map((s) => "      " + paraHtml(s).replaceAll('href="icons/', 'href="../icons/')).join("\n")}
     </main>
   </body>
 </html>

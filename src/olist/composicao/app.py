@@ -27,6 +27,7 @@ from olist.composicao.amigao import (
 )
 from olist.composicao.barramento import montar_barramento
 from olist.composicao.chat import montar_servico_chat
+from olist.composicao.console_admin import montar_console_admin
 from olist.composicao.eliminacao import montar_servico_eliminacao
 from olist.composicao.llm import montar_gateway_llm
 from olist.composicao.mercado import (
@@ -42,7 +43,10 @@ from olist.composicao.mercado_app import (
     montar_efeitos_reversao_mercado_da_app,
 )
 from olist.composicao.reativacao import montar_reativacao_da_app
-from olist.composicao.reativacao_app import montar_efeitos_reativacao_da_app
+from olist.composicao.reativacao_app import (
+    montar_efeitos_reativacao_da_app,
+    montar_validade_reclamacao,
+)
 from olist.composicao.reviews import (
     montar_efeitos_reviews_da_app,
     montar_fabrica_fonte_reviews,
@@ -135,7 +139,12 @@ def montar_app(
         efeitos_reversao_mercado=montar_efeitos_reversao_mercado_da_app(con=con),
         validador_texto=montar_validador_texto(pipeline_reviews.config_validador, config_s6),
         efeitos_reativacao=montar_efeitos_reativacao_da_app(
-            con=con, log=log, config_validador=config_s6, ambiente=ambiente, lgpd_md=lgpd_md
+            con=con,
+            log=log,
+            config_validador=config_s6,
+            validade_reclamacao_dias=montar_validade_reclamacao(configuracao),
+            ambiente=ambiente,
+            lgpd_md=lgpd_md,
         ),
     )
     reviews = montar_servico_reviews(
@@ -186,4 +195,7 @@ def montar_app(
         servico_rascunhos=reviews.rascunhos,
         servico_reviews=reviews,
         configuracao=configuracao,
+        console_admin=montar_console_admin(
+            ambiente=ambiente, configuracao=configuracao, lgpd_md=lgpd_md
+        ),
     )
