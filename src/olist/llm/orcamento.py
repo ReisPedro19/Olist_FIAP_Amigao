@@ -139,6 +139,19 @@ class ArmazemEmMemoria:
             return novo
 
 
+def _estado_de(agente: str, config: ConfigOrcamento, chave: str, consumo: float) -> EstadoOrcamento:
+    """``EstadoOrcamento`` do agente com o consumo já lido para a chave do período."""
+    return EstadoOrcamento(
+        agente=agente,
+        periodo_chave=chave,
+        unidade=config.unidade,
+        limite=config.limite,
+        periodo=config.periodo,
+        consumo=consumo,
+        alerta_pct=config.alerta_pct,
+    )
+
+
 def estados_por_agente(
     orcamento: OrcamentoLLM,
     agentes: Iterable[str],
@@ -157,7 +170,7 @@ def estados_por_agente(
         if config is None:
             continue
         if data_referencia is None:
-            estados.append(OrcamentoLLM._estado(agente, config, "", 0.0))
+            estados.append(_estado_de(agente, config, "", 0.0))
         else:
             estados.append(orcamento.estado(agente, config, data_referencia))
     return estados
@@ -180,7 +193,7 @@ class OrcamentoLLM:
         self, agente: str, config: ConfigOrcamento, data_referencia: date
     ) -> EstadoOrcamento:
         chave = chave_do_periodo(config.periodo, data_referencia)
-        return self._estado(agente, config, chave, self._armazem.consumo(agente, chave))
+        return _estado_de(agente, config, chave, self._armazem.consumo(agente, chave))
 
     def atingido(self, agente: str, config: ConfigOrcamento | None, data_referencia: date) -> bool:
         """Passo 2 do ``completar``: ``True`` manda aplicar a Degradacao_Graciosa (Req 34.3).
@@ -214,7 +227,7 @@ class OrcamentoLLM:
         )
         chave = chave_do_periodo(config.periodo, data_referencia)
         novo = self._armazem.somar(agente, chave, quantidade)
-        estado = self._estado(agente, config, chave, novo)
+        estado = _estado_de(agente, config, chave, novo)
         if estado.alerta and self._primeiro_alerta(agente, chave):
             self._registro.anexar(
                 EventoLLM(
@@ -242,17 +255,3 @@ class OrcamentoLLM:
                 return False
             self._alertados.add((agente, chave))
             return True
-
-    @staticmethod
-    def _estado(
-        agente: str, config: ConfigOrcamento, chave: str, consumo: float
-    ) -> EstadoOrcamento:
-        return EstadoOrcamento(
-            agente=agente,
-            periodo_chave=chave,
-            unidade=config.unidade,
-            limite=config.limite,
-            periodo=config.periodo,
-            consumo=consumo,
-            alerta_pct=config.alerta_pct,
-        )
