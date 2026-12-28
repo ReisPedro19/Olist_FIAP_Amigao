@@ -63,7 +63,7 @@ Card de outro seller dá 404 (`tests/integracao/test_painel_real.py`), o que nã
 |---|---|---|
 | PII ao Gateway_LLM (Property 2, Req 21.7) | Visões sem colunas de cliente (`tests/dados/test_visoes_agentes.py`, `test_publicacao.py:104`). `customer_*` só aparece em `dados/` e no Mascarador. Os subagentes com texto de cliente (Reviews S3 e S6) passam `contem_texto_de_cliente=True` (`s3_classificador.py:468`, `s6_redator.py:518`), o que fecha o resíduo do achado 13 | Conforme |
 | Pseudonimização (Property 3) | HMAC-SHA256 com `PSEUDONIMO_CHAVE` do Cofre, falha fechada, mínimo de 32 bytes. O sal do Grupo_Controle igual à `PSEUDONIMO_CHAVE` é recusado na subida (`agentes/reativacao/pipeline.py:207`, confirmado pela sonda) | Conforme. Achado 9 segue aberto (baixa) |
-| `dado_sensivel` (Property 41) | O Chat_Agente força `dado_sensivel` em todo agente (`agentes/comum/chat.py:68`, `CLASSIFICACAO_DO_CHAT`): a mensagem do seller só vai a Perfil_Local ou Modo_Simulado. Isso mitiga os achados 11 e 14 enquanto a D9 não sai | Conforme |
+| `dado_sensivel` (Property 41) | O Chat_Agente força `dado_sensivel` em todo agente (`agentes/comum/chat.py:68`, `CLASSIFICACAO_DO_CHAT`): a mensagem do seller só vai a Perfil_Local ou Modo_Simulado. Isso mitiga os achados 11 e 14. A D9 está decidida para o S3 e o S6 do Reviews (Req 11.12); só a extensão ao chat depende do encarregado | Conforme |
 | Prompt injection nos chats (T-01, Property 64) | Intenção por REGRA, sem LLM. As ferramentas leem só o Card do seller da requisição (`seller_id` do Principal). A mensagem vai mascarada (limite de 1.000 caracteres) só em `textos_terceiros`, num bloco `<<DADO:{id}>>` com identificador aleatório de 64 bits, e `neutralizar` troca `<<` e `>>` e tira invisíveis (`llm/delimitacao.py`). O `contexto` dos chats e do S6 do Amigão leva só números e rótulos de listas fechadas (`reviews/chat.py:425-445`, `amigao/s6_explicador.py:324-341`). Cada frase passa de novo pelos guardrails (R-14) | Conforme |
 | Saída do LLM (R-13) | Esquema e guardrails no Gateway, revalidação por frase no chat e revalidação do `texto_editado` no servidor (`reviews/s7_validador.py:308`, `reativacao/acoes.py:517`). Invisíveis fora de Cf, homóglifos e `1e999` corrigidos (achados 42, 43 e 45: `padroes_pii.py:132-140`, `guardrails.py:747-769`) | Conforme |
 | Política LGPD única e opt-out (Property 50) | `v_politica_contato` somente leitura. Opt-out e bloqueio sem identificação sobrevivem ao expurgo e à eliminação. Properties 50 e 65 passam | Conforme |
@@ -204,7 +204,7 @@ Nenhum item abaixo foi decidido pelo time. Todos repetem ou ampliam o `lgpd.md` 
 4. **Bloqueio de opt-out sem prazo** e se o hash do pseudônimo anterior continua sendo dado pessoal (`lgpd.md` 4.4 e 5.4 item 6).
 5. **`order_id` depois da eliminação.** O `order_id` some de `caso_review`, mas a Base_Carga liga o pedido ao mesmo pseudônimo nas visões, porque a ponte vem do dataset. O teste `tests/integracao/test_order_id_ponta_a_ponta.py:590` registra o fato como `xfail(strict=True)`, com a `seguranca-lgpd` como dona da decisão. Opções em `lgpd.md` 5.4 item 1 (PEND-4).
 6. **`order_id` e `review_id` ao provedor de LLM** (achado 4).
-7. **D9: fluxos `dado_sensivel`.** O chat hoje é sempre `dado_sensivel`. Se o encarregado aceitar perfil externo com aviso, a mudança é uma constante (`CLASSIFICACAO_DO_CHAT`).
+7. **D9: extensão ao chat.** A D9 está decidida para o S3 e o S6 do Reviews (Req 11.12). Só a extensão ao Chat_Agente depende do encarregado: hoje o chat é sempre `dado_sensivel`, e se o encarregado aceitar perfil externo com aviso, a mudança é uma constante (`CLASSIFICACAO_DO_CHAT`).
 8. **Dado sensível incidental** no texto de avaliação, tratado hoje só em Perfil_Local.
 9. **Limiar de amostra mínima** (`limites.amostra_minima = 30`) da supressão de métricas e indicadores.
 10. **Seller pessoa física (MEI)** e a supressão dos indicadores de seller se eles chegarem a um seller.
@@ -218,20 +218,20 @@ Nenhum item abaixo foi decidido pelo time. Todos repetem ou ampliam o `lgpd.md` 
 
 Não abri as issues. O `scrum-master` decide quando abrir. Todas levam a label `spec:principal` e citam esta revisão.
 
-### Issue 1. Eliminação do Titular alcança Cards e ações em memória (N-01)
+### Issue 1. Incorporada na Issue 3 (N-01)
 
-- Dono: `dev-backend`. Revisão: `arquiteto-python`, `seguranca-lgpd`, `qa-testes`.
-- Corpo: `POST /v1/admin/titulares/{cliente_pseudo}/eliminacao` anonimiza só as tabelas do Estado e o log (`src/olist/composicao/eliminacao.py:39-46`). Os Cards `review_caso` e `reativacao_mensagem` do `RepositorioCardsEmMemoria` (`src/olist/nucleo/acoes.py:354`) e o `RepositorioAcoesEmMemoria` (`:418`) ficam com o `cliente_pseudo` e o texto até o reinício. Criar uma porta de anonimização em memória, registrá-la na raiz de composição e somar as contagens na resposta. Critério de aceite: depois da eliminação, nenhuma rota devolve o pseudônimo e a resposta conta os Cards. Req 47.4, Property 65, PEND-3 do `lgpd.md`. Condição para `piloto`.
+- A eliminação do Titular nos Cards e nas ações em memória (`src/olist/composicao/eliminacao.py:39-46`, `src/olist/nucleo/acoes.py:354` e `:418`) passou para a Issue 3, por decisão do `arquiteto-python`: com `card_estado` e `acao_registrada` no Estado, a anonimização alcança as duas tabelas sem porta em memória.
 
 ### Issue 2. Log de acesso do servidor sem o `cliente_pseudo` (N-02)
 
 - Dono: `devops`, com `dev-backend`. Revisão: `seguranca-lgpd`.
 - Corpo: o comando de subida (`README.md:80`) usa o log de acesso padrão do uvicorn, que grava o caminho completo de `/v1/admin/titulares/{cliente_pseudo}/eliminacao` e de `/v1/reativacao/mensagens/{cliente_pseudo}`. Instalar um filtro no logger `uvicorn.access` que troque `cp1_[0-9a-f]{32}` por `<mascarado>`, ou subir com `--no-access-log`, e documentar no README. Critério de aceite: teste que faz a requisição e confere o registro de acesso capturado. Req 47.4, 47.11, PEND-5, achado 29 da Sprint 2. Condição para `piloto`.
 
-### Issue 3. Decisão: persistência do Log_Estruturado antes do piloto (N-03)
+### Issue 3. Migrar `log_estruturado`, `card_estado` e `acao_registrada` para o Estado antes do piloto (N-01, N-03, DT-14)
 
-- Dono: `arquiteto-python` (ADR), com `dev-backend` e o usuário.
-- Corpo: o Log_Estruturado é `RepositorioLogEmMemoria` (ADR-008) e se perde no reinício, junto com as negativas de acesso, as ações e a trilha das decisões. Escrever ADR que escolha entre gravar o log no Estado (com a autoria no expurgo e a anonimização do Titular) e cópia somente de anexação, ou que aceite o risco com prazo. Req 22.8, 47.5, PEND-T2 do `ameacas.md`.
+- Dono: `dev-backend`, com `arquiteto-python`. Revisão: `seguranca-lgpd`, `qa-testes`.
+- Decisão do `arquiteto-python`: a migração é condição de entrada no `piloto`. Esta issue junta N-01, N-03 e DT-14.
+- Corpo: o Log_Estruturado é `RepositorioLogEmMemoria` (ADR-008) e se perde no reinício, junto com as negativas de acesso, as ações e a trilha das decisões. Os Cards e as ações também vivem só em memória, fora do alcance da eliminação do Titular. Migrar `log_estruturado`, `card_estado` e `acao_registrada` para o Estado conforme ADR-006 e ADR-007, antes do piloto, com a coluna de autoria no expurgo e as três tabelas na anonimização do Titular. Critério de aceite: depois de reiniciar, o log, os Cards e as ações continuam lá; depois da eliminação, nenhuma rota e nenhuma das três tabelas devolve o pseudônimo, e a resposta conta os Cards e as ações. Req 22.8, 47.4, 47.5, Property 65, PEND-3 do `lgpd.md`, PEND-T2 do `ameacas.md`.
 
 ### Issue 4. `segredo_experimento_ref` restrito ao segredo do experimento (N-04)
 

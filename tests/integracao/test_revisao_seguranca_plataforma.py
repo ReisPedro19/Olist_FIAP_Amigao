@@ -110,6 +110,7 @@ def test_cada_operacao_respeita_o_x_papeis(
             assert resposta.json()["codigo"] == "ACESSO_NEGADO"
         else:
             assert resposta.status not in (401, 403), (quem, resposta.status, resposta.corpo[:200])
+            assert resposta.status < 500, (quem, resposta.status, resposta.corpo[:200])
 
 
 ESCOPO_POR_SELLER = [o for o in OPERACOES if "seller_id" in o[3] and "seller" in o[2]]
