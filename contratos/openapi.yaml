@@ -755,6 +755,7 @@ paths:
         Quem vê o quê: o Administrador vê todas as entradas e, com `seller_id`, só as das requisições daquele seller.
         O seller vê só as entradas das próprias requisições à API_Painel, sem as do Administrador, as de outro seller, as sem autor (Agendador, subida) e as do Grupo_Controle (Req 22.6).
         Cada entrada sai sem `prompt` e sem `resposta` (texto livre do LLM, só para auditoria interna). `decisao_humana`, `acao` e `resultado` saem como texto JSON, sem segredo (Req 32.5) e com PII trocada por `<mascarado>`.
+        Os identificadores da Plataforma (`seller_id`, `usuario_id` do seller, `card_id` e `id_acao`) saem inteiros quando o valor tem o formato do identificador; qualquer outro valor sob essas chaves segue a omissão e o mascaramento (Req 22.8, 22.14).
         Para o seller, `cliente_pseudo` também vira `<mascarado>`; o Administrador o vê (Req 38.9).
       x-papeis: [seller, administrador]
       parameters:
