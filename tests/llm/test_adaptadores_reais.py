@@ -29,6 +29,7 @@ from olist.llm.gateway import ConfigLLM, RequisicaoLLM
 from tests.llm.apoio_provedores import (
     AUTENTICACAO,
     PROVEDORES_REAIS,
+    REDE_LIBERADA,
     SEGREDO_FICTICIO,
     RelogioPasso,
     TransporteGravado,
@@ -202,9 +203,9 @@ def test_gemini_codifica_o_modelo_no_caminho() -> None:
 def test_openai_compativel_manda_bearer_quando_o_perfil_tem_segredo() -> None:
     sucesso = resposta_http(gravacao("openai_compativel")["cenarios"]["sucesso"]["resposta"])
     instancia, transporte = adaptador(
-        "openai_compativel", [sucesso], ambiente={"CHAVE_LOCAL": SEGREDO_FICTICIO}
+        "openai_compativel", [sucesso], ambiente={"OLIST_LLM_CHAVE_LOCAL": SEGREDO_FICTICIO}
     )
-    perfil = perfil_de("openai_compativel", segredo_ref="CHAVE_LOCAL")
+    perfil = perfil_de("openai_compativel", segredo_ref="OLIST_LLM_CHAVE_LOCAL")
     instancia.chamar(perfil, requisicao("openai_compativel"))
     assert transporte.pedidos[0].cabecalhos["Authorization"] == f"Bearer {SEGREDO_FICTICIO}"
 
@@ -316,9 +317,12 @@ def test_gateway_passa_ao_fallback_quando_o_provedor_real_limita_a_taxa() -> Non
         [resposta_http(limite), resposta_http(limite), resposta_http(sucesso)]
     )
     cofre = CofreAmbiente(
-        {"CHAVE_TESTE_OPENAI": SEGREDO_FICTICIO, "CHAVE_TESTE_ANTHROPIC": SEGREDO_FICTICIO}
+        {
+            "OLIST_LLM_CHAVE_TESTE_OPENAI": SEGREDO_FICTICIO,
+            "OLIST_LLM_CHAVE_TESTE_ANTHROPIC": SEGREDO_FICTICIO,
+        }
     )
-    gateway = montar_gateway_llm(cofre=cofre, transporte=transporte)
+    gateway = montar_gateway_llm(**REDE_LIBERADA, cofre=cofre, transporte=transporte)
     config = ConfigLLM.de_valores(
         {"llm": {"perfil": "openai-teste", "fallback": ["anthropic-teste"], "retentativas": 1,
                  "timeout_ms": 1500, "timeout_total_ms": 60000}},
@@ -344,7 +348,7 @@ def test_gateway_passa_ao_fallback_quando_o_provedor_real_limita_a_taxa() -> Non
 
 def test_gateway_nao_chama_perfil_real_sem_segredo_e_segue_para_o_simulado() -> None:
     transporte = TransporteGravado([])
-    gateway = montar_gateway_llm(cofre=CofreAmbiente({}), transporte=transporte)
+    gateway = montar_gateway_llm(**REDE_LIBERADA, cofre=CofreAmbiente({}), transporte=transporte)
     docs = {**_docs("openai"), "simulado-padrao": {"id": "simulado-padrao", "provedor": "simulado",
                                                    "local": True}}  # fmt: skip
     config = ConfigLLM.de_valores(
@@ -362,9 +366,12 @@ def test_gateway_descarta_saida_filtrada_sem_retentativa() -> None:
     sucesso = gravacao("bedrock")["cenarios"]["sucesso"]["resposta"]
     transporte = TransporteGravado([resposta_http(filtro), resposta_http(sucesso)])
     cofre = CofreAmbiente(
-        {"CHAVE_TESTE_GEMINI": SEGREDO_FICTICIO, "CHAVE_TESTE_BEDROCK": SEGREDO_FICTICIO}
+        {
+            "OLIST_LLM_CHAVE_TESTE_GEMINI": SEGREDO_FICTICIO,
+            "OLIST_LLM_CHAVE_TESTE_BEDROCK": SEGREDO_FICTICIO,
+        }
     )
-    gateway = montar_gateway_llm(cofre=cofre, transporte=transporte)
+    gateway = montar_gateway_llm(**REDE_LIBERADA, cofre=cofre, transporte=transporte)
     config = ConfigLLM.de_valores(
         {"llm": {"perfil": "gemini-teste", "fallback": ["bedrock-teste"], "retentativas": 2,
                  "timeout_total_ms": 60000}},

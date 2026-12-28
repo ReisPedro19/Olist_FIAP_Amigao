@@ -1,13 +1,16 @@
 """Ligação dos adaptadores de Provedor_LLM ao Gateway_LLM (ADR-008; Req 31.2, 31.3, 32.1).
 
 O Gateway recebe um adaptador por provedor suportado, e a configuração (``llm.perfil`` e
-``llm.fallback``) decide qual é chamado. Um provedor real só recebe chamada quando um Perfil_LLM
-dele está na cadeia e o segredo do ``segredo_ref`` existe no ambiente (Req 32.6). Com a
+``llm.fallback``) decide qual é chamado. Um provedor real só recebe chamada quando o
+Modo_Simulado está desligado, um Perfil_LLM dele está ativo na cadeia e o segredo do
+``segredo_ref`` existe no ambiente com nome permitido para LLM (Req 36.1, 34.6, 32.6, 32.1). Com a
 configuração atual (só ``simulado-padrao``), nada sai da máquina. O mesmo Cofre_Segredos serve
 ao Gateway (disponibilidade do perfil) e aos adaptadores (cabeçalho de autenticação).
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from olist.llm.adaptador import AdaptadorLLM
 from olist.llm.adaptadores.anthropic import AdaptadorAnthropic
@@ -21,7 +24,7 @@ from olist.llm.adaptadores.openai import (
 )
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.adaptadores.transporte import Transporte, TransporteHTTP
-from olist.llm.cofre import CofreAmbiente, CofreSegredos
+from olist.llm.cofre import CofreLLM, CofreSegredos
 from olist.llm.gateway import GatewayLLM
 
 
@@ -43,8 +46,23 @@ def montar_adaptadores_llm(
 
 
 def montar_gateway_llm(
-    *, cofre: CofreSegredos | None = None, transporte: Transporte | None = None
+    *,
+    modo_simulado: Callable[[], bool],
+    perfil_ativo: Callable[[str], bool],
+    cofre: CofreSegredos | None = None,
+    transporte: Transporte | None = None,
 ) -> GatewayLLM:
-    """Gateway_LLM de produção. Os testes passam um cofre em memória e respostas gravadas."""
-    segredos = cofre if cofre is not None else CofreAmbiente()
-    return GatewayLLM(montar_adaptadores_llm(cofre=segredos, transporte=transporte), cofre=segredos)
+    """Gateway_LLM de produção. Os testes passam um cofre em memória e respostas gravadas.
+
+    ``modo_simulado`` (Configuracao_Global vigente) e ``perfil_ativo`` (Console_Admin) são
+    obrigatórios: sem eles um perfil real em ``llm.perfil`` chamaria a rede com o Modo_Simulado
+    ligado (Req 36.1, 36.7, 34.6). O cofre é sempre o ``CofreLLM``, que só lê nomes de
+    ``nome_segredo_llm`` e nunca um segredo da Plataforma (Req 32.1, Property 44).
+    """
+    segredos = CofreLLM(cofre)
+    return GatewayLLM(
+        montar_adaptadores_llm(cofre=segredos, transporte=transporte),
+        cofre=segredos,
+        modo_simulado=modo_simulado,
+        perfil_ativo=perfil_ativo,
+    )

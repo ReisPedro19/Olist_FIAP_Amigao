@@ -36,6 +36,7 @@ from tests.geradores.provedores_llm import (
 from tests.llm.apoio_provedores import (
     AUTENTICACAO,
     PROVEDORES_REAIS,
+    REDE_LIBERADA,
     adaptador,
     cenarios,
     gravacao,
@@ -205,7 +206,9 @@ def test_property_39_fallback_entre_provedores_reais(
         for p, tentativas in zip(provedores, roteiro, strict=True)
     }
     transporte = _TransportePorHost(filas)
-    gateway = montar_gateway_llm(cofre=CofreAmbiente(_ambiente(*provedores)), transporte=transporte)
+    gateway = montar_gateway_llm(
+        **REDE_LIBERADA, cofre=CofreAmbiente(_ambiente(*provedores)), transporte=transporte
+    )
     ids = [gravacao(p)["perfil"]["id"] for p in provedores]
     config = ConfigLLM.de_valores(
         {"llm": {"perfil": ids[0], "fallback": ids[1:], "retentativas": 1, "timeout_ms": 1500,

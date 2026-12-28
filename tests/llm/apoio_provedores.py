@@ -58,6 +58,13 @@ AUTENTICACAO: Final[dict[str, tuple[str, str] | None]] = {
 #: Segredo fictício dos testes de exemplo. Não tem formato de chave de nenhum provedor.
 SEGREDO_FICTICIO: Final = "valor-ficticio-de-teste-Xq9Zk7"
 
+#: Gateway de produção com o Modo_Simulado desligado e todo perfil ativo: só para exercitar os
+#: adaptadores reais sobre o transporte gravado, sem rede (Req 36.1, 34.6).
+REDE_LIBERADA: Final[dict[str, Any]] = {
+    "modo_simulado": lambda: False,
+    "perfil_ativo": lambda _perfil_id: True,
+}
+
 ESQUEMA_QUALQUER: Final[dict[str, Any]] = {"type": "object"}
 
 
