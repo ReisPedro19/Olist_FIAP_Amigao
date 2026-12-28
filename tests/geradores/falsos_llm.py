@@ -11,6 +11,7 @@ from typing import Any
 
 from olist.llm.adaptador import (
     ErroLimiteTaxa,
+    ErroNaoAutorizado,
     ErroProvedor,
     ErroTimeout,
     PerfilLLM,
@@ -58,8 +59,9 @@ class PassoRoteiro:
 class AdaptadorRoteirizado:
     """Adaptador que segue um roteiro de passos e guarda as chamadas recebidas.
 
-    Tipos: ``ok`` (texto válido), ``invalida`` (texto com PII), ``erro``, ``limite_taxa`` e
-    ``timeout`` (``ErroProvedor``), ``excecao`` (bug do adaptador: ``RuntimeError``).
+    Tipos: ``ok`` (texto válido), ``invalida`` (texto com PII), ``erro``, ``limite_taxa``,
+    ``nao_autorizado`` e ``timeout`` (``ErroProvedor``), ``excecao`` (bug do adaptador:
+    ``RuntimeError``).
     """
 
     TEXTO_VALIDO = "Resumo pronto."
@@ -78,6 +80,8 @@ class AdaptadorRoteirizado:
             raise ErroProvedor("erro", passo.ms)
         if passo.tipo == "limite_taxa":
             raise ErroLimiteTaxa(passo.ms)
+        if passo.tipo == "nao_autorizado":
+            raise ErroNaoAutorizado(passo.ms)
         if passo.tipo == "timeout":
             raise ErroTimeout(passo.ms)
         if passo.tipo == "excecao":
