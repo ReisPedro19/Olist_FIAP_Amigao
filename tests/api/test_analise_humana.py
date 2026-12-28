@@ -10,16 +10,22 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 
 from olist.api.app import CONTRATO_OPENAPI, carregar_contrato
+from olist.api.erros import ErroApi, tratar_erro_api
+from olist.api.identidade import AutenticadorSimulado
+from olist.api.rotas import analise_humana
 from tests.api.apoio_log import (
     CAB_ADMIN,
     CAB_S1,
+    S1,
     SEGREDO,
     MontagemLog,
     sinal_padrao_seller,
     sinal_padrao_uf,
 )
+from tests.api.cliente_asgi import ClienteAsgi
 from tests.api.contratos import erros_de_componente
 
 CONTRATO = carregar_contrato(CONTRATO_OPENAPI)
@@ -152,6 +158,21 @@ def test_seller_recebe_403_e_nada_muda(metodo: str, caminho: str) -> None:
     assert resposta.status == 403
     assert resposta.json()["codigo"] == "ACESSO_NEGADO"
     assert m.fila.listar("pendente")[0].id == "ah-0001"
+
+
+def test_a_rota_repete_a_regra_de_papel_sem_o_middleware() -> None:
+    """Defesa em profundidade: sem o ``AutorizacaoAdminMiddleware``, a dependência da rota ainda
+    nega o seller (403) nas duas operações."""
+    app = FastAPI()
+    app.include_router(analise_humana.router)
+    app.add_exception_handler(ErroApi, tratar_erro_api)
+    app.state.autenticador = AutenticadorSimulado([S1])
+    app.state.fila_analise_humana = MontagemLog().fila
+    cliente = ClienteAsgi(app)
+    assert cliente.get(LISTA, cabecalhos=CAB_S1).status == 403
+    negado = cliente.post(DECIDIR_1, json_corpo={"decisao": "sem_acao"}, cabecalhos=CAB_S1)
+    assert negado.status == 403
+    assert cliente.get(LISTA, cabecalhos=CAB_ADMIN).status == 200
 
 
 def test_sem_identidade_da_401() -> None:

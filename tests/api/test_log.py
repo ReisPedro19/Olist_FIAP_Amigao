@@ -398,6 +398,16 @@ def test_ultima_pagina_tem_cursor_nulo_e_limite_padrao_e_20() -> None:
     assert len(segunda["itens"]) == 1 and segunda["proximo_cursor"] is None
 
 
+def test_pagina_que_fecha_o_total_exato_tem_cursor_nulo() -> None:
+    m = MontagemLog()
+    for n in range(4):
+        m.registrar_como(DO_S1, correlacao=f"c-{n}")
+    primeira = m.get("/v1/log?limite=2").json()
+    segunda = m.get("/v1/log?limite=2&cursor=" + primeira["proximo_cursor"]).json()
+    assert len(segunda["itens"]) == 2 and segunda["proximo_cursor"] is None
+    assert m.get("/v1/log?limite=4").json()["proximo_cursor"] is None
+
+
 def test_entrada_nova_nao_muda_a_pagina_seguinte() -> None:
     m = MontagemLog()
     for n in range(4):
