@@ -1,10 +1,11 @@
 """Propriedades da API da Reativação (tarefa 20.4; Req 43.9, 43.11, 48.5, 19.16, 22.11, 48.3; R-16,
 D-A3).
 
-- Property 67 (parte da Reativação): a fila de elegíveis sai ordenada pela abertura da janela da
-  mais próxima à mais distante e, em empate, por ``score_propensao`` decrescente, sem clientes do
-  Grupo_Controle, de forma estável e determinística. A referência é independente: recalcula a
-  elegibilidade, a janela vigente, a abertura e o score em Python, sem usar o pipeline.
+- Apoio à Property 67 (parte da Reativação; teste consolidado em test_ordenacao.py): a fila de
+  elegíveis sai ordenada pela abertura da janela da mais próxima à mais distante e, em empate, por
+  ``score_propensao`` decrescente, sem clientes do Grupo_Controle, de forma estável e
+  determinística. A referência é independente: recalcula a elegibilidade, a janela vigente, a
+  abertura e o score em Python, sem usar o pipeline.
 - Card da Reativação: toda mensagem que a API entrega é um Card do Esquema_Card 1.1 com a trilha
   S1 a S6 e as decisões de S1 a S4, e nenhum cliente do controle ganha Card. (A Property 23 é a
   origem do Card do Mercado e não se aplica ao Card da Reativação, que não tem ``origem``.)
@@ -129,15 +130,15 @@ def _paginas(servico: Any, status: str, limite: int) -> list[dict[str, Any]]:
             return itens
 
 
-# Feature: olist-ai-agents-marketplace, Property 67: Ordenação da caixa de entrada, da fila e
-# dos destaques
+# Apoio à Property 67 (teste em propriedades/test_ordenacao.py): Ordenação da caixa de entrada, da
+# fila e dos destaques
 @settings(max_examples=150, deadline=None)
 @given(clientes=carteiras(), cats=categorias(), limite=st.integers(1, 7))
 def test_property_67_fila_da_reativacao_ordenada_sem_controle(
     clientes: list[Cliente], cats: tuple[Categoria, ...], limite: int
 ) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 67: Ordenação da caixa de entrada, da fila e
-    dos destaques (parte da Reativação: abertura da janela crescente, ``score_propensao``
+    """Apoio à Property 67 (teste em propriedades/test_ordenacao.py): Ordenação da caixa de entrada,
+    da fila e dos destaques (parte da Reativação: abertura da janela crescente, ``score_propensao``
     decrescente, sem Grupo_Controle, estável e determinística; Req 43.11, 48.5)."""
     servico = montar(FonteFalsa(clientes, cats), configuracao=_viva()).servico
     elegiveis = _paginas(servico, "elegivel", limite)
