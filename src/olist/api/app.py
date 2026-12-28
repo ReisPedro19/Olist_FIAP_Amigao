@@ -72,6 +72,7 @@ from olist.api.rotas import (
     indicadores,
     mercado,
     metricas,
+    pdca,
     reativacao,
     reviews,
     stream,
@@ -85,6 +86,7 @@ from olist.api.rotas.contexto import FontesDeContexto
 from olist.api.rotas.indicadores import ServicoIndicadores
 from olist.api.rotas.mercado import ServicoMercado
 from olist.api.rotas.metricas import ServicoMetricas
+from olist.api.rotas.pdca import ServicoPdcaApi
 from olist.api.rotas.reativacao import ServicoReativacao
 from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
@@ -222,6 +224,7 @@ def criar_app(
     servico_indicadores: ServicoIndicadores | None = None,
     servico_cards: ServicoCards | None = None,
     catalogo_categorias: CatalogoCategorias | None = None,
+    servico_pdca: ServicoPdcaApi | None = None,
     configuracao: ConfiguracaoViva | None = None,
     console_admin: ServicoConsoleAdmin | None = None,
     fila_analise_humana: FilaAnaliseHumana | None = None,
@@ -324,6 +327,7 @@ def criar_app(
     app.state.servico_indicadores = servico_indicadores
     app.state.servico_cards = servico_cards
     app.state.catalogo_categorias = catalogo_categorias
+    app.state.servico_pdca = servico_pdca
     app.state.configuracao = configuracao
     app.state.console_admin = console_admin
     app.state.fila_analise_humana = fila_analise_humana
@@ -362,6 +366,7 @@ def criar_app(
     app.include_router(indicadores.router)
     app.include_router(cards.router)
     app.include_router(categorias.router)
+    app.include_router(pdca.router)
 
     @app.get("/v1/openapi.json", include_in_schema=False)
     async def obter_openapi() -> Response:

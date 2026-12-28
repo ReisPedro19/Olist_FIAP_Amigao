@@ -25,6 +25,7 @@ import { AGENTE_POR_ID_TECNICO, AGENTES, SINAIS } from "../i18n/pt-BR.js";
 import { el, icone } from "../lib/elemento.js";
 import { botao } from "./botao.js";
 import { casasRecebidas } from "./decisoes.js";
+import { abaPorTecla, ativarAba, ligarAbas } from "./abas.js";
 import { formatarNumero } from "../lib/formatacao.js";
 
 /** Tipos de sinal da enumeração fixa do Barramento (Req 20.1). */
@@ -190,55 +191,8 @@ export function abasDoLog({ administrador = false, painelRegistro, itens = [], i
   );
 }
 
-/** Ativa a aba `alvo` dentro de `raiz`. Devolve a aba ativada. */
-export function ativarAba(raiz, alvo) {
-  const abas = [...raiz.querySelectorAll('[role="tab"]')];
-  for (const a of abas) {
-    const ativa = a === alvo;
-    a.setAttribute("aria-selected", String(ativa));
-    a.setAttribute("tabindex", ativa ? "0" : "-1");
-    const painel = raiz.querySelector(`#${a.getAttribute("aria-controls")}`);
-    if (painel) {
-      if (ativa) painel.removeAttribute("hidden");
-      else painel.setAttribute("hidden", "");
-    }
-  }
-  return alvo;
-}
-
-/** Próxima aba para uma tecla de navegação, ou `null` se a tecla não navega. Função pura. */
-export function abaPorTecla(tecla, indiceAtual, total) {
-  if (total <= 0) return null;
-  if (tecla === "ArrowRight") return (indiceAtual + 1) % total;
-  if (tecla === "ArrowLeft") return (indiceAtual - 1 + total) % total;
-  if (tecla === "Home") return 0;
-  if (tecla === "End") return total - 1;
-  return null;
-}
-
-/** Liga clique e teclado das abas dentro de `raiz`. Devolve a função que desliga. */
-export function ligarAbas(raiz) {
-  const aoClicar = (ev) => {
-    const aba = ev.target?.closest?.('[role="tab"]');
-    if (aba && raiz.contains(aba)) ativarAba(raiz, aba);
-  };
-  const aoTeclar = (ev) => {
-    const aba = ev.target?.closest?.('[role="tab"]');
-    if (!aba || !raiz.contains(aba)) return;
-    const abas = [...raiz.querySelectorAll('[role="tab"]')];
-    const proxima = abaPorTecla(ev.key, abas.indexOf(aba), abas.length);
-    if (proxima === null) return;
-    ev.preventDefault?.();
-    ativarAba(raiz, abas[proxima]);
-    abas[proxima].focus?.();
-  };
-  raiz.addEventListener("click", aoClicar);
-  raiz.addEventListener("keydown", aoTeclar);
-  return () => {
-    raiz.removeEventListener("click", aoClicar);
-    raiz.removeEventListener("keydown", aoTeclar);
-  };
-}
+// As abas (padrão WAI-ARIA) ficam em components/abas.js, que também serve às cinco abas do Log/Auditoria (22.3).
+export { abaPorTecla, ativarAba, ligarAbas };
 
 /**
  * Registra uma decisão pela API e devolve o texto a anunciar. Não repete a decisão de um item já decidido.
@@ -252,19 +206,23 @@ export async function registrarDecisao(item, decisao, aoDecidir) {
   try {
     const atualizado = await aoDecidir(item.id, decisao);
     return { ok: true, texto: SINAIS.analise.decidido(SINAIS.analise.decisoes[decisao]), item: atualizado };
-  } catch {
+  } catch (e) {
+    // 422 `ja_decidido` (contrato 1.16.0): outra pessoa decidiu antes. O item não volta a aceitar decisão.
+    if (e?.codigo === "ACAO_NAO_PERMITIDA" && (e.detalhes ?? []).some((d) => d?.motivo === "ja_decidido")) return { ok: false, jaDecidido: true, texto: SINAIS.analise.ja_decidido };
     return { ok: false, texto: SINAIS.analise.erro };
   }
 }
 
 /**
- * Liga os botões de decisão dentro de `raiz` por delegação. Durante o envio os botões do item ficam
+ * Liga os botões de decisão dentro de `raiz` por delegação. Com `confirmar(decisao, item)`, a decisão só vai à API
+ * depois de confirmada (a tela Log/Auditoria abre o modal, tarefa 22.3); cancelada, nada muda e o foco volta ao botão
+ * (o modal devolve o foco). Durante o envio os botões do item ficam
  * desabilitados (sem decisão duplicada). No sucesso, o grupo de botões sai e o resultado é anunciado em `role="status"`.
  * No erro, o aviso aparece na mesma região, os botões voltam e o foco retorna ao botão acionado.
  * No sucesso, o foco vai para a região de status do item (	abindex="-1"), porque o grupo de botões sai do DOM
  * e o foco do teclado não pode se perder (FE Req 24.5). Devolve a função que desliga.
  */
-export function ligarAnaliseHumana(raiz, { aoDecidir } = {}) {
+export function ligarAnaliseHumana(raiz, { aoDecidir, confirmar } = {}) {
   if (typeof aoDecidir !== "function") throw new TypeError("ligarAnaliseHumana: informe `aoDecidir`.");
   const aoClicar = async (ev) => {
     const b = ev.target?.closest?.("[data-decisao]");
@@ -273,12 +231,24 @@ export function ligarAnaliseHumana(raiz, { aoDecidir } = {}) {
     if (!itemEl || itemEl.getAttribute("data-ocupado") === "true") return;
     const botoes = [...itemEl.querySelectorAll("[data-decisao]")];
     const estado = itemEl.querySelector(".analise__estado");
+    const decisao = b.getAttribute("data-decisao");
     itemEl.setAttribute("data-ocupado", "true");
+    if (typeof confirmar === "function" && !(await confirmar(decisao, { id: itemEl.getAttribute("data-item") }))) {
+      itemEl.removeAttribute("data-ocupado");
+      return;
+    }
     for (const x of botoes) x.setAttribute("disabled", "");
-    const r = await registrarDecisao({ id: itemEl.getAttribute("data-item") }, b.getAttribute("data-decisao"), aoDecidir);
+    const r = await registrarDecisao({ id: itemEl.getAttribute("data-item") }, decisao, aoDecidir);
     itemEl.removeAttribute("data-ocupado");
     if (estado) estado.textContent = r.texto;
-    if (r.ok) {
+    if (r.jaDecidido) {
+      const grupo = itemEl.querySelector(".analise__decisoes");
+      grupo?.parentNode?.removeChild(grupo);
+      if (estado) {
+        estado.setAttribute("tabindex", "-1");
+        estado.focus?.();
+      }
+    } else if (r.ok) {
       itemEl.setAttribute("data-status", "decidido");
       const grupo = itemEl.querySelector(".analise__decisoes");
       grupo?.parentNode?.removeChild(grupo);

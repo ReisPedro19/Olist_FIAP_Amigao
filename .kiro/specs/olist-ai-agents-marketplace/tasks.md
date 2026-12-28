@@ -1189,7 +1189,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 21.1
     - _Requirements: 25.1, 25.2, 25.6, 25.7, 25.18, 48.8_
-  - [ ] 21.4 Checkpoint PDCA mensal com revisão de todos os Parametros_Calibraveis e `/v1/admin/pdca`
+  - [x] 21.4 Checkpoint PDCA mensal com revisão de todos os Parametros_Calibraveis e `/v1/admin/pdca`
     - Arquivos: `src/olist/observabilidade/pdca.py`
     - Dono: dev-backend
     - Revisão: product-owner
@@ -1224,14 +1224,17 @@ Legenda:
     - Revisão: designer-ux-a11y, seguranca-lgpd
     - Depende de: 22.1, fe 2.6, fe 2.8
     - _Requirements: 44.1, 44.2, 44.3, 44.4, 44.5, 44.6, 44.7, 44.8, 29.10, 29.12, 32.7, 34.9, 34.10_
-  - [ ] 22.3 Tela de Log/Auditoria com as sub-abas Eventos, Métricas, Indicadores, PDCA e Análise humana
+  - [x] 22.3 Tela de Log/Auditoria com as sub-abas Eventos, Métricas, Indicadores, PDCA e Análise humana
+    - Premissas LA-P1 a LA-P14 e microcopy nova em `docs/decisoes/log-auditoria-tela.md`. Abas WAI-ARIA em `Prototipo/components/abas.js`; `GET /v1/log` paginado no `api-simulada.js`; indicadores e PDCA (PR #433) em `Prototipo/api-log-simulada.js`.
+    - Evidência (issue #135): `npm test` com 580 testes, 580 passam; `log-navegador.mjs` sem FALHA; `a11y-navegador.mjs` com 105 estados e 209 execuções, 0 violações críticas ou graves, código 0.
     - Arquivos: `Prototipo/views/log.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
     - Depende de: 21.5, 21.6, fe 5.4
     - _Requirements: 22.15_
-  - [ ] 22.4 Testes de exemplo do Console_Admin e dos segredos
+  - [x] 22.4 Testes de exemplo do Console_Admin e dos segredos
     - Cobrir acesso negado, edição com validação, rollback com confirmação, nome e presença do segredo, segredo ausente, alerta de 80%, ativação impedida e alternância do Modo_Simulado.
+    - Resultado (issue #136): 12 exemplos em `tests/exemplos/test_admin.py`, todos pela raiz `app_do_ambiente` em `demo` (Estado em `tmp_path`, versões no `config_versao`, `CofreLLM` sobre as variáveis de ambiente), sem rede e com os três relógios da raiz fixos. Cobrem RBAC em 12 rotas (403 e 401, tentativa no log), edição inválida com campo e motivo, troca de Perfil_LLM com análise do Amigão sem tentativa no perfil real, desligar e religar o Amigão (409 na hora), histórico com data, responsável e diff, rollback que vale depois de reiniciar, segredo ausente, segredo da Plataforma recusado como `segredo_ref`, nenhum valor de segredo em resposta ou log, alerta de 80% e Modo_Simulado nos Cards. Só os dois testes com perfil real aprovado trocam o testador de conexão da raiz (ADM-P7). A confirmação do rollback e a tela ficam no `tests/frontend/config.test.js` (22.2). Conferência por mutação: 6 mutações em `src/olist/composicao` (Modo_Simulado do Amigão e do Gateway, `perfil_ativo`, cofre do Console, orçamento das métricas e versões fora do Estado), todas detectadas; duas sobreviveram na primeira rodada e ganharam asserções sobre `llm_fallback` e um perfil inativo na cadeia. `git diff -- src` ficou vazio.
     - Arquivos: `tests/exemplos/test_admin.py`
     - Dono: qa-testes
     - Revisão: seguranca-lgpd
@@ -1260,8 +1263,9 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 23.1
     - _Requirements: 34.5, 34.6_
-  - [ ] 23.3 Painel final: trocar o `api.js` simulado pelo real (`fetch` com leitura de stream no SSE, como pede o ADR-004), sem mudar as telas
-    - Arquivos: `Prototipo/api-real.js`, `Prototipo/api.js`
+  - [x] 23.3 Painel final: trocar o `api.js` simulado pelo real (`fetch` com leitura de stream no SSE, como pede o ADR-004), sem mudar as telas
+    - Resultado (issue #139): `Prototipo/api-real.js` cobre todas as `OPERACOES` com o formato da simulada; `?api=real` (ou `data-api="real"`) liga a real e a simulada continua o padrão do Prototipo_Navegavel e dos testes. SSE por `fetch` com `ReadableStream`, reconexão com `retry` e `Last-Event-ID` e aviso para a tela reconciliar; erros no `ErroDaApi` do contrato, `SEM_CONEXAO` e `TEMPO_ESGOTADO`; tempos limite de 10 s e 45 s de silêncio; sem segredo no cliente. O papel vem de `GET /v1/sessao` (`ctx.papel`; `views/config.js` deixou de fixá-lo) e `config.versao_mudou` atualiza o cabeçalho (pendência da 22.2). Testes de paridade contra servidor falso em Node e Properties 29, 44, 45, F4 e F7 com 100 iterações. Premissas API-P1 a API-P13 e lacunas do back-end achadas na fumaça (FUM-1 a FUM-4) em `docs/decisoes/api-real.md`.
+    - Arquivos: `Prototipo/api-real.js`, `Prototipo/api.js`, `Prototipo/app.js`, `Prototipo/views/config.js`, `tests/frontend/api-real.test.js`, `tests/frontend/api-falsa-http.mjs`, `tests/frontend/api.test.js`, `tests/frontend/axe/api-real-navegador.mjs`, `docs/decisoes/api-real.md`
     - Dono: dev-frontend
     - Revisão: arquiteto-python
     - Depende de: 6.6, 10.8, 22.2

@@ -33,7 +33,7 @@ import itertools
 import json
 import re
 from collections.abc import Awaitable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Any, Final, TypeVar
 
@@ -53,6 +53,7 @@ from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
 from olist.nucleo.cards import ServicoCards
 from olist.nucleo.configuracao.console_admin import ServicoConsoleAdmin
+from olist.nucleo.configuracao.parametros import PARAMETROS_CALIBRAVEIS
 from olist.nucleo.rascunhos import ServicoRascunhos
 from olist.observabilidade.log_estruturado import (
     Autoria,
@@ -67,6 +68,7 @@ from tests.api.apoio_indicadores import servico_de_contrato as servico_indicador
 from tests.api.apoio_log import fila_de_exemplo
 from tests.api.apoio_mercado import servico_de_contrato
 from tests.api.apoio_metricas import servico_de_contrato as servico_metricas_de_contrato
+from tests.api.apoio_pdca import servico_de_contrato as servico_pdca_de_contrato
 from tests.api.apoio_reativacao import controle as pseudo_controle
 from tests.api.apoio_reativacao import servico_de_contrato as servico_reativacao_de_contrato
 from tests.api.apoio_reativacao import tratamento as pseudo_tratamento
@@ -164,13 +166,7 @@ ROTAS_DO_CONTRATO: Final = frozenset(o.rota for o in OPERACOES.values())
 #: Operações do OpenAPI que ainda não têm rota na aplicação. Quando uma tarefa implementar a rota,
 #: ela tira a operação desta lista e acrescenta os casos de ``CASOS``. O teste de cobertura falha
 #: nos dois sentidos: rota implementada que ficou aqui, e rota implementada sem caso.
-PENDENTES: Final = frozenset(
-    {
-        # Tarefa 21.4: checkpoint PDCA.
-        ("GET", "/v1/admin/pdca"),
-        ("POST", "/v1/admin/pdca"),
-    }
-)
+PENDENTES: Final = frozenset({})
 
 #: Status que o OpenAPI declara numa operação implementada e que a rota não produz, com o motivo.
 #: Só entra aqui o que não pode acontecer. Um status alcançável precisa de caso em ``CASOS``.
@@ -259,6 +255,7 @@ DEPENDENCIAS: Final = (
     "fila_analise_humana",
     "servico_cards",
     "catalogo_categorias",
+    "servico_pdca",
 )
 
 
@@ -386,6 +383,7 @@ class Cenario:
                     "informatica_acessorios": "Informática e acessórios",
                 }.__getitem__,
             ),
+            "servico_pdca": servico_pdca_de_contrato(),
         }
         for nome in sem:
             dependencias[nome] = None
@@ -1077,6 +1075,75 @@ CASOS_PAINEL: Final[tuple[Caso, ...]] = (
         CodigoErro.ERRO_INTERNO,
         cenario={"sem": ("servico_cards",)},
     ),
+)
+
+
+# ------------------------------------------------------------------ Checkpoint PDCA (21.4)
+PDCA: Final = "/v1/admin/pdca"
+CHECKPOINT: Final = "pdca-2018-09"
+TODOS_MANTIDOS: Final = [{"nome": p.nome, "decisao": "mantido"} for p in PARAMETROS_CALIBRAVEIS]
+REGISTRAR_PDCA: Final = Pedido(
+    "POST", PDCA, CAB_ADMIN, {"checkpoint_id": CHECKPOINT, "decisoes": {"plan": "Revisar D-M5."}}
+)
+
+
+def _comuns_pdca(operacao: str, pedido: Pedido) -> tuple[Caso, ...]:
+    return tuple(
+        replace(c, rotulo="sem-servico-pdca", cenario={"sem": ("servico_pdca",)})
+        if c.status == 500
+        else c
+        for c in _comuns_analise(operacao, pedido)
+    )
+
+
+CASOS_PDCA: Final[tuple[Caso, ...]] = (
+    Caso("listar_pdca", 200, "abre-e-lista", Pedido("GET", PDCA, CAB_ADMIN)),
+    *_comuns_pdca("listar_pdca", Pedido("GET", PDCA, CAB_ADMIN)),
+    Caso("registrar_pdca", 200, "registro-parcial", REGISTRAR_PDCA),
+    Caso(
+        "registrar_pdca",
+        200,
+        "fecha-com-todos-mantidos",
+        Pedido(
+            "POST",
+            PDCA,
+            CAB_ADMIN,
+            {"checkpoint_id": CHECKPOINT, "parametros_calibraveis": TODOS_MANTIDOS, "fechar": True},
+        ),
+    ),
+    Caso(
+        "registrar_pdca",
+        400,
+        "fechar-como-texto",
+        Pedido("POST", PDCA, CAB_ADMIN, {"checkpoint_id": CHECKPOINT, "fechar": "sim"}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "registrar_pdca",
+        404,
+        "checkpoint-inexistente",
+        Pedido("POST", PDCA, CAB_ADMIN, {"checkpoint_id": "pdca-2017-01"}),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "registrar_pdca",
+        422,
+        "fechamento-incompleto",
+        Pedido(
+            "POST",
+            PDCA,
+            CAB_ADMIN,
+            {
+                "checkpoint_id": CHECKPOINT,
+                "parametros_calibraveis": TODOS_MANTIDOS[1:],
+                "fechar": True,
+            },
+        ),
+        CodigoErro.CONFIG_INVALIDA,
+        motivo="parametro_sem_revisao",
+    ),
+    *_comuns_pdca("registrar_pdca", REGISTRAR_PDCA),
 )
 
 
@@ -2427,6 +2494,7 @@ CASOS: Final[tuple[Caso, ...]] = (
     ),
     *CASOS_LOG_E_ANALISE,
     *CASOS_PAINEL,
+    *CASOS_PDCA,
     # ------------------------------------------------------------------ GET /v1/openapi.json
     Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),
     Caso("obter_openapi", 200, "seller", Pedido("GET", "/v1/openapi.json")),

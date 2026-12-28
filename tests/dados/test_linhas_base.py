@@ -139,3 +139,39 @@ def test_dataset_vazio_da_dados_insuficientes(tmp_path: Path) -> None:
 
 def test_sem_banco_nao_calcula(origem: Path) -> None:
     assert carregar(origem).linhas_base == ()
+
+
+def _origem_um_cliente(tmp_path: Path, pedidos: int) -> Path:
+    """Um cliente (u1) com ``pedidos`` pedidos, um só seller e R$ 0,69 em preço e pagamento."""
+    pasta = tmp_path / "csv"
+    pasta.mkdir()
+    o = origem_vazia(pasta)
+    ids = [f"o{i}" for i in range(1, pedidos + 1)]
+    escrever_csv(o, "customers", *(f"c{i},u1,01,x,SP" for i in range(1, pedidos + 1)))
+    escrever_csv(o, "sellers", "s1,01,x,SP")
+    escrever_csv(
+        o,
+        "orders",
+        *(f"{p},c{i},delivered,{C},,,{NO_PRAZO},{EST}" for i, p in enumerate(ids, 1)),
+    )
+    escrever_csv(o, "order_items", f"{ids[0]},1,p1,s1,{C},0.69,0.00")
+    escrever_csv(o, "order_payments", f"{ids[0]},1,boleto,1,0.69")
+    return o
+
+
+def test_sem_pagamento_recorrente_a_receita_recorrente_e_zero(tmp_path: Path) -> None:
+    """Req 25.11: sem cliente recorrente a receita recorrente é 0 p.p., e não nula."""
+    lb = _por_nome(
+        carregar(_origem_um_cliente(tmp_path, 1), banco=tmp_path / "o.duckdb").linhas_base
+    )
+    assert lb["receita_recorrente"].valor_calculado == 0.0
+    assert (lb["receita_recorrente"].numerador, lb["receita_recorrente"].n) == (0, 1)
+
+
+def test_todo_pagamento_recorrente_da_100_exato(tmp_path: Path) -> None:
+    """Req 25.11 e 25.16: a / a dá 100 p.p. exato em DOUBLE (antes, 100,00000000000001)."""
+    lb = _por_nome(
+        carregar(_origem_um_cliente(tmp_path, 2), banco=tmp_path / "o.duckdb").linhas_base
+    )
+    assert lb["receita_recorrente"].valor_calculado == 100.0
+    assert lb["concentracao_top10_sellers"].valor_calculado == 100.0

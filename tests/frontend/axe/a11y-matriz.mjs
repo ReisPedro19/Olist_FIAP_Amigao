@@ -149,6 +149,42 @@ function estadosDoPainel() {
     await p.click("#log-amigao");
     await pronta(p);
   } });
+  // Log/Auditoria (tarefa 22.3): cada aba do Administrador, a confirmação da Análise humana, a página seguinte,
+  // filtros sem resultado, o erro de uma aba e o seller, que só vê Eventos.
+  const abaDoLog = (aba) => async (p) => {
+    await p.click(`#log-abas-aba-${aba}`);
+    await pronta(p);
+  };
+  for (const aba of ["metricas", "indicadores", "pdca", "analise"]) add({ id: `log · aba ${aba}`, tela: "log", rota: "/index.html#/log", preparar: abaDoLog(aba), marca: `#log-abas-painel-${aba}:not([hidden]) h2` });
+  add({ id: "log · métricas com a tabela do gráfico aberta", tela: "log", rota: "/index.html#/log", preparar: async (p) => {
+    await abaDoLog("metricas")(p);
+    await p.click("#grafico-confianca summary");
+  } });
+  add({ id: "log · análise humana com confirmação", tela: "log", rota: "/index.html#/log", preparar: async (p) => {
+    await abaDoLog("analise")(p);
+    await p.click('#log-abas-painel-analise [data-item="ah-001"] [data-decisao="sem_acao"]');
+    await p.waitForSelector("[data-modal-fundo]");
+  } });
+  add({ id: "log · análise humana decidida", tela: "log", rota: "/index.html#/log", preparar: async (p) => {
+    await abaDoLog("analise")(p);
+    await p.click('#log-abas-painel-analise [data-item="ah-001"] [data-decisao="piloto_mercado"]');
+    await p.click("[data-modal-fundo] [id$=confirmar]");
+    await p.waitForSelector('#log-abas-painel-analise [data-item="ah-001"][data-status="decidido"]');
+  } });
+  add({ id: "log · eventos com ver mais", tela: "log", rota: "/index.html#/log", preparar: async (p) => {
+    await p.click("#log-ver-mais");
+    await p.waitForFunction(() => document.querySelectorAll("#tabela-log tbody tr").length > 10);
+  } });
+  add({ id: "log · filtros sem resultado", tela: "log", rota: "/index.html#/log", preparar: async (p) => {
+    await p.fill("#log-tipo", "evento_que_nao_existe");
+    await p.click("#log-aplicar");
+    await p.waitForSelector('[data-estado-tela="sem-resultado"]');
+  } });
+  add({ id: "log · aba com erro", tela: "log", cenario: "erro", rota: "/index.html?cenario=erro#/log", preparar: async (p) => {
+    await abaDoLog("pdca")(p);
+    await p.waitForSelector("#tentar-de-novo-pdca");
+  } });
+  add({ id: "log · papel seller só com eventos", tela: "log", cenario: "normal", persona: "seller_001", rota: "/index.html?papel=seller#/log", marca: '[data-view="log"] #tabela-log' });
   // Console_Admin (tarefa 22.2): erros do 422 junto ao campo, modal de rollback, cadastro de perfil com erros,
   // Modo_Simulado recusado, efetiva de Subagente_IA aberta e um agente com duas etapas de IA no formulário.
   add({ id: "config · formulário com erros do 422", tela: "config", rota: "/index.html#/config", preparar: async (p) => {
