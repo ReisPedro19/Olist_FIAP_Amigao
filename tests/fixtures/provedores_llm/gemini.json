@@ -288,7 +288,7 @@
         }
       },
       "esperado": {
-        "erro": "erro"
+        "erro": "nao_autorizado"
       }
     },
     "proibido_403": {
@@ -306,7 +306,7 @@
         }
       },
       "esperado": {
-        "erro": "erro"
+        "erro": "nao_autorizado"
       }
     },
     "limite_taxa_429": {

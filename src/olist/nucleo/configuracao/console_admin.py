@@ -195,7 +195,8 @@ class ServicoConsoleAdmin:
     """Operações de Perfis_LLM e do Modo_Simulado do Console_Admin, sobre a configuração viva.
 
     Uma trava reentrante serializa as operações, então o estado em memória e a versão gravada
-    não se desencontram quando dois administradores editam ao mesmo tempo.
+    não se desencontram quando dois administradores editam ao mesmo tempo. O teste de conexão
+    avulso (``testar``) roda fora da trava. A ativação (``_gravar``) ainda testa com a trava presa.
     """
 
     def __init__(
@@ -309,12 +310,24 @@ class ServicoConsoleAdmin:
             )
 
     def testar(self, perfil_id: str) -> ResultadoTeste:
-        """Teste de conexão do perfil gravado (Req 34.5). Falha é resultado, não erro."""
+        """Teste de conexão do perfil gravado (Req 34.5). Falha é resultado, não erro.
+
+        O teste abre rede (até o timeout do transporte) e roda fora da trava: o Gateway_LLM
+        consulta ``perfil_ativo`` em toda chamada e não pode esperar um teste lento. O resultado
+        só é gravado se o perfil vigente ainda for o testado. Se ele mudou no meio, o teste se
+        refere a um conteúdo que não existe mais e volta só para quem pediu.
+        """
         with self._trava:
-            doc = self._perfil(self.configuracao.vigente(), perfil_id)
-            resultado = self._testar(doc)
-            self._estado_de(doc).ultimo_teste = resultado
-            return resultado
+            doc = copy.deepcopy(self._perfil(self.configuracao.vigente(), perfil_id))
+        resultado = self._testar(doc)
+        with self._trava:
+            try:
+                atual = self._perfil(self.configuracao.vigente(), perfil_id)
+            except KeyError:
+                return resultado
+            if atual == doc:
+                self._estado_de(atual).ultimo_teste = resultado
+        return resultado
 
     def alternar_modo_simulado(self, valor: bool, responsavel: str) -> AlteracaoModo:
         """Liga ou desliga o Modo_Simulado por versão nova da Global (Req 36.4, 44.5)."""

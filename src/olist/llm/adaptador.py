@@ -19,9 +19,11 @@ Tarefa = Literal["resumir", "classificar", "redigir", "explicar"]
 MotivoTermino = Literal["stop", "length", "erro", "filtro"]
 MOTIVOS_TERMINO: Final = ("stop", "length", "erro", "filtro")
 
-#: Falhas de provedor que levam à retentativa e depois ao próximo perfil (Req 33.2).
-MotivoFalha = Literal["erro", "timeout", "limite_taxa"]
-MOTIVOS_FALHA: Final = ("erro", "timeout", "limite_taxa")
+#: Falhas de provedor (Req 33.2). ``erro``, ``timeout`` e ``limite_taxa`` levam à retentativa e
+#: depois ao próximo perfil. ``nao_autorizado`` (HTTP 401 ou 403: chave recusada ou sem permissão)
+#: vai direto ao próximo perfil, sem retentativa, porque repetir não muda a resposta.
+MotivoFalha = Literal["erro", "timeout", "limite_taxa", "nao_autorizado"]
+MOTIVOS_FALHA: Final = ("erro", "timeout", "limite_taxa", "nao_autorizado")
 
 PROVEDORES_SUPORTADOS: Final = (
     "openai",
@@ -81,6 +83,13 @@ class ErroTimeout(ErroProvedor):
 class ErroLimiteTaxa(ErroProvedor):
     def __init__(self, duracao_ms: int = 0) -> None:
         super().__init__("limite_taxa", duracao_ms)
+
+
+class ErroNaoAutorizado(ErroProvedor):
+    """O provedor recusou a credencial ou a permissão (HTTP 401 ou 403). Sem retentativa."""
+
+    def __init__(self, duracao_ms: int = 0) -> None:
+        super().__init__("nao_autorizado", duracao_ms)
 
 
 @dataclass(frozen=True)
