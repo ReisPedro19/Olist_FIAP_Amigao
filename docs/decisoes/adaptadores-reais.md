@@ -29,6 +29,8 @@ A conferência contra cada provedor real (formato aceito, nomes de campo, contag
 | AR-P13 | Transporte seguro | Só `https`, e `http` apenas em loopback. URL sem usuário, senha, query string nem fragmento. Redirecionamento não é seguido. Corpo da resposta limitado a 4 MiB. Uma conexão por pedido, sem pool | Pool de conexões para reduzir latência, se a medição do piloto pedir | 32.1, 32.4 |
 | AR-P14 | Segredo em exceção | Toda exceção do adaptador e do transporte é levantada fora do bloco `except`, sem `__context__` e sem `__cause__`. A mensagem traz só o motivo (`Falha do provedor: erro.`). Isso cobre o `ValueError` do `http.client`, que põe o valor do cabeçalho inválido na mensagem, e o corpo de erro do provedor que ecoa a chave | Filtrar a mensagem por padrão de chave, que não pega chave opaca | 32.4, Property 44 |
 | AR-P15 | Segredo ausente na hora da chamada | `montar_cadeia` já marca o perfil como `indisponivel` antes da chamada (Req 32.6). Se o segredo some entre a montagem e a chamada, o adaptador levanta `erro` sem abrir conexão. Provedor de nuvem sem `segredo_ref` também reprova sem conexão | Marcar o perfil como indisponível dentro do adaptador | 32.6 |
+| AR-P16 | Modo_Simulado e perfil inativo no Gateway (B1 da revisão do PR #421) | O Gateway_LLM de produção recebe `modo_simulado` (Configuracao_Global vigente) e `perfil_ativo` (`ServicoConsoleAdmin.perfil_ativo`), lidos a cada chamada. Perfil inativo sai da cadeia. Com o modo ligado, a cadeia só tem perfis `simulado`: os da cadeia configurada ou, se não houver, os simulados ativos do catálogo. Cadeia vazia degrada com `cadeia_vazia`, sem chamada. Perfil fora da configuração vigente conta como inativo. A raiz passa o mesmo `modo_simulado` aos serviços, então o Card diz `modo_simulado` conforme a Global | Trocar o adaptador de todo perfil pelo simulado, o que registraria provedor e modelo reais numa resposta simulada | 36.1, 36.5, 36.7, 34.6, 47.10 |
+| AR-P17 | Lista de nomes de segredo de LLM (B2 da revisão do PR #421) | `segredo_ref` de Perfil_LLM só com prefixo `OLIST_LLM_` ou com o nome padrão de um provedor (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `AZURE_OPENAI_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`). A regra está no contrato (`nome_segredo_llm`, recusa no Console_Admin com `formato_invalido`) e em três camadas do `cofre.py`: `CofreLLM` (envolve o cofre da Plataforma em todo adaptador e no Gateway), `segredo_do_perfil` e `situacao_do_perfil`. Nome fora da lista conta como segredo ausente, sem ler o valor | Lista de nomes proibidos (`PSEUDONIMO_CHAVE`, `REATIVACAO_SALT`), que não cobre um segredo novo da Plataforma | 32.1, 32.6, Property 3, Property 44 |
 
 ## Mutação
 
@@ -65,13 +67,35 @@ Mutações manuais nos adaptadores, no transporte e na raiz, rodadas contra `tes
 | M27 | `composicao/llm.py` | tira o Bedrock da raiz | Morta | `test_raiz_liga_um_adaptador_por_provedor_suportado` |
 | M28 | `anthropic.py` | outra `anthropic-version` | Morta | `test_pedido_segue_o_formato_documentado[anthropic]` |
 
+### Mutação dos bloqueantes B1 e B2
+
+Rodadas contra `tests/llm/test_rede_bloqueada.py`. Das 13, 12 foram mortas. M5 sobreviveu sozinha porque é equivalente: o `segredo_do_perfil` ainda protege. M5b, que tira as duas camadas do adaptador, foi morta.
+
+| # | Arquivo | Mutação | Resultado | Teste que matou |
+|---|---|---|---|---|
+| B-M1 | `cofre.py` | `CofreLLM.presente` sem a lista | Morta | `test_b2_cada_camada_recusa_o_segredo_da_plataforma` |
+| B-M2 | `cofre.py` | `CofreLLM.obter` sem a lista | Morta | `test_b2_cada_camada_recusa_o_segredo_da_plataforma` |
+| B-M3 | `cofre.py` | `segredo_do_perfil` sem a lista | Morta | `test_b2_cada_camada_recusa_o_segredo_da_plataforma` |
+| B-M4 | `cofre.py` | `situacao_do_perfil` volta a `nome_segredo_valido` | Morta | `test_b2_cada_camada_recusa_o_segredo_da_plataforma` |
+| B-M5 | `adaptadores/base.py` | adaptador sem `CofreLLM` | Viva (equivalente) | nenhum |
+| B-M5b | `adaptadores/base.py` | adaptador sem `CofreLLM` e lendo `cofre.obter` direto | Morta | `test_b2_adaptador_nao_envia_segredo_da_plataforma_no_authorization`, `test_property_44_so_nome_permitido_chega_ao_authorization` |
+| B-M6 | `cofre.py` | lista aceita `PSEUDONIMO_CHAVE` e `REATIVACAO_SALT` | Morta | `test_b2_adaptador_nao_envia_segredo_da_plataforma_no_authorization`, `test_b2_padrao_do_cofre_e_o_do_contrato`, `test_property_44_so_nome_permitido_chega_ao_authorization` |
+| B-M7 | `perfil_llm.json` | `segredo_ref` volta a `nome_segredo` | Morta | `test_b2_console_admin_recusa_o_perfil_com_segredo_da_plataforma` |
+| B-M8 | `gateway.py` | ignora `modo_simulado` | Morta | `test_b1_modo_simulado_ligado_nao_chama_o_perfil_real_da_cadeia` |
+| B-M9 | `gateway.py` | ignora `perfil_ativo` | Morta | `test_b1_desligar_o_modo_libera_o_perfil_real_ativo_e_inativar_bloqueia_de_novo` |
+| B-M10 | `gateway.py` | no modo, o catálogo entra sem filtrar o provedor | Morta | `test_b1_modo_ligado_sem_simulado_no_catalogo_degrada_sem_chamada` |
+| B-M11 | `console_admin.py` | `perfil_ativo` sempre verdadeiro | Morta | `test_b1_desligar_o_modo_libera_o_perfil_real_ativo_e_inativar_bloqueia_de_novo` |
+| B-M12 | `composicao/llm.py` | não repassa `modo_simulado` ao Gateway | Morta | `test_b1_modo_simulado_ligado_nao_chama_o_perfil_real_da_cadeia` |
+
 M25 sobreviveu na primeira rodada: o único caso com credencial na URL tinha usuário e senha, e a checagem da senha bastava. O caso só com usuário entrou em `test_url_recusada`.
 
 ## Pendências
 
 - `seguranca-lgpd`: revisar o transporte (AR-P13), o tratamento de exceções (AR-P14) e a autenticação por provedor (AR-P8).
 - `arquiteto-python`: revisar o módulo novo `src/olist/composicao/llm.py` (ADR-008) e decidir se AR-P3 pede um motivo `nao_autorizado` no Gateway.
-- `dev-backend`: os serviços montados na raiz ainda recebem `modo_simulado=lambda: True`. Com um perfil real ativo, o Card diria `modo_simulado: true`. O valor precisa sair do perfil usado na resposta do Gateway.
+- `dev-backend`: a raiz passa aos serviços o `modo_simulado` da Global (AR-P16). Se o Card precisar dizer qual perfil atendeu cada chamada, o valor sai do `perfil_usado` da resposta do Gateway.
+- `dev-backend` e `arquiteto-python`: revisar as mudanças fora da área de IA feitas para o B1 e o B2: `ServicoConsoleAdmin.perfil_ativo`, a ordem de montagem em `composicao/app.py`, o `modo_simulado` repassado em `composicao/reativacao.py`, `nome_segredo_llm` no contrato e a troca de `tipo_invalido` por `formato_invalido` em `tests/api/test_admin_console.py`.
+- `seguranca-lgpd`: revisar a lista de nomes de AR-P17.
 - `engenheiro-ia` (tarefa 23.2): o teste de conexão de perfis usa estes adaptadores e é o primeiro ponto em que o formato real de cada provedor é conferido.
 - `product-owner`: modelos, temperaturas e regiões continuam `<definir>` (D7, D8).
 - O gitleaks não está instalado nesta máquina. As fixtures foram conferidas por teste (`test_fixtures_nao_trazem_autenticacao_chave_nem_token`), e o CI roda o gitleaks.

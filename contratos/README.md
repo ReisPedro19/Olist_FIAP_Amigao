@@ -48,6 +48,14 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### Configuração: segredo de Perfil_LLM (tarefa 23.1, engenheiro-ia, para revisão do arquiteto-python e do seguranca-lgpd)
+
+Só restrição. A API_Painel continua 1.13.0: o `segredo_ref` de `PerfilLlmEntrada` não tem padrão no `openapi.yaml`, e a recusa sai no 422 `CONFIG_INVALIDA` que já existe. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/adaptadores-reais.md` (AR-P16 e AR-P17).
+
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `$defs/nome_segredo_llm`: `nome_segredo` restrito ao prefixo `OLIST_LLM_` ou aos nomes padrão dos provedores (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `AZURE_OPENAI_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`). O `segredo_ref` do Perfil_LLM passa a usá-lo. Segredo da Plataforma (`PSEUDONIMO_CHAVE`, `REATIVACAO_SALT`) é recusado com `formato_invalido`, e o `segredo_ref` em minúsculas também passa a sair com `formato_invalido` (antes `tipo_invalido`). O `segredo_experimento_ref` da Reativação continua em `nome_segredo` | `configuracao/comum.json`, `configuracao/perfil_llm.json`, `_exemplos_invalidos/perfil_llm__segredo_ref_da_plataforma.json` | 32.1, 32.2, Property 3, Property 44 |
+
 ### API_Painel 1.13.0 (tarefa 22.1, API administrativa: dev-backend, para revisão do arquiteto-python e do seguranca-lgpd)
 Só acréscimos e descrições. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/api-administrativa.md`.
 | Mudança | Onde | Requisitos |
