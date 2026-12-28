@@ -80,7 +80,8 @@ for (const largura of [360, 768, 1024, 1920]) {
     const rot = `${r} ${t}`;
     const excesso = await contextosComExcesso(p);
     ok(excesso.length === 0, `${rot}: no máximo uma ação primária por contexto${excesso.length ? ` (${excesso.join("; ")})` : ""}`);
-    if (t !== "log") {
+    // FE Req 22.2: nomes de subagentes valem na trilha, no Log/Auditoria e no Console_Admin (Configurações, tarefa 22.2).
+    if (t !== "log" && t !== "config") {
       const achados = await subagentesFora(p);
       ok(achados.length === 0, `${rot}: nomes de subagentes só na trilha${achados.length ? ` (${achados.join(", ")})` : ""}`);
     }
@@ -109,7 +110,7 @@ for (const cenario of ["vazio", "fallback"]) {
   const p = await abrir(1024, `/index.html?cenario=${cenario}`);
   for (const t of TELAS) {
     await ir(p, t);
-    ok((await contextosComExcesso(p)).length === 0 && (t === "log" || (await subagentesFora(p)).length === 0), `cenário ${cenario} ${t}: uma primária por contexto e subagentes só na trilha`);
+    ok((await contextosComExcesso(p)).length === 0 && (["log", "config"].includes(t) || (await subagentesFora(p)).length === 0), `cenário ${cenario} ${t}: uma primária por contexto e subagentes só na trilha`);
   }
   await p.context().close();
 }

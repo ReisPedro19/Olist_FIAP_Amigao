@@ -1217,7 +1217,8 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 10.6, 7.5, 8.6
     - _Requirements: 44.10, 44.11, 44.12, 30.9, 29.11, 36.4_
-  - [ ] 22.2 Tela de Configurações (Console_Admin)
+  - [x] 22.2 Tela de Configurações (Console_Admin)
+    - Premissas CA-P1 a CA-P18 e microcopy nova em `docs/decisoes/console-admin-tela.md`. O servidor simulado do Console fica em `Prototipo/api-admin-simulada.js`.
     - Arquivos: `Prototipo/views/config.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y, seguranca-lgpd
