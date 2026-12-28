@@ -2,7 +2,7 @@
  * API_Painel real (tarefa principal 23.3; Req 45.9, 46.11, 46.12, 46.14; ADR-002 emenda de 2026-12-02; ADR-004).
  *
  * Mesmo contrato da simulada (`OPERACOES` de `api.js`): mesmos nomes, mesmos parâmetros e o corpo da resposta 200 (ou
- * 201) do OpenAPI `contratos/openapi.yaml` (1.16.0). As telas não sabem qual das duas recebem.
+ * 201) do OpenAPI `contratos/openapi.yaml` (1.18.0). As telas não sabem qual das duas recebem.
  *
  * Identidade (ADR-004). O único cabeçalho de identidade é `X-Demo-Usuario`, montado só em `cabecalhoDeIdentidade`.
  * O cliente nunca envia papel: o parâmetro `papel` que as telas passam à simulada é descartado aqui, e quem decide o
@@ -140,7 +140,9 @@ export async function erroDaResposta(resposta) {
     detalhes: doCorpo && Array.isArray(corpo.detalhes) ? corpo.detalhes : [],
   });
   if (resposta.status === 429) {
-    const s = Number(resposta.headers?.get?.("retry-after"));
+    // Sem o cabeçalho, `get` devolve null e `Number(null)` seria 0: o 429 pareceria "tente já".
+    const bruto = resposta.headers?.get?.("retry-after");
+    const s = typeof bruto === "string" && bruto.trim() !== "" ? Number(bruto) : Number.NaN;
     erro.tentarAposS = Number.isFinite(s) && s >= 0 ? s : null;
   }
   return erro;
@@ -349,12 +351,12 @@ export function criarApiReal({
     // ---- Log e métricas ----
     /**
      * `GET /v1/log`: uma página `{itens, total, proximo_cursor}`, como a simulada (tarefa 22.3, "ver mais"). O
-     * Administrador sem `sellerId` recebe todas as entradas, e com `sellerId` só as daquele seller (contrato 1.16.0).
+     * Administrador sem `sellerId` recebe todas as entradas, e com `sellerId` só as daquele seller (contrato 1.18.0).
      */
     consultarLog: ({ sellerId, agente, periodo, tipoEvento, correlacao, limite, cursor } = {}) =>
       pedir({ caminho: "/v1/log", consulta: { seller_id: sellerId, agente, periodo, tipo_evento: tipoEvento, correlacao, limite, cursor }, sellerId }),
     consultarMetricas: ({ agente, periodo } = {}) => pedir({ caminho: "/v1/metricas", consulta: { agente, periodo } }),
-    /** `GET /v1/indicadores` (contrato 1.16.0): `{periodo, itens}`. Só o Administrador passa. */
+    /** `GET /v1/indicadores` (contrato 1.18.0): `{periodo, itens}`. Só o Administrador passa. */
     consultarIndicadores: ({ periodo } = {}) => pedir({ caminho: "/v1/indicadores", consulta: { periodo } }),
     /** `GET /v1/admin/pdca`: `{itens}`, do mês mais recente ao mais antigo. Só o Administrador passa. */
     listarPdca: () => pedir({ caminho: "/v1/admin/pdca" }),
