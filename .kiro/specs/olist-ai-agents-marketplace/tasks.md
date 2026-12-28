@@ -1230,8 +1230,9 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 21.5, 21.6, fe 5.4
     - _Requirements: 22.15_
-  - [ ] 22.4 Testes de exemplo do Console_Admin e dos segredos
+  - [x] 22.4 Testes de exemplo do Console_Admin e dos segredos
     - Cobrir acesso negado, edição com validação, rollback com confirmação, nome e presença do segredo, segredo ausente, alerta de 80%, ativação impedida e alternância do Modo_Simulado.
+    - Resultado (issue #136): 12 exemplos em `tests/exemplos/test_admin.py`, todos pela raiz `app_do_ambiente` em `demo` (Estado em `tmp_path`, versões no `config_versao`, `CofreLLM` sobre as variáveis de ambiente), sem rede e com os três relógios da raiz fixos. Cobrem RBAC em 12 rotas (403 e 401, tentativa no log), edição inválida com campo e motivo, troca de Perfil_LLM com análise do Amigão sem tentativa no perfil real, desligar e religar o Amigão (409 na hora), histórico com data, responsável e diff, rollback que vale depois de reiniciar, segredo ausente, segredo da Plataforma recusado como `segredo_ref`, nenhum valor de segredo em resposta ou log, alerta de 80% e Modo_Simulado nos Cards. Só os dois testes com perfil real aprovado trocam o testador de conexão da raiz (ADM-P7). A confirmação do rollback e a tela ficam no `tests/frontend/config.test.js` (22.2). Conferência por mutação: 6 mutações em `src/olist/composicao` (Modo_Simulado do Amigão e do Gateway, `perfil_ativo`, cofre do Console, orçamento das métricas e versões fora do Estado), todas detectadas; duas sobreviveram na primeira rodada e ganharam asserções sobre `llm_fallback` e um perfil inativo na cadeia. `git diff -- src` ficou vazio.
     - Arquivos: `tests/exemplos/test_admin.py`
     - Dono: qa-testes
     - Revisão: seguranca-lgpd
