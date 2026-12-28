@@ -51,10 +51,16 @@ from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
 from olist.nucleo.configuracao.console_admin import ServicoConsoleAdmin
 from olist.nucleo.rascunhos import ServicoRascunhos
-from olist.observabilidade.log_estruturado import LogEstruturado, RepositorioLogEmMemoria
+from olist.observabilidade.log_estruturado import (
+    Autoria,
+    LogEstruturado,
+    RegistroAutoria,
+    RepositorioLogEmMemoria,
+)
 from tests.api.ambiente_acoes import conferir_erro_padronizado
 from tests.api.apoio_amigao import FonteFalsa, configuracao_amigao, formulario, montar_amigao
 from tests.api.apoio_configuracao import RelogioMonotonico, configuracao_viva, global_com
+from tests.api.apoio_log import fila_de_exemplo
 from tests.api.apoio_mercado import servico_de_contrato
 from tests.api.apoio_reativacao import controle as pseudo_controle
 from tests.api.apoio_reativacao import servico_de_contrato as servico_reativacao_de_contrato
@@ -168,10 +174,6 @@ PENDENTES: Final = frozenset(
         # Tarefa 21.4: checkpoint PDCA.
         ("GET", "/v1/admin/pdca"),
         ("POST", "/v1/admin/pdca"),
-        # Tarefa 21.5: Log_Estruturado com filtros e fila de Análise Humana.
-        ("GET", "/v1/log"),
-        ("GET", "/v1/analise-humana"),
-        ("POST", "/v1/analise-humana/{id}/decisao"),
     }
 )
 
@@ -188,6 +190,12 @@ NAO_EXERCITAVEIS: Final[Mapping[str, Mapping[int, str]]] = {
         403: (
             "o seller autenticado sempre tem seller_id e o Administrador lê qualquer caso. Caso de "
             "outro seller dá 404, igual a caso inexistente, para não revelar quais casos existem"
+        ),
+    },
+    "consultar_log": {
+        500: (
+            "o Log_Estruturado é argumento obrigatório de criar_app. A falha do repositório vira "
+            "500 ERRO_INTERNO no CorrelacaoMiddleware, coberta em tests/api/test_log.py"
         ),
     },
     "registrar_acao": {
@@ -242,6 +250,7 @@ DEPENDENCIAS: Final = (
     "servico_casos",
     "servico_mercado",
     "servico_reativacao",
+    "fila_analise_humana",
 )
 
 
@@ -269,6 +278,7 @@ class Cenario:
         mercado_sem_relatorio: bool = False,
         reativacao_desabilitada: bool = False,
         chat_sem: tuple[str, ...] = (),
+        com_log_do_seller: bool = False,
     ) -> None:
         assert set(sem) <= set(DEPENDENCIAS), sem
         self.fonte = FonteEventosFalsa()
@@ -300,7 +310,21 @@ class Cenario:
         self.montagem_amigao = montar_amigao(
             fonte=fonte_amigao, viva=configuracao_amigao(habilitado=not amigao_desabilitado)
         )
-        log = LogEstruturado(self.repo_log, relogio=lambda: datetime(2018, 8, 20, 12, tzinfo=UTC))
+        autoria = RegistroAutoria()
+        relogio_log = lambda: datetime(2018, 8, 20, 12, tzinfo=UTC)  # noqa: E731
+        log = LogEstruturado(self.repo_log, relogio=relogio_log, autoria=autoria)
+        if com_log_do_seller:  # uma requisição anterior do seller, com a correlação dele
+            autoria.vincular("c-do-seller", Autoria("seller", SELLER))
+            log.registrar(
+                correlacao="c-do-seller",
+                evento="acao_registrada",
+                agente="amigao",
+                versao_config=1,
+                decisao_humana=ATOR,
+                acao={"tipo": "ignorar_recomendacao", "cliente_pseudo": PSEUDO},
+                resultado={"aceita": True},
+            )
+            autoria.desvincular("c-do-seller")
         servico_mercado, self.estado_mercado = servico_de_contrato(
             SELLER, habilitado=not mercado_desabilitado, com_relatorio=not mercado_sem_relatorio
         )
@@ -339,6 +363,7 @@ class Cenario:
                 relogio=lambda: datetime(2018, 8, 20, 12, tzinfo=UTC),
             ),
             "servico_eliminacao": eliminacao_falsa,
+            "fila_analise_humana": fila_de_exemplo(log, relogio_log),
         }
         for nome in sem:
             dependencias[nome] = None
@@ -350,6 +375,7 @@ class Cenario:
             sellers_demo=[SELLER, OUTRO_SELLER],
             gerar_correlacao=lambda: f"c-{next(contador):04d}",
             relogio_monotonico=RelogioMonotonico(),
+            autoria=autoria,
             **dependencias,
         )
         self.cliente = ClienteAsgi(self.app)
@@ -740,6 +766,143 @@ CASOS_ADMIN: Final[tuple[Caso, ...]] = (
         motivo="sem_perfil_real_ativo",
     ),
     *_casos_comuns_admin("alternar_modo_simulado", MODO_LIGADO),
+)
+
+
+# ------------------------------------------------- Log_Estruturado e Análise humana (21.5)
+LOG: Final = "/v1/log"
+COM_LOG_DO_SELLER: Final[Mapping[str, Any]] = {"com_log_do_seller": True}
+ANALISE_HUMANA: Final = "/v1/analise-humana"
+DECIDIR_PENDENTE: Final = Pedido(
+    "POST", "/v1/analise-humana/ah-0001/decisao", CAB_ADMIN, {"decisao": "revisao_pdca"}
+)
+
+
+def _comuns_analise(operacao: str, pedido: Pedido) -> tuple[Caso, ...]:
+    sem_identidade = Pedido(pedido.metodo, pedido.caminho, {}, pedido.corpo)
+    do_seller = Pedido(pedido.metodo, pedido.caminho, CAB_SELLER, pedido.corpo)
+    return (
+        Caso(operacao, 401, "sem-identidade", sem_identidade, CodigoErro.NAO_AUTENTICADO),
+        Caso(operacao, 403, "seller", do_seller, CodigoErro.ACESSO_NEGADO),
+        Caso(
+            operacao,
+            429,
+            "limite-excedido",
+            pedido,
+            CodigoErro.LIMITE_EXCEDIDO,
+            previas=(Pedido("GET", "/v1/sellers", CAB_ADMIN),),
+            cenario={"limite": 1},
+        ),
+        Caso(
+            operacao,
+            500,
+            "sem-fila",
+            pedido,
+            CodigoErro.ERRO_INTERNO,
+            cenario={"sem": ("fila_analise_humana",)},
+        ),
+    )
+
+
+CASOS_LOG_E_ANALISE: Final[tuple[Caso, ...]] = (
+    # -------------------------------------------------------------------------- GET /v1/log
+    # ``com_log_do_seller``: o log já tem uma entrada de requisição do seller.
+    Caso("consultar_log", 200, "seller", Pedido("GET", LOG), cenario=COM_LOG_DO_SELLER),
+    Caso(
+        "consultar_log",
+        200,
+        "filtros-e-pagina",
+        Pedido("GET", LOG + "?agente=amigao&periodo=2018-08&tipo_evento=acao_registrada&limite=1"),
+        cenario=COM_LOG_DO_SELLER,
+    ),
+    Caso("consultar_log", 200, "administrador-tudo", Pedido("GET", LOG, CAB_ADMIN)),
+    Caso(
+        "consultar_log",
+        200,
+        "administrador-com-seller",
+        Pedido("GET", LOG + "?seller_id=" + SELLER, CAB_ADMIN),
+        cenario=COM_LOG_DO_SELLER,
+    ),
+    Caso(
+        "consultar_log",
+        400,
+        "periodo-fora-do-formato",
+        Pedido("GET", LOG + "?periodo=2018-13"),
+        CodigoErro.REQUISICAO_INVALIDA,
+    ),
+    Caso(
+        "consultar_log",
+        400,
+        "cursor-desconhecido",
+        Pedido("GET", LOG + "?cursor=lixo"),
+        CodigoErro.REQUISICAO_INVALIDA,
+        motivo="nao_reconhecido",
+    ),
+    Caso(
+        "consultar_log",
+        401,
+        "sem-identidade",
+        Pedido("GET", LOG, {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "consultar_log",
+        403,
+        "seller-de-outro-seller",
+        Pedido("GET", LOG + "?seller_id=" + OUTRO_SELLER),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "consultar_log",
+        429,
+        "limite-excedido",
+        Pedido("GET", LOG),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    # ------------------------------------------------------------- GET /v1/analise-humana
+    Caso("listar_analise_humana", 200, "tudo", Pedido("GET", ANALISE_HUMANA, CAB_ADMIN)),
+    Caso(
+        "listar_analise_humana",
+        200,
+        "pendentes",
+        Pedido("GET", ANALISE_HUMANA + "?status=pendente", CAB_ADMIN),
+    ),
+    Caso(
+        "listar_analise_humana",
+        400,
+        "status-fora-do-enum",
+        Pedido("GET", ANALISE_HUMANA + "?status=aberto", CAB_ADMIN),
+        CodigoErro.REQUISICAO_INVALIDA,
+    ),
+    *_comuns_analise("listar_analise_humana", Pedido("GET", ANALISE_HUMANA, CAB_ADMIN)),
+    # ------------------------------------------------- POST /v1/analise-humana/{id}/decisao
+    Caso("decidir_analise_humana", 200, "pendente", DECIDIR_PENDENTE),
+    Caso(
+        "decidir_analise_humana",
+        400,
+        "decisao-fora-do-enum",
+        Pedido("POST", DECIDIR_PENDENTE.caminho, CAB_ADMIN, {"decisao": "aprovar"}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "decidir_analise_humana",
+        404,
+        "item-inexistente",
+        Pedido("POST", "/v1/analise-humana/ah-9999/decisao", CAB_ADMIN, {"decisao": "sem_acao"}),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "decidir_analise_humana",
+        422,
+        "ja-decidido",
+        Pedido("POST", "/v1/analise-humana/ah-0002/decisao", CAB_ADMIN, {"decisao": "sem_acao"}),
+        CodigoErro.ACAO_NAO_PERMITIDA,
+        motivo="ja_decidido",
+    ),
+    *_comuns_analise("decidir_analise_humana", DECIDIR_PENDENTE),
 )
 
 
@@ -1891,6 +2054,7 @@ CASOS: Final[tuple[Caso, ...]] = (
         CodigoErro.ERRO_INTERNO,
         cenario={"sem": ("servico_reativacao",)},
     ),
+    *CASOS_LOG_E_ANALISE,
     # ------------------------------------------------------------------ GET /v1/openapi.json
     Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),
     Caso("obter_openapi", 200, "seller", Pedido("GET", "/v1/openapi.json")),
