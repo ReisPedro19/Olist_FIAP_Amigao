@@ -23,6 +23,7 @@ _COLUNAS: Final = (
     "fechado, responsavel, fechado_em"
 )
 
+
 class ArmazemPdcaCheckpoint:
     """``pdca_checkpoint``. Exige o Estado anexado e migrado até a 011."""
 

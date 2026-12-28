@@ -66,7 +66,12 @@ PADRAO_NOME: Final = r"^(global|amigao|reviews_alertas|mercado|reativacao)(\.[a-
 
 #: Valor de um Parametro_Calibravel (``ValorParametroCalibravel``): nunca objeto.
 ValorParametro = (
-    StrictInt | StrictFloat | StrictBool | StrictStr | list[StrictStr | StrictInt | StrictFloat] | None
+    StrictInt
+    | StrictFloat
+    | StrictBool
+    | StrictStr
+    | list[StrictStr | StrictInt | StrictFloat]
+    | None
 )
 
 
@@ -189,10 +194,10 @@ async def registrar_pdca(
 ) -> JSONResponse:
     servico = _servico(request)
     correlacao = correlacao_da(request)
-    decisoes = (
-        {} if corpo.decisoes is None else corpo.decisoes.model_dump(exclude_none=True)
-    )
-    revisoes = [PedidoRevisao(r.nome, r.decisao, r.novo_valor) for r in corpo.parametros_calibraveis]
+    decisoes = {} if corpo.decisoes is None else corpo.decisoes.model_dump(exclude_none=True)
+    revisoes = [
+        PedidoRevisao(r.nome, r.decisao, r.novo_valor) for r in corpo.parametros_calibraveis
+    ]
 
     def gravar() -> dict[str, Any]:
         return servico.pdca.registrar(

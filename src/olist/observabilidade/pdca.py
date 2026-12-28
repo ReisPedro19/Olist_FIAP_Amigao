@@ -347,9 +347,7 @@ class RepositorioPdcaEmMemoria:
 #: Linha de ``pdca_checkpoint`` em primitivos: id, mes, data_referencia, versao_config,
 #: retrato (JSON), parametros (JSON), decisoes (JSON), versoes_aprovadas (JSON), fechado,
 #: responsavel, fechado_em.
-LinhaPdca = tuple[
-    str, str, date, int, str, str, str, str, bool, str | None, date | None
-]
+LinhaPdca = tuple[str, str, date, int, str, str, str, str, bool, str | None, date | None]
 
 
 class ArmazemPdca(Protocol):
@@ -389,9 +387,7 @@ def para_linha(c: Checkpoint) -> LinhaPdca:
 
 
 def de_linha(linha: Sequence[Any]) -> Checkpoint:
-    cid, mes, dia, versao, retrato, parametros, decisoes, versoes, fechado, resp, fechado_em = (
-        linha
-    )
+    cid, mes, dia, versao, retrato, parametros, decisoes, versoes, fechado, resp, fechado_em = linha
     return Checkpoint(
         id=str(cid),
         mes=str(mes),
@@ -406,7 +402,9 @@ def de_linha(linha: Sequence[Any]) -> Checkpoint:
                 novo_valor=p["novo_valor"],
                 responsavel=p["responsavel"],
                 data_referencia=(
-                    None if p["data_referencia"] is None else date.fromisoformat(p["data_referencia"])
+                    None
+                    if p["data_referencia"] is None
+                    else date.fromisoformat(p["data_referencia"])
                 ),
             )
             for p in json.loads(parametros)
@@ -582,9 +580,7 @@ class ServicoPdca:
             versao_atual: int | None = None
             if fechar:
                 versao_atual, aprovadas = self._conferir_fechamento(novo)
-                novo = replace(
-                    novo, fechado=True, versoes_aprovadas=aprovadas, fechado_em=dia
-                )
+                novo = replace(novo, fechado=True, versoes_aprovadas=aprovadas, fechado_em=dia)
             self._repo.gravar(novo)
         self._registrar(
             correlacao,
@@ -622,7 +618,9 @@ class ServicoPdca:
             if p.decisao is None:
                 violacoes.append((p.nome, MOTIVO_SEM_REVISAO))
             elif p.nome not in vigentes:
-                motivo = MOTIVO_NAO_APLICADA if p.decisao == "alterado" else MOTIVO_MANTIDO_DIVERGENTE
+                motivo = (
+                    MOTIVO_NAO_APLICADA if p.decisao == "alterado" else MOTIVO_MANTIDO_DIVERGENTE
+                )
                 violacoes.append((p.nome, motivo))
             elif p.decisao == "mantido" and not valores_iguais(vigentes[p.nome], p.valor_efetivo):
                 violacoes.append((p.nome, MOTIVO_MANTIDO_DIVERGENTE))
