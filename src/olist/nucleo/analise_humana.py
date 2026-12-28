@@ -134,7 +134,9 @@ class FilaAnaliseHumana:
         return any(i.status == "pendente" and i.chave == chave for i in self._repositorio.listar())
 
     def listar(self, status: Status | None = None) -> list[ItemAnaliseHumana]:
-        itens = [i for i in self._repositorio.listar() if status in (None, i.status)]
+        """Itens em ordem de ``id``. Sob a trava: a API lê enquanto a varredura grava (21.5)."""
+        with self._trava:
+            itens = [i for i in self._repositorio.listar() if status in (None, i.status)]
         return sorted(itens, key=lambda i: i.id)
 
     def decidir(self, item_id: str, decisao: str, responsavel: str) -> ItemAnaliseHumana:

@@ -11,7 +11,7 @@ Fonte da verdade dos contratos entre front-end e back-end. Dono: arquiteto-pytho
 | `configuracao/` | Configuracao_Global, Configuracao_Agente e Perfil_LLM (ver o README da pasta) |
 | `comum.json`, `envelope.json`, `resultado_etapa.json` | Tipos comuns, envelope de execução e resultado de etapa |
 | `erro.json` | Erro padronizado `{codigo, mensagem, correlacao, detalhes}` |
-| `openapi.yaml` | API_Painel `/v1`, versão 1.15.0 |
+| `openapi.yaml` | API_Painel `/v1`, versão 1.16.0 |
 | `reversao_requisicao.json`, `reversao_resposta.json` | Corpo e resposta de `POST /v1/acoes/{id_acao_revertida}/reversao` ("desfazer"), e a oferta `reversao` de `AcaoResposta` |
 | `_exemplos_invalidos/` | Documentos que o esquema `<schema>__<caso>.json` deve rejeitar |
 
@@ -48,6 +48,13 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel 1.16.0 (tarefa 21.5, consulta ao log e Análise humana: dev-backend, para revisão do arquiteto-python e do seguranca-lgpd)
+Um afrouxamento e um estreitamento que valem como menor (nenhum cliente consome a rota ainda) e descrições. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/consulta-ao-log.md`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `GET /v1/log`: `seller_id` do Administrador fica opcional (sem ele, todas as entradas). Afrouxa a validação; vale como menor porque nenhum cliente consome a rota ainda (o Painel é a tarefa 22.3) | `openapi.yaml`, `consultar_log` (parâmetro próprio no lugar de `SellerIdOpcional`) | 22.14, 22.15 |
+| `GET /v1/log`: `tipo_evento`, `correlacao` e `seller_id` com `maxLength: 128`. Estreitamento, pela mesma exceção | `openapi.yaml`, `consultar_log` | 22.14 |
+| Descrições: quem vê o quê (seller só as próprias requisições, sem Grupo_Controle), `periodo` pelo mês UTC do `ts`, `prompt` e `resposta` fora da resposta, `cliente_pseudo` mascarado para o seller; ordem da fila, `responsavel` da identidade, 404 e `ja_decidido` na decisão | `openapi.yaml`, `consultar_log`, `listar_analise_humana`, `decidir_analise_humana`, `EntradaLog` | 22.8, 22.15, 20.7, 32.5, 38.9 |
 ### API_Painel 1.15.0 (tarefa 21.3, indicadores e tela Início: engenheiro-dados, para revisão do arquiteto-python e do product-owner)
 Só acréscimos compatíveis e descrições. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/indicadores.md`.
 | Mudança | Onde | Requisitos |
