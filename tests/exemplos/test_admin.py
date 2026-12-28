@@ -13,9 +13,11 @@ fictício. Os três relógios da raiz são trocados por um instante fixo: o das 
 Console_Admin faz cálculo temporal de negócio (ADM-P18), e a Data_Referencia vem de
 ``qualidade_carga``.
 
-O testador de conexão da raiz é o sem rede (ADM-P7): só o perfil ``simulado`` passa. Esse é o
-caminho da ativação impedida e do Modo_Simulado que não desliga. Só os dois testes que precisam de
-um perfil real aprovado trocam o testador, e nada mais da raiz.
+O testador de conexão da raiz é o teste de conexão real (``olist.llm.teste_conexao``, tarefa 23.2).
+Com os sockets bloqueados pelo ``conftest``, ele falha fechado com ``sem_conexao`` (ADM-P7): só o
+perfil ``simulado`` passa. Esse é o caminho da ativação impedida e do Modo_Simulado que não
+desliga. Só os dois testes que precisam de um perfil real aprovado trocam o testador, e nada mais
+da raiz.
 
 O que já é coberto em outro lugar e não se repete aqui: as rotas uma a uma sobre ``criar_app``
 (``tests/api/test_admin_console.py``), a tela e a confirmação do rollback no Painel
@@ -44,7 +46,6 @@ from olist.composicao.console_admin import montar_console_admin
 from olist.dados.metricas_llm import EVENTO_CHAMADA_LLM
 from olist.llm.cofre import CofreLLM
 from olist.nucleo.configuracao.console_admin import ResultadoConexao, ServicoConsoleAdmin
-from olist.nucleo.configuracao.console_admin import testar_sem_rede as conexao_sem_rede
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.observabilidade.log_estruturado import EntradaLog, LogEstruturado
 from tests.api.apoio_amigao import formulario
@@ -517,9 +518,9 @@ def test_alerta_de_80_por_cento_do_orcamento_chega_ao_console(raiz: Raiz) -> Non
 def test_na_raiz_o_teste_sem_rede_impede_ativar_perfil_real_e_o_modo_simulado_nao_desliga(
     raiz: Raiz, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Req 34.6 e 36.4 (ADM-P2, ADM-P7): com o segredo presente, o teste de conexão da raiz falha
-    fechado para o provedor real. A ativação é impedida, a falha fica no ``ultimo_teste`` e o
-    Modo_Simulado não desliga sem perfil real ativo."""
+    """Req 34.5, 34.6 e 36.4 (ADM-P2, ADM-P7): com o segredo presente e a rede bloqueada, o teste
+    de conexão real da raiz falha fechado com ``sem_conexao``. A ativação é impedida, a falha fica
+    no ``ultimo_teste`` e o Modo_Simulado não desliga sem perfil real ativo."""
     monkeypatch.setenv("OPENAI_API_KEY", SEGREDO)
     raiz.pedir("POST", PERFIS, PERFIL_OPENAI)
     versao = raiz.viva.vigente().versao
@@ -530,12 +531,11 @@ def test_na_raiz_o_teste_sem_rede_impede_ativar_perfil_real_e_o_modo_simulado_na
     assert perfil["ativo"] is False
     assert perfil["ultimo_teste"] == {
         "ok": False,
-        "latencia_ms": None,
-        "motivo": "teste_indisponivel",
+        "latencia_ms": 0,
+        "motivo": "sem_conexao",
         "ts": "2018-08-29T12:00:00Z",
     }
     assert raiz.eventos("perfil_llm_ativacao_alterada") == []
-    assert conexao_sem_rede(PERFIL_OPENAI).motivo == "teste_indisponivel"
 
     modo = raiz.pedir("PUT", MODO, {"modo_simulado": False})
     assert (modo.status, modo.json()["detalhes"]) == (
