@@ -269,7 +269,7 @@ export function painelMetricas({ metricas, orcamento = null } = {}) {
   const titulo = el("h2", {}, m.titulo);
   const agentes = metricas?.agentes ?? [];
   if (!metricas?.periodo) return [titulo, estadoVazio(m.sem_periodo)];
-  if (agentes.length === 0) return [titulo, estadoVazio(m.sem_periodo)];
+  if (agentes.length === 0) return [titulo, estadoVazio(m.sem_agentes(rotuloDoMes(metricas.periodo)))];
   const nos = [titulo, el("p", { class: "texto-apoio" }, m.periodo(rotuloDoMes(metricas.periodo)))];
   if (orcamento) {
     const pct = typeof orcamento.consumo_pct === "number" ? formatarPercentual(orcamento.consumo_pct) : SEM_VALOR;

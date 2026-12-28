@@ -176,7 +176,7 @@ export function aoMontar(raiz, ctx) {
           "section",
           { class: "tela__secao", "aria-labelledby": "secao-analise-amigao" },
           el("h2", { id: "secao-analise-amigao" }, AMIGAO.analise),
-          cards.length === 0 ? el("p", { class: "tela__estado", "data-estado-tela": "vazio" }, AMIGAO.analise_vazia) : el("div", { class: "tela__grade" }, cards.map((c) => cardAmigao(c))),
+          cards.length === 0 ? el("p", { class: "tela__estado", "data-estado-tela": "vazio", role: "status" }, AMIGAO.analise_vazia) : el("div", { class: "tela__grade" }, cards.map((c) => cardAmigao(c))),
         ),
       );
     },

@@ -65,7 +65,7 @@ export async function carregarMercado({ api, estado }) {
 
 /** Estado de lista vazia com o motivo em `data-motivo` (Req 42.5). */
 const estadoDoMotivo = (motivo) =>
-  el("div", { class: "tela__estado", "data-estado-tela": "vazio", "data-motivo": motivo }, el("p", {}, MERCADO.motivos_lista_vazia[motivo] ?? ESTADOS_TELA.vazio_mercado));
+  el("div", { class: "tela__estado", "data-estado-tela": "vazio", "data-motivo": motivo, role: "status" }, el("p", {}, MERCADO.motivos_lista_vazia[motivo] ?? ESTADOS_TELA.vazio_mercado));
 
 /** "de 05/10 a 11/10"; com anos diferentes, as datas completas. Só formata o que a API mandou. */
 function textoDaSemana({ inicio, fim }) {
@@ -132,7 +132,7 @@ export function conteudoMercado(dados, { estado, contexto } = {}) {
   const lista =
     cards.length > 0
       ? el("div", { class: "tela__grade" }, cards.map((c) => cardOportunidade(c, { cadastro })))
-      : el("div", { class: "tela__estado", "data-estado-tela": dados.ocultas > 0 ? "todas-ignoradas" : "vazio" }, el("p", {}, dados.ocultas > 0 ? MERCADO.todas_ignoradas : MERCADO.sem_oportunidades));
+      : el("div", { class: "tela__estado", "data-estado-tela": dados.ocultas > 0 ? "todas-ignoradas" : "vazio", role: "status" }, el("p", {}, dados.ocultas > 0 ? MERCADO.todas_ignoradas : MERCADO.sem_oportunidades));
   return [
     el(
       "section",

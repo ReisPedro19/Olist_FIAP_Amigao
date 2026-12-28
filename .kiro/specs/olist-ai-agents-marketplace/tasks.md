@@ -1284,15 +1284,16 @@ Legenda:
     - Revisão: arquiteto-python
     - Depende de: 6.6, 10.8, 22.2
     - _Requirements: 45.9, 46.11, 46.12, 46.14_
-  - [ ] 23.4 Revisão de segurança e LGPD da Plataforma
+  - [x] 23.4 Revisão de segurança e LGPD da Plataforma
     - Rodar bandit e pip-audit e revisar, contra o `docs/governanca/lgpd.md` (3.8) e o `docs/governanca/ameacas.md` (3.9), o prompt injection, a política LGPD única, a retenção e a eliminação do Titular, as visões, os segredos, o RBAC, o rate limit e o interruptor `ia_habilitada`. Revisão final: as tarefas 3.8 e 3.9 já desenharam os controles na Sprint 1.
     - Arquivos: `docs/revisoes/seguranca-lgpd.md`
     - Dono: seguranca-lgpd
     - Revisão: arquiteto-python
     - Depende de: 22.1, 23.1, 3.8, 3.9, 9.7, 10.9
     - _Requirements: 21.1, 21.5, 21.6, 32.4, 32.5, 35.1, 47.1, 47.2, 47.3, 47.4, 47.5, 47.6, 47.7, 47.13_
-  - [ ] 23.5 Revisão de arquitetura
+  - [x] 23.5 Revisão de arquitetura
     - Confirmar que o Orquestrador só roteia, que todo agente tem as cinco etapas, que o escopo do Amigão está respeitado e que os componentes são compartilhados.
+    - Resultado (issue #141): os sete critérios atendem. A ressalva é a etapa 1 da Reativação, que ainda não passa pelo Orquestrador (RAPI-P16). A aderência a cada ADR, as lacunas de `tests/arquitetura`, os limites do ADR-008 e o contrato 1.18.0 estão em `docs/revisoes/arquitetura.md`, com 14 itens de dívida técnica (DT-01 a DT-14) com dono e prioridade. DT-01 (F-D5 sem rota) é P1 e precisa de decisão do usuário antes da 23.9. Emendas só de alinhamento nos ADR-003, 004, 006, 007 (nota do #405) e 008. Nenhum código mudou.
     - Arquivos: `docs/revisoes/arquitetura.md`
     - Dono: arquiteto-python
     - Revisão: product-owner
@@ -1306,15 +1307,17 @@ Legenda:
     - Revisão: dev-backend, dev-frontend
     - Depende de: 23.3
     - _Requirements: 1.1, 1.7, 29.7, 30.3, 46.2, 46.3, 15.1, 18.1, 34.5_
-  - [ ] 23.7 Testes de exemplo do Painel
+  - [x] 23.7 Testes de exemplo do Painel
     - Cobrir textos em pt-BR, itens da barra lateral, cabeçalho, troca de persona, menu abaixo de 768 px, Configurações oculta, estados, PII mascarada e feedback.
-    - Arquivos: `tests/frontend/painel.test.js`
+    - Evidência (issue #143): o Painel inteiro (`iniciarApp`) montado em Node num DOM mínimo de teste, nas APIs simulada e real (servidor falso em 127.0.0.1), com página de Administrador e de seller. 45 testes: 44 passam e 1 fica `todo` com o defeito achado (data "—" no estado vazio do Início, pendência do dev-frontend). `npm test` com 642 testes, 641 passam e 1 `todo`; `a11y-navegador.mjs` com 105 estados e 209 execuções, 0 violações críticas ou graves, código 0.
+    - Arquivos: `tests/frontend/painel.test.js`, `tests/frontend/dom-minimo.mjs`
     - Dono: qa-testes
     - Revisão: dev-frontend
     - Depende de: 23.3
     - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.9, 37.10, 38.3, 38.4, 38.5, 38.6, 38.7, 26.5_
-  - [ ] 23.8 Roteiro de piloto: critérios de passagem Sandbox → Piloto → Expansão por agente (D17)
+  - [x] 23.8 Roteiro de piloto: critérios de passagem Sandbox → Piloto → Expansão por agente (D17)
     - Registrar também a reavaliação das linhas de base com dados produtivos e os itens que ficam para a Fase 3.
+    - Resultado (issue #144): ambientes e pré-condições, critérios comuns (C1 a C12 e E1 a E5), critérios por agente na ordem Amigão, Reviews, Mercado e Reativação (padrão provisório do design e proposta numérica não vigente), critérios de parada, reavaliação das linhas de base e dos Parametros_Calibraveis com dados produtivos, itens da Fase 3 (24.6) e apêndice "Decisões em aberto para o aceite" (A1 a A18 e as decisões da spec que travam o piloto). A D17 fica como proposta para o usuário no gate 23.9, com recomendação da opção (b); até lá vale a opção (a), os critérios qualitativos do design. A 23.6 ainda não foi entregue (premissa PI-P4): a evidência dos critérios é conferida na 23.9.
     - Arquivos: `docs/piloto/roteiro.md`
     - Dono: product-owner
     - Revisão: arquiteto-python, scrum-master
@@ -1495,7 +1498,7 @@ O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principa
 | D7 e D8 Provedores, modelos e orçamento | Modo_Simulado como padrão e valores de exemplo `<definir>` | 8.x, 23.1, 23.2 |
 | D9 Fluxos `dado_sensivel` | Decidida em 2026-12-02: Reviews S3 e S6 só em Perfil_Local ou Modo_Simulado, texto sem identificadores. O encarregado confirma a lista | 8.7, 11.1, 16.1, 16.2 |
 | D13 Texto_Padrao | Textos provisórios em `config/` | 13.1, 16.2, 18.5, 20.1 |
-| D17 Critérios de passagem do piloto | Critérios qualitativos do design | 23.8 |
+| D17 Critérios de passagem do piloto | Critérios qualitativos do design. Proposta numérica para o usuário no gate 23.9 em `docs/piloto/roteiro.md`, seção 7 | 23.8, 23.9 |
 | D18 Tom por canal | Chat empático, e-mail formal, comentário público neutro | 16.2 |
 | D19 Data_Referencia padrão | Máximo de `order_purchase_timestamp` (2018-10-17). O protótipo usa 2018-08-29 | 4.5, 6.1, 9.3 |
 | D20 Preco_Alvo | p50 calculado por SQL | 12.2, 13.2 |

@@ -110,6 +110,19 @@ O contrato HTTP é o mesmo nos dois casos: só muda o cabeçalho que carrega a i
 - Toda tentativa negada (401 e 403) gera uma entrada no Log_Estruturado com `usuario_id` (ou `desconhecido`), papel, método, rota, `correlacao` e motivo. Nunca registra o corpo da requisição, valor de segredo nem token completo (Req 44.9).
 - O SSE (`/v1/stream/eventos`) passa pela mesma dependência. O `EventSource` do navegador não envia cabeçalhos próprios, então o `dev-frontend` usa `fetch` com leitura de stream nos endpoints de SSE. Passar a identidade por parâmetro de URL fica fora, porque URLs vão para logs e históricos.
 
+**Atualização (23.5, alinhamento ao contrato 1.18.0).** A tabela acima é a regra de origem. O contrato em vigor (`x-papeis` de `contratos/openapi.yaml` 1.18.0) e o código (`exigir_papel`, `exigir_acesso_seller`) ficaram assim, e é isso que vale:
+
+| Rota | Seller | Administrador |
+|---|---|---|
+| `GET /v1/cards`, `GET /v1/cards/{card_id}`, `GET /v1/reviews/casos*`, `GET /v1/mercado/*`, `GET /v1/reativacao/*`, `GET /v1/inicio`, `GET /v1/log`, `GET /v1/stream/eventos` | Só o próprio `seller_id` | Leitura em qualquer `seller_id` (nas listas e no stream, informa o `seller_id`) |
+| `POST /v1/agentes/{agente}/chat` e `POST /v1/agentes/amigao/analises` | Só o próprio `seller_id` | 403 `ACESSO_NEGADO`. As duas rotas geram conteúdo novo (chamam o pipeline e o Gateway_LLM e contam no Orcamento_LLM do seller), então não são "leitura" no sentido desta tabela |
+| `POST /v1/acoes`, `POST /v1/acoes/{id}/reversao`, `POST /v1/reviews/casos/{id}/rascunhos` | Só em Cards do próprio seller | 403 `ACESSO_NEGADO`, sem exceção |
+| `GET /v1/metricas`, `GET /v1/indicadores`, `/v1/analise-humana*`, `/v1/admin/*` | 403 `ACESSO_NEGADO` | Permitido |
+| `GET /v1/sellers`, `GET /v1/sessao`, `GET /v1/contexto`, `GET /v1/categorias` | Permitido | Permitido |
+| `GET /v1/openapi.json` | Público, sem identidade | Público, sem identidade |
+
+A exceção F-D5 (o Administrador encerra caso escalado) foi aceita no gate 1.5, mas **não está implementada**: nenhuma rota do contrato 1.18.0 a atende, e `POST /v1/acoes` recusa o Administrador. A rota proposta em `docs/decisoes/sprint-0-pendencias-contrato.md` (#196-P10, `POST /v1/reviews/casos/{id}/encerramento`, só Administrador) continua pendente, e o impacto está em `docs/decisoes/ciclo-do-caso-review.md` (ponto 1) e em `docs/revisoes/arquitetura.md` (item DT-01).
+
 ### 5. Trava para o modo simulado não ir à produção
 Duas variáveis de ambiente lidas por pydantic-settings, validadas na subida do processo:
 
@@ -124,6 +137,8 @@ Regras:
 3. No modo simulado, a rota `/v1/sellers` com a lista de personas e o `AutenticadorSimulado` são os únicos pontos que aceitam `X-Demo-Usuario`. Em modo `oidc` o adaptador simulado nem é instanciado, e um `X-Demo-Usuario` recebido é ignorado.
 4. `GET /v1/contexto` e `GET /v1/sessao` informam `modo_autenticacao`. O Painel exibe o selo "Modo simulado" já previsto no cabeçalho (Req 37.3) e acrescenta o aviso "autenticação simulada" quando o modo é `simulado`.
 5. Cada subida registra no Log_Estruturado o ambiente e o modo de autenticação.
+
+**Atualização (23.5, alinhamento ao código).** As duas variáveis são lidas por `os.environ` em `olist.composicao.app_do_ambiente` (ADR-008), e a trava fica em `src/olist/api/identidade.py` (o arquivo que este ADR chamava de `autenticacao.py`), com `autorizacao.py` para `exigir_papel` e `exigir_acesso_seller`. O `pydantic-settings` não é usado em nenhum módulo. Os padrões restritivos e a falha fechada continuam como descritos acima.
 
 ### 6. Segredos
 - O modo simulado não usa segredo. Não existe senha, chave de assinatura nem token no código, na configuração versionada ou nos testes.
