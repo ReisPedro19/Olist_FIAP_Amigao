@@ -95,6 +95,8 @@ uv run pre-commit run --all-files
 
 Os testes marcados `dataset` leem os CSVs reais e são lentos. Rode-os à parte com `uv run pytest -m dataset`. Os testes de propriedade usam o profile Hypothesis `ci` (mínimo de 100 exemplos), escolhido por `HYPOTHESIS_PROFILE` ou automaticamente quando `CI` está definida.
 
+No CI, a suíte rápida roda em quatro partes paralelas (job `testes`). A divisão fica em `scripts/partes_testes.py`; `python scripts/partes_testes.py --parte N` lista os arquivos da parte N e `--conferir-coleta` confere que a união das partes coleta a suíte inteira. Detalhes em `docs/decisoes/ci-suite-rapida-em-partes.md`.
+
 Os testes de front-end (fast-check e testes de exemplo do Painel) usam Node.js só em desenvolvimento (ADR-002). O CI usa o Node LTS fixado no job `frontend` de `.github/workflows/ci.yml` (hoje 26.15.0). Para rodar local, com Node 21 ou mais novo:
 ```powershell
 npm ci

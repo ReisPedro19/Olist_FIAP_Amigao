@@ -35,10 +35,12 @@ env:
   HYPOTHESIS_PROFILE: ci
 
 jobs:
-  rapido:
-    name: Lint, tipos e testes rápidos
+  # A suíte rápida passou de 6.900 testes e chegou a 21 a 27 min em um job só (Sprint 7),
+  # com cancelamentos no limite de 30 min. Lint e tipos rodam em um job e o pytest em quatro
+  # partes paralelas, sem dependência nova (docs/decisoes/ci-suite-rapida-em-partes.md).
+  qualidade:
+    name: Lint, tipos e conferência das partes
     runs-on: ubuntu-latest
-    # 30 min: a suíte rápida passou de 5.800 testes e já levava de 10 a 14,6 min (Sprint 6).
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -63,10 +65,66 @@ jobs:
       - name: Mypy
         run: uv run mypy
 
+      # Falha se um arquivo de tests/ ficar fora das partes ou em duas, ou se a união das
+      # partes não coletar exatamente os testes da suíte inteira (pytest --collect-only).
+      - name: Conferir as partes da suíte rápida
+        run: uv run python scripts/partes_testes.py --conferir-coleta
+
+  testes:
+    name: Testes rápidos (parte ${{ matrix.parte }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configurar uv (com cache)
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências (uv.lock congelado)
+        run: uv sync --frozen
+
       # Exclui só `dataset` (lento, precisa dos CSVs). `integracao` não usa rede
-      # nem credenciais e fica na suíte rápida.
-      - name: Pytest (suíte rápida em Modo_Simulado)
-        run: uv run pytest -m "not dataset"
+      # nem credenciais e fica na suíte rápida. Os arquivos da parte vêm de
+      # scripts/partes_testes.py; lista vazia falha (senão o pytest rodaria tudo).
+      - name: Pytest (suíte rápida em Modo_Simulado, parte ${{ matrix.parte }})
+        shell: bash
+        env:
+          PARTE: ${{ matrix.parte }}
+        run: |
+          set -euo pipefail
+          mapfile -t arquivos < <(uv run python scripts/partes_testes.py --parte "$PARTE")
+          if [ "${#arquivos[@]}" -eq 0 ]; then
+            echo "::error title=Parte vazia::A parte $PARTE não tem arquivos de teste."
+            exit 1
+          fi
+          echo "Parte $PARTE: ${#arquivos[@]} arquivos"
+          uv run pytest -m "not dataset" -p no:cacheprovider "${arquivos[@]}"
+
+  # Mantém o nome do check antigo (para uma futura branch protection): só passa se o
+  # job de qualidade e todas as partes passarem.
+  rapido:
+    name: Lint, tipos e testes rápidos
+    if: always()
+    needs: [qualidade, testes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conferir o resultado do lint e das partes
+        env:
+          QUALIDADE: ${{ needs.qualidade.result }}
+          TESTES: ${{ needs.testes.result }}
+        run: |
+          echo "qualidade=$QUALIDADE testes=$TESTES"
+          test "$QUALIDADE" = success && test "$TESTES" = success
 
   dataset:
     name: Testes de dataset (manual)
