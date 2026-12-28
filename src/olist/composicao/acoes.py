@@ -194,6 +194,8 @@ def montar_servico_acoes(
     efeitos_reversao_mercado: Mapping[str, EfeitoReversao] | None = None,
     validador_texto: ValidadorTexto | None = None,
     efeitos_reativacao: Mapping[str, EfeitoAcao] | None = None,
+    acoes: RepositorioAcoesEmMemoria | None = None,
+    feedback: RepositorioFeedbackEmMemoria | None = None,
 ) -> ServicoAcoes:
     """Serviço de ``POST /v1/acoes`` com os efeitos do Amigão (13.4), do Reviews (17.4), do
     Mercado (18.7) e da Reativação (20.3). Os efeitos são escolhidos pelo tipo do Card
@@ -206,12 +208,13 @@ def montar_servico_acoes(
     ``efeitos_reversao_mercado`` (18.15) apagam o interesse que o ``ignorar`` gravou quando o seller
     o desfaz: quem liga ``efeitos_mercado`` liga os dois, ou a linha de ``interesse_mercado`` fica.
     ``janela_reversao`` é a janela do "desfazer", lida da Configuracao_Global vigente. Sem ela vale
-    o padrão do contrato.
+    o padrão do contrato. ``acoes`` e ``feedback`` são os repositórios que ``GET /v1/metricas``
+    também lê (adoção e precisão, tarefa 21.2). Sem eles, o serviço cria os seus.
     """
     return ServicoAcoes(
         cards=repositorio_cards,
-        acoes=RepositorioAcoesEmMemoria(),
-        feedback=RepositorioFeedbackEmMemoria(),
+        acoes=acoes if acoes is not None else RepositorioAcoesEmMemoria(),
+        feedback=feedback if feedback is not None else RepositorioFeedbackEmMemoria(),
         validar_card=violacoes_do_card,
         publicador=PublicadorCardSse(PublicadorEventosDescartado(log, correlacao)),
         log=log,

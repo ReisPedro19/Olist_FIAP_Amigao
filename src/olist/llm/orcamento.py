@@ -17,7 +17,7 @@ quando a plataforma ligar o estado (ADR-006).
 from __future__ import annotations
 
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Final, Literal, Protocol
@@ -139,6 +139,43 @@ class ArmazemEmMemoria:
             return novo
 
 
+def _estado_de(agente: str, config: ConfigOrcamento, chave: str, consumo: float) -> EstadoOrcamento:
+    """``EstadoOrcamento`` do agente com o consumo já lido para a chave do período."""
+    return EstadoOrcamento(
+        agente=agente,
+        periodo_chave=chave,
+        unidade=config.unidade,
+        limite=config.limite,
+        periodo=config.periodo,
+        consumo=consumo,
+        alerta_pct=config.alerta_pct,
+    )
+
+
+def estados_por_agente(
+    orcamento: OrcamentoLLM,
+    agentes: Iterable[str],
+    valores: Callable[[str], Mapping[str, Any]],
+    data_referencia: date | None,
+) -> list[EstadoOrcamento]:
+    """Situação do Orcamento_LLM de cada agente com ``orcamento_llm`` configurado (Req 34.4, 34.8).
+
+    ``valores(agente)`` devolve os valores efetivos do agente, os mesmos que o Gateway lê. Agente
+    sem orçamento fica de fora. Sem Data_Referencia não houve chamada ao LLM no período, então o
+    consumo é zero e ``periodo_chave`` fica vazio. Leitura de ``GET /v1/admin/orcamento-llm``.
+    """
+    estados: list[EstadoOrcamento] = []
+    for agente in agentes:
+        config = ConfigOrcamento.de_valores(valores(agente))
+        if config is None:
+            continue
+        if data_referencia is None:
+            estados.append(_estado_de(agente, config, "", 0.0))
+        else:
+            estados.append(orcamento.estado(agente, config, data_referencia))
+    return estados
+
+
 class OrcamentoLLM:
     """Controla o consumo do Orcamento_LLM de cada agente (Req 34.2, 34.3, 34.4)."""
 
@@ -156,7 +193,7 @@ class OrcamentoLLM:
         self, agente: str, config: ConfigOrcamento, data_referencia: date
     ) -> EstadoOrcamento:
         chave = chave_do_periodo(config.periodo, data_referencia)
-        return self._estado(agente, config, chave, self._armazem.consumo(agente, chave))
+        return _estado_de(agente, config, chave, self._armazem.consumo(agente, chave))
 
     def atingido(self, agente: str, config: ConfigOrcamento | None, data_referencia: date) -> bool:
         """Passo 2 do ``completar``: ``True`` manda aplicar a Degradacao_Graciosa (Req 34.3).
@@ -190,7 +227,7 @@ class OrcamentoLLM:
         )
         chave = chave_do_periodo(config.periodo, data_referencia)
         novo = self._armazem.somar(agente, chave, quantidade)
-        estado = self._estado(agente, config, chave, novo)
+        estado = _estado_de(agente, config, chave, novo)
         if estado.alerta and self._primeiro_alerta(agente, chave):
             self._registro.anexar(
                 EventoLLM(
@@ -218,17 +255,3 @@ class OrcamentoLLM:
                 return False
             self._alertados.add((agente, chave))
             return True
-
-    @staticmethod
-    def _estado(
-        agente: str, config: ConfigOrcamento, chave: str, consumo: float
-    ) -> EstadoOrcamento:
-        return EstadoOrcamento(
-            agente=agente,
-            periodo_chave=chave,
-            unidade=config.unidade,
-            limite=config.limite,
-            periodo=config.periodo,
-            consumo=consumo,
-            alerta_pct=config.alerta_pct,
-        )

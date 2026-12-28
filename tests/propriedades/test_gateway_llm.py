@@ -130,6 +130,20 @@ def _dump(*partes: object) -> str:
     )
 
 
+def _sem_data_referencia(valor: Any) -> Any:
+    """Cópia sem a chave ``data_referencia``, em qualquer nível.
+
+    O ``llm_chamada`` traz a Data_Referencia da requisição (tarefa 21.2). Ela vem do agente, não
+    do provedor, e uma data como ``2016-12-31`` contém marcadores numéricos curtos (``201``) que a
+    busca por substring confundiria com vazamento da saída descartada.
+    """
+    if isinstance(valor, dict):
+        return {k: _sem_data_referencia(v) for k, v in valor.items() if k != "data_referencia"}
+    if isinstance(valor, list | tuple):
+        return [_sem_data_referencia(v) for v in valor]
+    return valor
+
+
 # ==============================================================================================
 # Property 38: normalização de respostas dos provedores
 # ==============================================================================================
@@ -648,7 +662,11 @@ def test_property_42_saida_invalida_e_descartada_antes_do_uso(
     assert len(primeiro.chamadas) == 1
     descartes = [e for e in registro.eventos if e.evento == EVENTO_SAIDA_DESCARTADA]
     assert len(descartes) == 1 and descartes[0].detalhes["regras"]
-    vazamento = _dump([asdict(e) for e in resposta.eventos], [asdict(e) for e in registro.eventos])
+    # A Data_Referencia sai do texto antes da busca: ela não vem do provedor (tarefa 21.2).
+    vazamento = _dump(
+        _sem_data_referencia([asdict(e) for e in resposta.eventos]),
+        _sem_data_referencia([asdict(e) for e in registro.eventos]),
+    )
     if com_fallback:
         assert resposta.perfil_usado == "p2" and resposta.fallback
         assert resposta.texto == _VALIDA_DO_SEGUNDO_PERFIL

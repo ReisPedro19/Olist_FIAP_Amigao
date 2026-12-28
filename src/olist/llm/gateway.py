@@ -25,9 +25,9 @@ Algoritmo de ``completar`` (design, "Gateway_LLM"), no que esta versão cobre:
   ``orcamento_atingido``, e os tokens de cada resposta, aceita ou descartada, entram no consumo do
   agente (Req 34.2, 34.3, 34.4);
 * o log (passo 8) recebe um evento ``llm_chamada`` por chamada concluída, com provedor, modelo,
-  versão do prompt, latência e tokens (Req 34.1), e um ``llm_saida_descartada`` por saída
-  reprovada, com o nome das regras violadas (Req 2.7). Texto de prompt, de cliente e de resposta
-  nunca vão ao log;
+  versão do prompt, latência, tokens e a Data_Referencia da requisição (Req 34.1, 34.7), e um
+  ``llm_saida_descartada`` por saída reprovada, com o nome das regras violadas (Req 2.7). Texto
+  de prompt, de cliente e de resposta nunca vão ao log;
 * toda saída aceita de texto (tarefa diferente de ``classificar``) recebe ``rascunho_id`` e versão
   (Req 2.7). Com ``rascunho_id`` na requisição a saída é a versão seguinte do mesmo rascunho.
 O Gateway não calcula número de negócio: os números vêm do contexto estruturado (SQL e REGRA).
@@ -487,6 +487,9 @@ class GatewayLLM:
             "fallback": resultado.fallback,
             "tentativas": len(resultado.tentativas),
             "tempo_total_ms": resultado.tempo_total_ms,
+            # O ``ts`` do log é o relógio do servidor. ``v_metricas_llm`` agrupa pelo mês desta
+            # data e corta na Data_Referencia, como o Orcamento_LLM (Req 34.7, tarefa 21.2).
+            "data_referencia": req.data_referencia.isoformat(),
         }
         if rascunho is not None:
             detalhes["rascunho_id"] = rascunho.rascunho_id
