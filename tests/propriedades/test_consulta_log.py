@@ -2,8 +2,8 @@
 
 - Property 44 (Segredos nunca vazam) na consulta ao log: nenhum valor de segredo sai na resposta,
   nem quando a entrada foi anexada ao repositório sem passar pela omissão do ``registrar``.
-- Duas propriedades da tarefa, sem número no design (pendência para o ``qa-testes`` numerar):
-  o RBAC e os filtros (22.14) seguem um modelo próprio, e a paginação por cursor entrega cada
+- Apoio ao Ctr 22.14 e ao Ctr 38.9, sem Property no design (rótulo do ``qa-testes``): o RBAC e
+  os filtros (22.14) seguem um modelo próprio, e a paginação por cursor entrega cada
   entrada visível uma vez, na ordem fixa do contrato, para qualquer ``limite``.
 
 Tudo pela aplicação real em Modo_Simulado, sem rede, sem credenciais e com relógio injetado. O
@@ -107,6 +107,7 @@ visoes = st.sampled_from(
 )
 
 
+# Apoio ao Ctr 22.14 (sem Property no design): RBAC, filtros e paginação por cursor de GET /v1/log
 @CONFIGURACAO
 @given(
     lista=st.lists(gravacoes, max_size=14),
@@ -124,7 +125,7 @@ def test_rbac_filtros_e_paginacao_seguem_o_modelo(
     evento: str | None,
     limite: int,
 ) -> None:
-    """Propriedade da tarefa 21.5 (sem número no design): RBAC, filtros e cursor do log.
+    """RBAC, filtros e cursor do log seguem o modelo.
 
     Para qualquer conjunto de entradas de autores, agentes, eventos e meses variados, o que a
     visão recebe, seguindo o ``proximo_cursor`` até o fim, é exatamente o que o modelo aceita,
@@ -166,6 +167,7 @@ nomes_de_segredo = st.sampled_from(
 campos = st.sampled_from(["acao", "resultado", "decisao_humana", "prompt", "resposta"])
 
 
+# Feature: olist-ai-agents-marketplace, Property 44: Segredos nunca vazam
 @CONFIGURACAO
 @given(
     chave=chaves_de_api,
@@ -185,7 +187,7 @@ def test_segredo_nunca_sai_da_consulta_ao_log(
     direto: bool,
     texto: str,
 ) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 44: Segredos nunca vazam.
+    """Segredos nunca vazam na consulta ao log.
 
     Para qualquer chave de API em texto livre e qualquer valor sob uma chave com nome de segredo,
     em qualquer campo da entrada, gravada pelo ``registrar`` ou anexada direto ao repositório, a
@@ -225,15 +227,16 @@ def test_segredo_nunca_sai_da_consulta_ao_log(
         assert "prompt" not in item and "resposta" not in item
 
 
+# Apoio ao Ctr 38.9 (sem Property no design): cliente_pseudo não chega ao seller na consulta ao log
 @CONFIGURACAO
 @given(
     campo=st.sampled_from(["acao", "resultado", "decisao_humana"]),
     sufixo=st.text(alphabet="0123456789abcdef", min_size=0, max_size=32),
 )
 def test_cliente_pseudo_nunca_chega_ao_seller_em_campo_livre(campo: str, sufixo: str) -> None:
-    """Propriedade da tarefa 21.5 (Req 38.9, sem número no design): o seller não recebe
-    ``cliente_pseudo``, inteiro ou truncado, em valor nem em chave. O Administrador recebe o
-    inteiro."""
+    """O seller não recebe ``cliente_pseudo``, inteiro ou truncado, em valor nem em chave.
+
+    O Administrador recebe o inteiro."""
     m = MontagemLog()
     pseudo = "cp1_" + sufixo
     m.registrar_como(
