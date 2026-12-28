@@ -361,8 +361,10 @@ Legenda:
     - Revisão: designer-ux-a11y
     - Depende de: 2.7
     - _Requirements: 20.6_
-  - [ ] 5.5 Revisão de identidade e microcopy em todas as telas
+  - [x] 5.5 Revisão de identidade e microcopy em todas as telas
     - Conferir nomes dos agentes, ícones, tom de voz e ausência de nomes de produto e de textos promocionais do site.
+    - Entregue (issue #181): seção "Fe 5.5" de `docs/revisoes/identidade-visual.md`, com os achados ID-01 a ID-24 das 7 telas. Corrigidos pelo designer-ux-a11y: ícone próprio do grupo Olist Plus (`badge-plus`), termos do glossário no Início, `opt_out` e `fora_da_janela` fora de `SINAIS.exclusao.motivos`, termo e dica de "chance de nova compra" (RTELA-P4), E12 e E12b alinhados entre `verificar-contraste.mjs` e `contraste.md`, e o verificador de microcopy cobrindo `views/_textos.js`. O restante ficou como pendência com dono no documento.
+    - Evidência: `verificar-microcopy.mjs` com 592 textos e 44 rótulos, 0 problemas; `verificar-contraste.mjs` com 77 combinações de uso, 0 reprovadas; `npm test` com 513 testes, 513 passam; `telas-navegador.mjs` com 147 ok e 0 FALHA (`a11y-navegador.mjs` ainda não existe nesta base); `catalogo-navegador.mjs`, `layout-navegador.mjs`, `reativacao-navegador.mjs` e `sinais-navegador.mjs` com 0 FALHA.
     - Arquivos: `docs/revisoes/identidade-visual.md`
     - Dono: designer-ux-a11y
     - Revisão: product-owner

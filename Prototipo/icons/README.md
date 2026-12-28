@@ -14,6 +14,7 @@ Biblioteca única de ícones de traço: **Lucide**, pacote `lucide-static` **1.7
 |---|---|---|
 | Amigão (etiqueta de preço) | `tag` | FE 15.4, 22.1 |
 | Reviews + Alertas (balão com alerta) | `message-square-warning` | FE 15.4, 22.1 |
+| Grupo Olist Plus na barra lateral (selo com sinal de mais; não é ícone de agente, fe 5.5) | `badge-plus` | FE 15.4, 5.1 |
 | Olist Plus · Mercado (gráfico de barras) | `chart-column` | FE 15.4, 22.1 |
 | Olist Plus · Reativação (seta circular) | `refresh-cw` | FE 15.4, 22.1 |
 | Início | `house` | FE 5.2 |
