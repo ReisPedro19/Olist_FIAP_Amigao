@@ -19,6 +19,12 @@ Requisitos: 22.1, 22.8, 30.8 e 32.4. Tarefa 9.4.
   ``tests/observabilidade/test_log_sem_alteracao.py`` prova isso por inspeção da API pública
   (tarefa 10.9, Req 47.5).
 
+**Autoria (tarefa 21.5, Req 22.14).** ``RegistroAutoria`` liga a correlação de uma requisição da
+API_Painel ao papel e ao ``seller_id`` de quem a fez, enquanto a requisição dura. O
+``LogEstruturado`` que o recebe grava essa ``Autoria`` em cada entrada da correlação. É por ela que
+``GET /v1/log`` mostra ao seller só as entradas das próprias requisições. Entrada sem autoria
+(Agendador, subida, correlação gerada fora da requisição) fica só para o Administrador.
+
 A persistência é uma porta (``RepositorioLog``) com implementação em memória, conforme o
 ADR-006. O adaptador DuckDB entra depois, em ``dados/estado.py``. O relógio é injetado: o log é
 um dos pontos em que o ADR-003 (regra 8) permite o relógio do sistema.
@@ -128,11 +134,46 @@ def hash_entrada(entrada: Any) -> str:
 
 
 @dataclass(frozen=True)
+class Autoria:
+    """Quem fez a requisição que gerou a entrada: ``papel`` (``seller`` ou ``administrador``) e o
+    ``seller_id`` do seller (nulo para o Administrador). Não é PII: o ``seller_id`` é do negócio."""
+
+    papel: str
+    seller_id: str | None = None
+
+
+class RegistroAutoria:
+    """Correlação da requisição em curso para a ``Autoria`` dela (tarefa 21.5).
+
+    A API vincula ao autenticar e desvincula ao fim da requisição, então o mapa só guarda as
+    requisições abertas. O primeiro vínculo de uma correlação vale: um segundo, diferente, não o
+    troca (a correlação é do servidor e nasce uma por requisição)."""
+
+    def __init__(self) -> None:
+        self._por_correlacao: dict[str, Autoria] = {}
+        self._trava = threading.Lock()
+
+    def vincular(self, correlacao: str, autoria: Autoria) -> None:
+        with self._trava:
+            self._por_correlacao.setdefault(correlacao, autoria)
+
+    def desvincular(self, correlacao: str) -> None:
+        with self._trava:
+            self._por_correlacao.pop(correlacao, None)
+
+    def de(self, correlacao: str) -> Autoria | None:
+        with self._trava:
+            return self._por_correlacao.get(correlacao)
+
+
+@dataclass(frozen=True)
 class EntradaLog:
     """Uma linha de ``log_estruturado``. ``evento`` é o tipo do evento (filtro do critério 22.14).
 
     ``detalhes`` leva o que não cabe nas colunas do design (por exemplo ``cliente_pseudo``,
     ``card_id``, motivo de rejeição). Nunca recebe PII nem segredo.
+
+    ``autoria`` é quem fez a requisição da correlação, quando ela veio da API_Painel (tarefa 21.5).
     """
 
     id: int
@@ -150,6 +191,7 @@ class EntradaLog:
     acao: Any = None
     resultado: Any = None
     detalhes: Mapping[str, Any] = field(default_factory=dict)
+    autoria: Autoria | None = None
 
 
 @dataclass(frozen=True)
@@ -277,15 +319,20 @@ def agora_utc() -> datetime:
 
 
 class LogEstruturado:
-    """Registra entradas sem segredos e reconstitui uma execução pela correlação."""
+    """Registra entradas sem segredos e reconstitui uma execução pela correlação.
+
+    Com ``autoria``, cada entrada leva a ``Autoria`` vinculada à correlação no momento da gravação.
+    """
 
     def __init__(
         self,
         repositorio: RepositorioLog,
         relogio: Callable[[], datetime] = agora_utc,
+        autoria: RegistroAutoria | None = None,
     ) -> None:
         self._repositorio = repositorio
         self._relogio = relogio
+        self._autoria = autoria
         self._trava = threading.Lock()
         self._proximo_id = 1
 
@@ -334,6 +381,7 @@ class LogEstruturado:
                 acao=omitir_segredos(acao),
                 resultado=omitir_segredos(resultado, chaves_isentas=chaves_isentas_resultado),
                 detalhes=omitir_segredos(dict(detalhes or {}), chaves_isentas=chaves_isentas),
+                autoria=None if self._autoria is None else self._autoria.de(correlacao),
             )
             self._repositorio.anexar(registro)
             self._proximo_id += 1
