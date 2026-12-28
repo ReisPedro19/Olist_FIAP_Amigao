@@ -65,6 +65,8 @@ from olist.api.rotas import (
     admin,
     amigao,
     analise_humana,
+    cards,
+    categorias,
     chat,
     contexto,
     indicadores,
@@ -77,6 +79,7 @@ from olist.api.rotas import (
 )
 from olist.api.rotas import log as log_rotas
 from olist.api.rotas.amigao import ServicoAmigao
+from olist.api.rotas.categorias import CatalogoCategorias
 from olist.api.rotas.chat import ChatDoAgente
 from olist.api.rotas.contexto import FontesDeContexto
 from olist.api.rotas.indicadores import ServicoIndicadores
@@ -87,6 +90,7 @@ from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
 from olist.nucleo.acoes import ServicoAcoes
 from olist.nucleo.analise_humana import FilaAnaliseHumana
+from olist.nucleo.cards import ServicoCards
 from olist.nucleo.casos import ServicoCasos
 from olist.nucleo.configuracao.console_admin import ServicoConsoleAdmin
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
@@ -216,6 +220,8 @@ def criar_app(
     servico_reviews: ServicoReviews | None = None,
     servico_metricas: ServicoMetricas | None = None,
     servico_indicadores: ServicoIndicadores | None = None,
+    servico_cards: ServicoCards | None = None,
+    catalogo_categorias: CatalogoCategorias | None = None,
     configuracao: ConfiguracaoViva | None = None,
     console_admin: ServicoConsoleAdmin | None = None,
     fila_analise_humana: FilaAnaliseHumana | None = None,
@@ -229,7 +235,10 @@ def criar_app(
     ``fontes_contexto`` (lista de ``GET /v1/sellers``, tarefa 10.3) entram no mesmo conjunto,
     lidas uma vez na subida. Sem nenhuma das duas, só o Administrador simulado entra.
     ``fontes_contexto`` atende ``GET /v1/sellers`` e ``GET /v1/contexto``. Sem ele, as duas rotas
-    respondem 500 ``ERRO_INTERNO``.
+    respondem 500 ``ERRO_INTERNO``. ``GET /v1/sessao`` só lê a identidade e não depende de serviço.
+    ``servico_cards`` atende ``GET /v1/cards`` e ``GET /v1/cards/{card_id}``, e
+    ``catalogo_categorias`` atende ``GET /v1/categorias`` (FUM-1). Sem eles, as rotas respondem
+    500 ``ERRO_INTERNO``.
     ``servico_eliminacao`` atende ``POST /v1/admin/titulares/{cliente_pseudo}/eliminacao``
     (tarefa 9.7). Sem ele, a rota responde 500 ``ERRO_INTERNO``.
 
@@ -313,6 +322,8 @@ def criar_app(
     app.state.servico_reviews = servico_reviews
     app.state.servico_metricas = servico_metricas
     app.state.servico_indicadores = servico_indicadores
+    app.state.servico_cards = servico_cards
+    app.state.catalogo_categorias = catalogo_categorias
     app.state.configuracao = configuracao
     app.state.console_admin = console_admin
     app.state.fila_analise_humana = fila_analise_humana
@@ -349,6 +360,8 @@ def criar_app(
     app.include_router(analise_humana.router)
     app.include_router(metricas.router)
     app.include_router(indicadores.router)
+    app.include_router(cards.router)
+    app.include_router(categorias.router)
 
     @app.get("/v1/openapi.json", include_in_schema=False)
     async def obter_openapi() -> Response:
