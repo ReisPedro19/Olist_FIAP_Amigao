@@ -10,8 +10,8 @@ de uma região da AWS (``sa-east-1``).
 Resposta: ``output.message.content[*].text``, ``stopReason`` (``end_turn``, ``stop_sequence``,
 ``max_tokens``, ``guardrail_intervened``, ``content_filtered`` e outros) e
 ``usage.inputTokens``/``usage.outputTokens``. Erros: 429 (``ThrottlingException`` e
-``ModelNotReadyException``) é ``limite_taxa``; 408 (``ModelTimeoutException``) é ``timeout``; 403,
-424 e 5xx são ``erro``.
+``ModelNotReadyException``) é ``limite_taxa``; 408 (``ModelTimeoutException``) é ``timeout``; 401 e
+403 (``AccessDeniedException``) são ``nao_autorizado``; 424 e 5xx são ``erro``.
 """
 
 from __future__ import annotations

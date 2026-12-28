@@ -6,7 +6,8 @@ da resposta). O resto é igual para todos:
 * o segredo é lido do Cofre_Segredos pelo ``segredo_ref`` no momento da chamada (Req 32.1) e só
   entra no cabeçalho de autenticação. Nenhuma exceção, ``repr`` ou resposta o leva (Property 44);
 * a falha vira ``ErroProvedor`` com um dos motivos do Gateway (``erro``, ``timeout``,
-  ``limite_taxa``). Retentativa, timeout total e Cadeia_Fallback ficam no ``ExecutorCadeia``;
+  ``limite_taxa``, ``nao_autorizado``). Retentativa, timeout total e Cadeia_Fallback ficam no
+  ``ExecutorCadeia``;
 * conteúdo bloqueado pelo filtro do provedor vira ``motivo_termino = "filtro"``, que o executor
   descarta e manda ao próximo perfil sem retentativa;
 * toda exceção é levantada fora do bloco ``except``: ``__context__`` e ``__cause__`` ficam vazios,
@@ -19,7 +20,8 @@ Situação              Motivo do Gateway
 ====================  ==================
 429                   ``limite_taxa``
 408, 504              ``timeout``
-401, 403, outro 4xx   ``erro``
+401, 403              ``nao_autorizado``
+outro 4xx             ``erro``
 5xx (inclui 529)      ``erro``
 timeout de socket     ``timeout``
 conexão, URL, corpo   ``erro``
@@ -40,6 +42,7 @@ from typing import Any, ClassVar, Final
 
 from olist.llm.adaptador import (
     ErroLimiteTaxa,
+    ErroNaoAutorizado,
     ErroProvedor,
     ErroTimeout,
     MotivoFalha,
@@ -120,9 +123,15 @@ def inteiro_opcional(objeto: Mapping[str, Any] | None, nome: str) -> int | None:
     return valor
 
 
+#: Status de credencial recusada ou sem permissão: sem retentativa (tarefa 23.2).
+STATUS_NAO_AUTORIZADO: Final = frozenset({401, 403})
+
+
 def motivo_do_status(status: int) -> MotivoFalha:
     if status == 429:
         return "limite_taxa"
+    if status in STATUS_NAO_AUTORIZADO:
+        return "nao_autorizado"
     if status in STATUS_TIMEOUT:
         return "timeout"
     return "erro"
@@ -133,6 +142,8 @@ def erro_do_motivo(motivo: MotivoFalha, duracao_ms: int) -> ErroProvedor:
         return ErroTimeout(duracao_ms)
     if motivo == "limite_taxa":
         return ErroLimiteTaxa(duracao_ms)
+    if motivo == "nao_autorizado":
+        return ErroNaoAutorizado(duracao_ms)
     return ErroProvedor("erro", duracao_ms)
 
 

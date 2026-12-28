@@ -265,8 +265,8 @@ def _modelar(c: CenarioFallback) -> _Modelo:
     """Referência da regra 33.2 e 33.3, escrita à parte do executor.
 
     Cada perfil tenta até ``retentativas + 1`` vezes. Erro, timeout e limite de taxa levam à
-    retentativa. Saída inválida passa direto ao próximo perfil. Cada tentativa recebe
-    ``min(timeout_ms, restante)``. Passar do limite é timeout e custa o limite.
+    retentativa. Saída inválida e ``nao_autorizado`` passam direto ao próximo perfil. Cada
+    tentativa recebe ``min(timeout_ms, restante)``. Passar do limite é timeout e custa o limite.
     """
     m = _Modelo(limites=[[] for _ in c.perfis])
     for i, perfil in enumerate(c.perfis):
@@ -300,6 +300,8 @@ def _modelar(c: CenarioFallback) -> _Modelo:
                     motivo, m.tempo_ms = "timeout", m.tempo_ms + limite
                 else:
                     motivo, m.tempo_ms = passo.tipo, m.tempo_ms + passo.ms
+                    if passo.tipo == "nao_autorizado":
+                        break  # credencial recusada: próximo perfil, sem retentativa (23.2)
         if i + 1 < len(c.perfis):
             m.eventos.append(
                 (EVENTO_FALLBACK, {"origem": origem, "destino": f"p{i + 1}", "motivo": motivo})
