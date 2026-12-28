@@ -156,6 +156,7 @@ test("editar com texto reprovado responde 422 VALIDACAO_TEXTO com os checks do S
 // ---- Microcopy (FE Req 14) ----
 test("microcopy: os 6 motivos de exclusão do contrato, iguais ao glossário de sinais (FE Req 14.6)", () => {
   assert.deepEqual(Object.keys(T.motivos_exclusao), MOTIVOS_EXCLUSAO);
+  assert.deepEqual(Object.keys(SINAIS.exclusao.motivos), MOTIVOS_EXCLUSAO, "sem motivo fora do contrato no glossário de sinais");
   for (const m of MOTIVOS_EXCLUSAO) assert.equal(T.motivos_exclusao[m], SINAIS.exclusao.motivos[m], m);
   assert.deepEqual(Object.keys(T.motivos_agendamento), MOTIVOS_AGENDAMENTO);
   assert.deepEqual(Object.keys(T.selo_agendamento), MOTIVOS_AGENDAMENTO);

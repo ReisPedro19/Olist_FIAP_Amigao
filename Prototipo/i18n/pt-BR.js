@@ -28,7 +28,8 @@ export const NAVEGACAO = {
   inicio: { rotulo: "Início", icone: "house" },
   amigao: { rotulo: "Amigão", icone: "tag" },
   reviews: { rotulo: "Reviews + Alertas", icone: "message-square-warning" },
-  olist_plus: { rotulo: "Olist Plus", icone: "chart-column" },
+  // Ícone próprio do grupo: chart-column é do Mercado e não se repete fora dele (FE Req 15.4; fe 5.5).
+  olist_plus: { rotulo: "Olist Plus", icone: "badge-plus" },
   mercado: { rotulo: "Mercado" },
   reativacao: { rotulo: "Reativação" },
   log: { rotulo: "Log/Auditoria", icone: "scroll-text" },
@@ -250,6 +251,8 @@ export const SINAIS = {
   nota: (nome) => `Informação de ${nome}`,
   dado_oculto: "dado oculto",
   cliente: (curto) => `Cliente ${curto}`,
+  // Os 6 valores de `motivo_exclusao` do contrato (S1 Elegibilidade, Req 18.9). Pedido de opt-out vira
+  // `sem_opt_in` no S1; "fora da janela" é `motivo_agendamento` do S3, não exclusão (fe 5.5).
   exclusao: {
     motivo: "Motivo da exclusão",
     origem: "Origem",
@@ -260,8 +263,6 @@ export const SINAIS = {
       reclamacao_em_aberto: "tem reclamação em aberto",
       categoria_sem_janela: "a categoria não tem janela de contato",
       atendimento_recentemente_aberto: "tem atendimento recente em aberto",
-      opt_out: "pediu para não receber mensagens",
-      fora_da_janela: "fora da janela de contato",
     },
   },
   controle: {
@@ -379,6 +380,12 @@ export const TERMOS = {
     texto: "modelo de IA",
     tecnico: "Perfil_LLM",
     dica: "O modelo de linguagem que escreve os textos. Os números não vêm dele.",
+  },
+  // Score de propensão do S2 na fila da Reativação (RTELA-P4, fe 5.5). A tela mostra "chance de nova compra: 0,40%".
+  chance_de_nova_compra: {
+    texto: "chance de nova compra",
+    tecnico: "score_propensao",
+    dica: "Parte dos clientes desta categoria que fizeram uma segunda compra. É uma taxa do histórico, não uma garantia.",
   },
   grupo_de_comparacao: {
     texto: "grupo de comparação",

@@ -269,8 +269,8 @@ def test_reviews_e_amigao_usam_o_mesmo_barramento_e_a_mesma_fila(ambiente_amigao
 def test_o_risco_logistico_alto_do_s4_chega_ao_barramento_sem_ser_rejeitado(
     ambiente: Path,
 ) -> None:
-    """Com o Barramento único, o ``risco_logistico_alto`` do S4 passa pelo contrato e fica como
-    ``sinal_sem_consumidor`` enquanto o Detector_Atraso não tem consumidor ligado."""
+    """Com o Barramento único, o ``risco_logistico_alto`` do S4 passa pelo contrato e é entregue
+    ao consumidor do Detector_Atraso ligado por ``montar_servico_reviews`` (FE Req 24.1, #406)."""
     _criar_dados_do_amigao(ambiente / "carga.duckdb", atrasado=True)
     seller = "3442f8959a84dea7ee197c632cb2df15"
     app = app_do_ambiente([seller])
@@ -282,8 +282,10 @@ def test_o_risco_logistico_alto_do_s4_chega_ao_barramento_sem_ser_rejeitado(
     assert r.status == 200, r.corpo
     assert r.json()["corpo"]["risco"]["classe"] == "alta"
     eventos = app.state.log.consultar()
-    sem_consumidor = [e for e in eventos if e.evento == "sinal_sem_consumidor"]
-    assert [e.detalhes["tipo"] for e in sem_consumidor if e.detalhes] == ["risco_logistico_alto"]
+    entregues = [e for e in eventos if e.evento == "sinal_entregue"]
+    assert [e.detalhes["tipo"] for e in entregues if e.detalhes] == ["risco_logistico_alto"]
+    assert [e.agente for e in entregues] == ["reviews_alertas"]
+    assert [e for e in eventos if e.evento == "sinal_sem_consumidor"] == []
     assert [e for e in eventos if e.evento == "sinal_rejeitado"] == []
     assert [e for e in eventos if e.evento == composicao.EVENTO_SINAL_DESCARTADO] == []
 

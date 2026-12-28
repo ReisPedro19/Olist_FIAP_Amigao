@@ -22,7 +22,12 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 from olist.llm.fallback import EventoLLM
-from olist.observabilidade.log_estruturado import EntradaLog, RepositorioLog, omitir_segredos
+from olist.observabilidade.log_estruturado import (
+    EntradaLog,
+    LogEstruturado,
+    RepositorioLog,
+    omitir_segredos,
+)
 
 #: ``correlacao`` quando o chamador não informou nenhuma. ``EntradaLog.correlacao`` é obrigatória.
 CORRELACAO_AUSENTE: Final = "sem_correlacao"
@@ -58,6 +63,29 @@ def entrada_log_de_evento(evento: EventoLLM, *, id_entrada: int, ts: datetime) -
         modelo=evento.modelo,
         detalhes=omitir_segredos(dict(evento.detalhes)),
     )
+
+
+class RegistroNoLog:
+    """``RegistroEventos`` que grava cada ``EventoLLM`` por ``LogEstruturado.registrar``.
+
+    É o registro que a raiz de composição liga ao Gateway_LLM de produção (tarefa 21.2): o ``id``
+    e o ``ts`` vêm da mesma sequência e do mesmo relógio das demais entradas do log, e o
+    ``registrar`` já omite os segredos. ``v_metricas_llm`` lê daqui os eventos ``llm_chamada``.
+    """
+
+    def __init__(self, log: LogEstruturado) -> None:
+        self._log = log
+
+    def anexar(self, evento: EventoLLM) -> None:
+        self._log.registrar(
+            correlacao=evento.correlacao or CORRELACAO_AUSENTE,
+            evento=evento.evento,
+            agente=evento.agente,
+            subagente=evento.subagente,
+            prompt=None if evento.prompt_ref is None else dict(evento.prompt_ref),
+            modelo=evento.modelo,
+            detalhes=evento.detalhes,
+        )
 
 
 class RegistroLogEstruturado:

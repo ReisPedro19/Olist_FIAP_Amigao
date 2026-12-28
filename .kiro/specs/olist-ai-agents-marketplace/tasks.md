@@ -1176,7 +1176,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 20.3, 16.5
     - _Requirements: 22.3, 22.7, 25.3, 25.4, 25.5_
-  - [ ] 21.2 Visão `v_metricas_llm` e endpoints `/v1/metricas` e `/v1/admin/orcamento-llm`
+  - [x] 21.2 Visão `v_metricas_llm` e endpoints `/v1/metricas` e `/v1/admin/orcamento-llm`
     - Arquivos: `src/olist/dados/sql/metricas_llm.sql`, `src/olist/api/rotas/metricas.py`
     - Dono: engenheiro-dados
     - Revisão: engenheiro-ia
@@ -1245,8 +1245,9 @@ Legenda:
     - _Requirements: 45.5, 44.2, 44.4, 44.6_
 
 - [ ] 23. Sprint 7: Provedores reais, Painel final e aceite
-  - [ ] 23.1 Adaptadores reais (OpenAI, Anthropic, Gemini, Azure OpenAI, Bedrock, Ollama e `openai_compativel`) testados com respostas gravadas
-    - Arquivos: `src/olist/llm/adaptadores/*.py`
+  - [x] 23.1 Adaptadores reais (OpenAI, Anthropic, Gemini, Azure OpenAI, Bedrock, Ollama e `openai_compativel`) testados com respostas gravadas
+    - Arquivos: `src/olist/llm/adaptadores/*.py`, `src/olist/composicao/llm.py`, `tests/fixtures/provedores_llm/*.json`
+    - Premissas AR-P1 a AR-P15 e tabela de mutação em `docs/decisoes/adaptadores-reais.md`. HTTP direto com `http.client`, sem dependência nova. A validação contra o provedor real fica para o piloto.
     - Dono: engenheiro-ia
     - Revisão: seguranca-lgpd
     - Depende de: 8.9

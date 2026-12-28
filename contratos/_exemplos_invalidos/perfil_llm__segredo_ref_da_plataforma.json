@@ -1,0 +1,1 @@
+{ "id": "compat-externo", "provedor": "openai_compativel", "modelo": "modelo-a-definir", "endpoint": "https://llm.exemplo.com/v1", "segredo_ref": "PSEUDONIMO_CHAVE", "local": false, "regiao_processamento": "regiao-a-definir" }
