@@ -33,7 +33,7 @@ import itertools
 import json
 import re
 from collections.abc import Awaitable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Any, Final, TypeVar
 
@@ -50,6 +50,7 @@ from olist.composicao import montar_servico_chat
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
 from olist.nucleo.configuracao.console_admin import ServicoConsoleAdmin
+from olist.nucleo.configuracao.parametros import PARAMETROS_CALIBRAVEIS
 from olist.nucleo.rascunhos import ServicoRascunhos
 from olist.observabilidade.log_estruturado import (
     Autoria,
@@ -64,6 +65,7 @@ from tests.api.apoio_indicadores import servico_de_contrato as servico_indicador
 from tests.api.apoio_log import fila_de_exemplo
 from tests.api.apoio_mercado import servico_de_contrato
 from tests.api.apoio_metricas import servico_de_contrato as servico_metricas_de_contrato
+from tests.api.apoio_pdca import servico_de_contrato as servico_pdca_de_contrato
 from tests.api.apoio_reativacao import controle as pseudo_controle
 from tests.api.apoio_reativacao import servico_de_contrato as servico_reativacao_de_contrato
 from tests.api.apoio_reativacao import tratamento as pseudo_tratamento
@@ -167,9 +169,6 @@ PENDENTES: Final = frozenset(
         ("GET", "/v1/cards"),
         ("GET", "/v1/cards/{card_id}"),
         ("GET", "/v1/categorias"),
-        # Tarefa 21.4: checkpoint PDCA.
-        ("GET", "/v1/admin/pdca"),
-        ("POST", "/v1/admin/pdca"),
     }
 )
 
@@ -249,6 +248,7 @@ DEPENDENCIAS: Final = (
     "servico_metricas",
     "servico_indicadores",
     "fila_analise_humana",
+    "servico_pdca",
 )
 
 
@@ -364,6 +364,7 @@ class Cenario:
             "fila_analise_humana": fila_de_exemplo(log, relogio_log),
             "servico_metricas": servico_metricas_de_contrato(),
             "servico_indicadores": servico_indicadores_de_contrato(),
+            "servico_pdca": servico_pdca_de_contrato(),
         }
         for nome in sem:
             dependencias[nome] = None
@@ -907,6 +908,75 @@ CASOS_LOG_E_ANALISE: Final[tuple[Caso, ...]] = (
         motivo="ja_decidido",
     ),
     *_comuns_analise("decidir_analise_humana", DECIDIR_PENDENTE),
+)
+
+
+# ------------------------------------------------------------------ Checkpoint PDCA (21.4)
+PDCA: Final = "/v1/admin/pdca"
+CHECKPOINT: Final = "pdca-2018-09"
+TODOS_MANTIDOS: Final = [{"nome": p.nome, "decisao": "mantido"} for p in PARAMETROS_CALIBRAVEIS]
+REGISTRAR_PDCA: Final = Pedido(
+    "POST", PDCA, CAB_ADMIN, {"checkpoint_id": CHECKPOINT, "decisoes": {"plan": "Revisar D-M5."}}
+)
+
+
+def _comuns_pdca(operacao: str, pedido: Pedido) -> tuple[Caso, ...]:
+    return tuple(
+        replace(c, rotulo="sem-servico-pdca", cenario={"sem": ("servico_pdca",)})
+        if c.status == 500
+        else c
+        for c in _comuns_analise(operacao, pedido)
+    )
+
+
+CASOS_PDCA: Final[tuple[Caso, ...]] = (
+    Caso("listar_pdca", 200, "abre-e-lista", Pedido("GET", PDCA, CAB_ADMIN)),
+    *_comuns_pdca("listar_pdca", Pedido("GET", PDCA, CAB_ADMIN)),
+    Caso("registrar_pdca", 200, "registro-parcial", REGISTRAR_PDCA),
+    Caso(
+        "registrar_pdca",
+        200,
+        "fecha-com-todos-mantidos",
+        Pedido(
+            "POST",
+            PDCA,
+            CAB_ADMIN,
+            {"checkpoint_id": CHECKPOINT, "parametros_calibraveis": TODOS_MANTIDOS, "fechar": True},
+        ),
+    ),
+    Caso(
+        "registrar_pdca",
+        400,
+        "fechar-como-texto",
+        Pedido("POST", PDCA, CAB_ADMIN, {"checkpoint_id": CHECKPOINT, "fechar": "sim"}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "registrar_pdca",
+        404,
+        "checkpoint-inexistente",
+        Pedido("POST", PDCA, CAB_ADMIN, {"checkpoint_id": "pdca-2017-01"}),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "registrar_pdca",
+        422,
+        "fechamento-incompleto",
+        Pedido(
+            "POST",
+            PDCA,
+            CAB_ADMIN,
+            {
+                "checkpoint_id": CHECKPOINT,
+                "parametros_calibraveis": TODOS_MANTIDOS[1:],
+                "fechar": True,
+            },
+        ),
+        CodigoErro.CONFIG_INVALIDA,
+        motivo="parametro_sem_revisao",
+    ),
+    *_comuns_pdca("registrar_pdca", REGISTRAR_PDCA),
 )
 
 
@@ -2256,6 +2326,7 @@ CASOS: Final[tuple[Caso, ...]] = (
         cenario={"sem": ("servico_reativacao",)},
     ),
     *CASOS_LOG_E_ANALISE,
+    *CASOS_PDCA,
     # ------------------------------------------------------------------ GET /v1/openapi.json
     Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),
     Caso("obter_openapi", 200, "seller", Pedido("GET", "/v1/openapi.json")),
