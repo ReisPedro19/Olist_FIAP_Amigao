@@ -196,6 +196,14 @@ As três `CREATE TABLE` saem de `sql/politica_contato.sql`. O `opt_out` mantém 
 ### 4. `v_politica_contato` (D3, M4 continua com o engenheiro-dados)
 A visão deixa de ser persistida. O repositório a cria como `TEMP VIEW` em cada conexão, depois do `ATTACH` do Estado, escolhendo o arquivo SQL pela existência de `estado.opt_out` (`information_schema.tables`, `table_catalog = 'estado'`). A ausência de linha de um cliente continua significando "sem Opt_In".
 
+**Atualização (#405, registrada na revisão 23.5).** Os dois blocos SQL abaixo são a versão do aceite e não são mais o texto em vigor. A fonte da verdade é `src/olist/dados/sql/politica_contato.sql` e `politica_contato_sem_estado.sql`. As diferenças, todas já cobertas por testes:
+- **Sexta coluna `reclamacao_desde`** (`DATE`, nula na variante sem Estado). É a maior `estado_desde` (migração 009) entre os casos que bloqueiam o cliente, ou nula se algum deles não tem a data. A visão continua sem ler o relógio: o consumidor compara `Data_Referencia <= reclamacao_desde + validade` (Parametro_Calibravel, 30 dias provisórios, Req 20.14) e, com `reclamacao_desde` nula, trata a reclamação como vigente (falha fechada).
+- **`escalado` bloqueia**: os estados que contam como reclamação em aberto são `aberto`, `em_tratamento` e `escalado`. `resolvido` não bloqueia (`docs/decisoes/ciclo-do-caso-review.md`, CR-1 e CR-2).
+- **Marcador `{meta}`**: a tabela da chave é `carga_meta` na Vitrine e `pseudonimo_meta` na Base_Carga, escolhida por quem cria a visão.
+- **Carga sem `chave_id` conta como divergência** (`NOT EXISTS (SELECT 1 FROM meta)`): sem a chave da carga, `opt_in = false` para todos.
+
+A regra de leitura do consumidor passa a ser: contato autorizado só com linha presente, `opt_in`, `opt_in_validade >= Data_Referencia`, sem `opt_out` e sem reclamação vigente.
+
 `sql/politica_contato.sql` (variante com Estado):
 ```sql
 CREATE OR REPLACE TEMP VIEW v_politica_contato AS
@@ -241,11 +249,12 @@ SELECT cliente_pseudo, false AS opt_in, validade AS opt_in_validade,
        false AS opt_out, false AS reclamacao_em_aberto
 FROM main.sinteticos_optin;
 ```
-As duas têm as mesmas cinco colunas. A segunda não afirma `opt_out = true`, porque o motivo do bloqueio é a falta do Estado e não um pedido do cliente. O Card mostra `contato.bloqueio = sem_opt_in`.
+As duas têm as mesmas colunas (cinco no aceite, seis depois do #405). A segunda não afirma `opt_out = true`, porque o motivo do bloqueio é a falta do Estado e não um pedido do cliente. O Card mostra `contato.bloqueio = sem_opt_in`.
 
 ### 5. Conexão da API e do repositório (D4)
 - **Uma instância por processo.** Ordem de subida: (1) abrir a Vitrine com `read_only=True` como catálogo principal; (2) `ATTACH` do Estado em `READ_WRITE`; (3) `migrar`; (4) escolher e criar a `TEMP VIEW`; (5) em `piloto`/`expansao`, conferir `estado_migracao`.
 - `RepositorioDuckDB` só aceita o caminho da Vitrine em produção. Aceitar uma conexão pronta fica restrito a um construtor de teste, nomeado como tal. A conexão em que a `TEMP VIEW` existe é a que o repositório usa.
+  - **Atualização (registrada na revisão 23.5).** O código seguiu outro caminho, com a mesma garantia. A raiz de composição (ADR-008) abre a conexão única e passa a cada `RepositorioDuckDB` um cursor dela (o construtor aceita `Path` ou conexão, sem construtor de teste separado). A recusa da Base_Carga fora de `demo` e `sandbox` foi para a subida: `dados.repositorio.conferir_banco_do_ambiente` chama `exigir_vitrine` sobre a conexão do processo em `piloto` e `expansao`, e `RepositorioDuckDB(vitrine=True)` continua recusando conexão pronta. O limite de leitura por agente (`VISOES_POR_AGENTE`) vale nos dois caminhos.
 - O repositório só emite `SELECT` por `ler()`. A garantia de que o agente não escreve no Estado é de código, pois a conexão tem o Estado em escrita. A garantia de que ele não alcança ponte nem tabela bruta é de arquivo. O ADR-006 já limita quem importa `dados.estado`.
 - A Carga e a publicação rodam com a API parada (ADR-001). Substituir a Vitrine é gravar um arquivo temporário e renomear.
 

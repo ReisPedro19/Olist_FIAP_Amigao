@@ -105,7 +105,7 @@ Adotar a **Opção A**: um pacote `olist` em `src/olist/`, camadas por responsab
 │  │  ├─ visoes/             # SQL das visões v_*
 │  │  └─ sql/                # consultas por assunto (linhas de base, rota, indicadores...)
 │  ├─ observabilidade/       # Log_Estruturado, métricas, PDCA
-│  └─ composicao.py          # raiz de composição (emenda do ADR-008): monta e liga, sem lógica
+│  └─ composicao/            # raiz de composição (emenda do ADR-008): monta e liga, sem lógica. Começou como composicao.py e virou pacote ao passar de 300 linhas (#408)
 ├─ tests/
 │  ├─ arquitetura/           # teste da matriz "quem chama quem"
 │  ├─ propriedades/          # Hypothesis, uma pasta de arquivos por assunto
@@ -144,7 +144,7 @@ Regras que a matriz não mostra:
 8. **Relógio**: nenhuma camada chama `datetime.now()` para cálculo temporal. A Data_Referencia vem de `dados/data_referencia` e entra como argumento. O relógio do sistema só entra nos pontos de cache e de log, injetado.
 9. **Segredos**: só `llm/cofre` lê variáveis de ambiente de chave de provedor. `pydantic-settings` fica restrito à configuração de processo no `nucleo/configuracao`.
 
-10. **Raiz de composição** (emenda do ADR-008): `src/olist/composicao.py` é o único módulo fora das seis camadas e o único autorizado a importar todas, sem a restrição de submódulo da matriz. Ele monta os serviços (`montar_*`, `criar_*` e `app_do_ambiente`) e os injeta em `criar_app`, e é o módulo que o `uvicorn` carrega. Nenhuma camada o importa, e nenhum outro módulo de `src/olist/` o importa. Ele não tem lógica de negócio: sem `class`, `for`, `while`, `match`, comprehension nem `try/except`, no máximo 300 linhas (passou, vira o pacote `composicao/` sob as mesmas regras). As regras 5, 6, 8 e 9 valem para ele sem exceção: nada de `duckdb`, FastAPI, Starlette, SDK de provedor, `pydantic-settings` nem relógio do sistema. Módulo solto na raiz de `src/olist/` só `composicao.py` e `perfis_hypothesis.py`. Todo agente novo acrescenta o seu `montar_servico_<agente>` ali, e `tests/api/test_app_do_ambiente.py` falha se `app_do_ambiente` deixar sem valor um `servico_*`, `fontes_*` ou `configuracao` que `criar_app` aceita.
+10. **Raiz de composição** (emenda do ADR-008): `src/olist/composicao.py` é o único módulo fora das seis camadas e o único autorizado a importar todas, sem a restrição de submódulo da matriz. Ele monta os serviços (`montar_*`, `criar_*` e `app_do_ambiente`) e os injeta em `criar_app`, e é o módulo que o `uvicorn` carrega. Nenhuma camada o importa, e nenhum outro módulo de `src/olist/` o importa. Ele não tem lógica de negócio: sem `class`, `for`, `while`, `match`, comprehension nem `try/except`, no máximo 300 linhas (passou, vira o pacote `composicao/` sob as mesmas regras). As regras 5, 6, 8 e 9 valem para ele sem exceção: nada de `duckdb`, FastAPI, Starlette, SDK de provedor, `pydantic-settings` nem relógio do sistema. Módulo solto na raiz de `src/olist/` só `composicao.py` e `perfis_hypothesis.py` (hoje a raiz é o pacote `composicao/`, sob as mesmas regras por arquivo). Todo agente novo acrescenta o seu `montar_servico_<agente>` ali, e `tests/api/test_app_do_ambiente.py` falha se `app_do_ambiente` deixar sem valor um `servico_*`, `fontes_*` ou `configuracao` que `criar_app` aceita.
 ### Estrutura de cinco etapas por agente (Req 2.8)
 Cada pacote de agente tem o mesmo molde. O `pipeline.py` liga as cinco etapas e é a única entrada que o Orquestrador conhece.
 
