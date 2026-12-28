@@ -44,6 +44,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final, Protocol
 
+from olist.observabilidade.identificadores import eh_id_da_plataforma
+
 VALOR_OMITIDO: Final = "[omitido]"
 
 _RAIZ_REPO: Final = Path(__file__).resolve().parents[3]
@@ -86,6 +88,7 @@ def omitir_segredos(
     *,
     padroes_em_texto: bool = True,
     chaves_isentas: frozenset[str] = frozenset(),
+    formatos_isentos: Mapping[str, re.Pattern[str]] | None = None,
 ) -> Any:
     """Cópia de ``valor`` sem segredos (Req 32.4). Não altera o original.
 
@@ -96,7 +99,11 @@ def omitir_segredos(
     checagem de PII) passa ``chaves_isentas`` com os nomes dos campos de identificador
     (``order_id``, ``card_id``): o texto desses campos não passa pela busca de padrão, e todo o
     resto do documento continua com ela. Um valor sob chave de segredo é omitido mesmo assim.
-    O log segue com os dois mecanismos ligados e sem isenção.
+
+    ``formatos_isentos`` (``observabilidade.identificadores``) isenta por nome **e** formato, valor
+    a valor: o texto sob a chave só passa inteiro se casar com o formato da chave. É o que o log
+    usa para os identificadores da Plataforma (Req 22.8, 22.14). Sem nenhum dos dois, vale a
+    omissão inteira.
     """
     if isinstance(valor, str):
         return _omitir_em_texto(valor) if padroes_em_texto else valor
@@ -106,16 +113,26 @@ def omitir_segredos(
             nome = str(chave)
             if _CHAVE_DE_SEGREDO.search(nome) and item is not None and not isinstance(item, bool):
                 saida[nome] = VALOR_OMITIDO
-            elif nome in chaves_isentas and isinstance(item, str):
+            elif (nome in chaves_isentas and isinstance(item, str)) or (
+                formatos_isentos is not None and eh_id_da_plataforma(nome, item, formatos_isentos)
+            ):
                 saida[nome] = item
             else:
                 saida[nome] = omitir_segredos(
-                    item, padroes_em_texto=padroes_em_texto, chaves_isentas=chaves_isentas
+                    item,
+                    padroes_em_texto=padroes_em_texto,
+                    chaves_isentas=chaves_isentas,
+                    formatos_isentos=formatos_isentos,
                 )
         return saida
     if isinstance(valor, (list, tuple, set, frozenset)):
         return [
-            omitir_segredos(i, padroes_em_texto=padroes_em_texto, chaves_isentas=chaves_isentas)
+            omitir_segredos(
+                i,
+                padroes_em_texto=padroes_em_texto,
+                chaves_isentas=chaves_isentas,
+                formatos_isentos=formatos_isentos,
+            )
             for i in valor
         ]
     return copy.deepcopy(valor)
@@ -354,13 +371,16 @@ class LogEstruturado:
         detalhes: Mapping[str, Any] | None = None,
         chaves_isentas: frozenset[str] = frozenset(),
         chaves_isentas_resultado: frozenset[str] = frozenset(),
+        formatos_isentos: Mapping[str, re.Pattern[str]] | None = None,
     ) -> EntradaLog:
         """Anexa uma entrada. ``entrada`` vira só o ``entrada_hash``, sem o dado bruto.
 
         ``chaves_isentas`` vale só para ``detalhes`` e poupa, por nome de chave, os campos de
         identificador (``caso_id``, ``order_id``). ``chaves_isentas_resultado`` faz o mesmo em
         ``resultado``. Quem isenta valida antes o formato do identificador. Texto livre sob
-        qualquer outra chave continua passando pela omissão de 32 hexadecimais."""
+        qualquer outra chave continua passando pela omissão de 32 hexadecimais.
+        ``formatos_isentos`` vale para ``decisao_humana``, ``acao`` e ``detalhes`` e isenta só o
+        valor que casa com o formato da chave (``observabilidade.identificadores``)."""
         ts = self._relogio()
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=UTC)
@@ -377,10 +397,14 @@ class LogEstruturado:
                 prompt=omitir_segredos(prompt),
                 resposta=omitir_segredos(resposta),
                 modelo=modelo,
-                decisao_humana=omitir_segredos(decisao_humana),
-                acao=omitir_segredos(acao),
+                decisao_humana=omitir_segredos(decisao_humana, formatos_isentos=formatos_isentos),
+                acao=omitir_segredos(acao, formatos_isentos=formatos_isentos),
                 resultado=omitir_segredos(resultado, chaves_isentas=chaves_isentas_resultado),
-                detalhes=omitir_segredos(dict(detalhes or {}), chaves_isentas=chaves_isentas),
+                detalhes=omitir_segredos(
+                    dict(detalhes or {}),
+                    chaves_isentas=chaves_isentas,
+                    formatos_isentos=formatos_isentos,
+                ),
                 autoria=None if self._autoria is None else self._autoria.de(correlacao),
             )
             self._repositorio.anexar(registro)

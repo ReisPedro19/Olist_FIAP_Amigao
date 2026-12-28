@@ -43,6 +43,7 @@ from olist.agentes.mercado.s3_concorrencia_ranking import (
     ResultadoRanking,
     ranking,
 )
+from olist.agentes.mercado.s4_explicador import SUBAGENTE_ID as SUBAGENTE_S4
 from olist.agentes.mercado.s4_explicador import ExplicacaoRanking, explicar_ranking
 from olist.dados.repositorio import FonteConsulta
 from olist.llm.gateway import ConfigLLM, GatewayLLM
@@ -73,15 +74,24 @@ class ParametrosMercado:
         valores: Mapping[str, Any],
         perfis: Sequence[Mapping[str, Any]],
         termos_proibidos: tuple[str, ...] = (),
+        *,
+        valores_subagentes: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> ParametrosMercado:
-        """``valores`` são os efetivos do Mercado mais ``ia_habilitada`` (``valores_llm``)."""
+        """``valores`` são os efetivos do Mercado mais ``ia_habilitada`` (``valores_llm``).
+
+        ``valores_subagentes`` traz os efetivos de cada Subagente_IA por nome, para valer o
+        ``llm.perfil`` que o Console_Admin mostra no subagente (Req 29.2, 29.8). Ausente, vale o
+        do agente.
+        """
         try:
             return cls(
                 atualidade=ParametrosAtualidade.de_valores(valores),
                 perfil=ParametrosPerfil.de_valores(valores),
                 ranking=ParametrosRanking.de_valores(valores),
                 config_llm=ConfigLLM.de_valores(
-                    valores, {str(p["id"]): p for p in perfis}, termos_proibidos
+                    (valores_subagentes or {}).get(SUBAGENTE_S4, valores),
+                    {str(p["id"]): p for p in perfis},
+                    termos_proibidos,
                 ),
             )
         except (KeyError, TypeError, AttributeError) as erro:

@@ -81,6 +81,7 @@ from olist.nucleo.estados_card import (
     proximo_estado,
     restaurar_estado,
 )
+from olist.observabilidade.identificadores import IDS_DA_PLATAFORMA
 from olist.observabilidade.log_estruturado import LogEstruturado
 
 EVENTO_ACAO: Final = "acao_registrada"
@@ -762,6 +763,7 @@ class ServicoAcoes:
             },
             resultado={"aceita": True},
             detalhes={"seller_id": pedido.seller_id, "tipo_card": card.get("tipo")},
+            formatos_isentos=IDS_DA_PLATAFORMA,  # Req 22.14, como em acao_registrada
         )
         self._cards.salvar(novo)
         self._acoes.guardar(
@@ -926,6 +928,9 @@ class ServicoAcoes:
             acao=acao,
             resultado={"aceita": True, "validacao": {"valida": True, "checks": []}},
             detalhes={"seller_id": pedido.seller_id, "tipo_card": antes.get("tipo")},
+            # Req 22.14 e 22.8: o seller_id do Olist (32 hexadecimais), o usuario_id do seller, o
+            # card_id e o id_acao ficam inteiros, se tiverem o formato da Plataforma.
+            formatos_isentos=IDS_DA_PLATAFORMA,
         )
         if eh_feedback:
             self._feedback.registrar(

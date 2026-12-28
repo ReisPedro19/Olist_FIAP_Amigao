@@ -26,6 +26,7 @@ from olist.agentes.mercado.relatorio_semanal import (
     ServicoRelatorioSemanal,
     conteudo_de_leitura,
 )
+from olist.agentes.mercado.s4_explicador import SUBAGENTE_ID as SUBAGENTE_S4
 from olist.agentes.mercado.s4_explicador import aviso_da_lista
 from olist.api.app import correlacao_aleatoria
 from olist.api.montador_card import MontadorCard
@@ -64,7 +65,10 @@ def _parametros_da_versao(
 ) -> ParametrosMercado:
     fotografia = configuracao.na_versao(versao)
     return ParametrosMercado.de_configuracao(
-        fotografia.valores_llm(AGENTE_MERCADO), fotografia.perfis(), termos_proibidos
+        fotografia.valores_llm(AGENTE_MERCADO),
+        fotografia.perfis(),
+        termos_proibidos,
+        valores_subagentes={SUBAGENTE_S4: fotografia.valores_llm(SUBAGENTE_S4)},
     )
 
 

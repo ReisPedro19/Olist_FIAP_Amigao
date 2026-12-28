@@ -10,6 +10,9 @@ Liga à conexão única, à configuração viva e ao repositório de Cards:
   repositório em que os agentes e o Serviço de Ações gravam.
 - ``montar_catalogo_categorias``: ``GET /v1/categorias`` com as Categorias_Canonicas de
   ``v_amigao_produto`` e o rótulo de ``config/categorias_nome.yaml``.
+- ``montar_aviso_de_versao``: cada versão nova da configuração (Console_Admin ou rollback) vira o
+  evento SSE ``config.versao_mudou``, só para o Administrador (Req 46.3), com os campos de
+  ``config_versao`` (``EventoConfigVersaoMudou``).
 
 Sem regra de negócio: só constrói e liga.
 """
@@ -17,13 +20,15 @@ Sem regra de negócio: só constrói e liga.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from datetime import date
+from datetime import UTC, date
 from functools import partial
 from operator import itemgetter
+from typing import Final
 
 from olist.api.montador_card import violacoes_do_card
 from olist.api.rotas.categorias import CatalogoCategorias
 from olist.api.rotas.contexto import FontesDeContexto, PersonasDaCarga
+from olist.api.rotas.stream import EventoSse, PublicadorEventos
 from olist.composicao.amigao import VISAO_CATEGORIAS, Conexao, montar_data_da_carga
 from olist.dados.categoria_canonica import nome_exibicao
 from olist.dados.estado import data_referencia_da_carga
@@ -33,7 +38,10 @@ from olist.dados.repositorio import RepositorioDuckDB
 from olist.dados.transacao import com_cursor
 from olist.nucleo.acoes import RepositorioCardsEmMemoria
 from olist.nucleo.cards import ServicoCards
-from olist.nucleo.configuracao.recarga import ConfiguracaoViva
+from olist.nucleo.configuracao.recarga import ConfiguracaoViva, ObservadorVersao
+from olist.nucleo.configuracao.versoes import VersaoConfiguracao
+
+TIPO_EVENTO_VERSAO: Final = "config.versao_mudou"
 
 
 def montar_fontes_contexto(
@@ -92,3 +100,25 @@ def montar_catalogo_categorias(
 
 def _rotulo(nomes: Mapping[str, str], categoria: str) -> str:
     return nome_exibicao(categoria, nomes)
+
+
+def montar_aviso_de_versao(eventos: PublicadorEventos) -> ObservadorVersao:
+    """``config.versao_mudou`` no canal SSE. Global (``seller_id`` nulo): a rota o entrega só ao
+    Administrador. Sem conteúdo nem diff, que ficam no log (``config_alterada``)."""
+    return partial(_publicar_versao, eventos)
+
+
+def _publicar_versao(eventos: PublicadorEventos, versao: VersaoConfiguracao) -> None:
+    ts = versao.ts if versao.ts.tzinfo is not None else versao.ts.replace(tzinfo=UTC)
+    eventos.publicar(
+        EventoSse(
+            id=f"config-versao.{versao.versao}",
+            tipo=TIPO_EVENTO_VERSAO,
+            dados={
+                "agente_id": versao.agente_id,
+                "versao": versao.versao,
+                "ts": ts.isoformat(),
+                "responsavel": versao.responsavel,
+            },
+        )
+    )

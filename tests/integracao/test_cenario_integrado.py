@@ -175,8 +175,11 @@ def _data(valor: datetime | None) -> str:
     return "" if valor is None else valor.strftime("%Y-%m-%d %H:%M:%S")
 
 
-def _montar_banco(pasta: Path) -> Path:
+def _montar_banco(pasta: Path, avaliacoes: tuple[str, ...] = ()) -> Path:
+    """Carga_CSV do cenário. ``avaliacoes`` são linhas extras de ``order_reviews`` (23.6)."""
     o = origem_vazia(pasta)
+    if avaliacoes:
+        escrever_csv(o, "order_reviews", *avaliacoes)
     escrever_csv(
         o, "customers", *(f"c{_id(p.nome)},{p.cliente},01000,cidade,{p.uf}" for p in PEDIDOS)
     )

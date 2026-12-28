@@ -46,6 +46,7 @@ from olist.composicao.mercado_app import (
 )
 from olist.composicao.metricas import montar_servico_metricas
 from olist.composicao.painel import (
+    montar_aviso_de_versao,
     montar_catalogo_categorias,
     montar_fontes_contexto,
     montar_servico_cards,
@@ -128,6 +129,7 @@ def montar_app(
     # Os repositórios de ações e de feedback são lidos também por ``GET /v1/metricas`` (21.2).
     # Um só canal SSE: o Serviço de Ações publica e GET /v1/stream/eventos lê (FUM-3).
     eventos = CanalEventosEmMemoria()
+    configuracao.observar(montar_aviso_de_versao(eventos))  # config.versao_mudou (Req 46.3)
     acoes = RepositorioAcoesEmMemoria()
     feedback = RepositorioFeedbackEmMemoria()
     sinteticos = montar_sinteticos()
@@ -223,6 +225,7 @@ def montar_app(
         fabrica_fonte=fonte_reviews,
         sinteticos=sinteticos,
         modo_simulado=modo_simulado,
+        publicador=eventos,  # caso.novo no mesmo canal SSE (Req 15.5, 46.3)
     )
     return criar(
         ambiente=ambiente,

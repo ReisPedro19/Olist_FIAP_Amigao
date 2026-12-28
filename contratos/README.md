@@ -48,6 +48,14 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel: a definir versão no merge (correção P1 a P6 da integração final, tarefa 23.6: dev-backend, para revisão do arquiteto-python e do seguranca-lgpd)
+Só descrição e comportamento já previsto no contrato. Nenhum esquema muda, `info.version` fica em `1.18.0` até o merge e o Esquema_Card continua `1.1`. Achados em `docs/aceite/integracao-final.md`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `GET /v1/log` mostra inteiros os identificadores da Plataforma quando chave e formato batem (`observabilidade/identificadores.py`): `seller_id` (32 hexadecimais), `usuario_id` do seller (`seller:` mais o `seller_id`), `card_id` (formato de cada agente) e `id_acao` (UUID em minúsculas). Outro valor sob a mesma chave continua com a omissão de segredo e o mascaramento de PII. Antes, o `seller_id` saía `[omitido]` e trechos do `card_id` saíam `<mascarado>` | `openapi.yaml` (descrição de `GET /v1/log`) | 22.8, 22.14, 32.5 |
+| `config.versao_mudou` passa a ser publicado no SSE a cada versão nova que entra em vigor (edição no Console_Admin ou rollback), com os campos de `EventoConfigVersaoMudou`, só para o Administrador. Conteúdo igual ao ativo não gera versão nem evento. O evento já estava no contrato | nenhum arquivo (comportamento) | 46.3, 30.3, 30.5 |
+| `caso.novo` do Reviews passa a sair pelo canal SSE da app, inclusive o do caso reativo aberto por `avaliacao_registrada`. O evento já estava no contrato | nenhum arquivo (comportamento) | 46.3, 15.1, 15.5 |
+
 ### API_Painel 1.18.0 (tarefa 21.4, checkpoint PDCA: dev-backend, para revisão do arquiteto-python e do product-owner)
 Um afrouxamento e um estreitamento que valem como menor (nenhum cliente consome as rotas ainda; o simulador do Console_Admin não envia lista de números) e descrições. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/pdca-checkpoint.md`.
 | Mudança | Onde | Requisitos |

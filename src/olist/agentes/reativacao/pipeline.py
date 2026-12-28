@@ -114,9 +114,16 @@ class ParametrosReativacao:
         valores_amigao: Mapping[str, Any],
         perfis: Sequence[Mapping[str, Any]],
         termos_proibidos: tuple[str, ...] = (),
+        *,
+        valores_subagentes: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> ParametrosReativacao:
         """``valores`` são os efetivos da Reativação com ``ia_habilitada`` (``valores_llm``). A
-        validade do sinal de atendimento fica na configuração do Amigão (D-O2, S1-P7)."""
+        validade do sinal de atendimento fica na configuração do Amigão (D-O2, S1-P7).
+
+        ``valores_subagentes`` traz os efetivos de cada Subagente_IA por nome, para valer o
+        ``llm.perfil`` que o Console_Admin mostra no subagente (Req 29.2, 29.8). Ausente, vale o
+        do agente.
+        """
         try:
             return cls(
                 elegibilidade=s1.ParametrosElegibilidade.de_valores(valores_amigao),
@@ -125,7 +132,9 @@ class ParametrosReativacao:
                 agendador=s3.ParametrosAgendador.de_valores(valores),
                 oferta=s4.ParametrosOferta.de_valores(valores),
                 config_llm=ConfigLLM.de_valores(
-                    valores, {str(p["id"]): p for p in perfis}, termos_proibidos
+                    (valores_subagentes or {}).get(s5.SUBAGENTE_ID, valores),
+                    {str(p["id"]): p for p in perfis},
+                    termos_proibidos,
                 ),
             )
         except (KeyError, TypeError, AttributeError, ValueError, RuntimeError) as erro:
