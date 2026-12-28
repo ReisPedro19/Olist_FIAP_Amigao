@@ -61,7 +61,7 @@ async function todasAsPaginas(api, status, limite) {
 }
 const ordemD_A3 = (a, b) => (a.abertura_janela < b.abertura_janela ? -1 : a.abertura_janela > b.abertura_janela ? 1 : b.score_propensao - a.score_propensao || (a.cliente_pseudo < b.cliente_pseudo ? -1 : 1));
 
-test("Feature: olist-ai-agents-marketplace, Property 67: a fila da Reativação segue a abertura da janela e o score decrescente, sem o Grupo_Controle, e o cursor percorre tudo uma vez", async () => {
+test("Apoio à Property 67 (api.js simulado; a Property 67 do servidor está em tests/propriedades/test_ordenacao.py): a fila da Reativação segue a abertura da janela e o score decrescente, sem o Grupo_Controle, e o cursor percorre tudo uma vez", async () => {
   await fc.assert(
     fc.asyncProperty(filaArb, fc.integer({ min: 1, max: 25 }), fc.integer({ min: 0, max: 9 }), async (linhas, limite, controle) => {
       const dados = { ...structuredClone(DADOS), reativacao_fila: linhas.map(comoLinha), reativacao_controle: { [SELLER]: controle } };
