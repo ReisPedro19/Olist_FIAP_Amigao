@@ -45,7 +45,7 @@ Todos os textos estão em `TEXTOS.config` (`Prototipo/views/_textos.js`). Eles p
 - Rótulos de ação: "salvar configuração", "ligar modo simulado", "desligar modo simulado", "restaurar versão N", "testar conexão", "ativar modelo", "desativar modelo", "editar modelo", "cadastrar modelo de IA", "salvar modelo" e "cancelar edição".
 - Seções: "Configuração: <nome>", "Editar configuração", "Configuração efetiva", "Histórico de versões", "Modelos de IA" e "Uso de IA por agente e modelo".
 - Campos: "Agente ligado", "IA ligada em todos os agentes", "Modelo de IA", "Modelos de reserva", "Temperatura", "Máximo de tokens por resposta", "Amostra mínima", "Máximo de frases", "Etapa de IA <subagente>", "Nome do segredo" (dica "Informe só o nome da variável no cofre, nunca a chave.") e "Executa na infraestrutura da Olist".
-- Herança: "Vazio usa <valor>, herdado de Global." e a opção "usar o de Global (<perfil>)".
+- Herança: "Vazio usa <valor>, herdado da Global." e a opção "usar o da Global (<perfil>)".
 - Situação do perfil: "presente no cofre", "ausente no cofre", "não usa segredo", "transferência internacional", "ativo", "inativo", "indisponível", "aprovado em <data>, <latência>" e "falhou em <data>: <motivo>".
 - Aviso do orçamento: "O consumo de IA chegou a 82,5% do orçamento mensal. Revise o uso antes que o limite acabe."
 - Modo simulado recusado: "Para desligar o modo simulado, ative antes um modelo de IA real com o teste de conexão aprovado."
