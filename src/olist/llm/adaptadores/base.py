@@ -37,7 +37,7 @@ import math
 import re
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, ClassVar, Final
 
 from olist.llm.adaptador import (
@@ -260,7 +260,8 @@ class AdaptadorHTTP:
             if perfil.provedor != self.provedor:
                 raise RespostaMalformada("provedor diferente do adaptador")
             segredo = self._segredo(perfil)
-            pedido = self.montar_pedido(perfil, req, segredo)
+            # O transporte confere o destino pelo tipo do perfil: loopback só em Perfil_Local.
+            pedido = replace(self.montar_pedido(perfil, req, segredo), local=perfil.local)
         except (SegredoAusente, RespostaMalformada, ValueError, TypeError):
             falhou = True
         if falhou or pedido is None:
