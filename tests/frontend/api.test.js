@@ -37,7 +37,11 @@ test("a fachada expõe todas as operações do contrato e carrega o contexto da 
   assert.equal(ctx.perfilLlm, "simulado-padrao");
   assert.equal(ctx.modoSimulado, true);
   assert.equal(ctx.agentes.amigao, true);
-  await assert.rejects(criarApi({ modo: "real", dados: DADOS }), RangeError);
+  // Tarefa 23.3: "real" passou a existir (api-real.js); modo desconhecido continua recusado.
+  await assert.rejects(criarApi({ modo: "outro", dados: DADOS }), RangeError);
+  const real = await criarApi({ modo: "real", fetchImpl: async () => Promise.reject(new TypeError("sem rede")) });
+  conferirContrato(real);
+  assert.equal(real.modo, "real");
 });
 
 test("personas, sessão e contexto seguem o OpenAPI", async () => {
