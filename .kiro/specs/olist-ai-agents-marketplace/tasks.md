@@ -1195,7 +1195,7 @@ Legenda:
     - Revisão: product-owner
     - Depende de: 21.3, 7.4
     - _Requirements: 22.4, 22.12, 7.8, 20.8_
-  - [ ] 21.5 Consulta ao Log_Estruturado com filtros: `GET /v1/log` e fila de análise humana
+  - [x] 21.5 Consulta ao Log_Estruturado com filtros: `GET /v1/log` e fila de análise humana
     - Arquivos: `src/olist/api/rotas/log.py`, `src/olist/api/rotas/analise_humana.py`
     - Dono: dev-backend
     - Revisão: seguranca-lgpd
