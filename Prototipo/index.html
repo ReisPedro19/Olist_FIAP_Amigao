@@ -4,9 +4,49 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Olist Intelligent Marketplace</title>
+    <script>
+      // FE Req 19.1 e 19.4: começa a baixar, junto com o CSS, só o módulo da tela pedida no endereço.
+      // Espelha telaDoHash de app.js (tests/frontend/desempenho.test.js confere). Fica antes do CSS para não esperar por ele.
+      (function () {
+        var telas = ["inicio", "amigao", "reviews", "mercado", "reativacao", "log", "config"];
+        var m = /^#\/([a-z]+)\/?$/.exec(location.hash);
+        var id = m && telas.indexOf(m[1]) >= 0 ? m[1] : "inicio";
+        if (id === "config" && new URLSearchParams(location.search).get("papel") === "seller") id = "inicio";
+        var link = document.createElement("link");
+        link.rel = "modulepreload";
+        link.href = "views/" + id + ".js";
+        document.head.appendChild(link);
+      })();
+    </script>
     <link rel="stylesheet" href="theme/tokens.css" />
     <link rel="preload" href="fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/plus-jakarta-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- FE Req 19.1: módulos importados por app.js e os dados de exemplo baixam junto com o CSS, sem esperar a cadeia de imports.
+         As telas (views/) continuam sob demanda (FE Req 19.4). Ao mudar os imports de app.js, atualize esta lista. -->
+    <link rel="modulepreload" href="state.js" />
+    <link rel="modulepreload" href="components/layout.js" />
+    <link rel="modulepreload" href="lib/elemento.js" />
+    <link rel="modulepreload" href="api.js" />
+    <link rel="modulepreload" href="api-simulada.js" />
+    <link rel="modulepreload" href="api-chat-real.js" />
+    <link rel="modulepreload" href="api-reviews-real.js" />
+    <link rel="modulepreload" href="i18n/pt-BR.js" />
+    <link rel="modulepreload" href="a11y.js" />
+    <link rel="modulepreload" href="components/rodape.js" />
+    <link rel="modulepreload" href="components/selo.js" />
+    <link rel="modulepreload" href="lib/formatacao.js" />
+    <!-- Componentes importados por todas as telas (interseção dos grafos de views/*.js); o módulo da tela fica sob demanda. -->
+    <link rel="modulepreload" href="views/_casca.js" />
+    <link rel="modulepreload" href="views/_comum.js" />
+    <link rel="modulepreload" href="views/_textos.js" />
+    <link rel="modulepreload" href="components/acoes.js" />
+    <link rel="modulepreload" href="components/botao.js" />
+    <link rel="modulepreload" href="components/card.js" />
+    <link rel="modulepreload" href="components/decisoes.js" />
+    <link rel="modulepreload" href="components/modal.js" />
+    <link rel="modulepreload" href="components/notificacao.js" />
+    <link rel="modulepreload" href="components/trilha.js" />
+    <link rel="preload" href="dados/exemplo.json" as="fetch" crossorigin />
     <link rel="stylesheet" href="theme/tipografia.css" />
     <link rel="stylesheet" href="theme/base.css" />
     <link rel="stylesheet" href="theme/movimento.css" />
