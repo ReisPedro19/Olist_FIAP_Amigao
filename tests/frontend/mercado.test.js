@@ -499,7 +499,8 @@ test("ações do Mercado vão ao log; `ignorar` oferece desfazer e a oportunidad
   await ctl.executar({ card: estado.card(OPORTUNIDADES[1].card_id), acao: "registrar_interesse" });
   assert.equal(avisos.at(-1).aoDesfazer, undefined, "registrar interesse não é reversível");
   const log = await api.consultarLog({ sellerId: SELLER, tipoEvento: "acao.humana" });
-  assert.deepEqual(log.itens.map((e) => e.acao), ["ignorar", "registrar_interesse"]);
+  // GET /v1/log vem da entrada mais recente para a mais antiga (contrato 1.16.0).
+  assert.deepEqual(log.itens.map((e) => e.acao), ["registrar_interesse", "ignorar"]);
   assert.equal((await api.consultarLog({ sellerId: SELLER, tipoEvento: "reversao_registrada" })).itens.length, 1);
 });
 test("seguir devolve o rascunho; guardado no estado, o Card mostra os campos e o link do cadastro guiado (Req 42.7)", async () => {

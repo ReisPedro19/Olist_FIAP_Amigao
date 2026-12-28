@@ -1224,7 +1224,9 @@ Legenda:
     - Revisão: designer-ux-a11y, seguranca-lgpd
     - Depende de: 22.1, fe 2.6, fe 2.8
     - _Requirements: 44.1, 44.2, 44.3, 44.4, 44.5, 44.6, 44.7, 44.8, 29.10, 29.12, 32.7, 34.9, 34.10_
-  - [ ] 22.3 Tela de Log/Auditoria com as sub-abas Eventos, Métricas, Indicadores, PDCA e Análise humana
+  - [x] 22.3 Tela de Log/Auditoria com as sub-abas Eventos, Métricas, Indicadores, PDCA e Análise humana
+    - Premissas LA-P1 a LA-P14 e microcopy nova em `docs/decisoes/log-auditoria-tela.md`. Abas WAI-ARIA em `Prototipo/components/abas.js`; `GET /v1/log` paginado no `api-simulada.js`; indicadores e PDCA (PR #433) em `Prototipo/api-log-simulada.js`.
+    - Evidência (issue #135): `npm test` com 580 testes, 580 passam; `log-navegador.mjs` sem FALHA; `a11y-navegador.mjs` com 105 estados e 209 execuções, 0 violações críticas ou graves, código 0.
     - Arquivos: `Prototipo/views/log.js`
     - Dono: dev-frontend
     - Revisão: designer-ux-a11y
