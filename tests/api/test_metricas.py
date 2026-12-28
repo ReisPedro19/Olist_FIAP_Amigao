@@ -2,7 +2,7 @@
 
 Exemplos sobre o ``ServicoMetricas`` de ``apoio_metricas`` (linhas fixas, nos tipos reais). A
 aplicação roda em Modo_Simulado, sem rede e sem credenciais, com o relógio do log injetado e a
-Data_Referencia fixa. Toda resposta 200 é validada contra o contrato 1.13.0.
+Data_Referencia fixa. Toda resposta 200 é validada contra o contrato 1.14.0.
 """
 
 from __future__ import annotations

@@ -83,7 +83,12 @@ class LinhaConfigVersao(NamedTuple):
 
 
 class LinhaCasoReview(NamedTuple):
-    """Linha de ``caso_review`` em primitivos. ``order_id`` guarda o valor do dataset (D5)."""
+    """Linha de ``caso_review`` em primitivos. ``order_id`` guarda o valor do dataset (D5).
+
+    ``estado_desde`` (migração 009, #405) é a Data_Referencia da última mudança de ``estado``.
+    Nulo só nas linhas anteriores à migração (ou de quem não informa a data): sem data, o bloqueio
+    de contato do caso não vence (falha fechada).
+    """
 
     id: str
     order_id: str | None
@@ -97,6 +102,11 @@ class LinhaCasoReview(NamedTuple):
     modo: str
     tipo: str
     rascunho_versao: int | None
+    estado_desde: date | None = None
+
+
+#: Estados de ``caso_review`` (CHECK da migração 001), na ordem do ciclo de vida do caso.
+ESTADOS_CASO: Final = ("aberto", "em_tratamento", "escalado", "resolvido")
 
 
 # ------------------------------------------------------------------------- arquivo e migrações
@@ -667,13 +677,32 @@ class ArmazemCasoReview:
             linha.modo,
             linha.tipo,
             linha.rascunho_versao,
+            linha.estado_desde,
         ]
         self._con.execute(
             f"INSERT INTO {ALIAS_ESTADO}.caso_review (id, order_id, cliente_pseudo, chave_id, "  # nosec B608
             "estado, severidade, status, aberto_em, primeira_resposta_em, modo, tipo, "
-            "rascunho_versao) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "rascunho_versao, estado_desde) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             valores,
         )
+
+    def mudar_estado(self, id_: str, estado: str, desde: date) -> bool:
+        """Leva o caso a ``estado`` e grava ``estado_desde = desde`` (a Data_Referencia da mudança).
+
+        ``status`` acompanha ``estado`` (as duas colunas têm o mesmo domínio). Só grava se o estado
+        muda: repetir o estado atual não reinicia a validade do bloqueio (#405). Devolve ``False``
+        se o caso não existe ou já estava em ``estado``.
+        """
+        if estado not in ESTADOS_CASO:
+            raise ErroEstado("estado de caso fora do ciclo de vida")
+        if isinstance(desde, datetime) or not isinstance(desde, date):
+            raise ErroEstado("estado_desde deve ser uma data (Data_Referencia), sem hora")
+        linhas = self._con.execute(
+            f"UPDATE {ALIAS_ESTADO}.caso_review SET estado = ?, status = ?, estado_desde = ? "  # nosec B608
+            "WHERE id = ? AND estado <> ? RETURNING id",
+            [estado, estado, desde, id_, estado],
+        ).fetchall()
+        return len(linhas) == 1
 
     def registrar_primeira_resposta(self, id_: str, ts: datetime) -> bool:
         """Grava ``primeira_resposta_em`` só se ainda for nula (Req 15.7). ``False`` se já havia."""
@@ -687,7 +716,7 @@ class ArmazemCasoReview:
     def obter(self, id_: str) -> LinhaCasoReview | None:
         linha = self._con.execute(
             "SELECT id, order_id, cliente_pseudo, chave_id, estado, severidade, status, "  # nosec B608
-            "aberto_em, primeira_resposta_em, modo, tipo, rascunho_versao "
+            "aberto_em, primeira_resposta_em, modo, tipo, rascunho_versao, estado_desde "
             f"FROM {ALIAS_ESTADO}.caso_review WHERE id = ?",
             [id_],
         ).fetchone()
@@ -939,7 +968,8 @@ class ArmazemReativacaoMensagem:
 
 def marca_da_reativacao(con: duckdb.DuckDBPyConnection) -> tuple[int, ...]:
     """Marca do Estado que muda a elegibilidade ou o limite mensal da Reativação (tarefa 20.4):
-    ``opt_out``, ``bloqueio_contato``, o estado de cada ``caso_review`` (reclamação em aberto) e o
+    ``opt_out``, ``bloqueio_contato``, o estado de cada ``caso_review`` (reclamação em aberto, com
+    a data da última mudança, que define a validade do bloqueio, #405) e o
     estado de cada ``reativacao_mensagem``. A API guarda a análise do seller pela Data_Referencia,
     pela ``versao_config`` e por esta marca: qualquer opt-out, reclamação ou ação nova invalida o
     guardado. ``grupo_reativacao`` fica fora: a própria análise grava a atribuição, e o grupo de
@@ -947,7 +977,8 @@ def marca_da_reativacao(con: duckdb.DuckDBPyConnection) -> tuple[int, ...]:
     linha = con.execute(
         f"SELECT (SELECT count(*) FROM {ALIAS_ESTADO}.opt_out), "  # nosec B608
         f"(SELECT count(*) FROM {ALIAS_ESTADO}.bloqueio_contato), "
-        f"(SELECT coalesce(sum(hash(id, estado)), 0) FROM {ALIAS_ESTADO}.caso_review), "
+        "(SELECT coalesce(sum(hash(id, estado, estado_desde)), 0) "
+        f"FROM {ALIAS_ESTADO}.caso_review), "
         "(SELECT coalesce(sum(hash(card_id, estado, aprovada_em)), 0) "
         f"FROM {ALIAS_ESTADO}.reativacao_mensagem)"
     ).fetchone()

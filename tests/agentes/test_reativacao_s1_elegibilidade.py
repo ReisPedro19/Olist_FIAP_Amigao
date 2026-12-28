@@ -602,7 +602,8 @@ def _memoria(
     )
     con.execute(
         "CREATE TABLE v_politica_contato (cliente_pseudo VARCHAR, opt_in BOOLEAN, "
-        "opt_in_validade DATE, opt_out BOOLEAN, reclamacao_em_aberto BOOLEAN)"
+        "opt_in_validade DATE, opt_out BOOLEAN, reclamacao_em_aberto BOOLEAN, "
+        "reclamacao_desde DATE)"
     )
     for n, (cliente, dia, itens) in enumerate(compras):
         oid = f"o{n}"
@@ -707,7 +708,7 @@ def test_propriedade_politica_com_varias_linhas_e_falha_fechada(
     pseudo = f"cp1_{alvo:032x}"
     for opt_in, validade, opt_out, reclamacao in linhas:
         con.execute(
-            "INSERT INTO v_politica_contato VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO v_politica_contato VALUES (?, ?, ?, ?, ?, NULL)",
             [pseudo, opt_in, validade, opt_out, reclamacao],
         )
     try:

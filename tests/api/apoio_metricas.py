@@ -1,7 +1,7 @@
 """``ServicoMetricas`` de teste com linhas fixas, nas formas de ``dados`` e ``llm`` (tarefa 21.2).
 
 As linhas usam os tipos reais (``LinhaMetrica``, ``LinhaMetricaLLM`` e ``EstadoOrcamento``) e
-cobrem os motivos que o contrato 1.13.0 aceita em ``Taxa``: ``sem_base``, ``sem_fonte`` e
+cobrem os motivos que o contrato 1.14.0 aceita em ``Taxa``: ``sem_base``, ``sem_fonte`` e
 ``amostra_baixa``. Sem banco, sem rede e com a Data_Referencia fixa.
 """
 

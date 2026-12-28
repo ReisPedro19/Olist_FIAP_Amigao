@@ -39,6 +39,10 @@ Titular anula ``caso_review.order_id`` (achado 26): o ``order_id`` é público n
 cliente. Ela também reescreve ``caso_review.id`` (``caso-<tipo>-<order_id>``) para
 ``caso-<tipo>-eliminado-<n>``, na mesma transação (PEND-4). Nas demais camadas ele mantém o
 valor do dataset (decisão do usuário).
+
+``caso_review.estado_desde`` (migração 009, #405) é a Data_Referencia da última mudança de estado e
+não identifica o Titular: o expurgo remove a linha inteira (prazo contado de ``aberto_em``, como
+antes) e a eliminação mantém a data. A linha anonimizada sai de ``v_politica_contato``.
 """
 
 from __future__ import annotations

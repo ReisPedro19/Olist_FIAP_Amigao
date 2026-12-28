@@ -30,6 +30,15 @@ Esquema_Card 1.1 (``corpo_review_caso.json``, ``tempos.primeira_resposta_em``) d
 ação ``aprovar``". O Esquema_Card prevalece (R-01 a R-22): ``ACOES_PRIMEIRA_RESPOSTA`` é
 ``{"aprovar"}``, e o construtor aceita outro conjunto se a decisão mudar.
 
+**Estado do caso (#405; Req 18.5, 20.14; design, "Ciclos de vida dos Cards").** ``caso_review``
+acompanha a máquina de estados do Card ``review_caso``: o caso nasce ``aberto``, ou ``escalado``
+quando o S5 escala na abertura (``escalado``/``escalados``), e ``mudar_estado`` grava cada
+transição que o Serviço de Ações aceita (``aberto -> em_tratamento -> resolvido`` ou
+``escalado``). ``estado_desde`` guarda a Data_Referencia da última mudança, nunca a data atual:
+``v_politica_contato`` a expõe e o bloqueio de contato do caso vence pela validade do Req 20.14.
+Quem não informa a Data_Referencia grava ``estado_desde`` nulo, e o bloqueio não vence (falha
+fechada). Decisão provisória em ``docs/decisoes/ciclo-do-caso-review.md``.
+
 **Privacidade.** O cliente só aparece como ``cliente_pseudo``. Nenhuma mensagem de erro nem
 registro de log repete o pseudônimo, o ``order_id`` ou texto do cliente.
 """
@@ -54,6 +63,7 @@ EVENTO_CASO_ABERTO: Final = "caso_aberto"
 EVENTO_CASO_NAO_ABERTO: Final = "caso_nao_aberto"
 EVENTO_CASO_NOVO_NAO_PUBLICADO: Final = "caso_novo_nao_publicado"
 EVENTO_PRIMEIRA_RESPOSTA: Final = "caso_primeira_resposta"
+EVENTO_ESTADO_ALTERADO: Final = "caso_estado_alterado"
 
 #: Esquema_Card 1.1 prevalece sobre o texto do Req 15.7 (ver o docstring do módulo).
 ACOES_PRIMEIRA_RESPOSTA: Final = frozenset({"aprovar"})
@@ -68,6 +78,9 @@ Severidade = Literal["baixa", "media", "alta"]
 
 _TIPO_POR_ESTADO_S1: Final[Mapping[str, TipoCaso]] = {"atrasado": "atraso", "iminente": "iminente"}
 _ESTADO_INICIAL: Final = "aberto"
+_ESTADO_ESCALADO: Final = "escalado"
+#: Estados do caso (CHECK de ``caso_review``, ``corpo_review_caso.json#/status``).
+ESTADOS_CASO: Final = frozenset({"aberto", "em_tratamento", "escalado", "resolvido"})
 
 
 class ErroAberturaCaso(ValueError):
@@ -128,6 +141,7 @@ class LinhaCaso(NamedTuple):
     modo: str
     tipo: str
     rascunho_versao: int | None
+    estado_desde: date | None = None
 
 
 class ArmazemCasos(Protocol):
@@ -138,6 +152,8 @@ class ArmazemCasos(Protocol):
     def obter(self, id_: str) -> LinhaCaso | None: ...
 
     def registrar_primeira_resposta(self, id_: str, ts: datetime) -> bool: ...
+
+    def mudar_estado(self, id_: str, estado: str, desde: date) -> bool: ...
 
 
 ConstrutorCard = Callable[[CasoAberto], Mapping[str, Any]]
@@ -178,6 +194,13 @@ def id_do_caso(tipo: str, order_id: str) -> str:
     return f"caso-{tipo}-{order_id}"
 
 
+def _so_data(valor: date | None) -> date | None:
+    """Data_Referencia como ``date`` (um ``datetime`` perde a hora). ``None`` continua ``None``."""
+    if isinstance(valor, datetime):
+        return valor.date()
+    return valor
+
+
 def _aware(ts: datetime) -> datetime:
     """O Estado guarda UTC sem fuso; a leitura volta ingênua, então devolve em UTC."""
     return ts.replace(tzinfo=UTC) if ts.tzinfo is None else ts.astimezone(UTC)
@@ -213,8 +236,13 @@ class AbridorDeCasos:
         cliente_pseudo: str,
         seller_id: str,
         correlacao: str,
+        data_referencia: date | None = None,
+        escalado: bool = False,
     ) -> ResultadoAbertura:
-        """Req 10.8: caso ``proativo`` do pedido que o S1 marcou ``atrasado`` ou ``iminente``."""
+        """Req 10.8: caso ``proativo`` do pedido que o S1 marcou ``atrasado`` ou ``iminente``.
+
+        ``escalado``: o S5 decidiu escalar, e o caso já nasce ``escalado`` (design, ciclo do caso).
+        ``data_referencia`` vira ``estado_desde`` (#405)."""
         tipo = _TIPO_POR_ESTADO_S1.get(marcado.estado)
         if tipo is None:
             raise ErroAberturaCaso("O estado do pedido não abre caso proativo.")
@@ -226,6 +254,8 @@ class AbridorDeCasos:
             seller_id=seller_id,
             severidade=marcado.severidade_provisoria,
             correlacao=correlacao,
+            estado=_ESTADO_ESCALADO if escalado else _ESTADO_INICIAL,
+            data_referencia=data_referencia,
         )
 
     def abrir_proativos(
@@ -235,6 +265,8 @@ class AbridorDeCasos:
         cliente_do_pedido: Mapping[str, str],
         seller_id: str,
         correlacao: str,
+        data_referencia: date | None = None,
+        escalados: Collection[str] = (),
     ) -> tuple[ResultadoAbertura, ...]:
         """Abre um caso por pedido marcado, na ordem recebida.
 
@@ -254,7 +286,12 @@ class AbridorDeCasos:
                 continue
             resultados.append(
                 self.abrir_proativo(
-                    marcado, cliente_pseudo=cliente, seller_id=seller_id, correlacao=correlacao
+                    marcado,
+                    cliente_pseudo=cliente,
+                    seller_id=seller_id,
+                    correlacao=correlacao,
+                    data_referencia=data_referencia,
+                    escalado=marcado.order_id in escalados,
                 )
             )
         return tuple(resultados)
@@ -269,6 +306,8 @@ class AbridorDeCasos:
         cliente_pseudo: str,
         seller_id: str,
         correlacao: str,
+        data_referencia: date | None = None,
+        escalado: bool = False,
     ) -> ResultadoAbertura | None:
         """Req 15.1: caso ``reativo`` de ``tipo = avaliacao``. ``None`` se a regra F-D1 não abre."""
         if not deve_abrir_por_avaliacao(nota, tem_comentario=tem_comentario):
@@ -281,6 +320,8 @@ class AbridorDeCasos:
             seller_id=seller_id,
             severidade=severidade,
             correlacao=correlacao,
+            estado=_ESTADO_ESCALADO if escalado else _ESTADO_INICIAL,
+            data_referencia=data_referencia,
         )
 
     def _abrir(
@@ -293,6 +334,8 @@ class AbridorDeCasos:
         seller_id: str,
         severidade: Severidade,
         correlacao: str,
+        estado: str,
+        data_referencia: date | None,
     ) -> ResultadoAbertura:
         if not eh_pseudonimo(cliente_pseudo):
             raise ErroAberturaCaso("O cliente deve ser identificado só por cliente_pseudo.")
@@ -309,7 +352,7 @@ class AbridorDeCasos:
             seller_id=seller_id,
             modo=modo,
             tipo=tipo,
-            status=_ESTADO_INICIAL,
+            status=estado,
             severidade=severidade,
             aberto_em=_aware(self._relogio()),
         )
@@ -327,6 +370,7 @@ class AbridorDeCasos:
                 modo=modo,
                 tipo=tipo,
                 rascunho_versao=None,
+                estado_desde=_so_data(data_referencia),
             )
         )
         self._log.registrar(
@@ -334,7 +378,13 @@ class AbridorDeCasos:
             evento=EVENTO_CASO_ABERTO,
             agente=AGENTE,
             chaves_isentas=CHAVES_ISENTAS_DO_LOG,
-            detalhes={"caso_id": caso_id, "modo": modo, "tipo": tipo, "severidade": severidade},
+            detalhes={
+                "caso_id": caso_id,
+                "modo": modo,
+                "tipo": tipo,
+                "severidade": severidade,
+                "estado": estado,
+            },
         )
         publicado = self._emitir_caso_novo(caso, correlacao)
         return ResultadoAbertura(caso, True, publicado)
@@ -396,6 +446,32 @@ class AbridorDeCasos:
             },
         )
         return caso
+
+    # ------------------------------------------------------------------- estado do caso (#405)
+
+    def mudar_estado(
+        self, caso_id: str, estado: str, *, data_referencia: date, correlacao: str
+    ) -> bool:
+        """Grava em ``caso_review`` o estado que o Card ``review_caso`` passou a ter (#405).
+
+        ``estado_desde`` recebe a Data_Referencia da ação. Repetir o estado atual não muda nada
+        (a validade do bloqueio conta da última **mudança**). Devolve ``True`` se gravou.
+        """
+        if estado not in ESTADOS_CASO:
+            raise ErroAberturaCaso("O estado pedido não existe no ciclo de vida do caso.")
+        dia = _so_data(data_referencia)
+        if dia is None:
+            raise ErroAberturaCaso("A mudança de estado exige a Data_Referencia.")
+        if not self._armazem.mudar_estado(caso_id, estado, dia):
+            return False
+        self._log.registrar(
+            correlacao=correlacao,
+            evento=EVENTO_ESTADO_ALTERADO,
+            agente=AGENTE,
+            chaves_isentas=CHAVES_ISENTAS_DO_LOG,
+            detalhes={"caso_id": caso_id, "estado": estado},
+        )
+        return True
 
     def obter(self, caso_id: str, *, seller_id: str) -> CasoAberto | None:
         linha = self._armazem.obter(caso_id)

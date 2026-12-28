@@ -43,9 +43,14 @@ export const ehHashDeRota = (hash) => typeof hash === "string" && (hash === "" |
  */
 export async function iniciarApp(doc, { api, contexto, admin = true, estado = estadoDoPainel, carregadores = CARREGADORES } = {}) {
   if (!api) throw new TypeError("iniciarApp: informe `api` (api.js).");
-  contexto ??= await carregarContexto(api);
   const janela = doc.defaultView;
   const corpo = doc.body;
+  // A primeira tela é carregada junto com o contexto e montada no mesmo quadro que a casca: sem isso, o rodapé
+  // aparece na área vazia e é empurrado para baixo quando a tela chega (FE Req 19.2, CLS).
+  const idInicial = ehHashDeRota(janela.location.hash) ? (telaDoHash(janela.location.hash, { admin }) ?? TELA_INICIAL) : TELA_INICIAL;
+  const primeiraTela = carregadores[idInicial]();
+  contexto ??= await carregarContexto(api);
+  const carregados = new Map([[idInicial, await primeiraTela]]);
   if (estado.sellerId === null) estado.trocarPersona(contexto.vendedores[0]?.id ?? null);
   const nos = estruturaDaPagina({
     tela: TELA_INICIAL,
@@ -65,7 +70,7 @@ export async function iniciarApp(doc, { api, contexto, admin = true, estado = es
   /** Monta a tela `id` em `main`. Descarta o resultado se outra troca começou no meio do caminho. */
   async function mostrar(id, { focar }) {
     const minha = ++versao;
-    const modulo = await carregadores[id]();
+    const modulo = carregados.get(id) ?? (await carregadores[id]());
     if (minha !== versao) return;
     const ctxDaTela = { sellerId: estado.sellerId, estado, api, admin, contexto };
     desligarTela();

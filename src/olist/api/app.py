@@ -80,6 +80,7 @@ from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
 from olist.nucleo.acoes import ServicoAcoes
 from olist.nucleo.casos import ServicoCasos
+from olist.nucleo.configuracao.console_admin import ServicoConsoleAdmin
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.nucleo.rascunhos import ServicoRascunhos
 from olist.nucleo.servico_reviews import ServicoReviews
@@ -197,6 +198,7 @@ def criar_app(
     servico_reviews: ServicoReviews | None = None,
     servico_metricas: ServicoMetricas | None = None,
     configuracao: ConfiguracaoViva | None = None,
+    console_admin: ServicoConsoleAdmin | None = None,
     intervalo_keepalive_s: float = INTERVALO_KEEPALIVE_PADRAO_S,
     relogio_monotonico: Callable[[], float] = time.monotonic,
 ) -> FastAPI:
@@ -233,6 +235,10 @@ def criar_app(
     a rota ``PUT /v1/admin/agentes/{id}/config`` (interruptor ``ia_habilitada``, Req 47.7). Sem ela
     não há limite, o que a subida só aceita em ``demo`` e ``sandbox``: nos demais ambientes o
     limite nulo recusa a subida com ``ErroConfiguracaoApp``. A rota responde 500 ``ERRO_INTERNO``.
+    ``configuracao`` também atende as rotas de configuração, configuração efetiva, versões e
+    rollback de ``/v1/admin/agentes/{id}`` (tarefa 22.1). ``console_admin`` atende
+    ``/v1/admin/perfis-llm`` e ``/v1/admin/modo-simulado`` (tarefa 22.1). Sem eles, as rotas
+    respondem 500 ``ERRO_INTERNO``.
     ``fonte_eventos`` atende ``GET /v1/stream/eventos`` (tarefa 10.4). Sem ela, a rota responde 500
     ``ERRO_INTERNO``. ``servico_acoes`` atende ``POST /v1/acoes`` (tarefa 10.5), e sem ele a rota
     responde 500 ``ERRO_INTERNO``. Quem monta o Serviço liga o publicador dele à ``fonte_eventos``
@@ -279,6 +285,7 @@ def criar_app(
     app.state.servico_reviews = servico_reviews
     app.state.servico_metricas = servico_metricas
     app.state.configuracao = configuracao
+    app.state.console_admin = console_admin
     app.state.intervalo_keepalive_s = intervalo_keepalive_s
     app.state.relogio_monotonico = relogio_monotonico
 

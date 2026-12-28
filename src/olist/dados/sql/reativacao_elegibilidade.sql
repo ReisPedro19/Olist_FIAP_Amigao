@@ -19,6 +19,8 @@
 --   categoria, isto é, existem os dias até a segunda compra de onde saem p25 e p75 (premissa P4).
 -- - política (R-08, Req 21.3): fatos de v_politica_contato. tem_politica falso = sem linha na
 --   visão. Mais de uma linha para o mesmo cliente é combinada de forma fechada (o pior caso vence).
+--   reclamacao_desde (#405) é a data da última mudança de estado da reclamação em aberto, ou NULL
+--   (sem prazo) se alguma linha com reclamação não tem a data. O prazo (Req 20.14) é da REGRA do S1.
 WITH par AS (
     SELECT CAST($data_referencia AS DATE) AS ref, CAST($cliente_pseudo AS VARCHAR) AS alvo
 ),
@@ -89,15 +91,17 @@ categorias_com_janela AS (
 ),
 politica AS (
     SELECT
-        cliente_pseudo,
+        v.cliente_pseudo,
         -- Pior caso com falha fechada: NULL em qualquer linha conta como bloqueio (P9).
-        coalesce(bool_and(coalesce(opt_in, false)), false) AS opt_in,
-        CASE WHEN count(opt_in_validade) = count(*) THEN min(opt_in_validade) END
+        coalesce(bool_and(coalesce(v.opt_in, false)), false) AS opt_in,
+        CASE WHEN count(v.opt_in_validade) = count(*) THEN min(v.opt_in_validade) END
             AS opt_in_validade,
-        coalesce(bool_or(coalesce(opt_out, true)), true) AS opt_out,
-        coalesce(bool_or(coalesce(reclamacao_em_aberto, true)), true) AS reclamacao_em_aberto
-    FROM v_politica_contato
-    GROUP BY cliente_pseudo
+        coalesce(bool_or(coalesce(v.opt_out, true)), true) AS opt_out,
+        coalesce(bool_or(coalesce(v.reclamacao_em_aberto, true)), true) AS reclamacao_em_aberto,
+        CASE WHEN NOT bool_or(coalesce(v.reclamacao_em_aberto, true) AND v.reclamacao_desde IS NULL)
+             THEN max(v.reclamacao_desde) END AS reclamacao_desde
+    FROM v_politica_contato AS v
+    GROUP BY v.cliente_pseudo
 )
 SELECT
     c.cliente_pseudo,
@@ -108,7 +112,8 @@ SELECT
     coalesce(po.opt_in, false) AS opt_in,
     po.opt_in_validade,
     coalesce(po.opt_out, false) AS opt_out,
-    coalesce(po.reclamacao_em_aberto, false) AS reclamacao_em_aberto
+    coalesce(po.reclamacao_em_aberto, false) AS reclamacao_em_aberto,
+    po.reclamacao_desde
 FROM clientes AS c
 LEFT JOIN principal AS pr ON pr.cliente_pseudo = c.cliente_pseudo
 LEFT JOIN categorias_com_janela AS cj ON cj.categoria_canonica = pr.categoria_principal

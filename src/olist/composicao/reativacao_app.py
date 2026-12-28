@@ -27,6 +27,7 @@ from olist.agentes.reativacao.acoes import (
     RegistroNoLogDoReviews,
     criar_efeitos,
 )
+from olist.agentes.reativacao.s1_elegibilidade import ParametrosElegibilidade
 from olist.agentes.reativacao.s3_agendador import ContadorMensagensPorFuncao
 from olist.agentes.reativacao.s6_validador import ConfigValidadorMensagem
 from olist.agentes.reviews.adaptadores import GravadorOptOutPorFuncao
@@ -43,9 +44,11 @@ from olist.dados.repositorio import RepositorioDuckDB
 from olist.dados.retencao import chave_atual_da_carga
 from olist.dados.transacao import com_cursor, em_transacao
 from olist.nucleo.acoes import EfeitoAcao
+from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 from olist.observabilidade.log_estruturado import LogEstruturado, agora_utc
 
 AGENTE_REATIVACAO = "reativacao"
+AGENTE_AMIGAO = "amigao"
 
 
 def _chave_id(cursor: Any) -> str:
@@ -99,11 +102,23 @@ def _efeito_da_acao(
     return partial(_efeito_em_transacao, con, acao, fabrica, ambiente, lgpd_md)
 
 
+def _validade_vigente(configuracao: ConfiguracaoViva) -> int:
+    valores = configuracao.vigente().efetiva(AGENTE_AMIGAO).valores
+    return ParametrosElegibilidade.de_valores(valores).validade_atendimento_dias
+
+
+def montar_validade_reclamacao(configuracao: ConfiguracaoViva) -> Callable[[], int]:
+    """Prazo da reclamação em aberto na versão vigente (#405, Req 20.14): o mesmo
+    Parametro_Calibravel do sinal ``atendimento_recentemente_aberto`` (D-O2), lido a cada ação."""
+    return partial(_validade_vigente, configuracao)
+
+
 def montar_efeitos_reativacao_da_app(
     *,
     con: Conexao,
     log: LogEstruturado,
     config_validador: ConfigValidadorMensagem,
+    validade_reclamacao_dias: Callable[[], int],
     ambiente: str,
     lgpd_md: Path | None = None,
     data_referencia: Callable[[], date] | None = None,
@@ -122,6 +137,7 @@ def montar_efeitos_reativacao_da_app(
         data_referencia=data_referencia
         if data_referencia is not None
         else partial(montar_data_da_carga, con),
+        validade_reclamacao_dias=validade_reclamacao_dias,
     )
     por_acao = dict(
         zip(

@@ -302,6 +302,10 @@
 .cabecalho__rotulo {
   color: var(--cor-texto-secundario);
 }
+/* Na barra lateral escura (menu sobreposto) o rótulo usa o token sobre escuro (achado A1 da fe 5.1). */
+.barra-lateral__contexto .cabecalho__rotulo {
+  color: var(--cor-texto-sobre-escuro);
+}
 .cabecalho__campo select {
   min-height: var(--alvo-minimo);
   max-width: 100%;
