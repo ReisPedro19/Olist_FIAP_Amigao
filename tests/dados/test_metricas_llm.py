@@ -223,8 +223,8 @@ chamadas_st = st.lists(
 def test_propriedade_sql_bate_com_a_soma_das_chamadas_ate_a_data_referencia(
     chamadas: list[LinhaChamadaLLM],
 ) -> None:
-    """Feature: olist-ai-agents-marketplace, invariante de v_metricas_llm (Req 34.7; a tarefa 21.2
-    não cita Property numerada). Para qualquer lista de chamadas: só as de Data_Referencia até
+    """Apoio à Property 54 (teste em propriedades/test_indicadores.py): invariante de
+    v_metricas_llm (Req 34.7). Para qualquer lista de chamadas: só as de Data_Referencia até
     ``REF`` entram; tokens, chamadas e fallbacks de cada (agente, mês, perfil) são as somas das
     chamadas; a taxa de fallback fica em [0, 1]; o custo é tokens / 1000 * preço."""
     con = duckdb.connect(":memory:")
