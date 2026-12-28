@@ -448,14 +448,6 @@ def test_caso_novo_do_reviews_chega_ao_painel_pelo_sse(cenario: Cenario) -> None
     assert cenario.eventos("sse_descartado") == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Req 46.3 (mudança de Versao_Configuracao): nenhum código de src/ publica "
-        "config.versao_mudou; o ConfiguracaoViva não tem porta para o canal SSE da app. "
-        "Pendência do dev-backend."
-    ),
-)
 def test_mudanca_de_versao_de_configuracao_chega_ao_administrador_pelo_sse(
     cenario: Cenario,
 ) -> None:

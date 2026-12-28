@@ -18,6 +18,11 @@ versão, o conjunto completo e a configuração efetiva de cada agente e subagen
 A leitura não usa trava. As escritas se serializam em uma trava própria. O repositório de
 versões é a fonte da verdade depois da primeira carga: os arquivos de ``config/`` só dão a
 primeira versão (``iniciar``).
+
+Aviso de versão nova (Req 46.3): ``observar`` registra quem quer saber de cada versão nova
+(a composição liga o evento SSE ``config.versao_mudou``). O aviso sai depois da troca do ponteiro e
+fora da trava, só quando a versão vigente mudou: conteúdo igual ao ativo não avisa. Falha de quem
+observa não desfaz a versão, que já está gravada e vigente.
 """
 
 from __future__ import annotations
@@ -25,7 +30,7 @@ from __future__ import annotations
 import copy
 import json
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 from functools import lru_cache
@@ -157,6 +162,10 @@ class ConfiguracaoVigente:
         return sorted(self._efetivas)
 
 
+ObservadorVersao = Callable[[VersaoConfiguracao], None]
+"""Recebe a linha de ``config_versao`` que acabou de entrar em vigor."""
+
+
 class ConfiguracaoViva:
     """Ponteiro atômico para a configuração vigente e as operações que o trocam."""
 
@@ -164,6 +173,12 @@ class ConfiguracaoViva:
         self._versoes = versoes
         self._trava = threading.Lock()
         self._vigente: ConfiguracaoVigente | None = None
+        self._observadores: tuple[ObservadorVersao, ...] = ()
+
+    def observar(self, observador: ObservadorVersao) -> None:
+        """Avisa ``observador`` de cada versão nova que ``aplicar`` ou ``reverter`` põe em vigor."""
+        with self._trava:
+            self._observadores = (*self._observadores, observador)
 
     # ---------------------------------------------------------------- leitura
 
@@ -218,16 +233,35 @@ class ConfiguracaoViva:
         Alteração inválida levanta ``ErroConfiguracao`` e o ponteiro não muda.
         """
         with self._trava:
+            antes = self._versao_em_vigor()
             versao = self._versoes.aplicar(agente_id, conteudo, responsavel)
-            self._publicar()
-            return versao
+            mudou = self._publicar().versao != antes
+            observadores = self._observadores
+        if mudou:
+            self._avisar(observadores, versao)
+        return versao
 
     def reverter(self, agente_id: str, versao: int, responsavel: str) -> VersaoConfiguracao:
         """Rollback (Req 30.5) com a mesma troca atômica de ``aplicar``."""
         with self._trava:
+            antes = self._versao_em_vigor()
             nova = self._versoes.reverter(agente_id, versao, responsavel)
-            self._publicar()
-            return nova
+            mudou = self._publicar().versao != antes
+            observadores = self._observadores
+        if mudou:
+            self._avisar(observadores, nova)
+        return nova
+
+    def _versao_em_vigor(self) -> int | None:
+        return None if self._vigente is None else self._vigente.versao
+
+    @staticmethod
+    def _avisar(observadores: tuple[ObservadorVersao, ...], versao: VersaoConfiguracao) -> None:
+        for observador in observadores:
+            try:
+                observador(versao)
+            except Exception:  # o aviso é acessório: a versão já vale (Req 30.3)
+                continue
 
     def _publicar(self) -> ConfiguracaoVigente:
         versao = self._versoes.versao_atual()
