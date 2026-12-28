@@ -165,7 +165,7 @@ _CASO = st.fixed_dictionaries(
 def test_property_67_ordem_da_caixa_de_entrada_e_estavel_entre_paginas(
     casos: list[dict[str, Any]], limite: int
 ) -> None:
-    """Feature: olist-ai-agents-marketplace, Property 67: Ordenação da caixa de entrada.
+    """Apoio à Property 67 (teste em propriedades/test_ordenacao.py): Ordenação da caixa de entrada.
 
     A lista está por escalado, severidade e caso mais antigo, e a ordem é a mesma com qualquer
     permutação da entrada e com qualquer tamanho de página.
