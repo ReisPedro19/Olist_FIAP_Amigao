@@ -62,6 +62,7 @@ CONSULTAS_POR_AGENTE: Mapping[str, Mapping[str, str]] = {
         "reviews_detector_atraso": "reviews_detector_atraso.sql",
         "reviews_pedidos_por_dimensao": "reviews_pedidos_por_dimensao.sql",
         "reviews_prazos_vencidos": "reviews_prazos_vencidos.sql",
+        "reviews_avaliacoes_do_dia": "reviews_avaliacoes_do_dia.sql",
     },
 }
 
@@ -248,6 +249,16 @@ def prazos_vencidos(
         {"data_referencia": data_referencia, "janela_dias": janela_dias},
     )
     return [(str(r["seller_id"]), str(r["order_id"])) for r in linhas]
+
+
+def avaliacoes_do_dia(
+    fonte: FonteConsulta, data_referencia: date | None
+) -> list[tuple[str, str, str]]:
+    """Trincas ``(seller_id, review_id, order_id)`` das avaliações com ``review_creation_date`` no
+    dia da Data_Referencia (Req 1.3, 15.1), em ordem. Sem nota, sem texto e sem PII. Sem
+    ``data_referencia``, vale a Data_Referencia do dataset. Nenhuma data atual é usada."""
+    linhas = fonte.consultar("reviews_avaliacoes_do_dia", {"data_referencia": data_referencia})
+    return [(str(r["seller_id"]), str(r["review_id"]), str(r["order_id"])) for r in linhas]
 
 
 def exigir_vitrine(con: duckdb.DuckDBPyConnection) -> None:

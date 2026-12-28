@@ -12,9 +12,13 @@ gravação: aplica os efeitos do S5 (opt-out preventivo, sinal, Jurídico), conf
 15.3), redige o rascunho (S6 e S7, via ``GeradorRascunhos``) e monta o corpo do Card. O Montador
 (``api``) valida o Card. Etapa SQL ou REGRA que falha não gera Card (sem estimativa, R-21).
 
-**Modo.** A varredura abre só casos proativos (``prazo_vencido``). O S3 roda pela REGRA do modo
-proativo (R-05). A entrada reativa (``avaliacao_registrada`` e ``mensagem_recebida``) não está
-ligada: o Agente a registra no log e não abre caso.
+**Modo.** ``prazo_vencido`` abre casos proativos: o S1 marca os pedidos e o S3 fica ``pulado``,
+com a classificação pela REGRA do modo proativo (R-05). ``avaliacao_registrada`` abre o caso
+reativo (Req 15.1, R-06): a avaliação é lida de ``v_reviews_avaliacao``, o filtro de abertura
+(F-D1: nota 1 ou 2, ou comentário não vazio) roda antes de qualquer etapa, e o caso segue sem S1,
+com o texto mascarado pelo S2 e classificado pelo S3 (IA, fluxo ``dado_sensivel``). Avaliação que
+o filtro não abre fica só no log. ``mensagem_recebida`` ainda não está ligada: o Agente a registra
+no log e não abre caso.
 
 **Privacidade.** Nenhum log leva ``cliente_pseudo`` nem texto do cliente. O texto que segue ao
 Gateway_LLM passou pelo Mascarador_PII no S2, e o contexto do S6 não leva ``order_id`` nem
@@ -34,7 +38,12 @@ from olist.agentes.comum.templates import TemplateAprovado
 from olist.agentes.reviews import s1_detector_atraso as s1
 from olist.agentes.reviews import s3_classificador as s3
 from olist.agentes.reviews.acoes import ContatoReview, verificar_contato
-from olist.agentes.reviews.casos import AbridorDeCasos, CasoAberto, ErroAberturaCaso
+from olist.agentes.reviews.casos import (
+    AbridorDeCasos,
+    CasoAberto,
+    ErroAberturaCaso,
+    deve_abrir_por_avaliacao,
+)
 from olist.agentes.reviews.padroes import (
     CasoAtraso,
     DetectorPadraoRecorrente,
@@ -73,11 +82,27 @@ from olist.observabilidade.log_estruturado import LogEstruturado
 
 AGENTE_ID: Final = "reviews_alertas"
 EVENTO_PRAZO_VENCIDO: Final = "prazo_vencido"
+EVENTO_AVALIACAO: Final = "avaliacao_registrada"
+EVENTO_AVALIACAO_SEM_CASO: Final = "avaliacao_sem_caso"
 EVENTO_NAO_TRATADO: Final = "evento_nao_tratado"
 EVENTO_CASO_NAO_PREPARADO: Final = "caso_nao_preparado"
 CHAVES_ISENTAS_DO_LOG: Final = frozenset({"caso_id"})
 TIPO_CARD: Final = "review_caso"
 MODO_PROATIVO: Final = "proativo"
+MODO_REATIVO: Final = "reativo"
+VISAO_AVALIACAO: Final = "v_reviews_avaliacao"
+#: A nota e o texto bruto, que vão direto ao S2 (Mascarador_PII) e não saem deste módulo.
+_COLUNAS_AVALIACAO: Final = ("review_score", "review_comment_title", "review_comment_message")
+#: Motivos que ``resultado_etapa.json`` aceita em etapa ``degradado``. Outro motivo do S3
+#: (``sem_perfil_local``, eco do texto, saída reprovada) vira a Cadeia_Fallback esgotada.
+_MOTIVOS_DEGRADADO: Final = frozenset(
+    {
+        "cadeia_fallback_esgotada",
+        "tempo_total_excedido",
+        "orcamento_llm_esgotado",
+        "ia_desabilitada",
+    }
+)
 STATUS_ABERTO: Final = "aberto"
 STATUS_ESCALADO: Final = "escalado"
 _CAMPOS_DA_CLASSIFICACAO: Final = ("motivo", "sentimento", "severidade", "confianca_clf", "origem")
@@ -201,9 +226,10 @@ def termos_por_tipo(termos: Iterable[tuple[str, str]], tipo: str) -> tuple[str, 
 # --------------------------------------------------------------------------------- resultados
 @dataclass(frozen=True)
 class Preparacao:
-    """S1 a S5 de um pedido marcado, ainda sem efeito nenhum (cálculo puro)."""
+    """S1 a S5 de um pedido marcado (proativo) ou S2 a S5 de uma avaliação (reativo, ``marcado``
+    nulo), ainda sem efeito nenhum (cálculo puro)."""
 
-    marcado: PedidoMarcado
+    marcado: PedidoMarcado | None
     enriquecimento: ResultadoEnriquecimento
     classificacao: s3.ResultadoClassificacao
     risco: ResultadoRisco
@@ -285,6 +311,22 @@ def _escalonamento_do_card(esc: ResultadoEscalonamento) -> dict[str, Any]:
         "motivo": esc.motivo,
         "juridico": esc.encaminhar_juridico,
     }
+
+
+def _etapa_s3(classificacao: s3.ResultadoClassificacao, duracao_ms: int) -> dict[str, Any]:
+    """S3 na Trilha_Pipeline: ``pulado`` no modo proativo (R-05), ``degradado`` sem classificação
+    (D-R1) e ``ok`` com a classificação do S3."""
+    if classificacao.status_etapa == s3.STATUS_PULADO:
+        return _etapa("S3", "pulado", duracao_ms, motivo=_MOTIVO_S3_PROATIVO)
+    if classificacao.classificacao is None:
+        motivo = classificacao.motivo
+        return _etapa(
+            "S3",
+            "degradado",
+            duracao_ms,
+            motivo=motivo if motivo in _MOTIVOS_DEGRADADO else _MOTIVO_S6_DEGRADADO,
+        )
+    return _etapa("S3", "ok", duracao_ms, saida=classificacao.classificacao)
 
 
 def _nao_escalar() -> ResultadoEscalonamento:
@@ -376,6 +418,53 @@ class PipelineReviews:
             data_referencia=data_referencia,
             correlacao=correlacao,
         )
+        return self._rotear(
+            marcado, enriquecimento, classificacao, params, (t0, t1), {"S1": duracao_s1_ms}
+        )
+
+    def preparar_avaliacao(
+        self,
+        avaliacao: CasoReview,
+        *,
+        nota: int,
+        fonte: FonteConsulta,
+        params: ParametrosReviews,
+        data_referencia: date,
+        correlacao: str,
+    ) -> Preparacao:
+        """S2 a S5 do caso reativo (Req 15.1), sem S1. O S3 classifica o texto mascarado."""
+        t0 = self._relogio()
+        enriquecimento = enriquecer(
+            avaliacao,
+            fonte,
+            self._canais,
+            data_referencia=data_referencia,
+            canal_padrao=self._canal_padrao,
+        )
+        t1 = self._relogio()
+        classificacao = s3.classificar(
+            self._gateway,
+            params.config_llm,
+            modo=MODO_REATIVO,
+            enriquecimento=enriquecimento,
+            nota=nota,
+            data_referencia=data_referencia,
+            correlacao=correlacao,
+        )
+        return self._rotear(None, enriquecimento, classificacao, params, (t0, t1), {})
+
+    def _rotear(
+        self,
+        marcado: PedidoMarcado | None,
+        enriquecimento: ResultadoEnriquecimento,
+        classificacao: s3.ResultadoClassificacao,
+        params: ParametrosReviews,
+        inicio: tuple[float, float],
+        duracoes: Mapping[str, int],
+    ) -> Preparacao:
+        """S4 e S5 sobre a classificação (da REGRA ou do S3). ``inicio`` são os instantes do
+        começo do S2 e do S3."""
+        t0, t1 = inicio
         t2 = self._relogio()
         risco = rotear_risco(
             classificacao.classificacao,
@@ -398,7 +487,7 @@ class PipelineReviews:
             risco=risco,
             escalonamento=escalonamento,
             duracoes_ms={
-                "S1": duracao_s1_ms,
+                **duracoes,
                 "S2": _milissegundos(t0, t1),
                 "S3": _milissegundos(t1, t2),
                 "S4": _milissegundos(t2, t3),
@@ -447,13 +536,15 @@ class PipelineReviews:
         redacao = redacoes[0] if redacoes else None
         clf = preparacao.risco.classificacao
         limiar = params.roteamento.limiar_duvida_confianca
+        classificador = preparacao.classificacao
+        perfil = None if redacao is None else redacao.perfil_usado
         return AnaliseReviews(
             etapas=tuple(etapas),
             corpo=corpo,
             confianca=self._confianca(clf.confianca_clf if clf else None, limiar),
-            usa_llm=redacao is not None and redacao.perfil_usado is not None,
-            perfil_usado=None if redacao is None else redacao.perfil_usado,
-            fallback=redacao is not None and redacao.fallback,
+            usa_llm=perfil is not None or classificador.perfil_usado is not None,
+            perfil_usado=perfil if perfil is not None else classificador.perfil_usado,
+            fallback=(redacao is not None and redacao.fallback) or classificador.fallback,
             texto_padrao=redacao is not None and redacao.texto_padrao is not None,
             valores=params.valores,
         )
@@ -601,9 +692,14 @@ class PipelineReviews:
         esc = preparacao.escalonamento
         reclamacao = preparacao.enriquecimento.tem_reclamacao_anterior
         etapas = [
-            _etapa("S1", "ok", d["S1"], saida=preparacao.marcado.como_dict()),
+            # O caso reativo não passa pelo S1, que só detecta atraso (design, pipeline do Reviews).
+            *(
+                []
+                if preparacao.marcado is None
+                else [_etapa("S1", "ok", d["S1"], saida=preparacao.marcado.como_dict())]
+            ),
             _etapa("S2", "ok", d["S2"], saida={"tem_reclamacao_anterior": reclamacao}),
-            _etapa("S3", "pulado", d["S3"], motivo=_MOTIVO_S3_PROATIVO),
+            _etapa_s3(preparacao.classificacao, d["S3"]),
             _etapa("S4", "ok", d["S4"], saida=preparacao.risco.como_dict()),
             _etapa(
                 "S5",
@@ -635,7 +731,8 @@ class PipelineReviews:
 
 # -------------------------------------------------------------------------------------- agente
 class AgenteReviews:
-    """Agente do Orquestrador: ``prazo_vencido`` de um seller abre os casos proativos (Req 10.8)."""
+    """Agente do Orquestrador: ``prazo_vencido`` de um seller abre os casos proativos (Req 10.8) e
+    ``avaliacao_registrada`` abre o caso reativo da avaliação (Req 15.1)."""
 
     def __init__(
         self,
@@ -657,6 +754,8 @@ class AgenteReviews:
     def executar(
         self, envelope: EnvelopeDoEvento, payload: Mapping[str, Any], emitir_sinal: EmitirSinal
     ) -> ResumoExecucao:
+        if envelope.evento == EVENTO_AVALIACAO:
+            return self._avaliacao(envelope, payload, emitir_sinal)
         if envelope.evento != EVENTO_PRAZO_VENCIDO:
             self._log.registrar(
                 correlacao=envelope.correlacao,
@@ -708,6 +807,94 @@ class AgenteReviews:
             nao_preparados=len(deteccao.marcados) - len(preparos),
         )
 
+    def _avaliacao(
+        self, envelope: EnvelopeDoEvento, payload: Mapping[str, Any], emitir_sinal: EmitirSinal
+    ) -> ResumoExecucao:
+        """Req 15.1: a avaliação do dia vira caso reativo e Card, se o filtro F-D1 a abre."""
+        order_id = str(payload["order_id"])
+        fonte = self._fabrica_fonte()
+        linhas = fonte.ler(
+            VISAO_AVALIACAO,
+            _COLUNAS_AVALIACAO,
+            {"review_id": str(payload["review_id"]), "order_id": order_id},
+        )
+        if not linhas:
+            self._nao_preparado(envelope, ErroEnriquecimento("avaliação fora da visão"))
+            return ResumoExecucao(1, 0, 0, 0, 1)
+        linha = linhas[0]
+        nota = linha["review_score"]
+        titulo, mensagem = linha["review_comment_title"], linha["review_comment_message"]
+        tem_comentario = any(isinstance(t, str) and t.strip() for t in (titulo, mensagem))
+        try:
+            abre = deve_abrir_por_avaliacao(nota, tem_comentario=tem_comentario)
+        except ErroAberturaCaso as falha:  # nota fora de 1 a 5: sem caso e sem estimativa
+            self._nao_preparado(envelope, falha)
+            return ResumoExecucao(1, 0, 0, 0, 1)
+        if not abre:
+            self._log.registrar(
+                correlacao=envelope.correlacao,
+                evento=EVENTO_AVALIACAO_SEM_CASO,
+                agente=AGENTE_ID,
+                versao_config=envelope.versao_config,
+                detalhes={"nota": nota},
+            )
+            return ResumoExecucao(0, 0, 0, 0, 0)
+        params = self._parametros(envelope.versao_config)
+        try:
+            preparo = self._pipeline.preparar_avaliacao(
+                CasoReview(order_id=order_id, titulo=titulo, mensagem=mensagem),
+                nota=nota,
+                fonte=fonte,
+                params=params,
+                data_referencia=envelope.data_referencia,
+                correlacao=envelope.correlacao,
+            )
+        except (ErroEnriquecimento, ErroAberturaCaso) as falha:
+            self._nao_preparado(envelope, falha)
+            return ResumoExecucao(1, 0, 0, 0, 1)
+
+        def construir(caso: CasoAberto) -> Mapping[str, Any]:
+            analise = self._pipeline.concluir(
+                caso,
+                preparo,
+                fonte=fonte,
+                params=params,
+                data_referencia=envelope.data_referencia,
+                correlacao=envelope.correlacao,
+                emitir_sinal=emitir_sinal,
+            )
+            return self._construtor(caso, analise, envelope)
+
+        aberto = self._fabrica_abridor(construtor_card=construir).abrir_por_avaliacao(
+            order_id=order_id,
+            nota=nota,
+            tem_comentario=tem_comentario,
+            severidade=preparo.risco.como_dict()["classificacao"]["severidade"],
+            cliente_pseudo=preparo.enriquecimento.cliente_pseudo,
+            seller_id=envelope.seller_id,
+            correlacao=envelope.correlacao,
+            data_referencia=envelope.data_referencia,
+            escalado=preparo.escalonamento.escalar,
+        )
+        criado = aberto is not None and aberto.criado
+        return ResumoExecucao(
+            marcados=1,
+            abertos=int(criado),
+            existentes=int(aberto is not None and not aberto.criado),
+            sem_card=int(criado and aberto is not None and not aberto.evento_publicado),
+            nao_preparados=0,
+        )
+
+    def _nao_preparado(self, envelope: EnvelopeDoEvento, falha: Exception) -> None:
+        """R-21: etapa REGRA que falha não gera Card nem caso. O log leva só o tipo."""
+        self._log.registrar(
+            correlacao=envelope.correlacao,
+            evento=EVENTO_CASO_NAO_PREPARADO,
+            agente=AGENTE_ID,
+            versao_config=envelope.versao_config,
+            detalhes={"motivo": _MOTIVO_FALHA, "falha": type(falha).__name__},
+        )
+
     def _preparar_todos(
         self,
         marcados: Iterable[PedidoMarcado],
@@ -728,14 +915,7 @@ class AgenteReviews:
                     duracao_s1_ms=duracao_s1,
                 )
             except (ErroEnriquecimento, ErroAberturaCaso) as falha:
-                # R-21: etapa REGRA que falha não gera Card nem caso. O log leva só o tipo.
-                self._log.registrar(
-                    correlacao=envelope.correlacao,
-                    evento=EVENTO_CASO_NAO_PREPARADO,
-                    agente=AGENTE_ID,
-                    versao_config=envelope.versao_config,
-                    detalhes={"motivo": _MOTIVO_FALHA, "falha": type(falha).__name__},
-                )
+                self._nao_preparado(envelope, falha)
         return preparos
 
 

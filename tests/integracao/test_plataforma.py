@@ -18,12 +18,11 @@ métricas, indicadores, PDCA e RBAC.
   pôr uma resposta gravada na fila, e os testes contam os pedidos.
 - **Sem PII ao Gateway_LLM.** O ``AdaptadorSimulado`` real é envolvido por um espião que guarda tudo
   o que o modelo recebe.
-- **Pendências como ``xfail(strict=True)``.** Cinco critérios ainda não são atendidos pela app
-  real: ``caso.novo`` e ``config.versao_mudou`` no SSE (Req 46.3), o caminho reativo do Reviews
-  (Req 15.1), a própria ação no log do seller (Req 22.14) e o ``card_id`` inteiro no log (Req
-  22.8). O perfil do subagente do Amigão (Req 29.11, P4) já vale. Cada um tem a
-  causa com arquivo e linha. Quando o dono corrigir, o teste passa e o ``strict`` obriga a tirar a
-  marca.
+- **Pendências P1 a P6 corrigidas.** A 23.6 marcou seis critérios como ``xfail(strict=True)``:
+  ``caso.novo`` e ``config.versao_mudou`` no SSE (Req 46.3, P2 e P3), o caminho reativo do Reviews
+  (Req 15.1, P1), o perfil do subagente do Amigão (Req 29.11, P4), a própria ação no log do seller
+  (Req 22.14, P5) e o ``card_id`` inteiro no log (Req 22.8, P6). Os donos corrigiram e tiraram as
+  marcas: o teste é o mesmo da 23.6.
 """
 
 from __future__ import annotations
@@ -305,14 +304,6 @@ def test_a_fila_da_reativacao_so_tem_clientes_de_primeira_compra_do_seller(
     assert cenario.pseudo("r") not in elegiveis | excluidos
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Req 15.1 sem caminho na app real: src/olist/nucleo/servico_reviews.py:83 "
-        "(avaliacoes_do_dia devolve ()) e src/olist/agentes/reviews/pipeline.py:16 (entrada "
-        "reativa não ligada). Pendência do dev-backend."
-    ),
-)
 def test_avaliacao_de_uma_estrela_vira_card_do_reviews_no_painel(cenario: Cenario) -> None:
     """Req 15.1: a avaliação de 1 estrela registrada na Data_Referencia vira Card no Painel."""
     assert cenario.app.state.servico_reviews.varrer_dia(REF).falhas == 0
@@ -426,14 +417,6 @@ def test_acao_publica_card_atualizado_no_sse_so_para_o_dono_do_card(cenario: Cen
     assert cenario.eventos("sse_descartado") == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Req 46.3 (novo caso): src/olist/composicao/reviews.py:176 liga o AbridorDeCasos ao "
-        "PublicadorEventosDescartado, e o caso.novo vai ao log como sse_descartado em vez do "
-        "canal SSE da app (composicao/app.py:130). Pendência do dev-backend."
-    ),
-)
 def test_caso_novo_do_reviews_chega_ao_painel_pelo_sse(cenario: Cenario) -> None:
     async def caso() -> tuple[str, dict[str, Any]]:
         async with cenario.cliente.transmitir("/v1/stream/eventos", cabecalhos=CABECALHO) as dono:

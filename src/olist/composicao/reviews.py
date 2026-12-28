@@ -40,7 +40,7 @@ from olist.api.app import correlacao_aleatoria
 from olist.api.card_review import REGRAS_COM_REVIEWS, montar_card_review
 from olist.api.montador_card import MontadorCard, violacoes_do_card
 from olist.api.publicador_descartado import PublicadorEventosDescartado
-from olist.api.rotas.stream import EventoSse
+from olist.api.rotas.stream import EventoSse, PublicadorEventos
 from olist.composicao.amigao import Conexao, montar_data_da_carga
 from olist.composicao.reviews_app import (
     montar_armazem_casos_por_operacao,
@@ -50,7 +50,7 @@ from olist.composicao.reviews_app import (
     montar_opt_out_no_estado,
 )
 from olist.dados.estado import criar_politica_contato
-from olist.dados.repositorio import RepositorioDuckDB, prazos_vencidos
+from olist.dados.repositorio import RepositorioDuckDB, avaliacoes_do_dia, prazos_vencidos
 from olist.dados.sinteticos import ConfigSinteticos, ler_config
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
@@ -161,10 +161,13 @@ def montar_servico_reviews(
     relogio: Callable[[], datetime] = agora_utc,
     modo_simulado: Callable[[], bool] = lambda: True,
     lgpd_md: Path | None = None,
+    publicador: PublicadorEventos | None = None,
 ) -> ServicoReviews:
     """``ServicoReviews``: caixa de entrada (17.1), rascunhos (16.4), Fila e varredura diária.
     ``fila`` e ``barramento`` vêm de ``montar_barramento``, os mesmos do Amigão (13.10). O
-    ``risco_logistico_alto`` do Amigão vira nota no Card do caso (FE Req 24.1)."""
+    ``risco_logistico_alto`` do Amigão vira nota no Card do caso (FE Req 24.1). ``publicador`` é
+    o canal SSE da app, que leva o ``caso.novo`` ao Painel (Req 15.5, 46.3); sem ele, o evento é
+    registrado e descartado."""
     dados = sinteticos if sinteticos is not None else montar_sinteticos()
     fonte = (
         fabrica_fonte
@@ -173,7 +176,11 @@ def montar_servico_reviews(
     )
     parametros = parametros_da_versao(configuracao, termos_por_tipo(dados.termos, "proibido"))
     cards = CardsDeCasos(repositorio_cards)
-    publicador = PublicadorEventosDescartado(log, correlacao_aleatoria)
+    canal: PublicadorEventos = (
+        publicador
+        if publicador is not None
+        else PublicadorEventosDescartado(log, correlacao_aleatoria)
+    )
     caixa = montar_caixa_de_sinais_detector(barramento)
     agente = AgenteReviews(
         pipeline=pipeline,
@@ -184,7 +191,7 @@ def montar_servico_reviews(
             armazem=montar_armazem_casos_por_operacao(con),
             relogio=relogio,
             chave_id=partial(montar_chave_id_da_carga, con),
-            publicar=lambda e: publicador.publicar(EventoSse(e.id, e.tipo, e.dados, e.seller_id)),
+            publicar=lambda e: canal.publicar(EventoSse(e.id, e.tipo, e.dados, e.seller_id)),
             log=log,
         ),
         construtor_do_card=partial(
@@ -203,7 +210,8 @@ def montar_servico_reviews(
             FatosDoReviews(
                 lambda data: prazos_vencidos(
                     fonte(), data, parametros(configuracao.vigente().versao).padrao.janela_dias
-                )
+                ),
+                lambda data: avaliacoes_do_dia(fonte(), data),  # Req 15.1
             )
         ),
         orquestrador=Orquestrador(

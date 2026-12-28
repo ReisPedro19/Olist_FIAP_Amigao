@@ -225,6 +225,7 @@ def montar_app(
         fabrica_fonte=fonte_reviews,
         sinteticos=sinteticos,
         modo_simulado=modo_simulado,
+        publicador=eventos,  # caso.novo no mesmo canal SSE (Req 15.5, 46.3)
     )
     return criar(
         ambiente=ambiente,

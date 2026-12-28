@@ -5,11 +5,11 @@ Este módulo reúne o que as rotas e o Agendador usam do Reviews, sem HTTP e sem
 
 - ``CardsDeCasos`` liga o repositório de Cards às portas do ``ServicoCasos`` (17.1) e do
   ``ServicoRascunhos`` (16.4).
-- ``FatosDoReviews`` é a ``FonteDeFatos`` do Agendador (9.3). Só ``prazo_vencido`` tem fonte. A
-  entrada reativa (avaliação e mensagem) e os fatos da Reativação ainda não estão ligados, então
-  voltam vazios. Os eventos de outros agentes que o Agendador gera (``agendador_diario``,
-  ``relatorio_semanal``, ``base_atualizada``) não passam: a varredura só entrega ao Orquestrador os
-  eventos que a tabela de roteamento manda ao ``reviews_alertas``.
+- ``FatosDoReviews`` é a ``FonteDeFatos`` do Agendador (9.3). ``prazo_vencido`` e
+  ``avaliacao_registrada`` (Req 15.1) têm fonte. A mensagem do cliente e os fatos da Reativação
+  ainda não estão ligados, então voltam vazios. Os eventos de outros agentes que o Agendador
+  gera (``agendador_diario``, ``relatorio_semanal``, ``base_atualizada``) não passam: a varredura
+  só entrega ao Orquestrador os eventos que a tabela de roteamento manda ao ``reviews_alertas``.
 - ``ServicoReviews.varrer_dia`` é a varredura diária de uma Data_Referencia (R-04): o Agendador gera
   os eventos, o Orquestrador os entrega ao Agente (que abre os casos) e o detector de
   ``padrao_recorrente`` (15.5) varre os casos do dia e emite o sinal pelo Barramento, que o manda à
@@ -40,6 +40,8 @@ EVENTO_VARREDURA: Final = "varredura_diaria"
 
 Prazos = Callable[[date], Iterable[tuple[str, str]]]
 """``Data_Referencia -> (seller_id, order_id)`` dos pedidos de prazo vencido."""
+Avaliacoes = Callable[[date], Iterable[tuple[str, str, str]]]
+"""``Data_Referencia -> (seller_id, review_id, order_id)`` das avaliações do dia."""
 
 
 class CardsDeCasos:
@@ -69,10 +71,11 @@ class CardsDeCasos:
 
 
 class FatosDoReviews:
-    """``FonteDeFatos`` do Agendador com só os prazos vencidos do Reviews."""
+    """``FonteDeFatos`` do Agendador com os prazos vencidos e as avaliações do dia do Reviews."""
 
-    def __init__(self, prazos: Prazos) -> None:
+    def __init__(self, prazos: Prazos, avaliacoes: Avaliacoes = lambda data: ()) -> None:
         self._prazos = prazos
+        self._avaliacoes = avaliacoes
 
     def prazos_vencidos(self, data: date) -> Iterable[Fato]:
         return [
@@ -81,7 +84,15 @@ class FatosDoReviews:
         ]
 
     def avaliacoes_do_dia(self, data: date) -> Iterable[Fato]:
-        return ()
+        """Um fato por avaliação e seller, com o payload de ``avaliacao_registrada.json``."""
+        return [
+            Fato(
+                identificador=review_id,
+                seller_id=seller_id,
+                dados={"review_id": review_id, "order_id": order_id},
+            )
+            for seller_id, review_id, order_id in self._avaliacoes(data)
+        ]
 
     def mensagens_do_dia(self, data: date) -> Iterable[Fato]:
         return ()
