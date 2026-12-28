@@ -76,18 +76,18 @@ def test_piloto_e_expansao_nao_sobem_sem_o_estado(
 
 
 # ------------------------------------------------------------------ tudo ligado (ADR-008, regra 7)
-#: Parâmetros de ``criar_app`` que a raiz ainda não liga, com o motivo. Cada um precisa de uma
-#: peça de produção que não existe: o SSE (``fonte_eventos`` e o publicador do Serviço de Ações) e
-#: a lista curada de Personas_Seller. Quando a raiz ligar um deles, o teste obriga a tirá-lo daqui.
-#: A 17.4 ligou ``servico_casos``, ``servico_rascunhos`` e ``servico_reviews``.
-AINDA_NAO_LIGADOS = {
-    "fontes_contexto": "falta a fonte de Personas_Seller de produção",
-}
+#: Parâmetros de ``criar_app`` que a raiz ainda não liga, com o motivo. Quando a raiz ligar um
+#: deles, o teste obriga a tirá-lo daqui. A 17.4 ligou ``servico_casos``, ``servico_rascunhos`` e
+#: ``servico_reviews``. O FUM-1 a FUM-3 ligaram ``fontes_contexto``, ``fonte_eventos``,
+#: ``servico_cards`` e ``catalogo_categorias``.
+AINDA_NAO_LIGADOS: dict[str, str] = {}
+#: Portas de ``criar_app`` fora dos prefixos ``servico_`` e ``fontes_`` que a raiz também liga.
+OUTRAS_PORTAS = ("configuracao", "fonte_eventos", "catalogo_categorias")
 
 
 def _exigidos_por_criar_app() -> list[str]:
     nomes = inspect.signature(criar_app).parameters
-    return [n for n in nomes if n.startswith(("servico_", "fontes_")) or n == "configuracao"]
+    return [n for n in nomes if n.startswith(("servico_", "fontes_")) or n in OUTRAS_PORTAS]
 
 
 @pytest.fixture
@@ -117,7 +117,9 @@ def test_app_do_ambiente_liga_tudo_que_criar_app_aceita(
         "servico_casos",
         "servico_rascunhos",
         "servico_reviews",
-        "configuracao",
+        "servico_cards",
+        "fontes_contexto",
+        *OUTRAS_PORTAS,
     } <= set(exigidos)
     sem_valor = sorted(
         n for n in exigidos if n not in AINDA_NAO_LIGADOS and argumentos_de_criar_app.get(n) is None
@@ -341,7 +343,9 @@ def test_analisa_e_aplica_o_preco_sugerido_na_app_real_em_demo(ambiente_amigao: 
     assert decidido["corpo"]["decisao"]["acao"] == "aplicar_preco_sugerido"
     assert decidido["corpo"]["decisao"]["preco_final"] == card["corpo"]["preco_alvo"]
     eventos = {e.evento for e in app.state.log.consultar()}
-    assert {"acao_registrada", "sse_descartado"} <= eventos
+    assert "acao_registrada" in eventos
+    # FUM-3: o card.atualizado vai ao canal SSE da app, e não ao log como descartado.
+    assert "sse_descartado" not in eventos
     assert decidido["card_id"] not in str([e.detalhes for e in app.state.log.consultar()])
 
 

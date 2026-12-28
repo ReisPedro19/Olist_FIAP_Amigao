@@ -10,10 +10,11 @@ Rota ou peça nova entra aqui, e o ``__init__`` não cresce.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
 
 from olist.api.app import Aplicacao, correlacao_aleatoria, criar_app
+from olist.api.eventos_memoria import CanalEventosEmMemoria
 from olist.composicao.acoes import (
     montar_config_validador_mensagem,
     montar_servico_acoes,
@@ -44,6 +45,12 @@ from olist.composicao.mercado_app import (
     montar_efeitos_reversao_mercado_da_app,
 )
 from olist.composicao.metricas import montar_servico_metricas
+from olist.composicao.painel import (
+    montar_catalogo_categorias,
+    montar_fontes_contexto,
+    montar_servico_cards,
+)
+from olist.composicao.pdca import montar_servico_pdca
 from olist.composicao.reativacao import montar_reativacao_da_app
 from olist.composicao.reativacao_app import (
     montar_efeitos_reativacao_da_app,
@@ -86,13 +93,15 @@ def montar_app(
     lgpd_md: Path,
     repositorio_cards: RepositorioCardsEmMemoria,
     autoria: RegistroAutoria | None = None,
+    ids_demo: Sequence[str] | None = None,
     montar_acoes: Callable[..., ServicoAcoes] = montar_servico_acoes,
     criar: Callable[..., Aplicacao] = criar_app,
 ) -> Aplicacao:
     """Monta os serviços de todos os agentes sobre a conexão única e chama ``criar``.
 
     ``autoria`` é o ``RegistroAutoria`` dado ao ``log``: a API o alimenta e ``GET /v1/log`` filtra
-    o seller por ele (tarefa 21.5)."""
+    o seller por ele (tarefa 21.5). ``ids_demo`` (``OLIST_SELLERS_DEMO``) escolhe as
+    Personas_Seller; sem ele, saem da carga (FUM-2)."""
 
     def modo_simulado() -> bool:
         """Modo_Simulado da Configuracao_Global vigente, lido a cada uso (Req 36.4, 36.7)."""
@@ -117,6 +126,8 @@ def montar_app(
         orcamento=orcamento,
     )
     # Os repositórios de ações e de feedback são lidos também por ``GET /v1/metricas`` (21.2).
+    # Um só canal SSE: o Serviço de Ações publica e GET /v1/stream/eventos lê (FUM-3).
+    eventos = CanalEventosEmMemoria()
     acoes = RepositorioAcoesEmMemoria()
     feedback = RepositorioFeedbackEmMemoria()
     sinteticos = montar_sinteticos()
@@ -188,6 +199,16 @@ def montar_app(
         ),
         acoes=acoes,
         feedback=feedback,
+        eventos=eventos,
+    )
+    servico_metricas = montar_servico_metricas(
+        con=con,
+        configuracao=configuracao,
+        log=log,
+        repositorio_cards=repositorio_cards,
+        acoes=acoes,
+        feedback=feedback,
+        orcamento=orcamento,
     )
     reviews = montar_servico_reviews(
         configuracao=configuracao,
@@ -208,6 +229,16 @@ def montar_app(
         auth_modo=auth_modo,
         log=log,
         sellers_demo=sellers_demo,
+        fontes_contexto=montar_fontes_contexto(
+            con=con,
+            configuracao=configuracao,
+            modo_simulado=modo_simulado,
+            assinante=pipeline_mercado.assinante,
+            ids_demo=ids_demo,
+        ),
+        fonte_eventos=eventos,
+        servico_cards=montar_servico_cards(con=con, repositorio_cards=repositorio_cards),
+        catalogo_categorias=montar_catalogo_categorias(con=con, nomes_categoria=nomes_categoria),
         servico_eliminacao=montar_servico_eliminacao(
             con, registro=log, repositorio_log=repositorio_log
         ),
@@ -238,21 +269,18 @@ def montar_app(
         servico_casos=reviews.casos,
         servico_rascunhos=reviews.rascunhos,
         servico_reviews=reviews,
-        servico_metricas=montar_servico_metricas(
-            con=con,
-            configuracao=configuracao,
-            log=log,
-            repositorio_cards=repositorio_cards,
-            acoes=acoes,
-            feedback=feedback,
-            orcamento=orcamento,
-        ),
+        servico_metricas=servico_metricas,
         # Indicadores e tela Início (21.3): leem os Cards já guardados, sem rodar pipeline.
         servico_indicadores=montar_servico_indicadores(
             con=con,
             configuracao=configuracao,
             repositorio_cards=repositorio_cards,
             assinante=pipeline_mercado.assinante,
+        ),
+        # Checkpoint PDCA mensal (21.4): grava o snapshot dos indicadores e lê as métricas do
+        # mesmo ``ServicoMetricas`` de ``GET /v1/metricas``. Não muda configuração.
+        servico_pdca=montar_servico_pdca(
+            con=con, configuracao=configuracao, log=log, metricas=servico_metricas
         ),
         configuracao=configuracao,
         console_admin=console_admin,

@@ -26,6 +26,8 @@
 const PERFIL_ATIVO = "simulado-padrao";
 /** Operações do Console_Admin, servidas por `api-admin-simulada.js` (contrato 1.13.0, tag Console_Admin). */
 const OPERACOES_ADMIN = Object.freeze(["obterConfigAgente", "atualizarConfigAgente", "obterConfigEfetiva", "listarVersoesConfig", "reverterConfigAgente", "listarPerfisLlm", "criarPerfilLlm", "atualizarPerfilLlm", "testarPerfilLlm", "alternarModoSimulado", "consultarOrcamentoLlm"]);
+/** Leituras administrativas da tela Log/Auditoria, servidas por `api-log-simulada.js` (tarefa 22.3). */
+const OPERACOES_LOG = Object.freeze(["consultarIndicadores", "listarPdca"]);
 const PERFIL_RESERVA = "simulado-reserva";
 
 /** Erro da API: `status` HTTP, `codigo` do erro padronizado (`contratos/erro.json`) e `detalhes`. */
@@ -61,6 +63,39 @@ const ANALISE_HUMANA_PADRAO = Object.freeze([
   { id: "ah-001", sinal: { origem: "reviews_alertas", dimensao: "uf", valor: "AM", contagem: 6, janela_dias: 30, limiar: 5, evidencias: ["caso-atraso-a1b2c3d4e5f60718293a4b5c6d7e8f90", "caso-atraso-0f1e2d3c4b5a69788796a5b4c3d2e1f0"] }, status: "pendente", decisao: null, responsavel: null, ts: "2018-10-17T12:00:00+00:00" },
   { id: "ah-002", sinal: { origem: "amigao", dimensao: "categoria", valor: "moveis_decoracao", contagem: 4, janela_dias: 30, limiar: 3, evidencias: ["3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f607"] }, status: "pendente", decisao: null, responsavel: null, ts: "2018-10-17T12:00:00+00:00" },
 ]);
+// ---- Log/Auditoria (`GET /v1/log`, contrato 1.16.0; como `src/olist/api/rotas/log.py`) ----
+/** Itens por página do log: padrão e máximo do parâmetro `limite` (`components/parameters/Limite`). */
+export const LIMITE_PADRAO_LOG = 20;
+export const LIMITE_MAXIMO_LOG = 100;
+/** Agentes do enum `agente` (`esquema_card/comum.json`). */
+const AGENTES_DO_CONTRATO = Object.freeze(["amigao", "reviews_alertas", "mercado", "reativacao"]);
+/** Eventos que o seller não vê nem das próprias requisições (Grupo_Controle, Req 22.6; `EVENTOS_SO_ADMINISTRADOR`). */
+export const EVENTOS_SO_ADMINISTRADOR = Object.freeze(["grupo_controle", "grupo_controle_contaminado"]);
+/** Troca feita nos campos de texto da entrada (`MASCARA` do servidor). */
+export const MASCARA_LOG = "<mascarado>";
+const PSEUDONIMO = /cp1_[0-9a-f]*/gi;
+const PERIODO_LOG = /^\d{4}-(0[1-9]|1[0-2])$/;
+const CAMPOS_DE_TEXTO_LOG = Object.freeze(["subagente", "modelo", "decisao_humana", "acao", "resultado"]);
+/** Cursor do log: `{ts, id}` da última entrada da página, em JSON base64url (o formato do servidor). */
+const cursorDoLog = (r) => btoa(JSON.stringify({ ts: r.entrada.ts, id: r.n })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function posicaoDoCursor(cursor) {
+  try {
+    const base = cursor.replace(/-/g, "+").replace(/_/g, "/");
+    const { ts, id } = JSON.parse(atob(base + "=".repeat((4 - (base.length % 4)) % 4)));
+    if (typeof ts !== "string" || !Number.isInteger(id) || id < 1) return null;
+    return cursorDoLog({ entrada: { ts }, n: id }) === cursor ? { ts, n: id } : null;
+  } catch {
+    return null;
+  }
+}
+/** Ordem fixa: `ts` decrescente e, no empate, `id` decrescente. Negativo quando `a` vem antes. */
+const ordemDoLog = (a, b) => (a.ts === b.ts ? b.n - a.n : a.ts < b.ts ? 1 : -1);
+/** Entrada do contrato (`EntradaLog`), sem `prompt` e `resposta`. Para o seller, `cliente_pseudo` vira `<mascarado>` (Req 38.9). */
+function entradaDoContrato({ entrada }, mascararPseudonimo) {
+  const saida = { ...entrada };
+  if (mascararPseudonimo) for (const c of CAMPOS_DE_TEXTO_LOG) if (typeof saida[c] === "string") saida[c] = saida[c].replace(PSEUDONIMO, MASCARA_LOG);
+  return saida;
+}
 /** UFs aceitas pelo S1 simulado (o servidor real valida o domínio em S1, Req 3.9). */
 const UFS = Object.freeze("AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" "));
 /** Limiar do frete sobre o preço acima do qual `sinal_pesa` é verdadeiro (Configuracao_Agente simulada, Req 5). */
@@ -481,6 +516,7 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
   const novaCorrelacao = gerarCorrelacao ?? (() => `c-sim-${String(++seq).padStart(4, "0")}`);
   let cenarioAtual = cenario;
   const cards = new Map(clonar(dados.cards).map((c) => [c.card_id, c]));
+  /** Log_Estruturado em memória: `{n, autoria: {papel, seller_id} | null, entrada}`. `autoria` não sai na resposta. */
   const log = [];
   const respostas = new Map(); // id_acao -> resposta já dada (idempotência, R-15); ações e reversões dividem o espaço
   const reversiveis = new Map(); // id_acao -> { card_id, tipo, versao_resultante, anterior, reversivel_ate, revertida }
@@ -523,6 +559,11 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       }),
     ));
   const operacoesAdmin = Object.fromEntries(OPERACOES_ADMIN.map((nome) => [nome, async (pedido) => (await obterAdmin()).operacoes[nome](pedido)]));
+  // Log/Auditoria (tarefa 22.3): indicadores e checkpoints PDCA, no mesmo molde, baixados na primeira chamada.
+  let leiturasDoLog = null;
+  const obterLeiturasDoLog = () =>
+    (leiturasDoLog ??= import("./api-log-simulada.js").then(({ criarLogSimulado }) => criarLogSimulado({ erro, ler, vazio: () => cenarioAtual === "vazio", dataReferencia: meta.data_referencia })));
+  const operacoesLog = Object.fromEntries(OPERACOES_LOG.map((nome) => [nome, async (pedido) => (await obterLeiturasDoLog()).operacoes[nome](pedido)]));
   /** Cenário "fallback": o Cadeia_Fallback usou o perfil de reserva nos Cards com texto de IA (Req 38.6). */
   const aplicarFallback = () => {
     for (const c of cards.values()) {
@@ -543,14 +584,30 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
     const v = cenarioAtual === "vazio" ? [] : itens;
     return { itens: v, total: v.length };
   };
-  const registrarLog = (o) => {
-    log.push({ id: `log-${String(log.length + 1).padStart(4, "0")}`, ts: agora(), versao_config: 1, modelo: null, prompt: null, resposta: null, decisao_humana: null, acao: null, resultado: null, subagente: null, ...o });
+  /** Grava uma entrada. `autoria` é quem fez a requisição: `{papel, seller_id}`, ou `null` (Agendador, subida). */
+  const registrarLog = (o, autoria = null) => {
+    const n = log.length + 1;
+    log.push({ n, autoria, entrada: { id: `log-${String(n).padStart(4, "0")}`, ts: agora(), versao_config: 1, modelo: null, decisao_humana: null, acao: null, resultado: null, subagente: null, ...o } });
   };
+  const autorDoCard = (card) => ({ papel: "seller", seller_id: card.seller_id });
   const emitir = (tipo, dado) => {
     for (const o of [...ouvintes]) if (o.sellerId === dado.card.seller_id) queueMicrotask(() => o.aoEvento({ tipo, dado: clonar(dado) }));
   };
-  // Sinal de exemplo na carga: o log nasce com uma entrada por Card, sem texto livre (Req 22.1).
-  for (const c of cards.values()) registrarLog({ correlacao: c.correlacao, agente: c.agente, tipo_evento: "card.criado", resultado: c.estado });
+  // Log de exemplo na carga, sem texto livre (Req 22.1). Premissa LA-P2: cada Card de exemplo nasceu de uma requisição
+  // do próprio seller. Por Card: uma `llm_chamada` por etapa de IA (com o subagente e o perfil) e o `card.criado`.
+  // A Reativação ganha a mensagem preparada (com o `cliente_pseudo`, que o seller vê mascarado, Req 38.9) e um
+  // registro do Grupo_Controle, que só o Administrador vê (Req 22.6).
+  // O nome do subagente vem da trilha do Card: o código fora do log não escreve nomes de subagente (FE Req 22.2).
+  const etapaDoCard = (c, tipo) => c.trilha.find((t) => t.tipo === tipo)?.subagente ?? null;
+  for (const c of cards.values()) {
+    const autor = autorDoCard(c);
+    if (c.usa_llm) for (const etapa of c.trilha.filter((t) => t.tipo === "ia")) registrarLog({ correlacao: c.correlacao, agente: c.agente, subagente: etapa.subagente, tipo_evento: "llm_chamada", modelo: c.perfil_usado ?? PERFIL_ATIVO, resultado: etapa.status }, autor);
+    if (c.tipo === "reativacao_mensagem") {
+      registrarLog({ correlacao: c.correlacao, agente: c.agente, subagente: etapaDoCard(c, "ia"), tipo_evento: "reativacao_mensagem_preparada", resultado: JSON.stringify({ cliente_pseudo: c.corpo.cliente_pseudo, status: c.corpo.status }) }, autor);
+      registrarLog({ correlacao: c.correlacao, agente: c.agente, subagente: etapaDoCard(c, "sql"), tipo_evento: "grupo_controle", resultado: JSON.stringify({ grupo: "controle", clientes: dados.reativacao_controle?.[c.seller_id] ?? 1 }) }, autor);
+    }
+    registrarLog({ correlacao: c.correlacao, agente: c.agente, tipo_evento: "card.criado", resultado: c.estado }, autor);
+  }
 
   if (!CENARIOS.includes(cenarioAtual)) throw new RangeError(`api-simulada: cenário "${cenarioAtual}" desconhecido.`);
   if (cenarioAtual === "fallback") aplicarFallback();
@@ -703,7 +760,7 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       }
       sincronizar(card);
       cards.set(card.card_id, card);
-      registrarLog({ correlacao: card.correlacao, agente: card.agente, tipo_evento: "card.criado", resultado: card.estado });
+      registrarLog({ correlacao: card.correlacao, agente: card.agente, tipo_evento: "card.criado", resultado: card.estado }, autorDoCard(card));
       if (cenarioAtual === "fallback") aplicarFallback();
       return clonar(cards.get(card.card_id));
     },
@@ -748,7 +805,7 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
         cards.set(copia.card_id, copia);
       }
       const final = efeito.semMudanca ? card : copia;
-      registrarLog({ correlacao: card.correlacao, agente: card.agente, tipo_evento: "acao.humana", acao: pedido.tipo, decisao_humana: pedido.ator.usuario_id, resultado: final.estado });
+      registrarLog({ correlacao: card.correlacao, agente: card.agente, tipo_evento: "acao.humana", acao: pedido.tipo, decisao_humana: pedido.ator.usuario_id, resultado: final.estado }, autorDoCard(card));
       const resposta = { aceita: true, id_acao: pedido.id_acao, card: clonar(final), validacao: { valida: true, checks: [] } };
       if (efeito.rascunho_cadastro) resposta.rascunho_cadastro = efeito.rascunho_cadastro;
       if (!efeito.semMudanca && ACOES_REVERSIVEIS.includes(pedido.tipo)) {
@@ -794,7 +851,7 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       restaurado.versao_card = card.versao_card + 1;
       sincronizar(restaurado);
       original.revertida = true;
-      registrarLog({ correlacao: card.correlacao, agente: card.agente, tipo_evento: "reversao_registrada", acao: original.tipo, decisao_humana: pedido.ator.usuario_id, resultado: restaurado.estado });
+      registrarLog({ correlacao: card.correlacao, agente: card.agente, tipo_evento: "reversao_registrada", acao: original.tipo, decisao_humana: pedido.ator.usuario_id, resultado: restaurado.estado }, autorDoCard(card));
       cards.set(restaurado.card_id, restaurado);
       const resposta = { aceita: true, id_acao: pedido.id_acao, id_acao_revertida: idAcaoRevertida, card: clonar(restaurado) };
       respostas.set(pedido.id_acao, resposta);
@@ -937,9 +994,9 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
         const item = analise.get(id);
         if (!item) throw erro("RECURSO_NAO_ENCONTRADO", "Item não encontrado.");
         if (!["piloto_mercado", "revisao_pdca", "sem_acao"].includes(decisao)) throw erro("REQUISICAO_INVALIDA", "Decisão inválida.");
-        if (item.status === "decidido") throw erro("ACAO_NAO_PERMITIDA", "Item já decidido.");
+        if (item.status === "decidido") throw erro("ACAO_NAO_PERMITIDA", "Item já decidido.", [{ campo: "id", motivo: "ja_decidido" }]);
         Object.assign(item, { status: "decidido", decisao, responsavel: "admin:demo", ts: agora() });
-        registrarLog({ correlacao: novaCorrelacao(), agente: item.sinal.origem, tipo_evento: "analise_humana.decisao", acao: decisao, decisao_humana: "admin:demo", resultado: "decidido" });
+        registrarLog({ correlacao: novaCorrelacao(), agente: item.sinal.origem, tipo_evento: "analise_humana.decisao", acao: decisao, decisao_humana: "admin:demo", resultado: "decidido" }, { papel: "administrador", seller_id: null });
         return item;
       }),
     // ---- Console_Admin (só Administrador; Req 44, 34.9, 34.10) ----
@@ -974,13 +1031,44 @@ export function criarApiSimulada({ dados, relogio, gerarCorrelacao, atrasoMs = 0
       });
     },
     // ---- Log/Auditoria ----
-    consultarLog: ({ sellerId, agente, tipoEvento, correlacao } = {}) =>
+    ...operacoesLog,
+    /**
+     * `GET /v1/log` (`consultar_log`, contrato 1.16.0; Req 22.8, 22.14, 22.15, 38.9). Faz o papel do servidor:
+     *  - seller: só as entradas das próprias requisições, sem as sem autor, as do Administrador e as do Grupo_Controle,
+     *    e com `cliente_pseudo` trocado por `<mascarado>`. O `sellerId` é o da identidade (a simulação não tem outra);
+     *  - Administrador: todas, ou só as das requisições do `sellerId` informado;
+     *  - filtros `agente`, `periodo` (mês do `ts`), `tipoEvento` e `correlacao`; ordem fixa (`ts` e `id` decrescentes);
+     *  - página de `limite` entradas (padrão 20, de 1 a 100) a partir do `cursor` opaco, com `total` e `proximo_cursor`.
+     * Parâmetro fora do domínio dá 400 `REQUISICAO_INVALIDA` com `{campo, motivo}`. Nenhuma entrada traz `prompt` nem `resposta`.
+     */
+    consultarLog: ({ papel = "seller", sellerId, agente, periodo, tipoEvento, correlacao, limite = LIMITE_PADRAO_LOG, cursor } = {}) =>
       ler(() => {
-        const ids = new Set(doSeller(sellerId).map((c) => c.correlacao));
-        const itens = log.filter((e) => ids.has(e.correlacao) && (!agente || e.agente === agente) && (!tipoEvento || e.tipo_evento === tipoEvento) && (!correlacao || e.correlacao === correlacao));
-        return { itens: cenarioAtual === "vazio" ? [] : itens };
+        const admin = papel === "administrador";
+        const invalido = (campo, motivo = "formato_invalido") => erro("REQUISICAO_INVALIDA", "Requisição inválida.", [{ campo, motivo }]);
+        const texto = (v) => v === undefined || v === null || (typeof v === "string" && v.length >= 1 && v.length <= 128);
+        if (!admin && (typeof sellerId !== "string" || sellerId === "")) throw erro("ACESSO_NEGADO", "Seu perfil não tem acesso a este recurso.");
+        if (!texto(sellerId)) throw invalido("seller_id");
+        if (sellerId !== undefined && sellerId !== null) sellerValido(sellerId);
+        if (agente !== undefined && agente !== null && !AGENTES_DO_CONTRATO.includes(agente)) throw invalido("agente", "valor_invalido");
+        if (periodo !== undefined && periodo !== null && (typeof periodo !== "string" || !PERIODO_LOG.test(periodo))) throw erro("REQUISICAO_INVALIDA", "O período não é válido.", [{ campo: "periodo", motivo: "formato_invalido" }]);
+        if (!texto(tipoEvento)) throw invalido("tipo_evento");
+        if (!texto(correlacao)) throw invalido("correlacao");
+        if (!Number.isInteger(limite) || limite < 1 || limite > LIMITE_MAXIMO_LOG) throw invalido("limite", "fora_do_intervalo");
+        const posicao = cursor === undefined || cursor === null ? null : posicaoDoCursor(String(cursor));
+        if (cursor !== undefined && cursor !== null && posicao === null) throw erro("REQUISICAO_INVALIDA", "O cursor não é válido.", [{ campo: "cursor", motivo: "nao_reconhecido" }]);
+        const alvo = sellerId ?? null;
+        const visivel = (r) => {
+          if (admin && alvo === null) return true;
+          if (r.autoria?.papel !== "seller" || r.autoria.seller_id !== alvo) return false;
+          return admin || !EVENTOS_SO_ADMINISTRADOR.includes(r.entrada.tipo_evento);
+        };
+        const filtro = (r) => (!agente || r.entrada.agente === agente) && (!periodo || r.entrada.ts.slice(0, 7) === periodo) && (!tipoEvento || r.entrada.tipo_evento === tipoEvento) && (!correlacao || r.entrada.correlacao === correlacao);
+        const chave = (r) => ({ ts: r.entrada.ts, n: r.n });
+        const visiveis = cenarioAtual === "vazio" ? [] : log.filter((r) => visivel(r) && filtro(r)).sort((a, b) => ordemDoLog(chave(a), chave(b)));
+        const restantes = posicao ? visiveis.filter((r) => ordemDoLog(posicao, chave(r)) < 0) : visiveis;
+        const pagina = restantes.slice(0, limite);
+        return { itens: pagina.map((r) => entradaDoContrato(r, !admin)), total: visiveis.length, proximo_cursor: restantes.length > limite ? cursorDoLog(pagina.at(-1)) : null };
       }),
-
     // ---- Chat_Agente (SSE simulado) ----
     /**
      * `POST /v1/agentes/{agente}/chat` (Req 39.1, 39.3, 39.7). Entrega `chat.delta` frase a frase e `chat.fim` por

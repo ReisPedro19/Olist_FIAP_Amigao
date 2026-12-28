@@ -300,6 +300,8 @@ export const SINAIS = {
     decidido: (decisao) => `Decisão registrada: ${decisao}`,
     pendente: "pendente",
     erro: "Não foi possível registrar a decisão. Tente de novo em alguns segundos.",
+    // 422 `ja_decidido` (contrato 1.16.0, tarefa 22.3). Premissa: texto provisório, revisão do designer-ux-a11y.
+    ja_decidido: "Este padrão já tinha uma decisão registrada. Recarregue a página para ver qual foi.",
   },
 };
 // ---- Chat_Agente (FE Req 13.1 a 13.6, 23.5) ----

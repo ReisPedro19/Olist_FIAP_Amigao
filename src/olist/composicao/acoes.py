@@ -25,6 +25,7 @@ from olist.agentes.reviews.s7_validador import ConfigValidadorReview, revalidar_
 from olist.api.montador_card import violacoes_do_card
 from olist.api.publicador_descartado import PublicadorEventosDescartado
 from olist.api.rotas.acoes import PublicadorCardSse
+from olist.api.rotas.stream import PublicadorEventos
 from olist.dados.categoria_canonica import ler_nomes
 from olist.nucleo.acoes import (
     ContextoEfeito,
@@ -196,6 +197,7 @@ def montar_servico_acoes(
     efeitos_reativacao: Mapping[str, EfeitoAcao] | None = None,
     acoes: RepositorioAcoesEmMemoria | None = None,
     feedback: RepositorioFeedbackEmMemoria | None = None,
+    eventos: PublicadorEventos | None = None,
 ) -> ServicoAcoes:
     """Serviço de ``POST /v1/acoes`` com os efeitos do Amigão (13.4), do Reviews (17.4), do
     Mercado (18.7) e da Reativação (20.3). Os efeitos são escolhidos pelo tipo do Card
@@ -203,8 +205,10 @@ def montar_servico_acoes(
     ``registrar_pedido_opt_out`` existem no Reviews e na Reativação. ``validador_texto`` atende o
     ``editar`` do Reviews e da Reativação.
 
-    Sem porta SSE de produção: o publicador registra o evento no Log_Estruturado, sem o Card, e o
-    descarta. Sem validador de texto, o ``editar`` com texto falha com ``ERRO_INTERNO``.
+    ``eventos`` é o lado de escrita do SSE (``CanalEventosEmMemoria`` na app, FUM-3): o
+    ``card.atualizado`` da ação chega a ``GET /v1/stream/eventos``. Sem ele, o publicador registra
+    o evento no Log_Estruturado, sem o Card, e o descarta. Sem validador de texto, o ``editar``
+    com texto falha com ``ERRO_INTERNO``.
     ``efeitos_reversao_mercado`` (18.15) apagam o interesse que o ``ignorar`` gravou quando o seller
     o desfaz: quem liga ``efeitos_mercado`` liga os dois, ou a linha de ``interesse_mercado`` fica.
     ``janela_reversao`` é a janela do "desfazer", lida da Configuracao_Global vigente. Sem ela vale
@@ -216,7 +220,9 @@ def montar_servico_acoes(
         acoes=acoes if acoes is not None else RepositorioAcoesEmMemoria(),
         feedback=feedback if feedback is not None else RepositorioFeedbackEmMemoria(),
         validar_card=violacoes_do_card,
-        publicador=PublicadorCardSse(PublicadorEventosDescartado(log, correlacao)),
+        publicador=PublicadorCardSse(
+            eventos if eventos is not None else PublicadorEventosDescartado(log, correlacao)
+        ),
         log=log,
         instante=instante,
         efeitos=efeitos_por_tipo_de_card(

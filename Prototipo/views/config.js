@@ -604,12 +604,12 @@ export function conteudoConfig(dados, sel = {}) {
 }
 
 /**
- * Carrega o que a tela mostra, sempre com o papel de Administrador. Sem o papel, não chama a API administrativa.
+ * Carrega o que a tela mostra. `papel` vem da sessão (`ctx.papel`, de `GET /v1/sessao`; ADR-004, tarefa 23.3), e
+ * quem decide o acesso é o servidor. Sem o papel de Administrador, não chama a API administrativa.
  * Os dados de cada agente (situação, perfil efetivo e versão) e do item escolhido vêm prontos da API.
  */
-export async function carregarConfig({ api, admin, sellerId, item = ITEM_INICIAL }) {
-  if (!admin) return { negado: true };
-  const papel = PAPEL_ADMIN;
+export async function carregarConfig({ api, admin, papel = admin ? PAPEL_ADMIN : null, sellerId, item = ITEM_INICIAL }) {
+  if (!admin || papel !== PAPEL_ADMIN) return { negado: true };
   const [contexto, { itens: perfis }, orcamento, metricas, ...configsLista] = await Promise.all([
     api.obterContexto({ sellerId }),
     api.listarPerfisLlm({ papel }),
@@ -675,7 +675,8 @@ export function renderizar() {
 export function aoMontar(raiz, ctx) {
   const doc = raiz.ownerDocument;
   const sel = { item: ITEM_INICIAL, perfil: null, erroModo: null, valores: null };
-  const papel = PAPEL_ADMIN;
+  // Papel da sessão, nunca fixado na tela (ADR-004). Ele só segue para a simulada, que o confere; a real o descarta.
+  const papel = ctx.papel ?? (ctx.admin ? PAPEL_ADMIN : null);
   let atual = null;
   const notificar = (texto, tipo = "sucesso") => notificacoesDe(doc).notificar({ texto, tipo });
   const avisarErro = (erro) => notificar(mensagemDeErro(erro?.codigo ?? "ERRO_INTERNO", { correlacao: erro?.correlacao }), "erro");
@@ -683,7 +684,7 @@ export function aoMontar(raiz, ctx) {
   const camposAtuais = () => (atual ? camposDaEdicao({ item: atual.item, conteudo: atual.configs[atual.item].conteudo, efetivaGlobal: atual.efetivas[ID_GLOBAL], efetivaAgente: atual.efetivas[atual.item] }) : []);
   return iniciarTela(raiz, ctx, {
     async carregar() {
-      atual = await carregarConfig({ api: ctx.api, admin: ctx.admin, sellerId: ctx.estado.sellerId, item: sel.item });
+      atual = await carregarConfig({ api: ctx.api, admin: ctx.admin, papel, sellerId: ctx.estado.sellerId, item: sel.item });
       return atual;
     },
     desenhar(dados) {

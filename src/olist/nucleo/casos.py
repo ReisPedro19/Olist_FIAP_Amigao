@@ -145,7 +145,8 @@ def _decodificar(cursor: str) -> ChaveOrdem:
     return (valor[0], valor[1], valor[2], valor[3], valor[4])
 
 
-def _sem_rascunho_se_escalado(card: Mapping[str, Any]) -> dict[str, Any]:
+def sem_rascunho_se_escalado(card: Mapping[str, Any]) -> dict[str, Any]:
+    """Cópia do Card. O caso escalado sai sem ``rascunho`` (Req 41.12), em toda rota que o lê."""
     copia: dict[str, Any] = copy.deepcopy(dict(card))
     if _escalado(copia):
         copia["corpo"].pop("rascunho", None)
@@ -215,7 +216,7 @@ class ServicoCasos:
         pagina = restantes[:limite]
         tem_mais = len(restantes) > limite
         return PaginaCasos(
-            itens=[_sem_rascunho_se_escalado(c) for c in pagina if self._card_valido(c)],
+            itens=[sem_rascunho_se_escalado(c) for c in pagina if self._card_valido(c)],
             total=len(filtrados),
             proximo_cursor=_codificar(chave_de_ordem(pagina[-1])) if tem_mais else None,
         )
@@ -232,7 +233,7 @@ class ServicoCasos:
             raise CasoNaoEncontrado("Caso não encontrado.")
         if not self._card_valido(card):
             raise CardDoCasoInvalido("Card do caso fora do Esquema_Card.")
-        return _sem_rascunho_se_escalado(card)
+        return sem_rascunho_se_escalado(card)
 
 
 __all__ = [
@@ -247,4 +248,5 @@ __all__ = [
     "RepositorioCardsCaso",
     "ServicoCasos",
     "chave_de_ordem",
+    "sem_rascunho_se_escalado",
 ]

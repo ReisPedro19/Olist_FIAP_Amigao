@@ -33,7 +33,7 @@ import itertools
 import json
 import re
 from collections.abc import Awaitable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Any, Final, TypeVar
 
@@ -43,13 +43,17 @@ from fastapi import FastAPI
 
 from olist.api.app import CONTRATO_OPENAPI, carregar_contrato, criar_app
 from olist.api.erros import CodigoErro
+from olist.api.montador_card import violacoes_do_card
 from olist.api.rotas.acoes import PublicadorCardSse
+from olist.api.rotas.categorias import CatalogoCategorias
 from olist.api.rotas.contexto import FontesDeContexto, PersonaSeller
 from olist.api.rotas.stream import EventoSse
 from olist.composicao import montar_servico_chat
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM
+from olist.nucleo.cards import ServicoCards
 from olist.nucleo.configuracao.console_admin import ServicoConsoleAdmin
+from olist.nucleo.configuracao.parametros import PARAMETROS_CALIBRAVEIS
 from olist.nucleo.rascunhos import ServicoRascunhos
 from olist.observabilidade.log_estruturado import (
     Autoria,
@@ -64,6 +68,7 @@ from tests.api.apoio_indicadores import servico_de_contrato as servico_indicador
 from tests.api.apoio_log import fila_de_exemplo
 from tests.api.apoio_mercado import servico_de_contrato
 from tests.api.apoio_metricas import servico_de_contrato as servico_metricas_de_contrato
+from tests.api.apoio_pdca import servico_de_contrato as servico_pdca_de_contrato
 from tests.api.apoio_reativacao import controle as pseudo_controle
 from tests.api.apoio_reativacao import servico_de_contrato as servico_reativacao_de_contrato
 from tests.api.apoio_reativacao import tratamento as pseudo_tratamento
@@ -74,6 +79,7 @@ from tests.nucleo.apoio_acoes import (
     AMIGAO,
     MERCADO,
     REVIEW,
+    REVIEW_ESCALADO,
     TEXTO_BOM,
     UUIDS,
     exemplo,
@@ -160,24 +166,22 @@ ROTAS_DO_CONTRATO: Final = frozenset(o.rota for o in OPERACOES.values())
 #: Operações do OpenAPI que ainda não têm rota na aplicação. Quando uma tarefa implementar a rota,
 #: ela tira a operação desta lista e acrescenta os casos de ``CASOS``. O teste de cobertura falha
 #: nos dois sentidos: rota implementada que ficou aqui, e rota implementada sem caso.
-PENDENTES: Final = frozenset(
-    {
-        # Sem tarefa de rota própria no tasks.md. Pendência para o product-owner.
-        ("GET", "/v1/sessao"),
-        ("GET", "/v1/cards"),
-        ("GET", "/v1/cards/{card_id}"),
-        ("GET", "/v1/categorias"),
-        # Tarefa 21.4: checkpoint PDCA.
-        ("GET", "/v1/admin/pdca"),
-        ("POST", "/v1/admin/pdca"),
-    }
-)
+PENDENTES: Final = frozenset({})
 
 #: Status que o OpenAPI declara numa operação implementada e que a rota não produz, com o motivo.
 #: Só entra aqui o que não pode acontecer. Um status alcançável precisa de caso em ``CASOS``.
 NAO_EXERCITAVEIS: Final[Mapping[str, Mapping[int, str]]] = {
     "listar_sellers": {
         400: "a rota não tem parâmetro nem corpo, então não há o que recusar por forma",
+    },
+    "obter_sessao": {
+        500: "a rota só devolve a identidade já resolvida e não depende de serviço injetado",
+    },
+    "obter_card": {
+        403: (
+            "o seller autenticado sempre tem seller_id e o Administrador lê qualquer Card. Card de "
+            "outro seller dá 404, igual a Card inexistente, para não revelar quais Cards existem"
+        ),
     },
     "gerar_analise_amigao": {
         404: "a rota não busca recurso por id: o seller vem do corpo e o 403 cobre o alheio",
@@ -249,6 +253,9 @@ DEPENDENCIAS: Final = (
     "servico_metricas",
     "servico_indicadores",
     "fila_analise_humana",
+    "servico_cards",
+    "catalogo_categorias",
+    "servico_pdca",
 )
 
 
@@ -364,6 +371,19 @@ class Cenario:
             "fila_analise_humana": fila_de_exemplo(log, relogio_log),
             "servico_metricas": servico_metricas_de_contrato(),
             "servico_indicadores": servico_indicadores_de_contrato(),
+            "servico_cards": ServicoCards(
+                repositorio=self.montagem.cards,
+                card_valido=lambda card: not violacoes_do_card(card),
+                seller_existe=lambda seller_id: seller_id in {SELLER, OUTRO_SELLER},
+            ),
+            "catalogo_categorias": CatalogoCategorias(
+                valores=lambda: ["cama_mesa_banho", "informatica_acessorios", None, "Inválida"],
+                rotulo={
+                    "cama_mesa_banho": "Cama, mesa e banho",
+                    "informatica_acessorios": "Informática e acessórios",
+                }.__getitem__,
+            ),
+            "servico_pdca": servico_pdca_de_contrato(),
         }
         for nome in sem:
             dependencias[nome] = None
@@ -907,6 +927,223 @@ CASOS_LOG_E_ANALISE: Final[tuple[Caso, ...]] = (
         motivo="ja_decidido",
     ),
     *_comuns_analise("decidir_analise_humana", DECIDIR_PENDENTE),
+)
+
+
+# ------------------------------------------- sessão, categorias e Cards do Painel (FUM-1)
+SESSAO: Final = Pedido("GET", "/v1/sessao")
+CATEGORIAS: Final = Pedido("GET", "/v1/categorias")
+CARDS: Final = "/v1/cards?seller_id=" + SELLER
+CARD: Final = "/v1/cards/" + AMIGAO
+
+CASOS_PAINEL: Final[tuple[Caso, ...]] = (
+    Caso("obter_sessao", 200, "seller", SESSAO),
+    Caso("obter_sessao", 200, "admin", Pedido("GET", "/v1/sessao", CAB_ADMIN)),
+    Caso(
+        "obter_sessao",
+        401,
+        "sem-identidade",
+        Pedido("GET", "/v1/sessao", {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "obter_sessao",
+        429,
+        "limite-excedido",
+        SESSAO,
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso("listar_categorias", 200, "seller", CATEGORIAS),
+    Caso("listar_categorias", 200, "admin", Pedido("GET", "/v1/categorias", CAB_ADMIN)),
+    Caso(
+        "listar_categorias",
+        401,
+        "sem-identidade",
+        Pedido("GET", "/v1/categorias", {}),
+        CodigoErro.NAO_AUTENTICADO,
+    ),
+    Caso(
+        "listar_categorias",
+        429,
+        "limite-excedido",
+        CATEGORIAS,
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "listar_categorias",
+        500,
+        "sem-catalogo",
+        CATEGORIAS,
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("catalogo_categorias",)},
+    ),
+    Caso("listar_cards", 200, "seller", Pedido("GET", CARDS)),
+    Caso("listar_cards", 200, "filtro-e-pagina", Pedido("GET", CARDS + "&agente=amigao&limite=1")),
+    Caso("listar_cards", 200, "admin", Pedido("GET", CARDS, CAB_ADMIN)),
+    Caso(
+        "listar_cards",
+        400,
+        "sem-seller-id",
+        Pedido("GET", "/v1/cards"),
+        CodigoErro.REQUISICAO_INVALIDA,
+    ),
+    Caso(
+        "listar_cards",
+        400,
+        "agente-fora-do-enum",
+        Pedido("GET", CARDS + "&agente=outro"),
+        CodigoErro.REQUISICAO_INVALIDA,
+    ),
+    Caso(
+        "listar_cards",
+        400,
+        "cursor-desconhecido",
+        Pedido("GET", CARDS + "&cursor=lixo"),
+        CodigoErro.REQUISICAO_INVALIDA,
+        motivo="nao_reconhecido",
+    ),
+    Caso(
+        "listar_cards", 401, "sem-identidade", Pedido("GET", CARDS, {}), CodigoErro.NAO_AUTENTICADO
+    ),
+    Caso(
+        "listar_cards",
+        403,
+        "outro-seller",
+        Pedido("GET", CARDS, CAB_OUTRO),
+        CodigoErro.ACESSO_NEGADO,
+    ),
+    Caso(
+        "listar_cards",
+        404,
+        "seller-fora-da-carga",
+        Pedido("GET", "/v1/cards?seller_id=seller_999", CAB_ADMIN),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "listar_cards",
+        429,
+        "limite-excedido",
+        Pedido("GET", CARDS),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "listar_cards",
+        500,
+        "sem-servico",
+        Pedido("GET", CARDS),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_cards",)},
+    ),
+    Caso("obter_card", 200, "seller", Pedido("GET", CARD)),
+    Caso("obter_card", 200, "escalado", Pedido("GET", "/v1/cards/" + REVIEW_ESCALADO)),
+    Caso("obter_card", 200, "admin", Pedido("GET", CARD, CAB_ADMIN)),
+    Caso("obter_card", 401, "sem-identidade", Pedido("GET", CARD, {}), CodigoErro.NAO_AUTENTICADO),
+    Caso(
+        "obter_card",
+        404,
+        "card-de-outro-seller",
+        Pedido("GET", CARD, CAB_OUTRO),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "obter_card",
+        404,
+        "card-inexistente",
+        Pedido("GET", "/v1/cards/card-que-nao-existe"),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "obter_card",
+        429,
+        "limite-excedido",
+        Pedido("GET", CARD),
+        CodigoErro.LIMITE_EXCEDIDO,
+        previas=(LISTAR_SELLERS,),
+        cenario={"limite": 1},
+    ),
+    Caso(
+        "obter_card",
+        500,
+        "sem-servico",
+        Pedido("GET", CARD),
+        CodigoErro.ERRO_INTERNO,
+        cenario={"sem": ("servico_cards",)},
+    ),
+)
+
+
+# ------------------------------------------------------------------ Checkpoint PDCA (21.4)
+PDCA: Final = "/v1/admin/pdca"
+CHECKPOINT: Final = "pdca-2018-09"
+TODOS_MANTIDOS: Final = [{"nome": p.nome, "decisao": "mantido"} for p in PARAMETROS_CALIBRAVEIS]
+REGISTRAR_PDCA: Final = Pedido(
+    "POST", PDCA, CAB_ADMIN, {"checkpoint_id": CHECKPOINT, "decisoes": {"plan": "Revisar D-M5."}}
+)
+
+
+def _comuns_pdca(operacao: str, pedido: Pedido) -> tuple[Caso, ...]:
+    return tuple(
+        replace(c, rotulo="sem-servico-pdca", cenario={"sem": ("servico_pdca",)})
+        if c.status == 500
+        else c
+        for c in _comuns_analise(operacao, pedido)
+    )
+
+
+CASOS_PDCA: Final[tuple[Caso, ...]] = (
+    Caso("listar_pdca", 200, "abre-e-lista", Pedido("GET", PDCA, CAB_ADMIN)),
+    *_comuns_pdca("listar_pdca", Pedido("GET", PDCA, CAB_ADMIN)),
+    Caso("registrar_pdca", 200, "registro-parcial", REGISTRAR_PDCA),
+    Caso(
+        "registrar_pdca",
+        200,
+        "fecha-com-todos-mantidos",
+        Pedido(
+            "POST",
+            PDCA,
+            CAB_ADMIN,
+            {"checkpoint_id": CHECKPOINT, "parametros_calibraveis": TODOS_MANTIDOS, "fechar": True},
+        ),
+    ),
+    Caso(
+        "registrar_pdca",
+        400,
+        "fechar-como-texto",
+        Pedido("POST", PDCA, CAB_ADMIN, {"checkpoint_id": CHECKPOINT, "fechar": "sim"}),
+        CodigoErro.REQUISICAO_INVALIDA,
+        corpo_valido=False,
+    ),
+    Caso(
+        "registrar_pdca",
+        404,
+        "checkpoint-inexistente",
+        Pedido("POST", PDCA, CAB_ADMIN, {"checkpoint_id": "pdca-2017-01"}),
+        CodigoErro.RECURSO_NAO_ENCONTRADO,
+    ),
+    Caso(
+        "registrar_pdca",
+        422,
+        "fechamento-incompleto",
+        Pedido(
+            "POST",
+            PDCA,
+            CAB_ADMIN,
+            {
+                "checkpoint_id": CHECKPOINT,
+                "parametros_calibraveis": TODOS_MANTIDOS[1:],
+                "fechar": True,
+            },
+        ),
+        CodigoErro.CONFIG_INVALIDA,
+        motivo="parametro_sem_revisao",
+    ),
+    *_comuns_pdca("registrar_pdca", REGISTRAR_PDCA),
 )
 
 
@@ -2256,6 +2493,8 @@ CASOS: Final[tuple[Caso, ...]] = (
         cenario={"sem": ("servico_reativacao",)},
     ),
     *CASOS_LOG_E_ANALISE,
+    *CASOS_PAINEL,
+    *CASOS_PDCA,
     # ------------------------------------------------------------------ GET /v1/openapi.json
     Caso("obter_openapi", 200, "sem-identidade", Pedido("GET", "/v1/openapi.json", {})),
     Caso("obter_openapi", 200, "seller", Pedido("GET", "/v1/openapi.json")),

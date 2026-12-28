@@ -356,9 +356,17 @@ class RepositorioCardsEmMemoria:
 
     def __init__(self, cards: Sequence[Mapping[str, Any]] = ()) -> None:
         self._cards: dict[str, Card] = {}
+        self._criacao: dict[str, int] = {}  # card_id -> ordem do primeiro salvamento
         self._trava = threading.Lock()
         for card in cards:
             self.salvar(card)
+
+    def _guardar(self, card_id: str, card: Mapping[str, Any]) -> None:
+        """Grava sob a trava. Sai e volta ao fim do dicionário: a ordem de inserção é a do último
+        salvamento. A ordem de criação fica com o primeiro."""
+        self._cards.pop(card_id, None)
+        self._cards[card_id] = copy.deepcopy(dict(card))
+        self._criacao.setdefault(card_id, len(self._criacao))
 
     def obter(self, card_id: str) -> Card | None:
         with self._trava:
@@ -367,9 +375,7 @@ class RepositorioCardsEmMemoria:
 
     def salvar(self, card: Mapping[str, Any]) -> None:
         with self._trava:
-            # Sai e volta ao fim do dicionário: a ordem de inserção é a ordem do último salvamento.
-            self._cards.pop(str(card["card_id"]), None)
-            self._cards[str(card["card_id"])] = copy.deepcopy(dict(card))
+            self._guardar(str(card["card_id"]), card)
 
     def salvar_se_versao(self, card: Mapping[str, Any], versao_lida: int | None) -> bool:
         with self._trava:
@@ -377,9 +383,19 @@ class RepositorioCardsEmMemoria:
             atual = self._cards.get(card_id)
             if (None if atual is None else atual.get("versao_card")) != versao_lida:
                 return False
-            self._cards.pop(card_id, None)
-            self._cards[card_id] = copy.deepcopy(dict(card))
+            self._guardar(card_id, card)
             return True
+
+    def listar_do_seller(self, seller_id: str) -> list[tuple[int, Card]]:
+        """``(ordem_de_criacao, cópia do Card)`` de todos os Cards do seller, de qualquer tipo.
+        A ordem de criação é a do primeiro salvamento do ``card_id`` e não muda com as versões
+        novas (leitura de ``GET /v1/cards``)."""
+        with self._trava:
+            return [
+                (self._criacao[card_id], copy.deepcopy(card))
+                for card_id, card in self._cards.items()
+                if card.get("seller_id") == seller_id
+            ]
 
     def listar(self, *, tipo: str, seller_id: str | None = None) -> list[Card]:
         """Cópias dos Cards do ``tipo`` (e do seller, se informado), na ordem do último salvamento.

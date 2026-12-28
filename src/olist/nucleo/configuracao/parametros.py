@@ -18,6 +18,7 @@ from typing import Any, Final
 
 from olist.nucleo.configuracao.heranca import ID_GLOBAL, CampoEfetivo, resolver, resolver_global
 from olist.nucleo.configuracao.modelos import ConjuntoConfiguracao, Origem
+from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,11 @@ class ParametroCalibravel:
 
     config_id: str
     caminho: str
+
+    @property
+    def nome(self) -> str:
+        """Nome completo ``<config>.<caminho>``, o ``nome`` do checkpoint PDCA (OpenAPI)."""
+        return f"{self.config_id}.{self.caminho}"
 
 
 @dataclass(frozen=True)
@@ -127,3 +133,17 @@ def parametros_efetivos(conjunto: ConjuntoConfiguracao) -> list[ParametroEfetivo
         if campo is not None:
             achados.append(ParametroEfetivo(p, campo.valor, campo.origem))
     return achados
+
+
+def valores_por_nome(conjunto: ConjuntoConfiguracao) -> dict[str, Any]:
+    """Valor efetivo de cada Parametro_Calibravel por nome completo, na ordem do catálogo."""
+    return {p.parametro.nome: p.valor for p in parametros_efetivos(conjunto)}
+
+
+def parametros_da_versao(
+    configuracao: ConfiguracaoViva, versao: int | None = None
+) -> tuple[int, dict[str, Any]]:
+    """Número e valores dos Parametros_Calibraveis numa versão (``None``: a vigente). É a
+    ``FonteParametros`` do checkpoint PDCA (tarefa 21.4)."""
+    alvo = configuracao.vigente() if versao is None else configuracao.na_versao(versao)
+    return alvo.versao, valores_por_nome(alvo.conjunto())

@@ -66,11 +66,22 @@ uv run python -m olist.dados.publicacao
 O comando lê `data/olist.duckdb` e grava `data/olist_agentes.duckdb`. Opções: `--base`, `--saida` e `--estado`. A publicação é recusada, com código de saída 1, se a `PSEUDONIMO_CHAVE` atual diferir da do Estado: troque a chave só com o re-chaveamento. O `order_id` mantém o valor do dataset (decisão D5 do ADR-007). Ele só aparece junto de `cliente_pseudo` nas visões `v_reviews_pedido` e `v_reativacao_pedido`, e um teste confere isso.
 
 ## Servidor local
-A fábrica da aplicação fica na raiz de composição (`src/olist/composicao/`, ADR-008):
+A fábrica da aplicação fica na raiz de composição (`src/olist/composicao/`, ADR-008). A subida local tem três passos de dados e depois o servidor. `PSEUDONIMO_CHAVE` e `REATIVACAO_SALT` precisam estar no ambiente desde o passo 2 (veja `.env.example`):
 ```powershell
+# 1. Carga_CSV: valida os 8 CSVs e grava a Base_Carga
+uv run python -m olist.dados.carga_csv --banco data/olist.duckdb
+# 2. Dados_Sinteticos (opt-in, assinaturas do Olist Plus, cupons) na Base_Carga
+uv run python -m olist.dados.sinteticos --banco data/olist.duckdb
+# 3. Vitrine dos agentes, lida pela API
+uv run python -m olist.dados.publicacao
+# Servidor
 $env:OLIST_AMBIENTE = "demo"; $env:OLIST_AUTH_MODO = "simulado"
+$env:OLIST_BANCO = "data/olist_agentes.duckdb"
 uv run uvicorn olist.composicao:app_do_ambiente --factory
 ```
+`OLIST_BANCO` é o arquivo da carga que a API abre (a Vitrine). Sem ele, a API usa uma carga vazia em memória e a subida falha em `criar_politica_contato`, porque `sinteticos_optin` não existe.
+
+As Personas_Seller do seletor do cabeçalho (`GET /v1/sellers`) e os ids aceitos em `X-Demo-Usuario: seller:<id>` saem da carga: os 5 sellers com mais pedidos, e no empate o menor `seller_id`. Para escolher outros, defina `OLIST_SELLERS_DEMO` com os `seller_id` separados por vírgula. Um id fora da carga recusa a subida. O Administrador simulado entra com `X-Demo-Usuario: admin-demo`.
 Sem `OLIST_AMBIENTE` e `OLIST_AUTH_MODO` explícitos, a subida é recusada (ADR-004). O caminho antigo `olist.api.app:app_do_ambiente` não existe mais. Enquanto não houver provedor real, o Gateway_LLM usa só o adaptador simulado e as respostas do Amigão saem com `modo_simulado: true`.
 ## Verificações de qualidade
 
