@@ -78,6 +78,8 @@ def _motivo_esperado(status: int) -> str:
         return "limite_taxa"
     if status in (408, 504):
         return "timeout"
+    if status in (401, 403):
+        return "nao_autorizado"
     return "erro"
 
 
@@ -150,7 +152,7 @@ def _http_do_desfecho(provedor: str, desfecho: str) -> RespostaHTTP | BaseExcept
 
 _MOTIVO_GATEWAY = {
     "filtro": "saida_invalida",
-    "401": "erro",
+    "401": "nao_autorizado",
     "429": "limite_taxa",
     "500": "erro",
     "503": "erro",
@@ -219,7 +221,8 @@ def test_property_39_fallback_entre_provedores_reais(
 
     resposta = gateway.completar(req, config)
 
-    # Modelo da cadeia: até 2 tentativas por perfil; filtro passa ao próximo sem retentativa.
+    # Modelo da cadeia: até 2 tentativas por perfil; filtro e 401 passam ao próximo sem
+    # retentativa (o 401 é ``nao_autorizado``, tarefa 23.2).
     usado: str | None = None
     chamadas = 0
     motivos: list[str] = []
@@ -228,7 +231,7 @@ def test_property_39_fallback_entre_provedores_reais(
         for desfecho in tentativas:
             chamadas += 1
             ultimo = desfecho
-            if desfecho in ("ok", "filtro"):
+            if desfecho in ("ok", "filtro", "401"):
                 break
         if ultimo == "ok":
             usado = pid
