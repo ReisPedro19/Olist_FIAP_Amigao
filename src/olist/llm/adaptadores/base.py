@@ -55,7 +55,7 @@ from olist.llm.adaptadores.transporte import (
     Transporte,
     TransporteHTTP,
 )
-from olist.llm.cofre import CofreAmbiente, CofreSegredos, Segredo, SegredoAusente
+from olist.llm.cofre import CofreLLM, CofreSegredos, Segredo, SegredoAusente, segredo_do_perfil
 
 #: Cerca de bloco de código em volta do JSON inteiro (```json ... ```), comum em modelos de chat.
 _CERCA: Final = re.compile(r"^\s*```(?:json)?[ \t]*\r?\n(?P<corpo>.*?)\r?\n```\s*$", re.DOTALL)
@@ -161,7 +161,8 @@ class AdaptadorHTTP:
         transporte: Transporte | None = None,
         relogio: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._cofre: CofreSegredos = cofre or CofreAmbiente()
+        # Sempre pelo CofreLLM: só nomes de ``nome_segredo_llm`` (Req 32.1, Property 44).
+        self._cofre: CofreSegredos = CofreLLM(cofre)
         self._transporte: Transporte = transporte or TransporteHTTP()
         self._relogio = relogio
 
@@ -260,7 +261,8 @@ class AdaptadorHTTP:
             if self.exige_segredo:
                 raise RespostaMalformada("perfil sem segredo_ref")
             return None
-        return self._cofre.obter(perfil.segredo_ref)
+        # Só nomes de ``nome_segredo_llm``: um segredo da Plataforma nunca vai ao provedor.
+        return segredo_do_perfil(perfil, self._cofre)
 
     def _interpretar_resposta(self, resposta: RespostaHTTP, duracao: int) -> Interpretada:
         corpo = json_do_corpo(resposta.corpo)

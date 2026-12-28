@@ -348,7 +348,7 @@ def test_property_39_cadeia_fallback_e_degradacao(cenario: CenarioFallback, data
     )
     n = len(cenario.perfis)
     docs = {
-        f"p{i}": perfil_doc(f"p{i}", f"prov{i}", local=True, segredo_ref=f"SEGREDO_{i}")
+        f"p{i}": perfil_doc(f"p{i}", f"prov{i}", local=True, segredo_ref=f"OLIST_LLM_SEGREDO_{i}")
         for i in range(n)
     }
     adaptadores = {
@@ -356,7 +356,11 @@ def test_property_39_cadeia_fallback_e_degradacao(cenario: CenarioFallback, data
         for i, p in enumerate(cenario.perfis)
     }
     cofre = CofreAmbiente(
-        {f"SEGREDO_{i}": "valor" for i, p in enumerate(cenario.perfis) if p.segredo_presente}
+        {
+            f"OLIST_LLM_SEGREDO_{i}": "valor"
+            for i, p in enumerate(cenario.perfis)
+            if p.segredo_presente
+        }
     )
     executor = _ExecutorEspiao(registro, relogio=relogio, esperar=lambda _s: None)
     gateway = GatewayLLM(adaptadores, cofre=cofre, executor=executor, registro=registro)
@@ -730,7 +734,7 @@ def test_property_43_modo_simulado_deterministico_e_no_esquema(
 # Property 44: segredos nunca vazam
 # ==============================================================================================
 
-NOME_DO_SEGREDO = "CHAVE_PROVEDOR_EXTERNO"
+NOME_DO_SEGREDO = "OLIST_LLM_CHAVE_PROVEDOR_EXTERNO"
 _PARECE_NOME = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
 
 

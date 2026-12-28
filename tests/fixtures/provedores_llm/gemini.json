@@ -424,7 +424,7 @@
     "provedor": "gemini",
     "local": false,
     "modelo": "modelo-teste",
-    "segredo_ref": "CHAVE_TESTE_GEMINI",
+    "segredo_ref": "OLIST_LLM_CHAVE_TESTE_GEMINI",
     "regiao_processamento": "regiao-a-definir"
   },
   "prompt": {

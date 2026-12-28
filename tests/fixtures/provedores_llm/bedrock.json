@@ -421,7 +421,7 @@
     "provedor": "bedrock",
     "local": false,
     "modelo": "fornecedor.modelo-teste-v1:0",
-    "segredo_ref": "CHAVE_TESTE_BEDROCK",
+    "segredo_ref": "OLIST_LLM_CHAVE_TESTE_BEDROCK",
     "regiao_processamento": "sa-east-1"
   },
   "prompt": {

@@ -444,7 +444,7 @@
     "provedor": "anthropic",
     "local": false,
     "modelo": "modelo-teste",
-    "segredo_ref": "CHAVE_TESTE_ANTHROPIC",
+    "segredo_ref": "OLIST_LLM_CHAVE_TESTE_ANTHROPIC",
     "regiao_processamento": "regiao-a-definir"
   },
   "prompt": {

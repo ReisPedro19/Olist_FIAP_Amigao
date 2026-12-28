@@ -528,7 +528,7 @@
     "provedor": "openai",
     "local": false,
     "modelo": "modelo-teste",
-    "segredo_ref": "CHAVE_TESTE_OPENAI",
+    "segredo_ref": "OLIST_LLM_CHAVE_TESTE_OPENAI",
     "regiao_processamento": "regiao-a-definir"
   },
   "prompt": {

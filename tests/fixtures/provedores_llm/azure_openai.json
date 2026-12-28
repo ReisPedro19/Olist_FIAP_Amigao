@@ -580,7 +580,7 @@
     "local": false,
     "modelo": "implantacao-teste",
     "endpoint": "https://recurso-exemplo.openai.azure.com",
-    "segredo_ref": "CHAVE_TESTE_AZURE",
+    "segredo_ref": "OLIST_LLM_CHAVE_TESTE_AZURE",
     "regiao_processamento": "brazilsouth"
   },
   "prompt": {
