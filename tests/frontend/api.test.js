@@ -123,10 +123,10 @@ test("opt-out (Req 21.9): só com contato liberado; no caso de review bloqueia o
 test("feedback não muda versão nem estado e entra no log", async () => {
   const api = novaApi();
   const c = await cardDe(api, "card-amigao-0001");
-  const antes = (await api.consultarLog({ sellerId: SELLER })).itens.length;
+  const antes = (await api.consultarLog({ sellerId: SELLER })).total;
   const r = await api.enviarAcao(pedido(c, "feedback_util"));
   assert.equal(r.card.versao_card, c.versao_card);
-  assert.equal((await api.consultarLog({ sellerId: SELLER })).itens.length, antes + 1);
+  assert.equal((await api.consultarLog({ sellerId: SELLER })).total, antes + 1);
 });
 
 test("idempotência: o mesmo id_acao devolve o mesmo resultado e não grava de novo (R-15, Req 25.4)", async () => {
@@ -134,10 +134,10 @@ test("idempotência: o mesmo id_acao devolve o mesmo resultado e não grava de n
   const c = await cardDe(api, "card-review-0003");
   const p = pedido(c, "rejeitar");
   const a = await api.enviarAcao(p);
-  const logs = (await api.consultarLog({ sellerId: SELLER })).itens.length;
+  const logs = (await api.consultarLog({ sellerId: SELLER })).total;
   const b = await api.enviarAcao(p);
   assert.deepEqual(b, a);
-  assert.equal((await api.consultarLog({ sellerId: SELLER })).itens.length, logs);
+  assert.equal((await api.consultarLog({ sellerId: SELLER })).total, logs);
   assert.equal((await cardDe(api, c.card_id)).versao_card, c.versao_card + 1);
 });
 
@@ -359,11 +359,11 @@ test("propriedade: reenviar o mesmo id_acao devolve a mesma resposta e uma só e
       const c = await cardDe(api, cardId);
       const tipo = c.acoes_permitidas.find((a) => !["ajustar_preco", "editar", "feedback_util", "feedback_nao_util"].includes(a)) ?? "feedback_util";
       const p = pedido(c, tipo, { texto_editado: null, preco: null });
-      const antes = (await api.consultarLog({ sellerId: c.seller_id })).itens.length;
+      const antes = (await api.consultarLog({ sellerId: c.seller_id })).total;
       const respostas = [];
       for (let i = 0; i < vezes; i++) respostas.push(await api.enviarAcao(p));
       for (const r of respostas) assert.deepEqual(r, respostas[0]);
-      assert.equal((await api.consultarLog({ sellerId: c.seller_id })).itens.length, antes + 1);
+      assert.equal((await api.consultarLog({ sellerId: c.seller_id })).total, antes + 1);
     }),
     { numRuns: 100 },
   );
