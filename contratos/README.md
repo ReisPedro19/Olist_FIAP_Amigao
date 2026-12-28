@@ -48,6 +48,13 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel, versão a definir no merge (tarefa 21.4, checkpoint PDCA: dev-backend, para revisão do arquiteto-python e do product-owner)
+Um afrouxamento que vale como menor (nenhum cliente consome as rotas ainda; o simulador do Console_Admin não envia lista de números) e descrições. `info.version` não muda neste PR: o #430 leva a 1.17.0, e o merge escolhe a seguinte. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/pdca-checkpoint.md`.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `ValorParametroCalibravel` aceita lista de números além de lista de textos. O catálogo tem `amigao.parametros_amigao.faixas_cubagem` (`[4000, 12837]`), que o esquema anterior recusava | `openapi.yaml`, `ValorParametroCalibravel` | 22.12, 48.2 |
+| Descrições: abertura idempotente na leitura (primeiro dia útil do mês seguinte, corte no último dia do mês), ordem da lista, chaves do `retrato_metricas`, a rota não muda configuração (o Administrador aplica o `alterado` por `PUT /v1/admin/agentes/{id}/config`), conferência no fechamento, `versoes_aprovadas`, motivos do 422 e 404 | `openapi.yaml`, `listar_pdca`, `registrar_pdca`, `CheckpointPdca` | 22.4, 22.5, 22.12, 7.8, 20.8, 23.2, 25.7 |
+
 ### API_Painel 1.16.0 (tarefa 21.5, consulta ao log e Análise humana: dev-backend, para revisão do arquiteto-python e do seguranca-lgpd)
 Um afrouxamento e um estreitamento que valem como menor (nenhum cliente consome a rota ainda) e descrições. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/consulta-ao-log.md`.
 | Mudança | Onde | Requisitos |

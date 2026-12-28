@@ -912,7 +912,12 @@ paths:
       operationId: listar_pdca
       tags: [Console_Admin]
       summary: Checkpoints PDCA
-      description: Lista os checkpoints mensais com o retrato de métricas e indicadores e a revisão dos Parametros_Calibraveis (Req 22.4, 22.12, 23.2, 25.7).
+      description: >-
+        Lista os checkpoints mensais com o retrato de métricas e indicadores e a revisão dos Parametros_Calibraveis
+        (Req 22.4, 22.12, 23.2, 25.7), do mês mais recente ao mais antigo. Antes de listar, abre o checkpoint devido na
+        Data_Referencia vigente se ele ainda não existe: o do mês M nasce no primeiro dia útil (segunda a sexta) do mês
+        M + 1 e retrata o mês M, com corte no último dia dele. A abertura é idempotente (id `pdca-AAAA-MM`, um por mês):
+        o checkpoint já aberto não é recalculado. Sem Data_Referencia, só lista. Ler não muda configuração.
       x-papeis: [administrador]
       responses:
         "200":
@@ -935,7 +940,17 @@ paths:
       operationId: registrar_pdca
       tags: [Console_Admin]
       summary: Registra decisões do checkpoint
-      description: Registra as decisões Plan, Do, Check e Act e a revisão dos Parametros_Calibraveis. O checkpoint só fecha com todos os parâmetros registrados como mantidos ou alterados (Req 22.12). Fechamento incompleto devolve 422 `CONFIG_INVALIDA` com um detalhe por parâmetro faltante. Valor alterado vira Versao_Configuracao com data e responsável (Req 22.5).
+      description: >-
+        Registra as decisões Plan, Do, Check e Act e a revisão dos Parametros_Calibraveis, e fecha com `fechar`. Fase
+        ausente mantém o texto anterior. O checkpoint só fecha com todos os parâmetros registrados como mantidos ou
+        alterados (Req 22.12). A rota não muda configuração: `alterado` registra a proposta aprovada, e o Administrador
+        a aplica em `PUT /v1/admin/agentes/{id}/config`, que cria a Versao_Configuracao com data e responsável
+        (Req 22.5, 7.8). O fechamento confere a configuração vigente (mantido com o valor da abertura, alterado com o
+        novo valor) e grava em `versoes_aprovadas` a versão em que cada novo valor passou a valer. Pedido recusado
+        devolve 422 `CONFIG_INVALIDA` com um `{campo, motivo}` por problema, sem o valor recebido, e nada é gravado.
+        Motivos: `parametro_sem_revisao`, `alteracao_nao_aplicada`, `mantido_divergente`, `checkpoint_fechado`,
+        `parametro_desconhecido`, `parametro_repetido`, `novo_valor_ausente`, `novo_valor_sem_alteracao`,
+        `valor_igual_ao_efetivo`, `tipo_incompativel` e `pii_no_texto`. Checkpoint inexistente devolve 404.
       x-papeis: [administrador]
       requestBody:
         required: true
@@ -2341,13 +2356,14 @@ components:
     ValorParametroCalibravel:
       description: >-
         Valor de um Parametro_Calibravel, em JSON. Numérico (limiares, pesos), inteiro (dias, contagens),
-        booleano (`ia_habilitada`), texto (`oferta.cupom`), lista de textos (`severidade.categorias_criticas`)
-        ou nulo (`<definir>`, como `retencao_dias.*` e `rate_limit.*`). Nunca objeto: cada folha do catálogo é um item.
+        booleano (`ia_habilitada`), texto (`oferta.cupom`), lista de textos (`severidade.categorias_criticas`),
+        lista de números (`parametros_amigao.faixas_cubagem`) ou nulo (`<definir>`, como `retencao_dias.*` e
+        `rate_limit.*`). Nunca objeto: cada folha do catálogo é um item.
       oneOf:
         - {type: number}
         - {type: boolean}
         - {type: string}
-        - {type: array, items: {type: string}}
+        - {type: array, items: {type: [string, number]}}
         - {type: "null"}
 
     ParametroCalibravelRevisao:
@@ -2386,7 +2402,12 @@ components:
         mes: {type: string, pattern: "^\\d{4}-(0[1-9]|1[0-2])$"}
         retrato_metricas:
           type: object
-          description: Retrato de métricas e indicadores do mês anterior.
+          description: >-
+            Retrato do mês, gravado na abertura e nunca recalculado. Só agregados: `periodo`, `corte`,
+            `data_referencia` e `versao_config` da abertura, `indicadores` (o snapshot gravado em
+            `indicador_snapshot`, Req 25.7), `metricas` por agente (Req 22.3), `vies_concentracao` (execuções do S3 do
+            Mercado no mês, Req 23.2), `caminhos_sinais` (os tipos autorizados no Barramento, Req 20.8) e
+            `temas_em_aberto` (pendências levadas ao PDCA, como D-M5).
         decisoes:
           type: object
           properties:
