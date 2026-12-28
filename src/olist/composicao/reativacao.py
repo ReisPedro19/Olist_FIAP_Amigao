@@ -248,6 +248,7 @@ def montar_reativacao_da_app(
     gateway: GatewayLLM,
     assinante: Callable[[str, date], bool],
     nomes_categoria: Mapping[str, str],
+    modo_simulado: Callable[[], bool] = lambda: True,
 ) -> ServicoReativacao:
     """O que ``app_do_ambiente`` liga: a caixa de sinais no Barramento, o pipeline e o serviço,
     com o mesmo Gateway (Orcamento_LLM) e o portão de assinatura do Mercado (F-D2)."""
@@ -272,4 +273,5 @@ def montar_reativacao_da_app(
         pipeline=pipeline,
         con=con,
         caixa=caixa,
+        modo_simulado=modo_simulado,
     )

@@ -247,6 +247,18 @@ class ServicoConsoleAdmin:
         with self._trava:
             return [self._visao(p) for p in self.configuracao.vigente().perfis()]
 
+    def perfil_ativo(self, perfil_id: str) -> bool:
+        """Diz se o perfil está ativo, para o Gateway_LLM tirar os inativos da cadeia (Req 34.6).
+
+        Perfil fora da configuração vigente conta como inativo (falha fechada).
+        """
+        with self._trava:
+            try:
+                doc = self._perfil(self.configuracao.vigente(), perfil_id)
+            except KeyError:
+                return False
+            return self._estado_de(doc).ativo
+
     def obter(self, perfil_id: str) -> VisaoPerfil:
         """Visão de um perfil. ``KeyError`` se ele não existe."""
         with self._trava:

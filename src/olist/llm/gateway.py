@@ -13,6 +13,11 @@ Algoritmo de ``completar`` (design, "Gateway_LLM"), no que esta versão cobre:
   pelo esquema do subagente e pelos guardrails antes de ser aceita (Req 35.2, 35.3, 35.7).
 
 * ``ia_habilitada`` falso (passo 1) devolve a Degradacao_Graciosa sem chamar provedor (Req 47.7);
+* com o Modo_Simulado ligado (``modo_simulado``, lido a cada chamada da Configuracao_Global), a
+  cadeia só tem perfis do provedor ``simulado``: os da cadeia configurada ou, se ela não tem
+  nenhum, os do catálogo. Nenhum adaptador real é chamado (Req 36.1, 36.7). Perfil inativo no
+  Console_Admin (``perfil_ativo``) sai da cadeia (Req 34.6, 47.10). Cadeia vazia degrada com
+  ``cadeia_vazia``, sem chamada;
 * o prompt tem instrução de sistema fixa e versionada e o texto de terceiro em bloco delimitado e
   marcado como dado, com identificador novo por chamada (Req 47.2, 47.12).
 
@@ -32,7 +37,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, Final
@@ -45,7 +50,7 @@ from olist.llm.adaptador import (
     Tarefa,
     validar_tarefa,
 )
-from olist.llm.cofre import CofreAmbiente, CofreSegredos
+from olist.llm.cofre import CofreLLM, CofreSegredos
 from olist.llm.delimitacao import (
     INSTRUCAO_ID,
     INSTRUCAO_VERSAO,
@@ -108,6 +113,9 @@ EVENTO_CHAMADA: Final = "llm_chamada"
 #: Tarefas cuja saída é um texto para revisão humana e, por isso, um rascunho (Req 2.7). A saída
 #: de ``classificar`` é um rótulo, não um texto.
 TAREFAS_SEM_RASCUNHO: Final = ("classificar",)
+
+#: Provedor do adaptador sem rede (Modo_Simulado, Req 36.1).
+PROVEDOR_SIMULADO: Final = "simulado"
 
 
 def estimar_tokens(texto: str) -> int:
@@ -308,18 +316,26 @@ class GatewayLLM:
         registro: RegistroEventos | None = None,
         orcamento: OrcamentoLLM | None = None,
         rascunhos: VersionadorRascunhos | None = None,
+        modo_simulado: Callable[[], bool] | None = None,
+        perfil_ativo: Callable[[str], bool] | None = None,
     ) -> None:
         """``registro`` recebe os eventos do Gateway e, por padrão, os do executor e do orçamento.
 
         Quem injeta um ``executor`` ou um ``orcamento`` próprio liga neles o mesmo registro.
+
+        ``modo_simulado`` e ``perfil_ativo`` são consultados a cada chamada, então a Recarga_Quente
+        e a ativação no Console_Admin valem na chamada seguinte. Sem eles (Gateways de teste com
+        só o adaptador simulado), a cadeia é a configurada. A raiz de composição passa os dois.
         """
         self._adaptadores = dict(adaptadores)
-        self._cofre: CofreSegredos = cofre or CofreAmbiente()
+        self._cofre: CofreSegredos = CofreLLM(cofre)
         self._registro: RegistroEventos = registro or RegistroNulo()
         self._executor = executor or ExecutorCadeia(self._registro)
         self._orcamento = orcamento or OrcamentoLLM(registro=self._registro)
         self._rascunhos = rascunhos or VersionadorRascunhos()
         self._fonte_id: FonteIdentificador = fonte_id or FonteAleatoria()
+        self._modo_simulado = modo_simulado
+        self._perfil_ativo = perfil_ativo
 
     def completar(self, req: RequisicaoLLM, config: ConfigLLM) -> RespostaLLM:
         tarefa: Tarefa = validar_tarefa(req.tarefa)
@@ -337,15 +353,21 @@ class GatewayLLM:
         config.perfil_ativo()
 
         # Passo 3: fluxo dado_sensivel só usa Perfis_Locais (Req 35.5, 35.6, 11.12).
-        cadeia = montar_cadeia(
-            config.perfil,
-            config.fallback,
-            config.perfis,
-            self._adaptadores,
-            self._cofre,
-            somente_locais=config.dado_sensivel,
+        # Modo_Simulado e perfis inativos decidem quem entra na cadeia (Req 36.1, 34.6).
+        ids = self._ids_da_cadeia(config)
+        cadeia = (
+            montar_cadeia(
+                ids[0],
+                ids[1:],
+                config.perfis,
+                self._adaptadores,
+                self._cofre,
+                somente_locais=config.dado_sensivel,
+            )
+            if ids
+            else []
         )
-        if config.dado_sensivel and not cadeia:
+        if config.dado_sensivel and ids and not cadeia:
             return self._degradar(req, config, MOTIVO_SEM_PERFIL_LOCAL)
 
         # Req 35.1: o contexto estruturado não é cortado, porque cortar apaga números.
@@ -417,6 +439,29 @@ class GatewayLLM:
             eventos = (*eventos, self._registrar_chamada(req, resultado, perfis, rascunho))
         self._registrar_consumo(req, config, resultado, perfis)
         return _resposta(resultado, rascunho, eventos)
+
+    def _ids_da_cadeia(self, config: ConfigLLM) -> list[str]:
+        """Ids da cadeia: perfil e ``llm.fallback``, sem inativos e, no Modo_Simulado, só simulados.
+
+        No Modo_Simulado, se a cadeia configurada não tem perfil simulado ativo, valem os
+        perfis simulados ativos do catálogo, na ordem dele. Nunca entra perfil real (Req 36.1).
+        """
+        ativo = self._perfil_ativo
+        ids = [
+            pid
+            for pid in dict.fromkeys([config.perfil, *config.fallback])
+            if ativo is None or ativo(pid)
+        ]
+        if self._modo_simulado is None or not self._modo_simulado():
+            return ids
+        simulados = [pid for pid in ids if config.perfis[pid].provedor == PROVEDOR_SIMULADO]
+        if simulados:
+            return simulados
+        return [
+            pid
+            for pid, perfil in config.perfis.items()
+            if perfil.provedor == PROVEDOR_SIMULADO and (ativo is None or ativo(pid))
+        ]
 
     def _registrar_chamada(
         self,
