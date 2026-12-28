@@ -44,8 +44,11 @@ export function estadoErro(erro) {
   );
 }
 
-/** Estado "vazio" e variantes (sem resultado, agente desabilitado, só para assinantes). */
-export const estadoVazio = (texto, tipo = "vazio") => el("div", { class: "tela__estado", "data-estado-tela": tipo }, el("p", {}, texto));
+/**
+ * Estado "vazio" e variantes (sem resultado, agente desabilitado, só para assinantes). Anunciado por
+ * `role="status"` (região dinâmica educada), como o carregando (Req 38.8). Não muda o visual.
+ */
+export const estadoVazio = (texto, tipo = "vazio") => el("div", { class: "tela__estado", "data-estado-tela": tipo, role: "status" }, el("p", {}, texto));
 
 export const estadoAgenteDesabilitado = () => estadoVazio(ERROS.AGENTE_DESABILITADO, "desabilitado");
 

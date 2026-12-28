@@ -107,7 +107,7 @@ test("todas ignoradas: itens vazio, motivo nulo e `ocultas_por_ignorar > 0` (Req
   for (const c of OPORTUNIDADES) await api.enviarAcao(pedido(await api.obterCard(c.card_id), "ignorar", `ig-${c.card_id}`));
   const { html, dados } = await tela({ api });
   assert.deepEqual([dados.ids.length, dados.motivo, dados.ocultas], [0, null, 5]);
-  assert.ok(html.includes(`data-estado-tela="todas-ignoradas"><p>${MERCADO.todas_ignoradas}</p>`));
+  assert.ok(html.includes(`data-estado-tela="todas-ignoradas" role="status"><p>${MERCADO.todas_ignoradas}</p>`));
   assert.ok(!html.includes("data-motivo="), "não é motivo de lista vazia");
 });
 test("parte ignorada: os demais Cards e a quantidade oculta", async () => {
@@ -121,7 +121,7 @@ test("parte ignorada: os demais Cards e a quantidade oculta", async () => {
 });
 test("lista vazia sem motivo e sem ignoradas (A26 da 18.8): texto neutro", () => {
   const h = htmlDe(conteudoMercado({ ids: [], assinante: true, motivo: null, perfilInsuficiente: false, ocultas: 0, avisoLista: null, relatorio: null }, { estado: estadoDe() }));
-  assert.ok(h.includes(`data-estado-tela="vazio"><p>${MERCADO.sem_oportunidades}</p>`));
+  assert.ok(h.includes(`data-estado-tela="vazio" role="status"><p>${MERCADO.sem_oportunidades}</p>`));
 });
 test("não assinante: 'disponível para assinantes', sem motivo de lista vazia e sem relatório (Req 42.11, 42.12)", async () => {
   const relatorios = [];

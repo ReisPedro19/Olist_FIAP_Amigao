@@ -79,7 +79,7 @@ function secaoPrioridades(posicao, { prioridades, dataReferencia }) {
     lista.length === 0
       ? el(
           "div",
-          { class: "tela__estado", "data-estado-tela": "vazio" },
+          { class: "tela__estado", "data-estado-tela": "vazio", role: "status" },
           el("p", {}, ESTADOS_TELA.vazio_inicio),
           el("p", { class: ["texto-apoio"] }, `${CARD.data_referencia}: `, el("time", { datetime: dataReferencia }, formatarData(dataReferencia))),
         )
@@ -134,7 +134,7 @@ export function aoMontar(raiz, ctx) {
       const blocos = [
         (n) => abertura(n, { nome, dataReferencia: inicio.data_referencia }),
         inicio.indicadores.length > 0 ? (n) => secaoIndicadores(n, inicio.indicadores) : null,
-        (n) => secaoPrioridades(n, inicio),
+        (n) => secaoPrioridades(n, { prioridades: inicio.prioridades, dataReferencia: inicio.data_referencia }),
         (n) => secaoAgentes(n, inicio.agentes),
       ].filter(Boolean);
       return el("div", { class: "inicio" }, blocos.map((montarBloco, n) => montarBloco(n)));

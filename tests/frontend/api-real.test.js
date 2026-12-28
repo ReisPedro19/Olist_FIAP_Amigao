@@ -279,6 +279,22 @@ test("Feature: olist-ai-agents-marketplace, Property 45: Esquema_Card e erros pa
   }
 });
 
+// Contraexemplo da Property 45 (seed -925895575): 429 sem `Retry-After` dava `tentarAposS` 0 em vez de null.
+test("429 sem Retry-After (ou com valor inválido) deixa tentarAposS nulo; com Retry-After, usa os segundos", async () => {
+  let cabecalho;
+  const srv = await iniciarServidorHttp((_req, res) => res.writeHead(429, cabecalho === undefined ? {} : { "retry-after": cabecalho }).end());
+  try {
+    const real = criarApiReal({ base: srv.origem, identidade: () => ({ sellerId: SELLER }) });
+    for (const [valor, esperado] of [[undefined, null], ["", null], ["abc", null], ["-1", null], ["0", 0], ["7", 7]]) {
+      cabecalho = valor;
+      const e = await real.obterCard("card-1").then(() => assert.fail("devia rejeitar"), (x) => x);
+      assert.equal(e.codigo, "LIMITE_EXCEDIDO");
+      assert.equal(e.tentarAposS, esperado, `Retry-After ${JSON.stringify(valor)}`);
+    }
+  } finally {
+    await srv.fechar();
+  }
+});
 test("rede fora do ar vira SEM_CONEXAO e demora vira TEMPO_ESGOTADO, os dois com status 0 (transitórios para `acoes`)", async () => {
   const srv = await iniciarServidorHttp(() => {}); // nunca responde
   try {
