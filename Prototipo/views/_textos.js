@@ -176,6 +176,8 @@ export const TEXTOS = {
       titulo: "Métricas por agente",
       periodo: (mes) => `Período: ${mes}. Os números vêm do log e dos resultados de cada agente.`,
       sem_periodo: "Ainda não há métricas porque a data de referência não está configurada.",
+      // Provisório (dev-frontend, 22.3): período definido, mas nenhum agente com registro no mês. Revisão do designer-ux-a11y.
+      sem_agentes: (mes) => `Ainda não há métricas em ${mes}. Elas aparecem aqui quando um agente registrar resultados no log.`,
       confianca: "Resultados por nível de confiança",
       confianca_categoria: "Agente e nível",
       quantidade: "Quantidade",

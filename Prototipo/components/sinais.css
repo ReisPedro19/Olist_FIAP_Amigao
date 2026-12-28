@@ -32,7 +32,12 @@
   color: var(--cor-texto-secundario);
   font: inherit;
   cursor: pointer;
+  transition:
+    border-color var(--duracao-curta) ease,
+    color var(--duracao-curta) ease;
 }
+/* Hover da aba não selecionada: texto principal e sublinhado na cor de borda de campo, mais fraco que o da aba ativa. */
+.abas__aba:hover:not([aria-selected="true"]) { border-bottom-color: var(--cor-borda-campo); color: var(--cor-texto); }
 .abas__aba[aria-selected="true"] { border-bottom-color: var(--cor-marca); color: var(--cor-texto); font-weight: var(--peso-forte); }
 .abas__painel[hidden] { display: none; }
 /* Fila de análise humana */

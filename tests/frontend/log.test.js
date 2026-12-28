@@ -25,6 +25,7 @@ import {
   painelMetricas,
   painelPdca,
   resultadoDosEventos,
+  rotuloDoMes,
   tabelaDoLog,
   textoDaTaxa,
   textoDoIndicador,
@@ -288,6 +289,11 @@ test("Métricas: gráficos com tabela alternativa (fe 5.4), taxas formatadas, or
   assert.ok(h.includes("R$ 0,00") && h.includes("120 ms"));
   assert.ok(!/fallback/i.test(h.replace(/simulado-reserva/g, "")), "o termo técnico não aparece nos rótulos (glossário)");
   assert.ok(htmlDe(painelMetricas({ metricas: { periodo: null, agentes: [] } })).includes(T.metricas.sem_periodo));
+  // Período definido e nenhum agente: texto próprio, com o mês, e não o de "data de referência não configurada".
+  const semAgentes = htmlDe(painelMetricas({ metricas: { periodo: "2018-10", agentes: [] } }));
+  assert.ok(semAgentes.includes(T.metricas.sem_agentes(rotuloDoMes("2018-10"))), semAgentes);
+  assert.ok(!semAgentes.includes(T.metricas.sem_periodo));
+  assert.ok(semAgentes.includes('data-estado-tela="vazio" role="status"'));
 });
 
 test("Indicadores: nome, identificador, unidade, motivo e meta em texto (Req 25)", async () => {
