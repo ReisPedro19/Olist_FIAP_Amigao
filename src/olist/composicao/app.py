@@ -47,12 +47,12 @@ from olist.composicao.reativacao_app import (
     montar_validade_reclamacao,
 )
 from olist.composicao.reviews import (
-    montar_efeitos_reviews_da_app,
     montar_fabrica_fonte_reviews,
     montar_pipeline_reviews,
     montar_servico_reviews,
     montar_sinteticos,
 )
+from olist.composicao.reviews_app import montar_efeitos_reviews_da_app
 from olist.dados.categoria_canonica import ler_nomes
 from olist.llm.adaptadores.simulado import AdaptadorSimulado
 from olist.llm.gateway import GatewayLLM

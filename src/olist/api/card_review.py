@@ -9,11 +9,14 @@ análise chega por ``Protocol``.
 
 ``decisoes`` (Req 48.3): o ``score_risco`` do S4 contra ``roteamento.score_limiar``, lido da
 configuração da ``versao_config`` do Card. Sem LLM.
+
+``sinais_contexto`` (FE Req 24.1): a raiz passa a porta ``NotasDoCaso``, que devolve as notas de
+sinal do caso pela Data_Referencia do envelope. O Montador valida as notas com o Card.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from typing import Any, Final, Protocol
 
@@ -32,6 +35,13 @@ class CasoDoCard(Protocol):
 
     @property
     def seller_id(self) -> str: ...
+
+    @property
+    def order_id(self) -> str | None: ...
+
+
+NotasDoCaso = Callable[[str, str | None, date], Sequence[Mapping[str, Any]]]
+"""``(seller_id, order_id, data_referencia) -> sinais_contexto`` do Card do caso."""
 
 
 class AnaliseDoCaso(Protocol):
@@ -110,8 +120,10 @@ def montar_card_review(
     *,
     montador: MontadorCard,
     repositorio: RepositorioCards,
+    notas: NotasDoCaso | None = None,
 ) -> Mapping[str, Any]:
     """Monta, valida e guarda o Card do caso. Levanta ``ErroApi`` se o Card for inválido."""
+    sinais = () if notas is None else notas(caso.seller_id, caso.order_id, envelope.data_referencia)
     card = montador.montar(
         EntradaCard(
             tipo=TIPO_CARD,
@@ -132,6 +144,7 @@ def montar_card_review(
             corpo=analise.corpo,
             etapas=analise.etapas,
             parametros=analise.valores,
+            sinais_contexto=tuple(sinais),
             dado_sensivel=True,
         )
     )
