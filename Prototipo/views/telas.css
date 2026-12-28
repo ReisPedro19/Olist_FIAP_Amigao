@@ -89,3 +89,14 @@
 .versao { display: flex; flex-direction: column; gap: var(--esp-2); min-width: 0; padding: var(--esp-4); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); background: var(--cor-branco); }
 .versao > p { margin: 0; overflow-wrap: anywhere; }
 .versao__titulo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); margin: 0; }
+/* ---- Log/Auditoria (tarefa 22.3): filtros, identificadores técnicos e checkpoints do PDCA ---- */
+.log__filtros { display: flex; flex-direction: column; gap: var(--esp-3); min-width: 0; }
+.log__campos { display: grid; gap: var(--esp-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.log__codigo { overflow-wrap: anywhere; }
+[data-view="log"] .tabela td, [data-view="log"] .tabela th { overflow-wrap: anywhere; }
+.log__checkpoint { display: flex; flex-direction: column; gap: var(--esp-3); min-width: 0; padding: var(--esp-4); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); background: var(--cor-branco); }
+.log__checkpoint > h4, .log__checkpoint > p { margin: 0; }
+.log__checkpoint-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); margin: 0; }
+.log__temas { display: flex; flex-direction: column; gap: var(--esp-2); margin: 0; padding-inline-start: var(--esp-6); overflow-wrap: anywhere; }
+.log__aplicar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); margin: 0; }
+.abas__painel { min-width: 0; }
