@@ -1314,8 +1314,9 @@ Legenda:
     - Revisão: dev-frontend
     - Depende de: 23.3
     - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.9, 37.10, 38.3, 38.4, 38.5, 38.6, 38.7, 26.5_
-  - [ ] 23.8 Roteiro de piloto: critérios de passagem Sandbox → Piloto → Expansão por agente (D17)
+  - [x] 23.8 Roteiro de piloto: critérios de passagem Sandbox → Piloto → Expansão por agente (D17)
     - Registrar também a reavaliação das linhas de base com dados produtivos e os itens que ficam para a Fase 3.
+    - Resultado (issue #144): ambientes e pré-condições, critérios comuns (C1 a C12 e E1 a E5), critérios por agente na ordem Amigão, Reviews, Mercado e Reativação (padrão provisório do design e proposta numérica não vigente), critérios de parada, reavaliação das linhas de base e dos Parametros_Calibraveis com dados produtivos, itens da Fase 3 (24.6) e apêndice "Decisões em aberto para o aceite" (A1 a A18 e as decisões da spec que travam o piloto). A D17 fica como proposta para o usuário no gate 23.9, com recomendação da opção (b); até lá vale a opção (a), os critérios qualitativos do design. A 23.6 ainda não foi entregue (premissa PI-P4): a evidência dos critérios é conferida na 23.9.
     - Arquivos: `docs/piloto/roteiro.md`
     - Dono: product-owner
     - Revisão: arquiteto-python, scrum-master
@@ -1496,7 +1497,7 @@ O papel de `seguranca-lgpd`, `arquiteto-python` e `designer-ux-a11y` é principa
 | D7 e D8 Provedores, modelos e orçamento | Modo_Simulado como padrão e valores de exemplo `<definir>` | 8.x, 23.1, 23.2 |
 | D9 Fluxos `dado_sensivel` | Decidida em 2026-12-02: Reviews S3 e S6 só em Perfil_Local ou Modo_Simulado, texto sem identificadores. O encarregado confirma a lista | 8.7, 11.1, 16.1, 16.2 |
 | D13 Texto_Padrao | Textos provisórios em `config/` | 13.1, 16.2, 18.5, 20.1 |
-| D17 Critérios de passagem do piloto | Critérios qualitativos do design | 23.8 |
+| D17 Critérios de passagem do piloto | Critérios qualitativos do design. Proposta numérica para o usuário no gate 23.9 em `docs/piloto/roteiro.md`, seção 7 | 23.8, 23.9 |
 | D18 Tom por canal | Chat empático, e-mail formal, comentário público neutro | 16.2 |
 | D19 Data_Referencia padrão | Máximo de `order_purchase_timestamp` (2018-10-17). O protótipo usa 2018-08-29 | 4.5, 6.1, 9.3 |
 | D20 Preco_Alvo | p50 calculado por SQL | 12.2, 13.2 |
