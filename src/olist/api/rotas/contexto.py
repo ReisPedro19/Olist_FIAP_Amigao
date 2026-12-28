@@ -1,4 +1,5 @@
-"""``GET /v1/sellers`` e ``GET /v1/contexto`` (tarefa 10.3; Req 37.11, 37.3, 29.9, 36.7).
+"""``GET /v1/sellers``, ``GET /v1/sessao`` e ``GET /v1/contexto`` (tarefa 10.3, FUM-1; Req 37.11,
+37.3, 29.9, 36.7; ADR-004).
 
 - ``/v1/sellers`` lista as Personas_Seller do seletor do cabeçalho. Qualquer identidade válida
   (seller ou Administrador) a lê (ADR-004, seção 4). Sem identidade, 401 ``NAO_AUTENTICADO``,
@@ -7,6 +8,9 @@
   Modo_Simulado, o modo de autenticação e o estado ``habilitado`` de cada agente. O seller só
   consulta o próprio ``seller_id`` (403 ``ACESSO_NEGADO`` nos demais casos). O Administrador
   consulta qualquer persona da lista, e um ``seller_id`` fora dela dá 404.
+- ``/v1/sessao`` devolve a identidade que o servidor resolveu (``usuario_id``, papel,
+  ``seller_id`` só do seller) e o modo de autenticação da subida. Não depende de serviço
+  injetado: sem identidade, 401 como nas demais.
 - A rota lê a configuração uma única vez por requisição (``vigente()``, Req 30.7), então o perfil
   e o estado dos agentes saem da mesma versão. O Perfil_LLM ativo é ``llm.perfil`` da
   Configuracao_Global. Um agente sem configuração conta como desabilitado.
@@ -19,7 +23,7 @@ tem nome de seller nem outro dado pessoal, e nenhum cálculo usa a data atual.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Annotated, Final, Literal, Protocol
@@ -29,7 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from olist.api.autorizacao import exigir_acesso_seller
 from olist.api.erros import CodigoErro, ErroApi
-from olist.api.identidade import Principal, obter_principal
+from olist.api.identidade import Papel, Principal, obter_principal
 from olist.nucleo.configuracao.recarga import ConfiguracaoViva
 
 AGENTES: Final = ("amigao", "reviews_alertas", "mercado", "reativacao")
@@ -58,6 +62,21 @@ class FontePersonas(Protocol):
     def listar(self) -> Sequence[PersonaSeller]: ...
 
 
+class PersonasDaCarga:
+    """``FontePersonas`` de produção: ``(seller_id, uf)`` da carga e o portão do Olist Plus, lidos
+    uma vez na montagem. A carga não muda com o processo no ar (ADR-001). O ``nome_exibicao`` sai
+    do próprio ``seller_id`` (o Dataset_Olist não tem nome de seller, então não há PII)."""
+
+    def __init__(self, linhas: Iterable[tuple[str, str]], assinante: Callable[[str], bool]) -> None:
+        self._personas = tuple(
+            PersonaSeller(seller_id, f"Seller {seller_id[:8]} · {uf}", uf, assinante(seller_id))
+            for seller_id, uf in linhas
+        )
+
+    def listar(self) -> Sequence[PersonaSeller]:
+        return self._personas
+
+
 @dataclass(frozen=True)
 class FontesDeContexto:
     """O que as rotas de contexto consultam, sem acesso direto a dados ou ao relógio."""
@@ -83,6 +102,16 @@ class ListaPersonas(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     itens: list[Persona]
+
+
+class Sessao(BaseModel):
+    """Esquema ``Sessao`` do OpenAPI."""
+
+    model_config = ConfigDict(extra="forbid")
+    usuario_id: str = Field(min_length=1)
+    papel: Papel
+    seller_id: str | None
+    modo_autenticacao: Literal["simulado", "oidc"]
 
 
 class EstadoAgente(BaseModel):
@@ -132,6 +161,24 @@ async def listar_sellers(
 ) -> ListaPersonas:
     personas = _fontes(request).personas.listar()
     return ListaPersonas(itens=[Persona(**asdict(p)) for p in personas])
+
+
+@router.get(
+    "/sessao",
+    operation_id="obter_sessao",
+    response_model=Sessao,
+    summary="Identidade resolvida pelo servidor",
+)
+async def obter_sessao(
+    request: Request,
+    principal: Annotated[Principal, Depends(obter_principal)],
+) -> Sessao:
+    return Sessao(
+        usuario_id=principal.usuario_id,
+        papel=principal.papel,
+        seller_id=principal.seller_id if principal.papel is Papel.SELLER else None,
+        modo_autenticacao=request.app.state.auth_modo,
+    )
 
 
 @router.get(

@@ -296,7 +296,9 @@ def test_reenvio_com_o_mesmo_id_acao_devolve_a_mesma_resposta_sem_novo_efeito(
     terceira = aceita(sessao.reverter(ID(0), ID(1), primeira["card"]["versao_card"]))
     assert terceira == primeira
     assert len(sessao.log("reversao_registrada")) == 1
-    assert len(sessao.app.state.log.consultar()) == entradas + 2  # só a ação nova (acao + sse)
+    assert (
+        len(sessao.app.state.log.consultar()) == entradas + 1
+    )  # só a ação nova (o SSE vai ao canal, FUM-3)
 
 
 def test_id_acao_da_reversao_nao_serve_a_outra_coisa(
