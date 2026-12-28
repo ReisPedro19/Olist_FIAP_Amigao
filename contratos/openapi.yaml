@@ -175,7 +175,7 @@ paths:
       operationId: obter_inicio
       tags: [Início]
       summary: Dados da tela Início
-      description: Devolve até quatro indicadores, até três prioridades do dia ordenadas por severidade e a prévia do Card mais recente de cada agente (R-18, Req 37.2, FE Req 6). Sem prioridades, `prioridades` vem vazia e o Painel mostra "Nada pendente por aqui".
+      description: Devolve até quatro indicadores, até três prioridades do dia e a prévia do Card mais recente de cada agente (R-18, Req 37.2, FE Req 6). As prioridades vêm na ordem de níveis do Req 48.8 (caso escalado, caso de severidade alta, mensagem de reativação a aprovar com janela aberta e oportunidade nova) e, dentro do nível, na ordem da lista de origem (D-I1). O Painel não reordena. A tela é montada sobre os Cards já emitidos do seller, com Data_Referencia até a vigente, de agente habilitado. Mercado e Reativação só entram para assinante do Olist Plus. Caso escalado sai na prévia sem o rascunho. `seller_id` fora da carga dá 404 `RECURSO_NAO_ENCONTRADO`. Sem prioridades, `prioridades` vem vazia e o Painel mostra "Nada pendente por aqui".
       x-papeis: [seller, administrador]
       parameters:
         - {$ref: "#/components/parameters/SellerIdObrigatorio"}
@@ -812,7 +812,7 @@ paths:
       operationId: consultar_indicadores
       tags: [Log, métricas e indicadores]
       summary: Indicadores de negócio
-      description: Devolve os KPIs de negócio e por agente, com linha de base e meta (Req 25). Indicador sem base vem com `valor = null` e `motivo = sem_base`. Só Administrador (Decisão B). Seller recebe 403 `ACESSO_NEGADO` e, sem identidade, 401 `NAO_AUTENTICADO`. Os números do próprio seller ficam em `GET /v1/inicio`.
+      description: Devolve os KPIs de negócio e por agente, com linha de base e meta (Req 25). Indicador sem base vem com `valor = null` e `motivo = sem_base`. Indicador contado por cliente, pedido ou caso com população abaixo de `limites.amostra_minima` vem com `valor = null` e `motivo = amostra_baixa`. Sem `periodo`, vale o mês da Data_Referencia, e cada item é medido até o menor entre o fim do mês e a Data_Referencia (`data_referencia` do item). Mês posterior ao da Data_Referencia, ou instalação sem Data_Referencia (`periodo` nulo), responde `itens` vazio. Só Administrador (Decisão B). Seller recebe 403 `ACESSO_NEGADO` e, sem identidade, 401 `NAO_AUTENTICADO`. Os números do próprio seller ficam em `GET /v1/inicio`.
       x-papeis: [administrador]
       parameters:
         - {$ref: "#/components/parameters/Periodo"}
@@ -2262,8 +2262,9 @@ components:
         valor: {type: [number, "null"]}
         motivo:
           oneOf:
-            - {const: sem_base}
+            - {enum: [sem_base, amostra_baixa]}
             - {type: "null"}
+          description: "`sem_base`: nada a medir ou denominador zero. `amostra_baixa`: população entre 1 e `limites.amostra_minima` − 1 (supressão de célula pequena, como em `Taxa`)."
         base:
           type: [number, string, "null"]
           description: "Linha de base (ex.: 3,12% da recompra), ou texto como `a calcular`."

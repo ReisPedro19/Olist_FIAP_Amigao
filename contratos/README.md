@@ -48,6 +48,13 @@ A versão principal do Esquema_Card continua `1.1`. Os campos novos do Card são
 | `regiao_processamento` no Perfil_LLM. Obrigatória em perfil não local | `configuracao/perfil_llm.json` | 47.8 |
 | `ranking.pesos` do `score_comb` (Mercado) e `severidade.{limite_baixa_dias, limite_media_dias, categorias_criticas}` (Reviews) | `configuracao/configuracao_agente.json`, `config/agentes/README.md` | 16.6, 16.15, 10.3 |
 
+### API_Painel, a definir versão no merge (tarefa 21.3, indicadores e tela Início: engenheiro-dados, para revisão do arquiteto-python e do product-owner)
+Só acréscimos compatíveis e descrições. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/indicadores.md`. **Versão:** o PR #420 (21.2) sobe o contrato para 1.14.0. Quem fizer o merge por último sobe o `info.version` para a próxima menor e troca o título desta seção pela versão.
+| Mudança | Onde | Requisitos |
+|---|---|---|
+| `Indicador.motivo` aceita `amostra_baixa`, além de `sem_base` (valor novo de enumeração em resposta). Indicador contado por cliente, pedido ou caso abaixo de `limites.amostra_minima` | `openapi.yaml`, `components/schemas/Indicador` | 25.1, 25.2, 25.18, 22.11 |
+| `GET /v1/indicadores` documenta o mês padrão, o corte do período e as respostas sem medição (`itens` vazio). Só descrição | `openapi.yaml`, `consultar_indicadores` | 25.7 |
+| `GET /v1/inicio` documenta a ordem de níveis das prioridades (48.8, D-I1), as fontes, o portão do Olist Plus, a prévia sem rascunho do caso escalado e o 404. Só descrição | `openapi.yaml`, `obter_inicio` | 48.8, 37.2, 41.8 |
 ### API_Painel 1.13.0 (tarefa 22.1, API administrativa: dev-backend, para revisão do arquiteto-python e do seguranca-lgpd)
 Só acréscimos e descrições. O Esquema_Card continua `1.1`. Premissas em `docs/decisoes/api-administrativa.md`.
 | Mudança | Onde | Requisitos |
