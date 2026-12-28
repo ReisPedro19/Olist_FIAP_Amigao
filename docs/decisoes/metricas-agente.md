@@ -51,7 +51,7 @@ As premissas cobrem pontos que a spec não define. Todas aguardam a confirmaçã
 
 ## Pendências
 
-- **Fora desta macro (25.3, 25.5): `product-owner` e tarefa 21.3.** A latência p95 do Card do Amigão não tem fonte em SQL: o Log_Estruturado ainda vive em memória. Assinantes ativos, retenção de assinantes, diversificação de sellers (Herfindahl) e recompra por coorte de 30, 60 e 90 dias são indicadores sobre o dataset e os Dados_Sinteticos, e cabem em `v_indicadores`. A taxa de casos sem edição do Classificador (22.3) depende do registro do reenquadramento, que não está em `caso_review`.
+- **Fora desta macro (25.3, 25.5): `product-owner` e tarefa 21.3.** A latência p95 do Card do Amigão não tem fonte em SQL: o Log_Estruturado ainda vive em memória. Assinantes ativos, retenção de assinantes, diversificação de sellers (Herfindahl) e recompra por coorte de 30, 60 e 90 dias estão em `v_indicadores` desde a tarefa 21.3 (`docs/decisoes/indicadores.md`). A taxa de casos sem edição do Classificador (22.3) depende do registro do reenquadramento, que não está em `caso_review`.
 - **Ligação.** Nenhum router e nenhuma raiz de composição chama `metricas_agente` ainda. Quem expõe a métrica (21.2, `/v1/metricas`; 21.3, `/v1/inicio`) passa as linhas dos repositórios de Cards, feedback e ações.
 - **Property 54.** O teste de propriedade das métricas por agente é da tarefa 21.6 (`qa-testes`), sobre esta macro.
 - **`docs/governanca/lgpd.md` (ROPA F-05): `seguranca-lgpd`.** Os desfechos não ganharam coluna (MA-P11). A macro só devolve agregados, sem `cliente_pseudo`, e suprime os desfechos de grupo abaixo da amostra mínima (MA-P15). O limiar precisa do aceite do encarregado.
