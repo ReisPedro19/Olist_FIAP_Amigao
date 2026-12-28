@@ -47,7 +47,8 @@ def viva_real() -> ConfiguracaoViva:
 
 def aplicar_valor(viva: ConfiguracaoViva, nome: str, valor: Any, responsavel: str = ADMIN) -> int:
     """Troca um Parametro_Calibravel no documento do próprio nível (``PUT .../config``) e devolve
-    a versão nova. Só para os testes: o checkpoint nunca chama isto."""
+    a versão vigente depois da troca (a mesma, se o valor não mudou). Só para os testes: o
+    checkpoint nunca chama isto."""
     config_id, caminho = nome.split(".", 1)
     conjunto = viva.vigente().conjunto()
     documento = copy.deepcopy(
@@ -58,7 +59,8 @@ def aplicar_valor(viva: ConfiguracaoViva, nome: str, valor: Any, responsavel: st
     for chave in pais:
         alvo = alvo.setdefault(chave, {})
     alvo[folha] = valor
-    return viva.aplicar(config_id, documento, responsavel).versao
+    viva.aplicar(config_id, documento, responsavel)
+    return viva.vigente().versao
 
 
 @dataclass

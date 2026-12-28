@@ -36,6 +36,8 @@ CONFIGURACAO = settings(
     suppress_health_check=[HealthCheck.too_slow],
 )
 NOMES = [p.nome for p in PARAMETROS_CALIBRAVEIS]
+N_MEDIA = "amigao.confianca.n_media"
+N_MEDIA_ORIGINAL = 10
 DATAS = st.dates(min_value=date(2016, 1, 1), max_value=date(2030, 12, 31))
 EMAILS = st.from_regex(r"[a-z]{3,8}@[a-z]{3,8}\.com\.br", fullmatch=True)
 
@@ -132,11 +134,15 @@ def test_fecha_se_e_somente_se_todos_foram_registrados(
 # que o valor ficou igual ao novo.
 @CONFIGURACAO
 @given(
-    valores=st.lists(st.sampled_from([0.6, 0.65, 0.7, 0.75]), min_size=0, max_size=5),
+    valores=st.lists(
+        st.one_of(st.sampled_from([0.6, 0.65, 0.7, 0.75]), st.sampled_from([11, 12])),
+        min_size=0,
+        max_size=6,
+    ),
     novo=st.sampled_from([0.6, 0.65, 0.7, 0.75]),
 )
 def test_versao_aprovada_e_a_primeira_em_que_o_novo_valor_vale(
-    valores: list[float], novo: float
+    valores: list[float | int], novo: float
 ) -> None:
     m = montar()
     m.servico.garantir(REF, correlacao="c")
@@ -148,11 +154,16 @@ def test_versao_aprovada_e_a_primeira_em_que_o_novo_valor_vale(
         ID, responsavel=ADMIN, data_referencia=REF, correlacao="c", revisoes=revisoes
     )
     assert m.viva.vigente().versao == 1
+    # Inteiro troca outro parâmetro (``n_media``), que cria versão sem mexer no limiar. No fim,
+    # ``n_media`` volta ao original para o mantido conferir.
     historico: list[tuple[int, float]] = [(1, 0.675)]
-    for v in valores:
-        versao = aplicar_valor(m.viva, LIMIAR, v)
+    for v in [*valores, N_MEDIA_ORIGINAL]:
+        if isinstance(v, int):
+            versao, limiar = aplicar_valor(m.viva, N_MEDIA, v), historico[-1][1]
+        else:
+            versao, limiar = aplicar_valor(m.viva, LIMIAR, v), v
         if versao != historico[-1][0]:
-            historico.append((versao, v))
+            historico.append((versao, limiar))
     try:
         c = m.servico.registrar(
             ID, responsavel=ADMIN, data_referencia=REF, correlacao="c", fechar=True

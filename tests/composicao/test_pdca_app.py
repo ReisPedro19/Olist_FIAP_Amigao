@@ -21,6 +21,7 @@ import pytest
 from olist import composicao
 from olist.api.app import Aplicacao, carregar_contrato
 from olist.composicao import app_do_ambiente
+from olist.nucleo.barramento import TIPOS_AUTORIZADOS
 from olist.nucleo.configuracao.parametros import PARAMETROS_CALIBRAVEIS
 from tests.api.cliente_asgi import ClienteAsgi
 from tests.api.contratos import erros_de_componente
@@ -94,6 +95,7 @@ def test_leitura_abre_o_checkpoint_e_grava_o_snapshot_dos_indicadores(
         p.nome for p in PARAMETROS_CALIBRAVEIS
     ]
     assert "cp1_" not in json.dumps(item)
+    assert retrato["caminhos_sinais"] == list(TIPOS_AUTORIZADOS)  # 20.8
 
     snapshot = _contar(
         con, "SELECT count(*) FROM estado.indicador_snapshot WHERE periodo = '2018-07'"

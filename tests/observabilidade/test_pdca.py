@@ -335,6 +335,8 @@ def test_versao_aprovada_e_a_primeira_em_que_o_valor_ficou_valendo() -> None:
     aplicar_valor(m.viva, "amigao.confianca.n_media", 12)  # versão 2, outro parâmetro
     v3 = aplicar_valor(m.viva, LIMIAR, 0.7)
     aplicar_valor(m.viva, "amigao.confianca.n_media", 10)  # versão 4, volta ao original
+    aplicar_valor(m.viva, "amigao.confianca.n_media", 11)  # versões 5 e 6: o limiar segue 0,7
+    aplicar_valor(m.viva, "amigao.confianca.n_media", 10)
     revisoes = [
         PedidoRevisao(p.nome, "alterado", 0.7) if p.nome == LIMIAR else p for p in todos_mantidos(m)
     ]
