@@ -74,7 +74,7 @@ Cada mutante foi aplicado à mão no código de produção, a suíte indicada ro
 
 ## Pendências
 
-- **P1 (`engenheiro-ia`, 23.1 e 23.2).** O Gateway_LLM escolher o adaptador simulado quando `modo_simulado` é verdadeiro, e a composição passar `configuracao.vigente().modo_simulado()` aos serviços dos agentes no lugar do `True` fixo. Trocar `testar_sem_rede` pelo teste real de `src/olist/llm/teste_conexao.py`.
+- **P1 (`engenheiro-ia`, 23.1 e 23.2).** O Gateway_LLM escolher o adaptador simulado quando `modo_simulado` é verdadeiro, e a composição passar `configuracao.vigente().modo_simulado()` aos serviços dos agentes no lugar do `True` fixo. Trocar `testar_sem_rede` pelo teste real de `src/olist/llm/teste_conexao.py`. A troca do testador foi feita na tarefa 23.2 (`montar_teste_conexao` em `composicao/console_admin.py`, premissas em `teste-de-conexao.md`). O `modo_simulado` no Gateway e nos serviços foi feito na 23.1 (AR-P16).
 - **P2 (`engenheiro-ia`).** Filtrar da Cadeia_Fallback os perfis com `ativo = false` (ADM-P5).
 - **P3 (`engenheiro-dados`).** Se o `product-owner` pedir, persistir `ativo` e `ultimo_teste` no Estado (ADM-P4).
 - **P4 (`seguranca-lgpd`).** Confirmar a tabela de regiões do Brasil (ADM-P12), a regra do RIPD fora de `piloto` (ADM-P11) e a regra de leitura do bloco `ripd` do `lgpd.md`.

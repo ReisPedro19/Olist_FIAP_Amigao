@@ -1,6 +1,9 @@
 """Cadeia_Fallback, retentativas, timeouts e Texto_Padrao (Req 33.2, 33.3, 33.7, 33.9, 35.4).
 Para cada perfil da cadeia, em ordem, o executor tenta até ``retentativas + 1`` vezes. Erro,
 timeout e limite de taxa levam à retentativa e, esgotada esta, ao próximo perfil (Req 33.2).
+Credencial recusada pelo provedor (``nao_autorizado``, HTTP 401 ou 403) vai direto ao próximo
+perfil, sem retentativa: repetir a chamada com a mesma chave não muda a resposta e só gasta o
+``timeout_total_ms``.
 Saída que falha no esquema ou nos guardrails é descartada e segue direto ao próximo perfil, sem
 retentativa (design, passo 6; Req 35.4). A soma dos tempos de todas as tentativas, mais as
 esperas, nunca passa de ``timeout_total_ms`` (Req 33.3): cada tentativa recebe
@@ -40,6 +43,8 @@ from olist.llm.guardrails import FalhaGuardrail, ResultadoValidacao
 MOTIVO_ERRO: Final = "erro"
 MOTIVO_TIMEOUT: Final = "timeout"
 MOTIVO_LIMITE_TAXA: Final = "limite_taxa"
+#: Credencial recusada ou sem permissão (401, 403). Sem retentativa (tarefa 23.2).
+MOTIVO_NAO_AUTORIZADO: Final = "nao_autorizado"
 MOTIVO_SAIDA_INVALIDA: Final = "saida_invalida"
 MOTIVO_INDISPONIVEL: Final = "perfil_indisponivel"
 #: Motivos que só aparecem na Degradacao_Graciosa.
@@ -346,6 +351,9 @@ class ExecutorCadeia:
                 self._emitir_descarte(estado, perfil, base, resposta, validacao, numero, duracao)
                 return MOTIVO_SAIDA_INVALIDA, None
             estado.tentativas.append(Tentativa(perfil.id, numero, False, motivo, duracao))
+            if motivo == MOTIVO_NAO_AUTORIZADO:
+                # A mesma chave seria recusada de novo: passa ao próximo perfil já.
+                return motivo, None
         return motivo, None
 
     @staticmethod

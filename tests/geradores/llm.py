@@ -132,7 +132,17 @@ provedores = st.sampled_from(PROVEDORES_SUPORTADOS)
 # ----------------------------------------------------------------------------------------------
 
 #: Tipos de passo com "ok" repetido para que boa parte das cadeias termine com uma resposta.
-_TIPOS_PASSO: Final = ("ok", "ok", "invalida", "erro", "erro", "timeout", "limite_taxa", "excecao")
+_TIPOS_PASSO: Final = (
+    "ok",
+    "ok",
+    "invalida",
+    "erro",
+    "erro",
+    "timeout",
+    "limite_taxa",
+    "nao_autorizado",
+    "excecao",
+)
 
 passos = st.builds(
     PassoRoteiro,
