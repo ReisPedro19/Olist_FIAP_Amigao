@@ -70,3 +70,22 @@
 .previa { display: flex; flex-direction: column; gap: var(--esp-2); padding: var(--esp-3); border: 1px dashed var(--cor-borda); border-radius: var(--raio-sm); background: var(--cor-fundo-neutro); overflow-wrap: anywhere; }
 .previa > p { margin: 0; }
 .previa__titulo { font-weight: var(--peso-forte); }
+/* ---- Configurações (Console_Admin, tarefa 22.2): caixas de marcar, grupos, versões e tabelas com ações ---- */
+.tela__aviso > p { margin: 0; }
+.tela__aviso[data-aviso="orcamento"] { display: flex; flex-direction: column; gap: var(--esp-1); border-left: 4px solid var(--cor-atencao); }
+.tela__erro { margin: 0; color: var(--cor-erro); font-weight: var(--peso-forte); }
+.campo--marcar { flex-direction: column; }
+.campo__marcar { display: inline-flex; align-items: center; gap: var(--esp-2); min-height: var(--alvo-minimo); cursor: pointer; color: var(--cor-texto); overflow-wrap: anywhere; }
+.campo__marcar > input { flex: none; width: var(--esp-6); height: var(--esp-6); margin: 0; accent-color: var(--cor-marca); }
+.campo--grupo { margin: 0; padding: var(--esp-3); border: 1px solid var(--cor-borda-campo); border-radius: var(--raio-sm); }
+.campo--grupo > legend { padding: 0 var(--esp-1); }
+.campo--grupo > .campo__dica { margin: 0; }
+.tela__subagente { display: flex; flex-direction: column; gap: var(--esp-3); min-width: 0; margin: 0; padding: var(--esp-4); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); }
+.tela__subagente > legend { padding: 0 var(--esp-1); color: var(--cor-marinho); font-weight: var(--peso-forte); overflow-wrap: anywhere; }
+.tela__celula { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1) var(--esp-2); }
+.tela__celula > code, .resumo-erros code { overflow-wrap: anywhere; }
+.tela__acoes-linha { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
+.versoes { display: flex; flex-direction: column; gap: var(--esp-4); margin: 0; padding: 0; list-style: none; }
+.versao { display: flex; flex-direction: column; gap: var(--esp-2); min-width: 0; padding: var(--esp-4); border: 1px solid var(--cor-borda); border-radius: var(--raio-md); background: var(--cor-branco); }
+.versao > p { margin: 0; overflow-wrap: anywhere; }
+.versao__titulo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); margin: 0; }

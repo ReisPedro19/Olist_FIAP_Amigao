@@ -1,0 +1,414 @@
+{
+  "cenarios": {
+    "sucesso": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "model": "modelo-teste",
+          "created_at": "2023-12-12T14:13:43.416799Z",
+          "message": {
+            "role": "assistant",
+            "content": "O preço sugerido segue o mercado."
+          },
+          "done": true,
+          "total_duration": 5191566416,
+          "load_duration": 2154458,
+          "prompt_eval_duration": 383809000,
+          "eval_count": 11,
+          "eval_duration": 4799921000,
+          "done_reason": "stop",
+          "prompt_eval_count": 26
+        }
+      },
+      "esperado": {
+        "texto": "O preço sugerido segue o mercado.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 26,
+        "tokens_saida": 11
+      }
+    },
+    "json_em_cerca": {
+      "esquema": true,
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "model": "modelo-teste",
+          "created_at": "2023-12-12T14:13:43.416799Z",
+          "message": {
+            "role": "assistant",
+            "content": "```json\n{\"frases\": [\"Ok.\"]}\n```"
+          },
+          "done": true,
+          "total_duration": 5191566416,
+          "load_duration": 2154458,
+          "prompt_eval_duration": 383809000,
+          "eval_count": 11,
+          "eval_duration": 4799921000,
+          "done_reason": "stop",
+          "prompt_eval_count": 26
+        }
+      },
+      "esperado": {
+        "texto": "{\"frases\": [\"Ok.\"]}",
+        "motivo_termino": "stop",
+        "tokens_entrada": 26,
+        "tokens_saida": 11
+      }
+    },
+    "limite_de_saida": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "model": "modelo-teste",
+          "created_at": "2023-12-12T14:13:43.416799Z",
+          "message": {
+            "role": "assistant",
+            "content": "Texto cortado"
+          },
+          "done": true,
+          "total_duration": 5191566416,
+          "load_duration": 2154458,
+          "prompt_eval_duration": 383809000,
+          "eval_count": 400,
+          "eval_duration": 4799921000,
+          "done_reason": "length",
+          "prompt_eval_count": 26
+        }
+      },
+      "esperado": {
+        "texto": "Texto cortado",
+        "motivo_termino": "length",
+        "tokens_entrada": 26,
+        "tokens_saida": 400
+      }
+    },
+    "prompt_em_cache": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "model": "modelo-teste",
+          "created_at": "2023-12-12T14:13:43.416799Z",
+          "message": {
+            "role": "assistant",
+            "content": "Resumo pronto."
+          },
+          "done": true,
+          "total_duration": 5191566416,
+          "load_duration": 2154458,
+          "prompt_eval_duration": 383809000,
+          "eval_count": 11,
+          "eval_duration": 4799921000,
+          "done_reason": "stop"
+        }
+      },
+      "esperado": {
+        "texto": "Resumo pronto.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 10,
+        "tokens_saida": 11
+      }
+    },
+    "sem_usage": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "model": "modelo-teste",
+          "created_at": "2023-12-12T14:13:43.416799Z",
+          "message": {
+            "role": "assistant",
+            "content": "Resumo pronto."
+          },
+          "done": true,
+          "total_duration": 5191566416,
+          "load_duration": 2154458,
+          "prompt_eval_duration": 383809000,
+          "eval_duration": 4799921000,
+          "done_reason": "stop"
+        }
+      },
+      "esperado": {
+        "texto": "Resumo pronto.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 10,
+        "tokens_saida": 4
+      }
+    },
+    "sem_done_reason": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "model": "modelo-teste",
+          "created_at": "2023-12-12T14:13:43.416799Z",
+          "message": {
+            "role": "assistant",
+            "content": "Resumo pronto."
+          },
+          "done": true,
+          "total_duration": 5191566416,
+          "load_duration": 2154458,
+          "prompt_eval_duration": 383809000,
+          "eval_count": 11,
+          "eval_duration": 4799921000,
+          "prompt_eval_count": 26
+        }
+      },
+      "esperado": {
+        "texto": "Resumo pronto.",
+        "motivo_termino": "stop",
+        "tokens_entrada": 26,
+        "tokens_saida": 11
+      }
+    },
+    "carga_do_modelo": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "model": "modelo-teste",
+          "created_at": "2023-12-12T14:13:43.416799Z",
+          "message": {
+            "role": "assistant",
+            "content": ""
+          },
+          "done": true,
+          "total_duration": 5191566416,
+          "load_duration": 2154458,
+          "prompt_eval_duration": 383809000,
+          "eval_count": 11,
+          "eval_duration": 4799921000,
+          "done_reason": "load",
+          "prompt_eval_count": 26
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "incompleta": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "model": "modelo-teste",
+          "created_at": "2023-12-12T14:13:43.416799Z",
+          "message": {
+            "role": "assistant",
+            "content": "Parcial"
+          },
+          "done": false,
+          "total_duration": 5191566416,
+          "load_duration": 2154458,
+          "prompt_eval_duration": 383809000,
+          "eval_count": 11,
+          "eval_duration": 4799921000,
+          "done_reason": "stop",
+          "prompt_eval_count": 26
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "modelo_nao_encontrado_404": {
+      "resposta": {
+        "status": 404,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": "model 'modelo-teste' not found, try pulling it first"
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "nao_autorizado_401": {
+      "resposta": {
+        "status": 401,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": "Mensagem de erro da documentação."
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "proibido_403": {
+      "resposta": {
+        "status": 403,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": "Mensagem de erro da documentação."
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "limite_taxa_429": {
+      "resposta": {
+        "status": 429,
+        "cabecalhos": {
+          "content-type": "application/json",
+          "retry-after": "2"
+        },
+        "corpo": {
+          "error": "Mensagem de erro da documentação."
+        }
+      },
+      "esperado": {
+        "erro": "limite_taxa"
+      }
+    },
+    "erro_interno_500": {
+      "resposta": {
+        "status": 500,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": "Mensagem de erro da documentação."
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "indisponivel_503": {
+      "resposta": {
+        "status": 503,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {
+          "error": "Mensagem de erro da documentação."
+        }
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "gateway_timeout_504": {
+      "resposta": {
+        "status": 504,
+        "cabecalhos": {
+          "content-type": "text/html"
+        },
+        "corpo_bruto": "<html><body>504 Gateway Timeout</body></html>"
+      },
+      "esperado": {
+        "erro": "timeout"
+      }
+    },
+    "corpo_nao_json": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "text/html"
+        },
+        "corpo_bruto": "<html><body>proxy</body></html>"
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "json_truncado": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo_bruto": "{\"id\": \"x\", \"choices\": ["
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    },
+    "objeto_vazio": {
+      "resposta": {
+        "status": 200,
+        "cabecalhos": {
+          "content-type": "application/json"
+        },
+        "corpo": {}
+      },
+      "esperado": {
+        "erro": "erro"
+      }
+    }
+  },
+  "descricao": "Respostas gravadas escritas a partir da documentação oficial do provedor (tarefa 23.1). Sem cabeçalho de autenticação, chave ou token: o nome do cabeçalho de autenticação fica no teste, que injeta um segredo fictício.",
+  "fonte": [
+    "https://github.com/ollama/ollama/blob/main/docs/api.md#generate-a-chat-completion",
+    "https://github.com/ollama/ollama/blob/main/docs/api.md#errors"
+  ],
+  "perfil": {
+    "id": "ollama-teste",
+    "provedor": "ollama",
+    "local": true,
+    "modelo": "modelo-teste",
+    "endpoint": "http://localhost:11434",
+    "segredo_ref": null
+  },
+  "prompt": {
+    "sistema": "Instrução de sistema.",
+    "usuario": "Dados do pedido.",
+    "temperatura": 0.2,
+    "max_tokens": 400,
+    "timeout_ms": 1500
+  },
+  "requisicao": {
+    "metodo": "POST",
+    "url": "http://localhost:11434/api/chat",
+    "cabecalhos": {
+      "Content-Type": "application/json",
+      "Accept": "application/json"
+    },
+    "corpo": {
+      "model": "modelo-teste",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Instrução de sistema."
+        },
+        {
+          "role": "user",
+          "content": "Dados do pedido."
+        }
+      ],
+      "stream": false,
+      "options": {
+        "temperature": 0.2,
+        "num_predict": 400
+      }
+    }
+  }
+}

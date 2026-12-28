@@ -61,8 +61,8 @@ function estadosDoPainel() {
   for (const cenario of CENARIOS_GERAIS)
     for (const tela of TELAS) {
       const consulta = cenario === "normal" ? "" : `?cenario=${cenario}`;
-      // A tela Configurações não depende dos cenários vazio e erro; nas demais o estado precisa aparecer.
-      const marca = ["vazio", "erro"].includes(cenario) && tela !== "config" ? `[data-conteudo] [data-estado-tela="${cenario}"]` : null;
+      // A tela Configurações (Console_Admin, 22.2) não tem lista que fique vazia, mas falha no cenário erro como as demais.
+      const marca = cenario === "erro" || (cenario === "vazio" && tela !== "config") ? `[data-conteudo] [data-estado-tela="${cenario}"]` : null;
       add({ id: `${tela} · ${cenario}`, tela, cenario, persona: "seller_001", rota: `/index.html${consulta}#/${tela}`, marca });
     }
   // Carregando: com o relógio falso do Playwright, a tela para no esqueleto (a API simulada espera 150 ms).
@@ -74,8 +74,9 @@ function estadosDoPainel() {
   // Persona não assinante e com dados insuficientes (seller_002): "para assinantes" no Olist Plus.
   for (const tela of TELAS)
     add({ id: `${tela} · seller_002`, tela, cenario: "normal", persona: "seller_002", rota: `/index.html#/${tela}`, preparar: (p) => trocarPersona(p, "seller_002"), marca: ["mercado", "reativacao"].includes(tela) ? '[data-estado-tela="nao-assinante"]' : null });
-  // Papel sem Administrador: Configurações some da navegação.
+  // Papel sem Administrador: Configurações some da navegação, e #/config volta ao Início.
   add({ id: "inicio · papel seller", tela: "inicio", cenario: "normal", persona: "seller_001", rota: "/index.html?papel=seller#/inicio" });
+  add({ id: "config · papel seller volta ao início", tela: "inicio", cenario: "normal", persona: "seller_001", rota: "/index.html?papel=seller#/config", marca: '[data-view="inicio"]' });
   // Cenários da tela do Mercado (motivos de lista vazia, perfil incompleto e lista curta).
   for (const m of CENARIOS_MERCADO) add({ id: `mercado · ${m}`, tela: "mercado", cenario: "normal", mercado: m, persona: "seller_001", rota: `/index.html?mercado=${m}#/mercado` });
 
@@ -146,6 +147,41 @@ function estadosDoPainel() {
   } });
   add({ id: "log · filtrado por agente", tela: "log", rota: "/index.html#/log", preparar: async (p) => {
     await p.click("#log-amigao");
+    await pronta(p);
+  } });
+  // Console_Admin (tarefa 22.2): erros do 422 junto ao campo, modal de rollback, cadastro de perfil com erros,
+  // Modo_Simulado recusado, efetiva de Subagente_IA aberta e um agente com duas etapas de IA no formulário.
+  add({ id: "config · formulário com erros do 422", tela: "config", rota: "/index.html#/config", preparar: async (p) => {
+    await p.fill("#cfg-llm-temperatura", "5");
+    await p.fill("#cfg-limites-amostra_minima", "0");
+    await p.click("#config-salvar");
+    await p.waitForSelector("#cfg-llm-temperatura-erro");
+  } });
+  add({ id: "config · erro sem campo próprio no topo do formulário", tela: "config", rota: "/index.html#/config", preparar: async (p) => {
+    await p.selectOption("#cfg-llm-perfil", "simulado-reserva");
+    await p.check("#cfg-llm-fallback-simulado-reserva");
+    await p.click("#config-salvar");
+    await p.waitForSelector("#form-config [data-erros-gerais]");
+  } });
+  add({ id: "config · modal de rollback", tela: "config", rota: "/index.html#/config", preparar: async (p) => {
+    await p.click("#reverter-1");
+    await p.waitForSelector("[data-modal-fundo]");
+  } });
+  add({ id: "config · cadastro de perfil com erros", tela: "config", rota: "/index.html#/config", preparar: async (p) => {
+    await p.click("#perfil-novo");
+    await p.fill("#perfil-id", "anthropic-claude");
+    await p.selectOption("#perfil-provedor", "anthropic");
+    await p.click("#perfil-salvar");
+    await p.waitForSelector("#perfil-segredo_ref-erro");
+  } });
+  add({ id: "config · modo simulado recusado", tela: "config", rota: "/index.html#/config", preparar: async (p) => {
+    await p.click("#config-modo");
+    await p.waitForSelector("#config-modo-erro");
+  } });
+  add({ id: "config · efetiva do subagente aberta", tela: "config", rota: "/index.html#/config", preparar: (p) => p.click('[data-efetiva="explicador_amigao"] summary') });
+  add({ id: "config · Reviews + Alertas com etapas de IA", tela: "config", rota: "/index.html#/config", preparar: async (p) => {
+    await p.selectOption("#config-item", "reviews_alertas");
+    await p.waitForSelector('[data-subagente="redator_review"]');
     await pronta(p);
   } });
   for (const tela of ["amigao", "reviews", "mercado", "reativacao"]) {

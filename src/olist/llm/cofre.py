@@ -7,6 +7,13 @@ mostram o valor (Property 44). Nenhuma mensagem de erro, log ou resposta deste m
 Segredo ausente (variável não definida, vazia ou só com espaços) marca o perfil como
 ``indisponivel`` e informa o NOME do segredo que falta (Req 32.6). Perfil sem ``segredo_ref``
 (simulado, Ollama local) não depende de segredo e fica ``disponivel``.
+
+Segredo de LLM só com nome permitido (Req 32.1, Property 3, Property 44). O ``CofreAmbiente`` também
+guarda segredos da Plataforma (``PSEUDONIMO_CHAVE``, ``REATIVACAO_SALT``). Um Perfil_LLM que
+apontasse para eles mandaria o valor ao provedor no cabeçalho de autenticação. Por isso o
+``segredo_ref`` de um perfil precisa estar na lista de ``nome_segredo_llm`` (prefixo ``OLIST_LLM_``
+ou o nome padrão de um provedor). O ``CofreLLM`` e as funções deste módulo recusam qualquer outro
+nome como se o segredo não existisse: o perfil fica ``indisponivel`` e o adaptador não chama.
 """
 
 from __future__ import annotations
@@ -23,6 +30,12 @@ from olist.llm.adaptador import PerfilLLM
 PADRAO_NOME_SEGREDO: Final = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
 #: Nome com cara de chave de API colada no lugar do nome (o contrato também o recusa).
 _PARECE_CHAVE: Final = re.compile(r"^((AKIA|ASIA)[A-Z0-9]{16}|[A-Z0-9]{32,})$")
+#: Mesmo padrão de ``contratos/configuracao/comum.json#/$defs/nome_segredo_llm``: nomes que um
+#: Perfil_LLM pode usar. Os segredos da Plataforma ficam de fora por construção.
+PADRAO_NOME_SEGREDO_LLM: Final = re.compile(
+    r"^(OLIST_LLM_[A-Z0-9_]{1,54}|OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY"
+    r"|AZURE_OPENAI_API_KEY|AWS_BEARER_TOKEN_BEDROCK)$"
+)
 #: Texto que substitui um ``segredo_ref`` inválido nas mensagens: o valor pode ser uma chave.
 NOME_INVALIDO: Final = "<nome_invalido>"
 
@@ -35,6 +48,15 @@ def nome_segredo_valido(nome: object) -> bool:
         isinstance(nome, str)
         and PADRAO_NOME_SEGREDO.fullmatch(nome) is not None
         and _PARECE_CHAVE.fullmatch(nome) is None
+    )
+
+
+def nome_segredo_llm_valido(nome: object) -> bool:
+    """Diz se ``nome`` pode ser o ``segredo_ref`` de um Perfil_LLM (lista ``nome_segredo_llm``)."""
+    return (
+        isinstance(nome, str)
+        and nome_segredo_valido(nome)
+        and PADRAO_NOME_SEGREDO_LLM.fullmatch(nome) is not None
     )
 
 
@@ -122,6 +144,25 @@ class CofreAmbiente:
         return Segredo(valor)
 
 
+class CofreLLM:
+    """Cofre_Segredos do Gateway_LLM e dos adaptadores: só nomes de ``nome_segredo_llm``.
+
+    Envolve o cofre da Plataforma. Nome fora da lista conta como ausente e ``obter`` levanta
+    ``SegredoAusente`` sem consultar o cofre de baixo, então o valor nem é lido.
+    """
+
+    def __init__(self, cofre: CofreSegredos | None = None) -> None:
+        self._cofre: CofreSegredos = cofre if cofre is not None else CofreAmbiente()
+
+    def presente(self, nome: str) -> bool:
+        return nome_segredo_llm_valido(nome) and self._cofre.presente(nome)
+
+    def obter(self, nome: str) -> Segredo:
+        if not nome_segredo_llm_valido(nome):
+            raise SegredoAusente(nome)
+        return self._cofre.obter(nome)
+
+
 @dataclass(frozen=True)
 class SituacaoPerfil:
     """Disponibilidade de um Perfil_LLM para o Console_Admin e para o Gateway (Req 32.6, 32.7).
@@ -145,7 +186,7 @@ def situacao_do_perfil(perfil: PerfilLLM, cofre: CofreSegredos) -> SituacaoPerfi
     ref = perfil.segredo_ref
     if ref is None:
         return SituacaoPerfil(perfil.id, "disponivel")
-    if nome_segredo_valido(ref) and cofre.presente(ref):
+    if nome_segredo_llm_valido(ref) and cofre.presente(ref):
         return SituacaoPerfil(perfil.id, "disponivel", segredo_ref=ref, segredo_presente=True)
     nome = nome_seguro(ref)
     return SituacaoPerfil(
@@ -169,4 +210,6 @@ def segredo_do_perfil(perfil: PerfilLLM, cofre: CofreSegredos) -> Segredo | None
     """
     if perfil.segredo_ref is None:
         return None
+    if not nome_segredo_llm_valido(perfil.segredo_ref):
+        raise SegredoAusente(perfil.segredo_ref)
     return cofre.obter(perfil.segredo_ref)

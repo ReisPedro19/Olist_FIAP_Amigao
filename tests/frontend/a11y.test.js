@@ -88,6 +88,13 @@ test("FE Req 20.7: estados de interação (modal, notificação, erro de campo, 
     "reativacao · excluídos",
     "reativacao · mensagem aberta",
     "log · filtrado por agente",
+    "config · formulário com erros do 422",
+    "config · erro sem campo próprio no topo do formulário",
+    "config · modal de rollback",
+    "config · cadastro de perfil com erros",
+    "config · modo simulado recusado",
+    "config · efetiva do subagente aberta",
+    "config · Reviews + Alertas com etapas de IA",
   ];
   for (const t of ["amigao", "reviews", "mercado", "reativacao"]) exigidos.push(`${t} · chat com erro no campo`, `${t} · chat respondido`);
   for (const id of exigidos) assert.ok(ESTADOS.some((e) => e.id.startsWith(id) && typeof e.preparar === "function"), `estado "${id}"`);

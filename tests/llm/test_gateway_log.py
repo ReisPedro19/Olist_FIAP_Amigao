@@ -44,7 +44,7 @@ SEGREDO = "valor-do-segredo-que-nunca-vai-ao-log"
 PERFIS: dict[str, dict[str, Any]] = {
     "p1": {"id": "p1", "provedor": "prov1", "local": True, "modelo": "modelo-um"},
     "p2": {"id": "p2", "provedor": "prov2", "local": False, "modelo": "modelo-dois",
-           "segredo_ref": "CHAVE_P2"},
+           "segredo_ref": "OLIST_LLM_CHAVE_P2"},
 }  # fmt: skip
 
 Passo = str | Exception | tuple[str | Exception, int]
@@ -102,7 +102,7 @@ class Cenario:
         }
         self.gateway = GatewayLLM(
             self.adaptadores,
-            cofre=CofreAmbiente({"CHAVE_P2": SEGREDO}),
+            cofre=CofreAmbiente({"OLIST_LLM_CHAVE_P2": SEGREDO}),
             executor=ExecutorCadeia(registro, relogio=relogio, esperar=lambda _s: None),
             registro=registro,
             rascunhos=VersionadorRascunhos(FonteRascunhoSequencial()),

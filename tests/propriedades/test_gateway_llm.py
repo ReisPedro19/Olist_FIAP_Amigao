@@ -5,8 +5,8 @@ Requisitos: 31.1, 31.6, 33.2, 33.3, 33.7, 33.9, 34.3, 35.2 a 35.7, 36.1 a 36.3, 
 com relógio injetado. O profile do Hypothesis (``ci`` ou ``padrao``) garante ao menos 100
 exemplos por propriedade.
 
-Limite conhecido da Property 38: só o adaptador do provedor ``simulado`` existe nesta sprint. Os
-adaptadores reais (tarefa 23.1) trarão respostas gravadas por provedor para a mesma propriedade.
+A Property 38 dos adaptadores reais, com respostas gravadas por provedor, fica em
+``tests/propriedades/test_adaptadores_reais.py`` (tarefa 23.1).
 """
 
 from __future__ import annotations
@@ -128,6 +128,20 @@ def _dump(*partes: object) -> str:
     return "\n".join(
         p if isinstance(p, str) else json.dumps(p, default=str, ensure_ascii=False) for p in partes
     )
+
+
+def _sem_data_referencia(valor: Any) -> Any:
+    """Cópia sem a chave ``data_referencia``, em qualquer nível.
+
+    O ``llm_chamada`` traz a Data_Referencia da requisição (tarefa 21.2). Ela vem do agente, não
+    do provedor, e uma data como ``2016-12-31`` contém marcadores numéricos curtos (``201``) que a
+    busca por substring confundiria com vazamento da saída descartada.
+    """
+    if isinstance(valor, dict):
+        return {k: _sem_data_referencia(v) for k, v in valor.items() if k != "data_referencia"}
+    if isinstance(valor, list | tuple):
+        return [_sem_data_referencia(v) for v in valor]
+    return valor
 
 
 # ==============================================================================================
@@ -348,7 +362,7 @@ def test_property_39_cadeia_fallback_e_degradacao(cenario: CenarioFallback, data
     )
     n = len(cenario.perfis)
     docs = {
-        f"p{i}": perfil_doc(f"p{i}", f"prov{i}", local=True, segredo_ref=f"SEGREDO_{i}")
+        f"p{i}": perfil_doc(f"p{i}", f"prov{i}", local=True, segredo_ref=f"OLIST_LLM_SEGREDO_{i}")
         for i in range(n)
     }
     adaptadores = {
@@ -356,7 +370,11 @@ def test_property_39_cadeia_fallback_e_degradacao(cenario: CenarioFallback, data
         for i, p in enumerate(cenario.perfis)
     }
     cofre = CofreAmbiente(
-        {f"SEGREDO_{i}": "valor" for i, p in enumerate(cenario.perfis) if p.segredo_presente}
+        {
+            f"OLIST_LLM_SEGREDO_{i}": "valor"
+            for i, p in enumerate(cenario.perfis)
+            if p.segredo_presente
+        }
     )
     executor = _ExecutorEspiao(registro, relogio=relogio, esperar=lambda _s: None)
     gateway = GatewayLLM(adaptadores, cofre=cofre, executor=executor, registro=registro)
@@ -644,7 +662,11 @@ def test_property_42_saida_invalida_e_descartada_antes_do_uso(
     assert len(primeiro.chamadas) == 1
     descartes = [e for e in registro.eventos if e.evento == EVENTO_SAIDA_DESCARTADA]
     assert len(descartes) == 1 and descartes[0].detalhes["regras"]
-    vazamento = _dump([asdict(e) for e in resposta.eventos], [asdict(e) for e in registro.eventos])
+    # A Data_Referencia sai do texto antes da busca: ela não vem do provedor (tarefa 21.2).
+    vazamento = _dump(
+        _sem_data_referencia([asdict(e) for e in resposta.eventos]),
+        _sem_data_referencia([asdict(e) for e in registro.eventos]),
+    )
     if com_fallback:
         assert resposta.perfil_usado == "p2" and resposta.fallback
         assert resposta.texto == _VALIDA_DO_SEGUNDO_PERFIL
@@ -730,7 +752,7 @@ def test_property_43_modo_simulado_deterministico_e_no_esquema(
 # Property 44: segredos nunca vazam
 # ==============================================================================================
 
-NOME_DO_SEGREDO = "CHAVE_PROVEDOR_EXTERNO"
+NOME_DO_SEGREDO = "OLIST_LLM_CHAVE_PROVEDOR_EXTERNO"
 _PARECE_NOME = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
 
 

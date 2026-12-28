@@ -62,12 +62,12 @@ from olist.composicao.reativacao_app import (
     montar_efeitos_reativacao_da_app,
 )
 from olist.composicao.reviews import (
-    montar_efeitos_reviews_da_app,
     montar_fabrica_fonte_reviews,
     montar_pipeline_reviews,
     montar_servico_reviews,
     montar_sinteticos,
 )
+from olist.composicao.reviews_app import montar_efeitos_reviews_da_app
 from olist.dados.estado import conectar
 from olist.nucleo.acoes import RepositorioCardsEmMemoria
 from olist.observabilidade.log_estruturado import (

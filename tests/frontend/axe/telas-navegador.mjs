@@ -55,7 +55,8 @@ const TELAS = ["inicio", "amigao", "reviews", "mercado", "reativacao", "log", "c
   for (const t of TELAS) {
     await ir(p, t);
     ok((await p.locator("[data-conteudo]").innerText()).trim().length > 0, `${t}: conteúdo carregado`);
-    if (t !== "log") {
+    // FE Req 22.2: nomes de subagentes valem na trilha, no Log/Auditoria e no Console_Admin (Configurações, tarefa 22.2).
+    if (t !== "log" && t !== "config") {
       const texto = await textoFora(p, ".trilha");
       ok(!SUBAGENTES.some((s) => texto.includes(s)), `${t}: nomes de subagentes só na trilha`);
     }

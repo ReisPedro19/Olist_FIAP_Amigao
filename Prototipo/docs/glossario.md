@@ -76,6 +76,7 @@ Use sempre o mesmo termo para o mesmo conceito. O termo técnico fica na dica, q
 | confianca_agente | confiança | Quanto você pode confiar no resultado, conforme a quantidade e a qualidade dos dados. |
 | Modo_Simulado | modo simulado | Os textos de IA são de exemplo. Nenhum modelo externo foi chamado. |
 | Perfil_LLM | modelo de IA | O modelo de linguagem que escreve os textos. Os números não vêm dele. |
+| score_propensao | chance de nova compra | Parte dos clientes desta categoria que fizeram uma segunda compra. É uma taxa do histórico, não uma garantia. |
 | Grupo_Controle | grupo de comparação | Clientes que não recebem sugestão de mensagem, para medir o efeito da reativação. |
 | cliente_pseudo | cliente (código) | O cliente aparece só por um código. Nome, e-mail e telefone não são exibidos. |
 | opt-out | pedido para não ser contatado | O cliente pediu para não receber mais mensagens. |

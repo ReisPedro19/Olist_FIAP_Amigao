@@ -839,11 +839,28 @@ Decisões do usuário sobre o roteiro de aceite. Tabela completa em `docs/deciso
 | A-11 | Aceito agora | 9.4 | Selo "modelo de reserva: <perfil>" | fe 3.5 |
 | A-12 | Aceito agora | 20.8 | Depois de redesenhar o Card, o foco volta ao controle que acionou a ação | fe 3.6 |
 | A-13 | Recusado | 1.7 | Cards e listas sem sombra. O token `--sombra-leve` sai do tema | fe 3.5 |
-| A-14 | Adiado, Sprint 2 | 7.4 | Revisão dos rótulos "útil" e "não útil" pelo `designer-ux-a11y` | fe 3.7 |
+| A-14 | Adiado, Sprint 2. Resolvido na fe 3.7: rótulos mantidos como exceção, critérios 7.4 e 8.8 alterados na fe 5.6 | 7.4, 8.8 | Revisão dos rótulos "útil" e "não útil" pelo `designer-ux-a11y`. Os rótulos visíveis ficam "útil" e "não útil", o nome acessível "marcar como útil" contém o texto visível (WCAG 2.5.3) e o grupo se chama "Esta análise foi útil?" | fe 3.7 |
 | A-15 | Aceito agora | 4.8, 4.9 | Indicador de Modo_Simulado fixo também em 360 px e ao rolar. "dados de exemplo" continua fechável | fe 3.4 |
 | A-16 | Adiado, Sprint 2. Resolvido em 2026-12-23: critérios novos 8.10 e 7.10 | 8.2, 8.10, 7.10 | Revisão visual do dado-chave e dos rótulos dos resumos pelo `designer-ux-a11y`. Dado-chave com mais de 20 caracteres usa a escala de título de seção; nome de seção recolhível em caixa de frase, com aparência de controle | fe 3.8, 3.10, 3.11 |
 
 A-05 e A-06 não mudam esta spec: A-05 só corrige o roteiro, e A-06 está na spec principal (17.12, 42.9 e 42.10).
+
+### Ajustes visuais aceitos depois do gate 6.6 (tarefa fe 5.6, primeira parte)
+
+Ajustes que saíram das revisões fe 3.7 e 3.8 e das tarefas seguintes, já aceitos, registrados aqui antes do Painel final (critério 21.5). Detalhes em `docs/revisoes/identidade-visual.md` e `docs/decisoes/reativacao-tela.md`.
+
+| Origem | Ajuste | Critério de front-end | Design | Situação |
+|---|---|---|---|---|
+| fe 3.7 (A-14) | Rótulos "útil" e "não útil" sem verbo, como exceção registrada | 7.4, 8.8 | O botão rejeita rótulo visível fora do nome acessível (`Prototipo/components/botao.js`). O grupo `role="group"` se chama "Esta análise foi útil?". O ícone de polegar dá o contexto visual, sem depender só de cor (2.8) | Critérios alterados na fe 5.6 |
+| fe 3.7 (14.6) | Nome do grupo de feedback trocado de "Este resultado ajudou?" para "Esta análise foi útil?" | 8.8, 14.6, 14.8 | Só tecnologia assistiva lê o nome. Sem efeito visual | Registrado no 8.8 |
+| fe 3.8 (A-16) | Dado-chave com mais de 20 caracteres na escala de título de seção (`--titulo-secao`, 20 a 24 px). Até 20 caracteres, 32 a 40 px | 8.10 | Classe `card__dado-chave--frase`, que só escolhe o estilo. O texto sai como chegou | Critério 8.10 aprovado em 2026-12-23 |
+| fe 3.8 (A-16) | Nome de seção recolhível ("Números da oportunidade") em caixa de frase, na Cor_Marca, com seta que gira e alvo de 44 px | 7.10 | `.tela__detalhes > summary` em `Prototipo/views/telas.css`. "ver como foi calculado" continua botão terciário em minúscula | Critério 7.10 aprovado em 2026-12-23 |
+| fe 3.10 e 3.11 (achado da 3.8) | Textos "em resumo" sem uso removidos; roteiro de aceite ajustado à tela real do Amigão | 7.10 | Se "Em resumo" voltar a aparecer, segue o 7.10 | Feito, sem mudança de critério |
+| fe 3.6 (issue #355) | Falha de contraste do axe nas notificações era medição no meio do esmaecimento de 150 ms. As cores finais passam (E11 e E12, 17,42:1; E12b, 5,66:1) | 2.8, 18.1 | Nenhum token mudou. Os scripts de navegador esperam o fim das animações antes do axe | Feito, sem mudança de critério |
+| principal 20.5 (RTELA-P8) | Contador no formato "150 de 300 caracteres", igual ao "2 de 4 frases" do Reviews. Acima do limite, a região dinâmica diz "Você passou do limite de caracteres. Reduza o texto." | 10.9, 10.11 | O leitor de tela fala a unidade; "150/300" seria lido como "150 barra 300" (WCAG 4.1.3) | Critério novo 10.11. Critério 43.3 da spec principal alterado |
+| principal 20.5 (RTELA-P11) | Microcopy da Reativação revisada pelo `designer-ux-a11y`: "metade que mais (ou menos) gastou", mesmo termo para o limite mensal, "excluídos" e "rejeitar mensagem" | 14.1, 14.6 | Textos em `Prototipo/views/_textos.js` | Feito, sem mudança de critério |
+
+Falta a segunda parte da fe 5.6: os achados do aceite do usuário nos gates principal 22.5 (Configurações), 23.10 (leitor de tela) e 23.9 (aceite final).
 
 ## Correctness Properties
 
@@ -946,3 +963,17 @@ Para qualquer rascunho recebido pelo cadastro guiado, a tela do Amigão exibe ap
 | F-D5 | Encerramento de caso escalado | Fora do Painel do seller. Na demonstração, o Administrador marca como resolvido |
 | F-D6 | Ponderação do agregado de risco (R-01) | Participação dos pedidos da categoria por UF de destino nos 12 meses antes da Data_Referencia |
 | F-D7 | Tokens oficiais da marca, fonte Soleil e uso do logotipo | Aguardar o guia de marca da Olist |
+
+### Premissas pendentes de confirmação do usuário (fe 5.6)
+
+As tarefas da spec principal adotaram o padrão provisório da spec nos pontos abaixo e registraram cada um como premissa. Nenhuma foi decidida pelo `product-owner`. Elas ficam em uso até o usuário confirmar ou pedir outra opção. A tabela completa de cada grupo, com a alternativa, está no documento citado.
+
+| Grupo | Documento | Premissas | Pedido de confirmação | O que bloqueia |
+|---|---|---|---|---|
+| API da Reativação (principal 20.4) | `docs/decisoes/reativacao-api.md` | RAPI-P1 a RAPI-P17 | Em especial RAPI-P2 (dono do cliente é o seller de maior gasto), RAPI-P3 (Reativação exige assinatura, F-D2), RAPI-P4 (mensagem preparada só quando o seller a abre) e RAPI-P5 (um Card por seller, cliente e mês civil) | Nada na demonstração. A RAPI-P16 depende dos gatilhos abaixo |
+| Tela da Reativação (principal 20.5) | `docs/decisoes/reativacao-tela.md` | RTELA-P1 a RTELA-P11 (a RTELA-P8 já foi decidida pelo `designer-ux-a11y` e entrou no critério 10.11) | RTELA-P3 (categoria sem rótulo não aparece), RTELA-P4 ("chance de nova compra" em percentual), RTELA-P5 (origem só quando vem de outro agente), RTELA-P7 (só "aprovar" fica desabilitado acima de 300) e RTELA-P9 (página de 20 com "ver mais") | O Painel final (principal 23.3) usa as mesmas regras |
+| Chat da Reativação (principal 20.7) | `docs/decisoes/reativacao-chat.md` | RCHAT-P1 a RCHAT-P12 | RCHAT-P2 (Card citado), RCHAT-P3 (topo de 5 itens no contexto), RCHAT-P4 (sem busca por cliente) e RCHAT-P7 (pedido de ação por REGRA). A RCHAT-P9 ainda escreve o tamanho da mensagem como "n/300" no contexto do modelo, diferente do critério 10.11 | Nada na demonstração |
+| Métricas por agente (principal 21.1) | `docs/decisoes/metricas-agente.md` | MA-P1 a MA-P15 | MA-P15 (amostra mínima de 30 por grupo da Reativação) precisa também do encarregado de dados (LGPD) | As telas de métricas (principal 21.2, 21.3 e 22.3) |
+| Janelas sem limite de k no S3 (principal 19.4) | `docs/decisoes/reativacao-s3-agendador.md`, "Inconsistências encontradas" | — | A spec não define k máximo nem recência máxima. Na Data_Referencia padrão, 83,3% do tratamento está em k >= 2 (máximo 638). Limitar, por exemplo a k <= 2, seria um Parametro_Calibravel novo, com mudança no contrato da configuração | A ordem da fila (43.11): com quase toda janela aberta, o desempate por `cliente_pseudo` decide muitos itens |
+| Grupo_Controle ao longo do tempo | `docs/decisoes/reativacao-grupo-controle.md` (GC-P4, GC-P7, GC-P9) e `docs/decisoes/metricas-agente.md` (MA-P11, MA-P14) | — | O período de medição é o trio (`versao_regra`, `proporcao_controle`, `segredo_id`), vale a primeira atribuição do período e o desfecho conta 90 dias a partir dela. Falta decidir como o período se liga ao checkpoint PDCA (principal 21.4). O pedido citou D9, mas na spec a D9 trata dos fluxos `dado_sensivel` (decidida) e a proporção do controle (D16) foi resolvida pelo critério 22.9. O usuário precisa confirmar a qual decisão o tema pertence | O PDCA (principal 21.4) e a leitura do ganho incremental |
+| Gatilhos `pedido_entregue` e `agendador_diario` da Reativação | `docs/decisoes/reativacao-api.md` (RAPI-P16 e pendência P1) | — | A API calcula a fila sob demanda pela Data_Referencia da carga, com o mesmo resultado que o `agendador_diario` daria no dia. O Orquestrador da aplicação ainda não encaminha esses eventos à Reativação. Ligar é tarefa do `scrum-master` atribuir | O cenário integrado ponta a ponta (principal 23.6) |

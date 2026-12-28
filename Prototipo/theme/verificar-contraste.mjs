@@ -89,7 +89,10 @@ export const USOS = [
   ["E09", "Contador de pendências contra o item ativo", "cor-destaque", "cor-marca", C, "5.3, 5.5"],
   ["E10", "Barra_Aviso promocional", "cor-marinho", "cor-promocional", T, "2.5, 4.4"],
   ["E11", "Notificação temporária (texto)", "cor-branco", "cor-marinho", T, "12.5"],
-  ["E12", "Ação “desfazer” na notificação", "cor-destaque", "cor-marinho", T, "12.6"],
+  // E12 e E12b seguem components/notificacao.css (.notificacao .botao--terciario). E13, o quadro intermediário
+  // do esmaecimento, não é combinação de tokens: fica só na nota de contraste.md.
+  ["E12", "Ação “desfazer” na notificação (estado padrão)", "cor-branco", "cor-marinho", T, "12.6"],
+  ["E12b", "Ação “desfazer” na notificação em hover e pressionado", "cor-branco", "cor-hover-barra", T, "12.6, 5.4"],
   // Cores_Status: texto e ícone sobre o fundo do selo ou aviso
   ["S01", "Sucesso: texto e ícone sobre o fundo do selo", "cor-sucesso", "cor-sucesso-fundo", T, "2.6, 9.1"],
   ["S02", "Atenção: texto e ícone sobre o fundo do selo", "cor-atencao", "cor-atencao-fundo", T, "2.6, 9.1"],

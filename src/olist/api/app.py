@@ -67,7 +67,9 @@ from olist.api.rotas import (
     analise_humana,
     chat,
     contexto,
+    indicadores,
     mercado,
+    metricas,
     reativacao,
     reviews,
     stream,
@@ -77,7 +79,9 @@ from olist.api.rotas import log as log_rotas
 from olist.api.rotas.amigao import ServicoAmigao
 from olist.api.rotas.chat import ChatDoAgente
 from olist.api.rotas.contexto import FontesDeContexto
+from olist.api.rotas.indicadores import ServicoIndicadores
 from olist.api.rotas.mercado import ServicoMercado
+from olist.api.rotas.metricas import ServicoMetricas
 from olist.api.rotas.reativacao import ServicoReativacao
 from olist.api.rotas.stream import INTERVALO_KEEPALIVE_PADRAO_S, FonteEventos
 from olist.api.rotas.titulares import ServicoEliminacao
@@ -210,6 +214,8 @@ def criar_app(
     servico_rascunhos: ServicoRascunhos | None = None,
     servico_casos: ServicoCasos | None = None,
     servico_reviews: ServicoReviews | None = None,
+    servico_metricas: ServicoMetricas | None = None,
+    servico_indicadores: ServicoIndicadores | None = None,
     configuracao: ConfiguracaoViva | None = None,
     console_admin: ServicoConsoleAdmin | None = None,
     fila_analise_humana: FilaAnaliseHumana | None = None,
@@ -244,6 +250,10 @@ def criar_app(
     ``servico_reviews`` é o conjunto do Reviews (casos, rascunhos, Fila de Análise Humana e a
     varredura diária por Data_Referencia, tarefa 17.4). Nenhuma rota o chama: o Agendador e o teste
     de integração usam ``app.state.servico_reviews.varrer_dia``.
+    ``servico_metricas`` atende ``GET /v1/metricas`` e ``GET /v1/admin/orcamento-llm`` (tarefa
+    21.2), só do Administrador. Sem ele, as duas rotas respondem 500 ``ERRO_INTERNO``.
+    ``servico_indicadores`` atende ``GET /v1/indicadores`` (só Administrador) e ``GET /v1/inicio``
+    (tarefa 21.3). Sem ele, as duas rotas respondem 500 ``ERRO_INTERNO``.
     ``configuracao`` é a Configuração viva: dela saem o limite de taxa (``rate_limit``, Req 47.6) e
     a rota ``PUT /v1/admin/agentes/{id}/config`` (interruptor ``ia_habilitada``, Req 47.7). Sem ela
     não há limite, o que a subida só aceita em ``demo`` e ``sandbox``: nos demais ambientes o
@@ -301,6 +311,8 @@ def criar_app(
     app.state.servico_rascunhos = servico_rascunhos
     app.state.servico_casos = servico_casos
     app.state.servico_reviews = servico_reviews
+    app.state.servico_metricas = servico_metricas
+    app.state.servico_indicadores = servico_indicadores
     app.state.configuracao = configuracao
     app.state.console_admin = console_admin
     app.state.fila_analise_humana = fila_analise_humana
@@ -335,6 +347,8 @@ def criar_app(
     app.include_router(admin.router)
     app.include_router(log_rotas.router)
     app.include_router(analise_humana.router)
+    app.include_router(metricas.router)
+    app.include_router(indicadores.router)
 
     @app.get("/v1/openapi.json", include_in_schema=False)
     async def obter_openapi() -> Response:

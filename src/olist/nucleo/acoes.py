@@ -426,6 +426,12 @@ class RepositorioAcoesEmMemoria:
         with self._trava:
             return len(self._acoes)
 
+    def listar(self) -> list[AcaoRegistrada]:
+        """Cópias de todas as ações e reversões guardadas. Leitura de ``v_metricas_agente``
+        (adoção, tarefa 21.2): a ação desfeita é a que tem uma reversão apontando para ela."""
+        with self._trava:
+            return [_copiar_acao(acao) for acao in self._acoes.values()]
+
 
 def _copiar_acao(acao: AcaoRegistrada) -> AcaoRegistrada:
     return AcaoRegistrada(
@@ -451,6 +457,11 @@ class RepositorioFeedbackEmMemoria:
     def registrar(self, feedback: FeedbackRegistrado) -> None:
         with self._trava:
             self.itens.append(feedback)
+
+    def listar(self) -> list[FeedbackRegistrado]:
+        """Cópia da lista de feedbacks, para ``v_metricas_agente`` (precisão, tarefa 21.2)."""
+        with self._trava:
+            return list(self.itens)
 
 
 # --------------------------------------------------------------------------- travas

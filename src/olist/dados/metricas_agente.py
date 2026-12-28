@@ -15,9 +15,9 @@ Visões_Agente. A Data_Referencia vem do chamador; nenhuma consulta lê a data a
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date
-from typing import Any, Final, NamedTuple
+from typing import Any, Final, NamedTuple, Protocol
 
 import duckdb
 
@@ -29,6 +29,8 @@ TABELAS_DO_ESTADO: Final = ("caso_review", "grupo_reativacao", "reativacao_mensa
 
 #: Tabelas TEMP de entrada criadas por ``sql/metricas_agente.sql``; únicas aceitas em ``_copiar``.
 TABELAS_DE_ENTRADA: Final = frozenset({"metricas_card", "metricas_feedback", "metricas_acao"})
+#: Tipos de Card do Esquema_Card 1.1 (``card.json``), um por agente.
+TIPOS_CARD: Final = ("amigao", "review_caso", "mercado_oportunidade", "reativacao_mensagem")
 
 
 class LinhaCard(NamedTuple):
@@ -97,6 +99,67 @@ def linha_do_card(card: Mapping[str, Any]) -> LinhaCard:
         preco_alvo_presente=agente == "amigao" and corpo.get("preco_alvo") is not None,
         oferta_cupom=oferta.get("tipo") == "cupom",
     )
+
+
+class _Feedback(Protocol):
+    """Forma de ``FeedbackRegistrado`` (``nucleo.acoes``), que ``dados`` não importa (ADR-003)."""
+
+    @property
+    def card_id(self) -> str: ...
+    @property
+    def tipo(self) -> str: ...
+
+
+class _Acao(Protocol):
+    """Forma de ``AcaoRegistrada`` (``nucleo.acoes``): ação ou reversão (``id_acao_revertida``)."""
+
+    @property
+    def usuario_id(self) -> str: ...
+    @property
+    def id_acao(self) -> str: ...
+    @property
+    def card_id(self) -> str: ...
+    @property
+    def tipo(self) -> str: ...
+    @property
+    def id_acao_revertida(self) -> str | None: ...
+
+
+def linhas_de_cards(listar: Callable[..., Iterable[Mapping[str, Any]]]) -> list[LinhaCard]:
+    """``linha_do_card`` dos Cards de cada tipo do Esquema_Card 1.1, lidos por ``listar(tipo=...)``
+    (``RepositorioCardsEmMemoria.listar``). O repositório guarda só a versão atual de cada Card.
+    ``card_id`` repetido conta uma vez (vale a primeira ocorrência)."""
+    vistos: set[str] = set()
+    linhas: list[LinhaCard] = []
+    for tipo in TIPOS_CARD:
+        for card in listar(tipo=tipo):
+            linha = linha_do_card(card)
+            if linha.card_id not in vistos:
+                vistos.add(linha.card_id)
+                linhas.append(linha)
+    return linhas
+
+
+def linhas_de_feedback(feedbacks: Iterable[_Feedback]) -> list[LinhaFeedback]:
+    """Feedbacks do repositório do Serviço de Ações (``util`` e ``nao_util``)."""
+    return [LinhaFeedback(str(f.card_id), str(f.tipo)) for f in feedbacks]
+
+
+def linhas_de_acao(acoes: Iterable[_Acao]) -> list[LinhaAcao]:
+    """Ações aceitas do repositório do Serviço de Ações, com ``revertida`` resolvida (13.8).
+
+    A reversão é uma linha própria (``tipo = reversao``) que aponta para a ação desfeita pelo
+    ``id_acao_revertida`` do mesmo usuário. Ela não vira ``LinhaAcao``: só marca a desfeita.
+    """
+    todas = list(acoes)
+    desfeitas = {
+        (a.usuario_id, a.id_acao_revertida) for a in todas if a.id_acao_revertida is not None
+    }
+    return [
+        LinhaAcao(str(a.card_id), str(a.tipo), (a.usuario_id, a.id_acao) in desfeitas)
+        for a in todas
+        if a.id_acao_revertida is None
+    ]
 
 
 def _copiar(
