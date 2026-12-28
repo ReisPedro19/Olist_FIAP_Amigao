@@ -142,7 +142,7 @@ const abrirAba = async (p, aba) => {
   ok((await p.locator(`${item} [data-decisao]`).count()) === 3, "Análise humana: três decisões por padrão pendente");
   await p.click(`${item} [data-decisao="revisao_pdca"]`);
   await p.waitForSelector("[data-modal-fundo]");
-  ok((await p.innerText("[data-modal-fundo]")).includes('"revisão PDCA"'), "confirmação cita a decisão");
+  ok((await p.innerText("[data-modal-fundo]")).includes('“revisão PDCA”'), "confirmação cita a decisão");
   await axe(p, "Análise humana com o modal");
   await p.keyboard.press("Escape");
   await p.waitForSelector("[data-modal-fundo]", { state: "detached" });

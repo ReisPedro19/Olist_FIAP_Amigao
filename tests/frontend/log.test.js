@@ -191,7 +191,7 @@ test("POST /v1/analise-humana/{id}/decisao: segunda decisão dá 422 `ja_decidid
   const e = await erroDe(api.decidirAnaliseHumana({ ...ADM, id: "ah-002", decisao: "sem_acao" }));
   assert.deepEqual([e.status, e.detalhes], [422, [{ campo: "id", motivo: "ja_decidido" }]]);
   const r = await registrarDecisao({ id: "ah-002" }, "sem_acao", (id, decisao) => api.decidirAnaliseHumana({ ...ADM, id, decisao }));
-  assert.deepEqual(r, { ok: false, jaDecidido: true, texto: "Este padrão já tinha uma decisão registrada. Atualize a aba para ver qual foi." });
+  assert.deepEqual(r, { ok: false, jaDecidido: true, texto: "Este padrão já tinha uma decisão registrada. Recarregue a página para ver qual foi." });
 });
 
 // ---- Análise humana: confirmação antes de gravar ----

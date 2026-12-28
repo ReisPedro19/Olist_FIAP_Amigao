@@ -48,7 +48,7 @@ Todos os textos estão em `TEXTOS.log` (`Prototipo/views/_textos.js`), mais `SIN
 - Motivos de taxa sem valor: "sem base", "sem fonte de dados" e "amostra pequena".
 - Indicadores: os dez nomes (ex.: "Clientes que compraram de novo", "Concentração de vendas entre vendedores", "Segunda compra em até 30 dias"), "geral" para indicador sem agente e "Período: <mês>, medido até <data>.".
 - PDCA: "Checkpoint de <mês>", "aberto", "fechado", "Decisões do ciclo", fases "Planejar (Plan)", "Executar (Do)", "Verificar (Check)" e "Agir (Act)", "sem registro", "Revisão dos parâmetros calibráveis de <mês>", "<n> de <total> parâmetros revisados.", decisões "mantido", "alterado" e "pendente", "a definir", "lista vazia", "Um valor alterado só vale depois de aplicado na configuração do agente.", "Temas em aberto levados ao checkpoint", "Concentração de vendas no Mercado no mês" (com os rótulos das contagens do S3) e "Tipos de sinal autorizados entre os agentes".
-- Análise humana: título do modal "Registrar esta decisão?", texto "A decisão "<decisão>" fica registrada no log e não pode ser trocada depois." e o aviso do 422 "Este padrão já tinha uma decisão registrada. Atualize a aba para ver qual foi.".
+- Análise humana: título do modal "Registrar esta decisão?", texto "A decisão “<decisão>” fica registrada no log e não pode ser trocada depois." e o aviso do 422 "Este padrão já tinha uma decisão registrada. Recarregue a página para ver qual foi.". Revisado pelo `designer-ux-a11y` (aspas tipográficas; "recarregue a página" porque a aba não tem botão de atualizar).
 
 ## Verificação
 

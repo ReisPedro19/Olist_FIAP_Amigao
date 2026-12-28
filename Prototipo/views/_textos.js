@@ -218,11 +218,11 @@ export const TEXTOS = {
     },
     pdca: {
       titulo: "Checkpoints mensais do PDCA",
-      vazio: "Ainda não há checkpoint do PDCA. O primeiro abre no primeiro dia útil do mês seguinte.",
+      vazio: "Ainda não há checkpoint do PDCA. Cada checkpoint abre no primeiro dia útil do mês seguinte.",
       checkpoint: (mes) => `Checkpoint de ${mes}`,
       aberto: "aberto",
       fechado: "fechado",
-      resumo: (data, versao, responsavel) => `Aberto com a data de referência ${data}, na versão ${versao} da configuração. Último registro: ${responsavel}.`,
+      resumo: (data, versao, responsavel) => `Dados medidos até ${data}, na versão ${versao} da configuração. Responsável pelo último registro: ${responsavel}.`,
       sem_responsavel: "ninguém ainda",
       fases: "Decisões do ciclo",
       fase: { plan: "Planejar (Plan)", do: "Executar (Do)", check: "Verificar (Check)", act: "Agir (Act)" },
@@ -255,7 +255,7 @@ export const TEXTOS = {
     analise: {
       confirmacao: {
         titulo: "Registrar esta decisão?",
-        texto: (decisao) => `A decisão "${decisao}" fica registrada no log e não pode ser trocada depois.`,
+        texto: (decisao) => `A decisão “${decisao}” fica registrada no log e não pode ser trocada depois.`,
         rotulo: "registrar decisão",
       },
     },
