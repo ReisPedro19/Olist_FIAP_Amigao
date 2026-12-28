@@ -1252,8 +1252,9 @@ Legenda:
     - Revisão: seguranca-lgpd
     - Depende de: 8.9
     - _Requirements: 31.2, 31.3_
-  - [ ] 23.2 Teste de conexão de perfis e bloqueio da ativação quando o teste falha
+  - [x] 23.2 Teste de conexão de perfis e bloqueio da ativação quando o teste falha
     - Arquivos: `src/olist/llm/teste_conexao.py`
+    - Premissas TC-P1 a TC-P13 e tabela de mutação em `docs/decisoes/teste-de-conexao.md`. Também mexeu em `composicao/console_admin.py` (testador real), no transporte (destino conferido depois do DNS, contra SSRF), no motivo `nao_autorizado` do Gateway e na descrição de `ResultadoTeste` do contrato.
     - Dono: engenheiro-ia
     - Revisão: dev-backend
     - Depende de: 23.1
