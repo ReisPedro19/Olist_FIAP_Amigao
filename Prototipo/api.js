@@ -1,9 +1,11 @@
 /**
  * Fachada da API do Painel (tarefa 6.3; Req 45.2, 45.9, 46.11, 46.12, 46.14).
  *
- * As telas só conhecem este contrato. Hoje há uma implementação: a simulada (`api-simulada.js`), sem rede
- * e com os dados de exemplo mascarados. A implementação real (`fetch` na API_Painel `/v1` e `EventSource`)
- * entra com o Painel final e precisa expor as mesmas operações de `OPERACOES`.
+ * As telas só conhecem este contrato. Há duas implementações com as mesmas operações de `OPERACOES`:
+ *  - a simulada (`api-simulada.js`, modo "simulada"), sem rede e com os dados de exemplo mascarados. É a do
+ *    Prototipo_Navegavel e dos testes;
+ *  - a real (`api-real.js`, modo "real", tarefa 23.3), com `fetch` na API_Painel `/v1` e leitura de stream no SSE
+ *    (ADR-002, emenda de 2026-12-02, e ADR-004). Ela só é baixada no modo real (`import()`), para não pesar no protótipo.
  *
  * Convenções do contrato:
  *  - cada operação devolve o corpo da resposta 200 do OpenAPI (`contratos/openapi.yaml`);
@@ -34,10 +36,9 @@
 import { criarApiSimulada } from "./api-simulada.js";
 
 export { ErroDaApi } from "./api-simulada.js";
-// `conversarComAgente` (POST + SSE) na API real: `criarChatReal({base, fetchImpl, cabecalhos})` em `api-chat-real.js`
-// devolve a função com o mesmo contrato da simulada. As demais operações reais entram com o Painel final.
+// Clientes reais parciais das tarefas 14.4 e 17.2, mantidos para quem já os importa. O Painel final usa
+// `criarApiReal` de `api-real.js`, que cobre todas as `OPERACOES` (tarefa 23.3).
 export { criarChatReal } from "./api-chat-real.js";
-// `listarCasosReviews` (segue `proximo_cursor`) e `obterCaso` na API real: `criarReviewsReal({base, fetchImpl, cabecalhos})` em `api-reviews-real.js`.
 export { criarReviewsReal } from "./api-reviews-real.js";
 
 /** Operações que toda implementação precisa ter. */
@@ -96,13 +97,31 @@ async function carregarDadosDeExemplo() {
   return resposta.json();
 }
 
+/** Modos de `criarApi`. */
+export const MODOS = Object.freeze(["simulada", "real"]);
+
 /**
- * Cria a API. `modo`: "simulada" (padrão). `dados` evita a leitura de `dados/exemplo.json` (testes).
- * As demais opções (`relogio`, `atrasoMs`, `cenario`, `gerarCorrelacao`) vão para a simulada.
+ * Cria a API. `modo`: "simulada" (padrão) ou "real".
+ * - Simulada: `dados` evita a leitura de `dados/exemplo.json` (testes). As demais opções (`relogio`, `atrasoMs`,
+ *   `cenario`, `gerarCorrelacao`) vão para `criarApiSimulada`.
+ * - Real: as opções (`base`, `identidade`, `fetchImpl`, `tempoLimiteMs`...) vão para `criarApiReal`.
  */
 export async function criarApi({ modo = "simulada", dados, ...opcoes } = {}) {
-  if (modo !== "simulada") throw new RangeError(`api: o modo "${modo}" ainda não existe; use "simulada".`);
+  if (!MODOS.includes(modo)) throw new RangeError(`api: o modo "${modo}" não existe; use "simulada" ou "real".`);
+  if (modo === "real") {
+    const { criarApiReal } = await import("./api-real.js");
+    return conferirContrato(criarApiReal(opcoes));
+  }
   return conferirContrato(criarApiSimulada({ dados: dados ?? (await carregarDadosDeExemplo()), ...opcoes }));
+}
+
+/**
+ * Modo pedido pela página: `?api=simulada|real` ou o atributo `data-api` do `<body>` (ADR-002). O padrão é
+ * "simulada". Valor desconhecido também cai na simulada, que não faz rede.
+ */
+export function modoDaPagina({ busca = "", atributo = null } = {}) {
+  const pedido = new URLSearchParams(busca).get("api") ?? atributo;
+  return MODOS.includes(pedido) ? pedido : "simulada";
 }
 
 /**

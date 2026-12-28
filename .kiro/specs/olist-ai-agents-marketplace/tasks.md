@@ -1263,8 +1263,9 @@ Legenda:
     - Revisão: dev-backend
     - Depende de: 23.1
     - _Requirements: 34.5, 34.6_
-  - [ ] 23.3 Painel final: trocar o `api.js` simulado pelo real (`fetch` com leitura de stream no SSE, como pede o ADR-004), sem mudar as telas
-    - Arquivos: `Prototipo/api-real.js`, `Prototipo/api.js`
+  - [x] 23.3 Painel final: trocar o `api.js` simulado pelo real (`fetch` com leitura de stream no SSE, como pede o ADR-004), sem mudar as telas
+    - Resultado (issue #139): `Prototipo/api-real.js` cobre todas as `OPERACOES` com o formato da simulada; `?api=real` (ou `data-api="real"`) liga a real e a simulada continua o padrão do Prototipo_Navegavel e dos testes. SSE por `fetch` com `ReadableStream`, reconexão com `retry` e `Last-Event-ID` e aviso para a tela reconciliar; erros no `ErroDaApi` do contrato, `SEM_CONEXAO` e `TEMPO_ESGOTADO`; tempos limite de 10 s e 45 s de silêncio; sem segredo no cliente. O papel vem de `GET /v1/sessao` (`ctx.papel`; `views/config.js` deixou de fixá-lo) e `config.versao_mudou` atualiza o cabeçalho (pendência da 22.2). Testes de paridade contra servidor falso em Node e Properties 29, 44, 45, F4 e F7 com 100 iterações. Premissas API-P1 a API-P13 e lacunas do back-end achadas na fumaça (FUM-1 a FUM-4) em `docs/decisoes/api-real.md`.
+    - Arquivos: `Prototipo/api-real.js`, `Prototipo/api.js`, `Prototipo/app.js`, `Prototipo/views/config.js`, `tests/frontend/api-real.test.js`, `tests/frontend/api-falsa-http.mjs`, `tests/frontend/api.test.js`, `tests/frontend/axe/api-real-navegador.mjs`, `docs/decisoes/api-real.md`
     - Dono: dev-frontend
     - Revisão: arquiteto-python
     - Depende de: 6.6, 10.8, 22.2
