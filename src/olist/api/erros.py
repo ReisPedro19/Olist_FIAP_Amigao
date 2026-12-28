@@ -107,10 +107,13 @@ def corpo_erro(
     }
 
 
+SEM_CORRELACAO: Final = "sem-correlacao"
+
+
 def correlacao_da(request: Request) -> str:
     """Correlação gerada para a requisição pelo middleware. ``sem-correlacao`` só em teste."""
     valor = request.scope.get("state", {}).get("correlacao")
-    return valor if isinstance(valor, str) and valor else "sem-correlacao"
+    return valor if isinstance(valor, str) and valor else SEM_CORRELACAO
 
 
 def resposta_de_erro(request: Request, erro: ErroApi) -> JSONResponse:
