@@ -67,11 +67,13 @@ def servidor() -> Iterator[tuple[str, Roteiro]]:
 
 
 def _pedido(url: str, **cabecalhos: str) -> PedidoHTTP:
+    # O servidor do teste fica no loopback: só um Perfil_Local fala com ele (tarefa 23.2).
     return PedidoHTTP(
         url=url,
         cabecalhos={"Content-Type": "application/json", **cabecalhos},
         corpo=b'{"pergunta": "oi"}',
         timeout_s=2.0,
+        local=True,
     )
 
 
@@ -81,17 +83,18 @@ def _pedido(url: str, **cabecalhos: str) -> PedidoHTTP:
 
 
 @pytest.mark.parametrize(
-    "url",
+    ("url", "local"),
     [
-        "https://api.openai.com/v1/chat/completions",
-        "https://recurso.openai.azure.com/openai/v1/chat/completions",
-        "http://localhost:11434/api/chat",
-        "http://127.0.0.1:8000/v1/chat/completions",
-        "http://[::1]:8000/v1/chat/completions",
+        ("https://api.openai.com/v1/chat/completions", False),
+        ("https://recurso.openai.azure.com/openai/v1/chat/completions", False),
+        ("http://localhost:11434/api/chat", True),
+        ("http://127.0.0.1:8000/v1/chat/completions", True),
+        ("http://[::1]:8000/v1/chat/completions", True),
+        ("https://localhost:8443/v1/chat/completions", True),
     ],
 )
-def test_url_aceita(url: str) -> None:
-    destino_da_url(url)
+def test_url_aceita(url: str, local: bool) -> None:
+    destino_da_url(url, local=local)
 
 
 @pytest.mark.parametrize(
@@ -110,10 +113,29 @@ def test_url_aceita(url: str) -> None:
     ],
 )
 def test_url_recusada(url: str) -> None:
+    for local in (False, True):
+        with pytest.raises(FalhaTransporte) as capturado:
+            destino_da_url(url, local=local)
+        assert capturado.value.motivo == "url_recusada"
+        assert url not in str(capturado.value)
+
+
+@pytest.mark.parametrize(
+    ("url", "local"),
+    [
+        # http só para loopback de Perfil_Local (tarefa 23.2).
+        ("http://localhost:11434/api/chat", False),
+        ("http://127.0.0.1:8000/v1/chat/completions", False),
+        # Perfil_Local só aponta para loopback (perfil_llm.json, T-09).
+        ("https://api.openai.com/v1/chat/completions", True),
+        ("http://10.0.0.5:11434/api/chat", True),
+        ("http://ollama.interno:11434/api/chat", True),
+    ],
+)
+def test_url_recusada_pelo_tipo_do_perfil(url: str, local: bool) -> None:
     with pytest.raises(FalhaTransporte) as capturado:
-        destino_da_url(url)
+        destino_da_url(url, local=local)
     assert capturado.value.motivo == "url_recusada"
-    assert url not in str(capturado.value)
 
 
 def test_host_loopback() -> None:
@@ -159,7 +181,7 @@ def test_nao_segue_redirecionamento(servidor: tuple[str, Roteiro]) -> None:
 def test_timeout_de_socket(servidor: tuple[str, Roteiro]) -> None:
     base, roteiro = servidor
     roteiro.espera_s = 0.5
-    pedido = PedidoHTTP(url=base + "/x", cabecalhos={}, corpo=b"{}", timeout_s=0.05)
+    pedido = PedidoHTTP(url=base + "/x", cabecalhos={}, corpo=b"{}", timeout_s=0.05, local=True)
     with pytest.raises(FalhaTransporte) as capturado:
         TransporteHTTP().requisitar(pedido)
     assert capturado.value.motivo == "timeout"
