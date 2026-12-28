@@ -43,6 +43,11 @@
       "type": "boolean",
       "default": true
     },
+    "modo_simulado": {
+      "description": "Modo_Simulado global (Req 36.4, 44.5). Verdadeiro: a Plataforma roda sem rede e sem credenciais, com o adaptador simulado do Gateway_LLM. Muda por `PUT /v1/admin/modo-simulado`, que cria uma versão nova da Global e a aplica por Recarga_Quente. Desligar exige um Perfil_LLM real ativo e com segredo presente. Ausente vale verdadeiro (padrão de demonstração, D7). Acréscimo da tarefa 22.1.",
+      "type": "boolean",
+      "default": true
+    },
     "retencao_dias": { "$ref": "comum.json#/$defs/retencao_dias" },
     "rate_limit": { "$ref": "comum.json#/$defs/rate_limit" },
     "limites_requisicao": { "$ref": "comum.json#/$defs/limites_requisicao" },

@@ -37,6 +37,7 @@ from olist.nucleo.configuracao.modelos import (
     ConjuntoConfiguracao,
     Documento,
     ia_habilitada_do_global,
+    modo_simulado_do_global,
 )
 from olist.nucleo.configuracao.versoes import ServicoVersoes, VersaoConfiguracao
 
@@ -91,6 +92,12 @@ class ConfiguracaoVigente:
         efetivos de um agente nunca o trazem. Quem monta o ``ConfigLLM`` usa ``valores_llm``.
         """
         return ia_habilitada_do_global(self._efetivas[ID_GLOBAL].valores)
+
+    def modo_simulado(self) -> bool:
+        """Modo_Simulado global desta versão (Req 36.4, 36.7). Ausente vale verdadeiro.
+        A troca é uma versão nova da Global, aplicada por Recarga_Quente como qualquer outra.
+        """
+        return modo_simulado_do_global(self._efetivas[ID_GLOBAL].valores)
 
     def limite_requisicoes_por_minuto(self) -> int | None:
         """``rate_limit.requisicoes_por_minuto`` da Configuracao_Global (Req 47.6).

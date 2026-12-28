@@ -62,7 +62,14 @@ Nivel = tuple[Origem, Mapping[str, Any]]
 CHAVES_DE_ESTRUTURA: Final = frozenset({"versao_esquema", "agente", "tipo", "subagentes"})
 # Existem só na Configuracao_Global (openapi, parâmetro `AgenteConfigId`): não descem aos agentes.
 CHAVES_SO_GLOBAIS: Final = frozenset(
-    {"ia_habilitada", "retencao_dias", "rate_limit", "limites_requisicao", "reversao"}
+    {
+        "ia_habilitada",
+        "modo_simulado",
+        "retencao_dias",
+        "rate_limit",
+        "limites_requisicao",
+        "reversao",
+    }
 )
 
 
@@ -73,6 +80,17 @@ def ia_habilitada_do_global(documento: Mapping[str, Any]) -> bool:
     valor = documento.get("ia_habilitada", True)
     if not isinstance(valor, bool):
         raise ValueError("ia_habilitada precisa ser verdadeiro ou falso")
+    return valor
+
+
+def modo_simulado_do_global(documento: Mapping[str, Any]) -> bool:
+    """Modo_Simulado global de um documento da Configuracao_Global (Req 36.4, 44.5).
+
+    Ausente vale verdadeiro, o padrão da demonstração (D7). Valor que não é booleano é erro.
+    """
+    valor = documento.get("modo_simulado", True)
+    if not isinstance(valor, bool):
+        raise ValueError("modo_simulado precisa ser verdadeiro ou falso")
     return valor
 
 
