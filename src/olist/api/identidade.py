@@ -21,7 +21,14 @@ from typing import Final, Protocol
 
 from fastapi import Request
 
-from olist.api.erros import MENSAGEM_NAO_AUTENTICADO, CodigoErro, ErroApi
+from olist.api.erros import (
+    MENSAGEM_NAO_AUTENTICADO,
+    SEM_CORRELACAO,
+    CodigoErro,
+    ErroApi,
+    correlacao_da,
+)
+from olist.observabilidade.log_estruturado import Autoria, RegistroAutoria
 
 CABECALHO_DEMO: Final = "X-Demo-Usuario"
 ADMIN_DEMO: Final = "admin-demo"
@@ -92,8 +99,16 @@ def criar_autenticador(
 
 
 def obter_principal(request: Request) -> Principal:
-    """Dependência do FastAPI: autentica e guarda a identidade para o log de erros."""
+    """Dependência do FastAPI: autentica e guarda a identidade para o log de erros.
+
+    Com o ``RegistroAutoria`` da aplicação, vincula a correlação da requisição ao papel e ao
+    ``seller_id`` autenticados: as entradas de log dela passam a ser desse autor (tarefa 21.5).
+    """
     autenticador: Autenticador = request.app.state.autenticador
     principal = autenticador.autenticar(request)
     request.scope.setdefault("state", {})["principal"] = principal
+    autoria: RegistroAutoria | None = getattr(request.app.state, "autoria", None)
+    correlacao = correlacao_da(request)
+    if autoria is not None and correlacao != SEM_CORRELACAO:
+        autoria.vincular(correlacao, Autoria(principal.papel.value, principal.seller_id))
     return principal
