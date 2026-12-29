@@ -22,6 +22,8 @@ Copy-Item .env.example .env
 
 `uv sync` cria o `.venv` e instala os grupos `dev` e `test`. O `.env` fica fora do Git. Preencha só o que for usar. O Modo_Simulado não precisa de segredos.
 
+A Plataforma lê cada variável primeiro do ambiente do processo (`os.environ`: `export`, process manager ou `uv run --env-file`) e, se ela estiver ausente ou vazia, do `.env` na raiz do repositório. Assim dá para deixar tudo no `.env` sem `export`, e um `export` continua valendo sobre o arquivo. Durante o pytest o `.env` não é lido: os testes rodam sem rede e sem credenciais (Req 36.6).
+
 ## Dados de entrada
 
 Os 8 CSVs ficam em `Database_Olist/` (versionados, somente leitura). Para usar outra pasta, defina `OLIST_DATA_DIR` no `.env` ou na sessão:
@@ -43,7 +45,7 @@ A pasta `config/` guarda a configuração em YAML:
 | `config/perfis_llm.yaml` | Perfis_LLM. Guarda só o nome do segredo (`segredo_ref`) |
 | `config/sinteticos.yaml` | Dados_Sinteticos, separados do dataset |
 
-Segredos vêm só de variáveis de ambiente (veja `.env.example`). Nunca os escreva em YAML, código ou log.
+Segredos vêm só do ambiente do processo ou do `.env` local (veja `.env.example`). Nunca os escreva em YAML, código, log nem no `.env.example`, que é versionado e deve ficar com valores vazios.
 
 ## Estado da Plataforma
 
@@ -66,7 +68,20 @@ uv run python -m olist.dados.publicacao
 O comando lê `data/olist.duckdb` e grava `data/olist_agentes.duckdb`. Opções: `--base`, `--saida` e `--estado`. A publicação é recusada, com código de saída 1, se a `PSEUDONIMO_CHAVE` atual diferir da do Estado: troque a chave só com o re-chaveamento. O `order_id` mantém o valor do dataset (decisão D5 do ADR-007). Ele só aparece junto de `cliente_pseudo` nas visões `v_reviews_pedido` e `v_reativacao_pedido`, e um teste confere isso.
 
 ## Servidor local
-A fábrica da aplicação fica na raiz de composição (`src/olist/composicao/`, ADR-008). A subida local tem três passos de dados e depois o servidor. `PSEUDONIMO_CHAVE` e `REATIVACAO_SALT` precisam estar no ambiente desde o passo 2 (veja `.env.example`):
+
+### Com dois comandos (Linux/macOS)
+
+```bash
+yarn first-all   # primeira vez: prepara tudo (deps, .env, chaves e dados)
+yarn dev         # sobe a API em http://127.0.0.1:8000
+```
+
+- `yarn first-all` (`scripts/setup-local.sh`) é idempotente: instala dependências, garante o `.env` (gera `PSEUDONIMO_CHAVE` e `REATIVACAO_SALT` se faltarem, sem deixá-los iguais) e carrega os dados só se a Vitrine ainda não existir. Rode de novo apenas para recarregar do zero.
+- `yarn dev` (`scripts/dev-local.sh`) apenas sobe a API. Antes, confere que a Vitrine existe e que não há outra instância rodando — senão avisa, em vez de falhar com lock do DuckDB. Abra o Painel em `Prototipo/index.html?api=real`.
+
+### Passo a passo manual
+
+A fábrica da aplicação fica na raiz de composição (`src/olist/composicao/`, ADR-008). A subida local tem três passos de dados e depois o servidor. `PSEUDONIMO_CHAVE` e `REATIVACAO_SALT` precisam estar disponíveis desde o passo 2 — no `.env` da raiz ou no ambiente (veja `.env.example`):
 ```powershell
 # 1. Carga_CSV: valida os 8 CSVs e grava a Base_Carga
 uv run python -m olist.dados.carga_csv --banco data/olist.duckdb
@@ -74,7 +89,8 @@ uv run python -m olist.dados.carga_csv --banco data/olist.duckdb
 uv run python -m olist.dados.sinteticos --banco data/olist.duckdb
 # 3. Vitrine dos agentes, lida pela API
 uv run python -m olist.dados.publicacao
-# Servidor
+# Servidor. OLIST_AMBIENTE, OLIST_AUTH_MODO e OLIST_BANCO já vêm preenchidos no `.env.example`;
+# com o `.env` na raiz, basta `uv run uvicorn ...` sem os `$env:` abaixo.
 $env:OLIST_AMBIENTE = "demo"; $env:OLIST_AUTH_MODO = "simulado"
 $env:OLIST_BANCO = "data/olist_agentes.duckdb"
 uv run uvicorn olist.composicao:app_do_ambiente --factory

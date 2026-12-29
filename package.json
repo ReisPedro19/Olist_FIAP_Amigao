@@ -4,7 +4,10 @@
   "type": "module",
   "description": "Ferramentas de desenvolvimento do Painel (ADR-002). Sem dependências de runtime: o Painel é JS puro com ES modules e sem build.",
   "scripts": {
-    "test": "node --test \"tests/frontend/**/*.test.js\""
+    "test": "node --test \"tests/frontend/**/*.test.js\"",
+    "first-all": "bash scripts/setup-local.sh",
+    "backend": "bash scripts/dev-local.sh",
+    "frontend": "python3 -m http.server 5173 --directory Prototipo"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

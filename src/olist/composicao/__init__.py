@@ -13,7 +13,6 @@ Servidor: ``uvicorn olist.composicao:app_do_ambiente --factory``.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Collection
 from pathlib import Path
 
@@ -77,6 +76,7 @@ from olist.observabilidade.log_estruturado import (
     RepositorioLogEmMemoria,
     agora_utc,
 )
+from olist.observabilidade.variaveis_ambiente import ler_variavel
 
 __all__ = [
     "EVENTO_AVISO_ESTADO",
@@ -127,7 +127,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
     ``X-Demo-Usuario`` (testes). ``conectar``, ``RepositorioCardsEmMemoria``,
     ``montar_servico_acoes`` e ``criar_app`` são lidos do pacote a cada chamada, para os testes
     os trocarem."""
-    ambiente = os.environ.get("OLIST_AMBIENTE", "piloto")
+    ambiente = ler_variavel("OLIST_AMBIENTE", padrao="piloto")
     repositorio_log = RepositorioLogEmMemoria()
     autoria = RegistroAutoria()  # o mesmo no log e na API: GET /v1/log filtra o seller por ele
     log = LogEstruturado(repositorio_log, autoria=autoria)
@@ -136,14 +136,14 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
     con = montar_conexao_do_ambiente(
         raiz=raiz,
         ambiente=ambiente,
-        banco=os.environ.get("OLIST_BANCO"),
+        banco=ler_variavel("OLIST_BANCO"),
         lgpd_md=lgpd_md,
         log=log,
         conectar=conectar,
     )
     return montar_app(
         ambiente=ambiente,
-        auth_modo=os.environ.get("OLIST_AUTH_MODO", "oidc"),
+        auth_modo=ler_variavel("OLIST_AUTH_MODO", padrao="oidc"),
         sellers_demo=sellers_demo,
         con=con,
         configuracao=montar_configuracao_viva(con, agora_utc),
@@ -152,7 +152,7 @@ def app_do_ambiente(sellers_demo: Collection[str] = ()) -> Aplicacao:
         lgpd_md=lgpd_md,
         repositorio_cards=RepositorioCardsEmMemoria(),
         autoria=autoria,
-        ids_demo=ler_ids_demo(os.environ.get("OLIST_SELLERS_DEMO")),
+        ids_demo=ler_ids_demo(ler_variavel("OLIST_SELLERS_DEMO")),
         montar_acoes=montar_servico_acoes,
         criar=criar_app,
     )

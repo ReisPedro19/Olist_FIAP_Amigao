@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import os
 import re
 from typing import Final
+
+from olist.observabilidade.variaveis_ambiente import ler_variavel
 
 PREFIXO: Final = "cp1_"
 TAMANHO_MINIMO_CHAVE: Final = 32
@@ -26,7 +27,7 @@ class ErroChavePseudonimo(ValueError):
 
 def chave_do_ambiente() -> bytes:
     """Lê ``PSEUDONIMO_CHAVE`` do ambiente. Levanta ``ErroChavePseudonimo`` se faltar."""
-    valor = os.environ.get(VARIAVEL_CHAVE, "")
+    valor = ler_variavel(VARIAVEL_CHAVE, padrao="")
     if not valor:
         raise ErroChavePseudonimo(
             f"{VARIAVEL_CHAVE} não definida: gere uma chave de 32 bytes aleatórios (.env.example)"

@@ -26,7 +26,6 @@ Segredo nenhum passa por aqui: o módulo só vê o ``chave_id`` (12 hexadecimais
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -38,6 +37,7 @@ from typing import Final, NamedTuple
 import duckdb
 
 from olist.dados.visoes import SQL_POLITICA_COM_ESTADO, SQL_POLITICA_SEM_ESTADO, ler_sql
+from olist.observabilidade.variaveis_ambiente import ler_variavel
 
 ALIAS_ESTADO: Final = "estado"
 #: Alias da carga anexada quando não há arquivo de Estado, e o catálogo padrão da instância.
@@ -112,7 +112,7 @@ ESTADOS_CASO: Final = ("aberto", "em_tratamento", "escalado", "resolvido")
 # ------------------------------------------------------------------------- arquivo e migrações
 def pasta_do_ambiente(raiz: Path, ambiente_env: Mapping[str, str] | None = None) -> Path:
     """Pasta do Estado: ``OLIST_ESTADO_DIR`` (padrão ``estado``), relativa à ``raiz``."""
-    valor = (ambiente_env if ambiente_env is not None else os.environ).get(VARIAVEL_PASTA, "")
+    valor = ler_variavel(VARIAVEL_PASTA, ambiente=ambiente_env, padrao="")
     pasta = Path(valor or PASTA_PADRAO)
     return pasta if pasta.is_absolute() else raiz / pasta
 

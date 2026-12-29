@@ -18,13 +18,13 @@ nome como se o segredo não existisse: o perfil fica ``indisponivel`` e o adapta
 
 from __future__ import annotations
 
-import os
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, Literal, Protocol, runtime_checkable
 
 from olist.llm.adaptador import PerfilLLM
+from olist.observabilidade.variaveis_ambiente import ler_variavel
 
 #: Mesmo padrão de ``contratos/configuracao/comum.json#/$defs/nome_segredo``.
 PADRAO_NOME_SEGREDO: Final = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
@@ -128,8 +128,7 @@ class CofreAmbiente:
     def _ler(self, nome: str) -> str | None:
         if not nome_segredo_valido(nome):
             return None
-        origem = os.environ if self._ambiente is None else self._ambiente
-        valor = origem.get(nome)
+        valor = ler_variavel(nome, ambiente=self._ambiente)
         if valor is None or not valor.strip():
             return None
         return valor
